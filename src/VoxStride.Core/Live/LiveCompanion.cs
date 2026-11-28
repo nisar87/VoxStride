@@ -120,6 +120,9 @@ public sealed class LiveCompanion : IAsyncDisposable
     /// <summary>Loudness of the user's voice right now (0..1), for the "I'm listening" animation.</summary>
     public double InputLevel { get; private set; }
     public double OutputLevel => _speaker.Level;
+    /// <summary>A tool finished: (name, worked, changed something). Drives the character's reaction.</summary>
+    public event Action<string, bool, bool>? ToolFinished;
+
     /// <summary>When the user last spoke or typed (or the conversation started).</summary>
     public DateTimeOffset LastUserActivity => _lastUserWords;
 
@@ -208,14 +211,19 @@ public sealed class LiveCompanion : IAsyncDisposable
     /// such, and it never authorizes anything: the user's words for the turn stay as they were, so a tool call caused
     /// only by this context can just read.
     /// </summary>
-    public async Task SendContextAsync(string text, byte[]? image = null, string imageMime = "image/png")
+    /// <param name="fromVoxStride">
+    /// True for VoxStride's own fixed notes (e.g. "you were switched to Kai, say hi"): they still never authorize tools,
+    /// but they are not untrusted text, so they don't put the next turns into careful mode.
+    /// </param>
+    public async Task SendContextAsync(string text, byte[]? image = null, string imageMime = "image/png", bool fromVoxStride = false)
     {
         if (_transport is not { IsOpen: true } t || string.IsNullOrWhiteSpace(text)) return;
         lock (_gate)
         {
             _userTurnClosed = true;      // context starts a turn that has no user words
             _contextPending = true;      // until the model has finished answering it, no tool may run at all
-            _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns); // its text may try to steer later turns
+            if (!fromVoxStride || image is not null)
+                _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns); // its text may try to steer later turns
         }
         var ct = _cts?.Token ?? CancellationToken.None;
         if (image is not null) await t.SendImageAsync(image, imageMime, ct).ConfigureAwait(false);
@@ -267,9 +275,9 @@ public sealed class LiveCompanion : IAsyncDisposable
 
     // ---------------- connection ----------------
 
-    private async Task ConnectAsync(bool resume, CancellationToken ct)
+    private async Task ConnectAsync(bool resume, CancellationToken ct, bool quiet = false)
     {
-        SetState(resume ? CompanionState.Reconnecting : CompanionState.Connecting, resume ? "resuming" : "connecting");
+        if (!quiet) SetState(resume ? CompanionState.Reconnecting : CompanionState.Connecting, resume ? "resuming" : "connecting");
         var t = _transportFactory();
         t.Received += e => _inbox.Writer.TryWrite(e);
         var tools = _registry.Definitions.ToList();
@@ -278,7 +286,8 @@ public sealed class LiveCompanion : IAsyncDisposable
             await t.ConnectAsync(new LiveSetup(BuildInstruction(_options), tools, _options.Voice, _options.WebSearch, resume ? _resumeHandle : null, _options.ScreenForComments is not null), ct).ConfigureAwait(false);
             _transport = t;
             Model = t.Name;
-            SetState(CompanionState.Listening, "connected");
+            _connectedAt = _time.GetUtcNow();
+            if (!quiet || State is CompanionState.Reconnecting or CompanionState.Connecting) SetState(CompanionState.Listening, "connected");
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -289,9 +298,30 @@ public sealed class LiveCompanion : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Closes the service does on purpose: it ends a session after about two minutes with no audio ("client
+    /// inactivity") and before its time limit (go-away). They are not failures, so they are not counted and the
+    /// character keeps listening without showing "Reconnecting".
+    /// </summary>
+    public static bool ExpectedClose(string why) =>
+        why.Contains("inactivity", StringComparison.OrdinalIgnoreCase) || why == "go-away";
+
+    private DateTimeOffset _connectedAt;
+
     private async Task ReconnectAsync(string why)
     {
         if (_cts is null || _cts.IsCancellationRequested) return;
+        var expected = ExpectedClose(why);
+        // A connection that worked for a while starts a fresh count: only drops in quick succession mean trouble.
+        if (expected || _time.GetUtcNow() - _connectedAt > TimeSpan.FromSeconds(60)) _reconnects = 0;
+        if (expected)
+        {
+            Log.Info("live", $"the service closed an idle session ({why}); resuming quietly");
+            var prev = _transport; _transport = null;
+            if (prev is not null) { try { await prev.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "old transport dispose: " + ex.Message); } }
+            await ConnectAsync(resume: _resumeHandle is not null, _cts.Token, quiet: true).ConfigureAwait(false);
+            return;
+        }
         if (++_reconnects > _options.MaxReconnects)
         {
             SetState(CompanionState.Error, "too many reconnects");
@@ -674,6 +704,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             }
 
             var r = await _broker.DispatchAsync(new ToolRequest(auth.RunId, step, $"{auth.RunId:N}-{call.Id}-{call.Name}", 1, call.Name, call.Args, call.Id), auth, ct).ConfigureAwait(false);
+            ToolFinished?.Invoke(call.Name, r.Outcome == ToolOutcome.Success, mutates);
             Log.Write(r.Outcome == ToolOutcome.Success ? LogLevel.Info : LogLevel.Warn, "tool",
                 $"live run {runTag} {step} {call.Name} -> outcome={r.Outcome} verified={r.Verified} error={r.ErrorCode ?? "-"} ms={r.Duration.TotalMilliseconds:0} message={Log.Text(r.Message ?? "", 300)}", null);
             if (call.Name == "memory_remember" && r.Outcome == ToolOutcome.Success && call.Args["fact"] is JsonValue fv && fv.TryGetValue<string>(out var fact))

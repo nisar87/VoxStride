@@ -116,6 +116,27 @@ public partial class App
             Save(sheet, Path.Combine(outDir, "companion-states.png"));
             Check("rendered-states", frames.All(f => f.PixelWidth > 100 && f.PixelHeight > 200), $"{frames.Count} states, {frames[0].PixelWidth}x{frames[0].PixelHeight}");
 
+            // Gestures and feelings (the motion engine drives arms, face and effects).
+            window.ApplyState(CompanionState.Listening);
+            var gestures = new (string Name, CompanionState State, double Mouth, Action<CompanionMotion, double>? Do, double At)[]
+            {
+                ("hello wave", CompanionState.Listening, 0, (m, t) => { m.OnState(CompanionState.Connecting, t); m.OnState(CompanionState.Listening, t); }, 0.7),
+                ("thinking", CompanionState.Thinking, 0, (_, _) => { }, 1.2),
+                ("typing", CompanionState.Working, 0, (m, t) => m.OnToolStarted(t), 1.0),
+                ("done!", CompanionState.Listening, 0, (m, t) => m.OnToolFinished(true, true, t), 0.6),
+                ("thumbs up", CompanionState.Speaking, 0.3, (m, t) => m.OnAssistantText("Done, I've created the sheet.", false, t), 0.7),
+                ("thank you", CompanionState.Listening, 0, (m, t) => m.OnUserText("thank you so much, you're the best", t), 0.7),
+                ("giggle", CompanionState.Listening, 0, (m, t) => m.OnPoke(t), 0.45),
+                ("sorry", CompanionState.Speaking, 0.2, (m, t) => m.OnToolFinished(false, true, t), 0.6),
+                ("asking", CompanionState.AwaitingYes, 0, (_, _) => { }, 1.0),
+                ("asleep", CompanionState.Off, 0, (_, _) => { }, 62),
+            };
+            var gestureFrames = new List<BitmapSource>();
+            foreach (var g in gestures) gestureFrames.Add(window.Snapshot(g.State, g.Mouth, null, false, gesture: g.Do, seconds: g.At));
+            Save(Combine(gestureFrames, gestures.Select(g => g.Name).ToArray(), columns: 5), Path.Combine(outDir, "companion-gestures.png"));
+            Check("gestures", gestureFrames.Count == gestures.Length && gestureFrames.All(f => f.PixelWidth > 100), $"{gestureFrames.Count} gestures rendered");
+            window.ApplyState(CompanionState.Listening);
+
             // Every character, plus the user's own picture.
             var looks = new List<BitmapSource>();
             var lookNames = new List<string>();
@@ -308,21 +329,24 @@ public partial class App
     }
 
     /// <summary>All states side by side on a neutral desktop-like background, labelled.</summary>
-    private static BitmapSource Combine(IReadOnlyList<BitmapSource> frames, string[] labels)
+    private static BitmapSource Combine(IReadOnlyList<BitmapSource> frames, string[] labels, int columns = 0)
     {
+        if (columns <= 0) columns = frames.Count;
+        var rows = (frames.Count + columns - 1) / columns;
         int w = frames.Max(f => f.PixelWidth), h = frames.Max(f => f.PixelHeight) + 28;
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x2F, 0x55, 0x8C), Color.FromRgb(0x6A, 0x8F, 0xC2), 90), null, new Rect(0, 0, w * frames.Count, h));
+            dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x2F, 0x55, 0x8C), Color.FromRgb(0x6A, 0x8F, 0xC2), 90), null, new Rect(0, 0, w * columns, h * rows));
             for (var i = 0; i < frames.Count; i++)
             {
-                dc.DrawImage(frames[i], new Rect(i * w, 28, frames[i].PixelWidth, frames[i].PixelHeight));
+                double x = i % columns * w, y = i / columns * h;
+                dc.DrawImage(frames[i], new Rect(x, y + 28, frames[i].PixelWidth, frames[i].PixelHeight));
                 var text = new FormattedText(labels[i], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), 16, Brushes.White, 1.0);
-                dc.DrawText(text, new Point(i * w + 12, 4));
+                dc.DrawText(text, new Point(x + 12, y + 4));
             }
         }
-        var bmp = new RenderTargetBitmap(w * frames.Count, h, 96, 96, PixelFormats.Pbgra32);
+        var bmp = new RenderTargetBitmap(w * columns, h * rows, 96, 96, PixelFormats.Pbgra32);
         bmp.Render(dv);
         return bmp;
     }

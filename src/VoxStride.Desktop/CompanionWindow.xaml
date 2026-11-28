@@ -79,6 +79,7 @@
                     <Image.RenderTransform>
                         <TransformGroup>
                             <ScaleTransform x:Name="PictureTalk" ScaleX="1" ScaleY="1"/>
+                            <RotateTransform x:Name="PictureLean" Angle="0"/>
                             <TranslateTransform x:Name="PictureBreath" Y="0"/>
                         </TransformGroup>
                     </Image.RenderTransform>
@@ -91,7 +92,11 @@
 
                 <Canvas x:Name="BodyRig">
                     <Canvas.RenderTransform>
-                        <TranslateTransform x:Name="Breath" Y="0"/>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="BodySquash" ScaleX="1" ScaleY="1" CenterX="120" CenterY="292"/>
+                            <RotateTransform x:Name="BodyLean" Angle="0" CenterX="120" CenterY="292"/>
+                            <TranslateTransform x:Name="Breath" Y="0"/>
+                        </TransformGroup>
                     </Canvas.RenderTransform>
 
                     <!-- hoodie body -->
@@ -108,7 +113,10 @@
                     <!-- head group (tilts) -->
                     <Canvas x:Name="Head">
                         <Canvas.RenderTransform>
-                            <RotateTransform x:Name="HeadTilt" Angle="0" CenterX="120" CenterY="190"/>
+                            <TransformGroup>
+                                <RotateTransform x:Name="HeadTilt" Angle="0" CenterX="120" CenterY="190"/>
+                                <TranslateTransform x:Name="HeadDrop" Y="0"/>
+                            </TransformGroup>
                         </Canvas.RenderTransform>
 
                         <!-- neck -->
@@ -139,6 +147,11 @@
                         </Path>
 
                         <!-- eyes -->
+                        <!-- happy closed eyes ^ ^ (laughing, delighted) -->
+                        <Canvas x:Name="HappyEyes" Visibility="Collapsed">
+                            <Path Stroke="{StaticResource Ink}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 82,122 Q 93,108 104,122"/>
+                            <Path Stroke="{StaticResource Ink}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 136,122 Q 147,108 158,122"/>
+                        </Canvas>
                         <Canvas x:Name="EyeL" Canvas.Left="80" Canvas.Top="104">
                             <Canvas.RenderTransform><ScaleTransform x:Name="BlinkL" ScaleY="1" CenterY="14"/></Canvas.RenderTransform>
                             <Ellipse Width="26" Height="28" Fill="White"/>
@@ -161,8 +174,8 @@
                         </Canvas>
 
                         <!-- cheeks -->
-                        <Ellipse Canvas.Left="72" Canvas.Top="138" Width="20" Height="10" Fill="#55FF8FA3"/>
-                        <Ellipse Canvas.Left="148" Canvas.Top="138" Width="20" Height="10" Fill="#55FF8FA3"/>
+                        <Ellipse x:Name="CheekL" Canvas.Left="72" Canvas.Top="138" Width="20" Height="10" Fill="#FFFF8FA3" Opacity="0.33"/>
+                        <Ellipse x:Name="CheekR" Canvas.Left="148" Canvas.Top="138" Width="20" Height="10" Fill="#FFFF8FA3" Opacity="0.33"/>
 
                         <!-- optional details, by character -->
                         <Path x:Name="Beard" Fill="{DynamicResource Hair}" Visibility="Collapsed" Opacity="0.92"
@@ -199,6 +212,33 @@
                         <Ellipse x:Name="MicTip" Canvas.Left="142" Canvas.Top="162" Width="12" Height="12" Fill="#FF2A2350"/>
                     </Canvas>
 
+                    <!-- arms: two joints each, posed by CompanionMotion (the hand positions are solved into angles) -->
+                    <Canvas x:Name="ArmL">
+                        <Canvas.RenderTransform><RotateTransform x:Name="ShoulderL" Angle="0" CenterX="74" CenterY="222"/></Canvas.RenderTransform>
+                        <Line X1="74" Y1="222" X2="74" Y2="256" Stroke="#30000000" StrokeThickness="19" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Line X1="74" Y1="222" X2="74" Y2="256" Stroke="{DynamicResource Hoodie}" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Canvas>
+                            <Canvas.RenderTransform><RotateTransform x:Name="ElbowL" Angle="0" CenterX="74" CenterY="256"/></Canvas.RenderTransform>
+                            <Line X1="74" Y1="256" X2="74" Y2="284" Stroke="#30000000" StrokeThickness="18" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <Line X1="74" Y1="256" X2="74" Y2="284" Stroke="{DynamicResource Hoodie}" StrokeThickness="15" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <Ellipse Canvas.Left="65" Canvas.Top="279" Width="18" Height="18" Fill="{DynamicResource Skin}" Stroke="{DynamicResource SkinShade}" StrokeThickness="1.5"/>
+                        </Canvas>
+                    </Canvas>
+                    <Canvas x:Name="ArmR">
+                        <Canvas.RenderTransform><RotateTransform x:Name="ShoulderR" Angle="0" CenterX="166" CenterY="222"/></Canvas.RenderTransform>
+                        <Line X1="166" Y1="222" X2="166" Y2="256" Stroke="#30000000" StrokeThickness="19" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Line X1="166" Y1="222" X2="166" Y2="256" Stroke="{DynamicResource Hoodie}" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Canvas>
+                            <Canvas.RenderTransform><RotateTransform x:Name="ElbowR" Angle="0" CenterX="166" CenterY="256"/></Canvas.RenderTransform>
+                            <Line X1="166" Y1="256" X2="166" Y2="284" Stroke="#30000000" StrokeThickness="18" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <Line X1="166" Y1="256" X2="166" Y2="284" Stroke="{DynamicResource Hoodie}" StrokeThickness="15" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <Ellipse Canvas.Left="157" Canvas.Top="279" Width="18" Height="18" Fill="{DynamicResource Skin}" Stroke="{DynamicResource SkinShade}" StrokeThickness="1.5"/>
+                            <!-- thumb (shown for a thumbs-up): past the hand along the forearm, which points up in that pose -->
+                            <Rectangle x:Name="ThumbR" Canvas.Left="162.5" Canvas.Top="291" Width="7" Height="13" RadiusX="3.5" RadiusY="3.5"
+                                       Fill="{DynamicResource Skin}" Stroke="{DynamicResource SkinShade}" StrokeThickness="1.5" Visibility="Collapsed"/>
+                        </Canvas>
+                    </Canvas>
+
                     <!-- thinking dots -->
                     <StackPanel x:Name="ThinkDots" Canvas.Left="176" Canvas.Top="40" Orientation="Horizontal" Visibility="Collapsed">
                         <Ellipse x:Name="Dot1" Width="10" Height="10" Fill="#FF7C5CFF" Margin="2"/>
@@ -206,6 +246,12 @@
                         <Ellipse x:Name="Dot3" Width="10" Height="10" Fill="#FF7C5CFF" Margin="2"/>
                     </StackPanel>
                 </Canvas>
+            </Canvas>
+            <!-- effects over either look: hearts, sparkles, Zzz, a question mark -->
+            <Canvas x:Name="FxLayer" Width="240" Height="300" IsHitTestVisible="False">
+                <TextBlock x:Name="Fx1" FontSize="22" Visibility="Collapsed" FontFamily="Segoe UI Symbol"/>
+                <TextBlock x:Name="Fx2" FontSize="16" Visibility="Collapsed" FontFamily="Segoe UI Symbol"/>
+                <TextBlock x:Name="Fx3" FontSize="19" Visibility="Collapsed" FontFamily="Segoe UI Symbol"/>
             </Canvas>
           </Grid>
         </Viewbox>

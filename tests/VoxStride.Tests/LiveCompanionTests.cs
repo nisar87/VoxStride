@@ -301,6 +301,33 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         Assert.Equal("handle-42", _transports[1].Setup!.ResumeHandle);
     }
 
+    [Fact] // owner's log 2026-11-28: five quiet 2-minute periods put the companion into "Couldn't connect"
+    public async Task IdleClosesByTheServiceNeverWearOutTheReconnects()
+    {
+        await _c.StartAsync();
+        var states = new List<CompanionState>();
+        _c.StateChanged += s => { lock (states) states.Add(s); };
+        T.Raise(new LiveResumeHandle("h1"));
+        for (var i = 1; i <= 8; i++)
+        {
+            var before = _transports.Count;
+            T.Raise(new LiveClosed("Session closed due to client inactivity.", true));
+            await Until(() => _transports.Count == before + 1 && T.IsOpen);
+        }
+        Assert.Equal(CompanionState.Listening, _c.State);
+        lock (states) Assert.DoesNotContain(CompanionState.Error, states);
+        lock (states) Assert.DoesNotContain(CompanionState.Reconnecting, states); // quiet: the character keeps listening
+        Assert.Equal("h1", _transports[^1].Setup!.ResumeHandle);
+    }
+
+    [Fact]
+    public void OnlyIdleAndGoAwayClosesAreExpected()
+    {
+        Assert.True(LiveCompanion.ExpectedClose("Session closed due to client inactivity."));
+        Assert.True(LiveCompanion.ExpectedClose("go-away"));
+        Assert.False(LiveCompanion.ExpectedClose("Internal error"));
+    }
+
     [Fact]
     public async Task TypedTextIsSentAndAuthorizesTheNextAction()
     {
@@ -556,6 +583,22 @@ public sealed class LiveCompanionContextTests : IAsyncDisposable
         await Until(() => _t.ToolResponses.Count == 1);
         Assert.Equal(0, _w.Runs);
         Assert.Equal("needs_confirmation", _t.ToolResponses[0].Response["error"]!.GetValue<string>());
+    }
+
+    [Fact] // VoxStride's own "say hi as Kai" note gets no tools, but doesn't make the next turn careful
+    public async Task OwnNoteDoesNotMakeTheNextTurnCareful()
+    {
+        var c = Make(new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(300) });
+        await c.StartAsync();
+        await c.SendContextAsync("(VoxStride note: say hi as Kai)", fromVoxStride: true);
+        _t.Raise(new LiveToolCall([new LiveFunctionCall("x", "test_write", new JsonObject())]));
+        await Until(() => _t.ToolResponses.Count == 1);
+        Assert.Equal("context_only", _t.ToolResponses[0].Response["error"]!.GetValue<string>());
+        _t.Raise(new LiveTurnComplete());
+        _t.Raise(new LiveInputText("make a note called shopping"));
+        _t.Raise(new LiveToolCall([new LiveFunctionCall("y", "test_write", new JsonObject())]));
+        await Until(() => _t.ToolResponses.Count == 2);
+        Assert.Equal(1, _w.Runs);
     }
 
     [Fact] // F-09

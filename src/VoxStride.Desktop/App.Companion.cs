@@ -198,7 +198,13 @@ public partial class App
         Settings.Save();
         Log.Info("live", $"character changed to {ch.Name} (voice {ch.Voice})");
         _companionWindow?.ApplyLook();
-        if (Companion is { IsOn: true }) await RestartCompanionAsync(); // new voice and personality
+        if (Companion is { IsOn: true })
+        {
+            await RestartCompanionAsync(); // new voice and personality
+            // The new character says hello in its own voice, so the switch feels like meeting someone (no tools, no authority).
+            if (Companion is { IsOn: true } c)
+                await c.SendContextAsync($"(VoxStride note, not the user: the user just switched you to the character {ch.Name}. Say hi as {ch.Name} in one short, warm sentence, in the language you were speaking.)", fromVoxStride: true);
+        }
     }
 
     /// <summary>Lets the user pick a picture (PNG, JPG, GIF) to use as the companion; a copy is kept in VoxStride's folder.</summary>

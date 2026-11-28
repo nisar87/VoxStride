@@ -1,0 +1,380 @@
+using VoxStride.Contracts;
+
+namespace VoxStride.Core.Live;
+
+/// <summary>A point in the character's 240×300 drawing.</summary>
+public readonly record struct Pt(double X, double Y)
+{
+    public static Pt Lerp(Pt a, Pt b, double k) => new(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k);
+}
+
+/// <summary>Feelings the character can show. Set from what is said, then fade back to neutral.</summary>
+public enum Mood { Neutral, Happy, Laugh, Sad, Curious, Surprised, Love }
+
+/// <summary>Short body animations played on top of the current state.</summary>
+public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands }
+
+/// <summary>Everything the window needs to draw one frame. Angles in degrees, positions in drawing units.</summary>
+public readonly record struct CompanionPose
+{
+    public double BodyY { get; init; }        // up/down (negative is up)
+    public double BodyLean { get; init; }     // degrees, around the feet
+    public double Squash { get; init; }       // 1 = normal, below 1 squashed, above 1 stretched
+    public double HeadTilt { get; init; }
+    public double HeadNod { get; init; }      // head moves down by this much
+    public double BrowL { get; init; }        // negative raises
+    public double BrowR { get; init; }
+    public Pt? Look { get; init; }            // where the pupils look (−4..4); null = follow the mouse
+    public double Lid { get; init; }          // 1 open, 0 closed (blinking is added by the window)
+    public bool HappyEyes { get; init; }      // ^ ^ eyes
+    public double Smile { get; init; }        // −1 frown … 0 neutral … 1.5 big smile
+    public double Blush { get; init; }        // 0..1
+    public double ShoulderL { get; init; }    // arm angles (two-joint, solved from hand targets)
+    public double ElbowL { get; init; }
+    public double ShoulderR { get; init; }
+    public double ElbowR { get; init; }
+    public bool ThumbR { get; init; }         // thumb up on the right hand
+    public string? Fx { get; init; }          // "hearts", "sparkles", "zzz", "question" or null
+    public double FxProgress { get; init; }   // 0..1 for rising effects
+    public Gesture Gesture { get; init; }
+    public Mood Mood { get; init; }
+}
+
+/// <summary>
+/// Decides how the companion character moves: gestures (wave, nod, shrug, celebrate…), moods read from what is said,
+/// active-listening nods while the user talks, talking hands, idle life and sleep. Pure logic driven by the time and by
+/// events, so it is the same on screen, in the self-test and in unit tests. The window only draws the pose.
+/// </summary>
+public sealed class CompanionMotion
+{
+    // drawing geometry (see CompanionWindow.xaml)
+    public static readonly Pt ShoulderLeft = new(74, 222), ShoulderRight = new(166, 222);
+    public const double UpperArm = 34, Forearm = 32;
+    private static readonly Pt RestL = new(64, 284), RestR = new(176, 284);
+
+    private readonly Random _rng;
+    private CompanionState _state = CompanionState.Off;
+    private double _stateSince;
+    private Gesture _gesture = Gesture.None;
+    private double _gestureStart, _gestureEnd;
+    private Mood _mood = Mood.Neutral;
+    private double _moodUntil;
+    private string? _fx;
+    private double _fxStart, _fxEnd;
+    private double _nextIdle = 12;
+    private double _lastUserActivity;
+    private double _heardSince = -1, _lastLoud = -1, _lastNod = -10;
+    private double _typingUntil = -1;
+    private Pt _handL = RestL, _handR = RestR;
+    private double _last = -1;
+    private bool _greetedThisTurn;
+
+    public CompanionMotion(int seed = 7) => _rng = new Random(seed);
+
+    public Gesture CurrentGesture(double t) => t < _gestureEnd ? _gesture : Gesture.None;
+    public Mood CurrentMood(double t) => t < _moodUntil ? _mood : Mood.Neutral;
+
+    /// <summary>True while something moves, so the window draws smoothly; false when the character is at rest.</summary>
+    public bool IsAnimating(double t) => t < _gestureEnd || t < _fxEnd || t < _typingUntil || t < _moodUntil
+        || _state is CompanionState.Hearing or CompanionState.Speaking or CompanionState.Thinking or CompanionState.Working or CompanionState.AwaitingYes
+        || Distance(_handL, RestL) > 0.5 || Distance(_handR, RestR) > 0.5;
+
+    // ---------------- events ----------------
+
+    public void OnState(CompanionState s, double t)
+    {
+        if (s == _state) return;
+        var was = _state;
+        _state = s; _stateSince = t;
+        _lastUserActivity = t;
+        if (was is CompanionState.Connecting or CompanionState.Off or CompanionState.Error && s == CompanionState.Listening) Play(Gesture.Wave, t, 1.8); // hello!
+        if (s == CompanionState.Hearing) { _heardSince = t; _greetedThisTurn = false; }
+        if (s == CompanionState.Error) SetMood(Mood.Sad, t, 4);
+    }
+
+    /// <summary>What the user said (or typed).</summary>
+    /// <param name="text">The new part of what the user said (captions arrive in pieces).</param>
+    public void OnUserText(string text, double t)
+    {
+        _lastUserActivity = t;
+        switch (Classify(text))
+        {
+            case Mood.Love: SetMood(Mood.Love, t, 3.5); Effect("hearts", t, 2.2); if (CurrentGesture(t) == Gesture.None) Play(Gesture.HeartHands, t, 1.6); break;
+            case Mood.Laugh: SetMood(Mood.Laugh, t, 2.5); Play(Gesture.Giggle, t, 1.2); break;
+            case Mood.Sad: SetMood(Mood.Sad, t, 3); break; // sympathy
+            case Mood.Happy when !_greetedThisTurn && Greeting(text): _greetedThisTurn = true; Play(Gesture.Wave, t, 1.6); break;
+        }
+    }
+
+    /// <summary>What the companion is saying. Its words set the mood and gestures, like a person talking.</summary>
+    /// <param name="text">The new part of the reply (captions arrive in pieces).</param>
+    /// <param name="turnStart">True for the first piece of a reply (a greeting only counts at the start).</param>
+    public void OnAssistantText(string text, bool turnStart, double t)
+    {
+        var mood = Classify(text);
+        if (mood != Mood.Neutral) SetMood(mood, t, mood == Mood.Laugh ? 2.2 : 3.5);
+        if (turnStart && !_greetedThisTurn && Greeting(text) && CurrentGesture(t) is Gesture.None or Gesture.Nod) { _greetedThisTurn = true; Play(Gesture.Wave, t, 1.6); }
+        else if (mood == Mood.Laugh && CurrentGesture(t) == Gesture.None) Play(Gesture.Giggle, t, 1.2);
+        else if (mood == Mood.Love) Effect("hearts", t, 2.2);
+        else if (Celebration(text) && CurrentGesture(t) == Gesture.None) { Play(Gesture.ThumbsUp, t, 1.4); Effect("sparkles", t, 1.4); }
+        else if (mood == Mood.Sad && Apology(text) && CurrentGesture(t) == Gesture.None) Play(Gesture.Shrug, t, 1.3);
+    }
+
+    public void OnToolStarted(double t) => _typingUntil = t + 30;
+
+    /// <summary>A tool finished. A change that worked is celebrated; a look-up gets a small nod; a failure a shrug.</summary>
+    public void OnToolFinished(bool ok, bool changedSomething, double t)
+    {
+        _typingUntil = -1;
+        if (ok && !changedSomething) { Play(Gesture.Nod, t, 0.7); return; }
+        if (ok) { Play(Gesture.Celebrate, t, 1.4); Effect("sparkles", t, 1.4); SetMood(Mood.Happy, t, 3); }
+        else { Play(Gesture.Shrug, t, 1.3); SetMood(Mood.Sad, t, 2.5); }
+    }
+
+    /// <summary>The user clicked the character (without dragging it).</summary>
+    public void OnPoke(double t) { _lastUserActivity = t; Play(Gesture.Giggle, t, 1.0); SetMood(Mood.Laugh, t, 1.6); Effect("hearts", t, 1.4); }
+
+    public void OnUserTyping(double t) => _lastUserActivity = t;
+
+    // ---------------- frame ----------------
+
+    /// <summary>The pose for time <paramref name="t"/> (seconds). <paramref name="voice"/>: the companion's own voice level; <paramref name="mic"/>: the user's.</summary>
+    public CompanionPose Update(double t, double voice, double mic)
+    {
+        var dt = _last < 0 ? 0.04 : Math.Clamp(t - _last, 0, 0.25);
+        _last = t;
+        var g = CurrentGesture(t);
+        var gp = g == Gesture.None ? 0 : Math.Clamp((t - _gestureStart) / Math.Max(0.01, _gestureEnd - _gestureStart), 0, 1);
+        var mood = CurrentMood(t);
+
+        // active listening: a small nod when the user pauses after a stretch of speech
+        if (_state == CompanionState.Hearing)
+        {
+            if (mic > 0.05) _lastLoud = t;
+            if (_lastLoud > 0 && t - _lastLoud is > 0.25 and < 0.6 && t - _heardSince > 1.2 && t - _lastNod > 2.2 && g == Gesture.None)
+            { Play(Gesture.Nod, t, 0.7); _lastNod = t; g = Gesture.Nod; gp = 0; }
+        }
+
+        // idle life: now and then glance, stretch or yawn; fall asleep when switched off for a while
+        var asleep = _state is CompanionState.Off && t - _stateSince > 60;
+        if (_state is CompanionState.Listening or CompanionState.Off && !asleep && g == Gesture.None && t >= _nextIdle)
+        {
+            var quiet = t - _lastUserActivity;
+            var pick = _rng.NextDouble();
+            if (quiet > 90 && pick < 0.35) Play(Gesture.Yawn, t, 2.2);
+            else if (pick < 0.55) Play(Gesture.Glance, t, 1.6);
+            else if (pick < 0.75) Play(Gesture.Stretch, t, 1.8);
+            else Play(Gesture.Nod, t, 0.6);
+            _nextIdle = t + 9 + _rng.NextDouble() * 12;
+            g = CurrentGesture(t); gp = 0;
+        }
+
+        double bodyY = 0, lean = 0, squash = 1, tilt = 0, nod = 0, browL = 0, browR = 0, lid = 1, smile = 0.35, blush = 0;
+        Pt? look = null;
+        var happyEyes = false; var thumb = false;
+        var targetL = RestL; var targetR = RestR;
+
+        // ---- the state sets the base posture ----
+        switch (_state)
+        {
+            case CompanionState.Hearing:
+                tilt = -5; browL = browR = -3; lean = -2; smile = 0.45;
+                break;
+            case CompanionState.Thinking:
+                tilt = 5; browR = -4; look = new Pt(2, -3.5); smile = 0.1;
+                targetR = new Pt(140, 194); // hand under the chin
+                break;
+            case CompanionState.Working:
+                tilt = 3; look = new Pt(0, 3.5); smile = 0.2;
+                var k = Math.Sin(t * 15);
+                targetL = new Pt(102, 262 + 3 * k); targetR = new Pt(138, 262 - 3 * k); // typing
+                break;
+            case CompanionState.AwaitingYes:
+                tilt = -7; browL = browR = -4; smile = 0.3;
+                targetL = new Pt(112, 250); targetR = new Pt(128, 250); // hands together, asking
+                break;
+            case CompanionState.Speaking:
+                tilt = Math.Sin(t * 2.3) * 2.5;
+                nod = voice * 2.2;                      // small head bob on the voice
+                smile = 0.45;
+                // talking hands: a slow, natural sweep that grows with the voice
+                var a = 0.35 + Math.Min(1, voice * 2.2);
+                targetR = new Pt(184 + 12 * a * Smooth(t * 0.9, 1), 246 + 14 * a * Smooth(t * 1.1, 2));
+                if (Smooth(t * 0.35, 5) > 0.2) targetL = new Pt(58 - 10 * a * Smooth(t * 0.8, 3), 250 + 12 * a * Smooth(t * 1.2, 4));
+                break;
+            case CompanionState.Error:
+                smile = -0.5; browL = browR = 2;
+                break;
+            case CompanionState.Connecting or CompanionState.Reconnecting:
+                look = new Pt(3 * Math.Sin(t * 2), -2);
+                break;
+        }
+        if (asleep) { lid = 0; tilt = 8; nod = 4; smile = 0.15; _fx = "zzz"; _fxStart = _stateSince + 60; _fxEnd = double.MaxValue; }
+        else if (_fx == "zzz") { _fx = null; _fxEnd = 0; }
+
+        // ---- the mood colours the face ----
+        switch (mood)
+        {
+            case Mood.Happy: smile = Math.Max(smile, 1.0); blush = 0.4; break;
+            case Mood.Laugh: smile = 1.4; happyEyes = true; blush = 0.6; break;
+            case Mood.Love: smile = 1.2; happyEyes = true; blush = 1.0; break;
+            case Mood.Sad: smile = -0.6; browL = 2.5; browR = 2.5; tilt -= 3; break;
+            case Mood.Curious: tilt = -9; browR = -5; break;
+            case Mood.Surprised: browL = browR = -6; lid = 1.15; smile = 0.1; break;
+        }
+
+        // ---- gestures on top ----
+        var env = Math.Sin(Math.PI * gp); // 0 → 1 → 0 over the gesture
+        switch (g)
+        {
+            case Gesture.Wave:
+                targetR = new Pt(192 + 7 * Math.Sin(t * 13), 166);
+                targetR = Pt.Lerp(targetR, RestR, 1 - Math.Min(1, env * 2.2));
+                smile = Math.Max(smile, 1.0); browL = browR = -2; tilt = -4;
+                break;
+            case Gesture.Nod:
+                nod = Math.Max(nod, 4.5 * Math.Sin(Math.PI * Math.Min(1, gp * 2)) * (gp < 0.5 ? 1 : 0.5));
+                break;
+            case Gesture.Hop:
+                bodyY = -14 * env; squash = gp < 0.15 ? 1 - gp * 0.6 : 1 + 0.05 * env;
+                break;
+            case Gesture.Shrug:
+                targetL = Pt.Lerp(RestL, new Pt(42, 232), env); targetR = Pt.Lerp(RestR, new Pt(198, 232), env);
+                browL = browR = -4 * env; tilt = 6 * env; smile = Math.Min(smile, 0.1);
+                break;
+            case Gesture.Celebrate:
+                targetL = Pt.Lerp(RestL, new Pt(48, 166), env); targetR = Pt.Lerp(RestR, new Pt(192, 166), env);
+                bodyY = -10 * Math.Abs(Math.Sin(Math.PI * gp * 2)); smile = 1.4; happyEyes = env > 0.4;
+                break;
+            case Gesture.ThumbsUp:
+                targetR = Pt.Lerp(RestR, new Pt(196, 218), env); thumb = env > 0.5; smile = Math.Max(smile, 1.1);
+                break;
+            case Gesture.Giggle:
+                lean = 4 * Math.Sin(t * 22) * env; bodyY = -2 * env; happyEyes = true; smile = 1.4; blush = Math.Max(blush, 0.7);
+                targetL = Pt.Lerp(RestL, new Pt(110, 238), env); targetR = Pt.Lerp(RestR, new Pt(130, 238), env);
+                break;
+            case Gesture.HeartHands:
+                targetL = Pt.Lerp(RestL, new Pt(110, 232), env); targetR = Pt.Lerp(RestR, new Pt(130, 232), env); happyEyes = true; smile = 1.3;
+                break;
+            case Gesture.Yawn:
+                lid = 1 - 0.8 * env; smile = -0.2; tilt = -6 * env;
+                targetR = Pt.Lerp(RestR, new Pt(128, 174), env); // hand to the mouth
+                break;
+            case Gesture.Stretch:
+                targetL = Pt.Lerp(RestL, new Pt(62, 160), env); targetR = Pt.Lerp(RestR, new Pt(178, 160), env); bodyY = -4 * env; lid = 1 - 0.5 * env;
+                break;
+            case Gesture.Glance:
+                look = new Pt((gp < 0.5 ? -3.5 : 3.5) * env * 1.6, -1);
+                tilt = (gp < 0.5 ? -3 : 3) * env;
+                break;
+        }
+
+        // gentle breathing (only while something is happening, so the CPU rests when the character does)
+        if (IsAnimating(t)) bodyY += Math.Sin(t * 2 * Math.PI / 3.6) * 1.8;
+
+        // hands move smoothly towards their targets
+        var rate = 1 - Math.Pow(0.0005, dt); // about 15 % per 40 ms frame
+        _handL = Approach(_handL, targetL, rate);
+        _handR = Approach(_handR, targetR, rate);
+        var (sl, el) = SolveArm(ShoulderLeft, _handL, elbowOut: -1);
+        var (sr, er) = SolveArm(ShoulderRight, _handR, elbowOut: +1);
+
+        string? fx = null; double fxp = 0;
+        if (_fx is not null && t >= _fxStart && t < _fxEnd)
+        {
+            fx = _fx;
+            fxp = _fxEnd == double.MaxValue ? (t - _fxStart) % 3.0 / 3.0 : Math.Clamp((t - _fxStart) / (_fxEnd - _fxStart), 0, 1);
+        }
+        if (fx is null && _state == CompanionState.AwaitingYes) { fx = "question"; fxp = (t - _stateSince) % 2.0 / 2.0; }
+
+        return new CompanionPose
+        {
+            BodyY = Round(bodyY), BodyLean = Round(lean), Squash = Math.Round(squash, 3), HeadTilt = Round(tilt), HeadNod = Round(nod),
+            BrowL = Round(browL), BrowR = Round(browR), Look = look, Lid = Math.Round(lid, 2), HappyEyes = happyEyes, Smile = Math.Round(smile, 2),
+            Blush = Math.Round(blush, 2), ShoulderL = Round(sl), ElbowL = Round(el), ShoulderR = Round(sr), ElbowR = Round(er), ThumbR = thumb,
+            Fx = fx, FxProgress = Math.Round(fxp, 3), Gesture = g, Mood = mood,
+        };
+    }
+
+    // ---------------- helpers ----------------
+
+    private void Play(Gesture g, double t, double seconds) { _gesture = g; _gestureStart = t; _gestureEnd = t + seconds; }
+    private void SetMood(Mood m, double t, double seconds) { _mood = m; _moodUntil = t + seconds; }
+    private void Effect(string fx, double t, double seconds) { _fx = fx; _fxStart = t; _fxEnd = t + seconds; }
+
+    private static double Round(double v) => Math.Round(v, 1);
+    private static double Distance(Pt a, Pt b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+    private static Pt Approach(Pt from, Pt to, double k) => Distance(from, to) < 0.3 ? to : Pt.Lerp(from, to, k);
+
+    /// <summary>A smooth wobble between −1 and 1 (two sines, so it doesn't look mechanical).</summary>
+    private static double Smooth(double x, int seed) => 0.6 * Math.Sin(x * 2.1 + seed * 1.7) + 0.4 * Math.Sin(x * 3.3 + seed * 0.9);
+
+    /// <summary>
+    /// Two-joint arm: the shoulder and elbow angles (WPF RotateTransform degrees, 0 = hanging straight down, positive =
+    /// clockwise) that put the hand on <paramref name="hand"/>. The elbow bends outwards (<paramref name="elbowOut"/> −1 left, +1 right).
+    /// </summary>
+    public static (double Shoulder, double Elbow) SolveArm(Pt shoulder, Pt hand, int elbowOut)
+    {
+        var dx = hand.X - shoulder.X; var dy = hand.Y - shoulder.Y;
+        var d = Math.Clamp(Math.Sqrt(dx * dx + dy * dy), Math.Abs(UpperArm - Forearm) + 0.5, UpperArm + Forearm - 0.01);
+        var toHand = Math.Atan2(-dx, dy);                                                 // angle that points "down" at the hand
+        var inner = Math.Acos(Math.Clamp((UpperArm * UpperArm + d * d - Forearm * Forearm) / (2 * UpperArm * d), -1, 1));
+        double best = 0, bestScore = double.NegativeInfinity, bestElbow = 0;
+        foreach (var sign in new[] { -1, 1 })
+        {
+            var upper = toHand + sign * inner;
+            var ex = shoulder.X - Math.Sin(upper) * UpperArm; var ey = shoulder.Y + Math.Cos(upper) * UpperArm;
+            var score = (ex - shoulder.X) * elbowOut + ey * 0.01; // prefer the elbow outwards (and a bit lower)
+            if (score > bestScore)
+            {
+                bestScore = score; best = upper;
+                bestElbow = Math.Atan2(-(hand.X - ex), hand.Y - ey) - upper;
+            }
+        }
+        static double Deg(double r) { var a = r * 180 / Math.PI; while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
+        return (Deg(best), Deg(bestElbow));
+    }
+
+    /// <summary>Where the hand ends up for the given angles (used by tests to check <see cref="SolveArm"/>).</summary>
+    public static Pt HandAt(Pt shoulder, double shoulderDeg, double elbowDeg)
+    {
+        var u = shoulderDeg * Math.PI / 180; var f = (shoulderDeg + elbowDeg) * Math.PI / 180;
+        var ex = shoulder.X - Math.Sin(u) * UpperArm; var ey = shoulder.Y + Math.Cos(u) * UpperArm;
+        return new Pt(ex - Math.Sin(f) * Forearm, ey + Math.Cos(f) * Forearm);
+    }
+
+    private static readonly string[] LoveWords = ["love you", "i love", "you're the best", "you are the best", "you're amazing", "you are amazing", "thank you so much", "thanks a lot", "so sweet", "shukriya", "shukria", "bohat shukriya", "mashallah", "jazakallah", "great job", "well done", "awesome job", "❤", "😍", "🥰"];
+    private static readonly string[] LaughWords = ["haha", "hehe", "lol", "lmao", "😂", "🤣", "that's funny", "so funny", "hilarious", "funny"];
+    private static readonly string[] SadWords = ["sorry", "unfortunately", "i can't", "i cannot", "i couldn't", "couldn't", "sad", "bad news", "failed", "didn't work", "not able", "afsos", "😢", "😞"];
+    private static readonly string[] HappyWords = ["great", "awesome", "wonderful", "fantastic", "amazing", "nice", "glad", "happy", "love", "perfect", "excellent", "yay", "cool", "good to hear", "brilliant", "wah", "zabardast", "😊", "😄", "🙂", "🎉"];
+    private static readonly string[] SurpriseWords = ["wow", "whoa", "oh!", "really?", "no way", "omg", "😮", "😲"];
+
+    /// <summary>A rough feeling for a sentence, from common words in English and Roman Urdu.</summary>
+    public static Mood Classify(string text)
+    {
+        var s = " " + text.ToLowerInvariant().Replace('’', '\'') + " ";
+        if (LoveWords.Any(s.Contains)) return Mood.Love;
+        if (LaughWords.Any(s.Contains)) return Mood.Laugh;
+        if (SadWords.Any(s.Contains)) return Mood.Sad;
+        if (SurpriseWords.Any(s.Contains)) return Mood.Surprised;
+        if (HappyWords.Any(w => s.Contains(w, StringComparison.Ordinal)) || s.TrimEnd().EndsWith('!') || Greeting(text)) return Mood.Happy;
+        if (s.TrimEnd().EndsWith('?')) return Mood.Curious;
+        return Mood.Neutral;
+    }
+
+    public static bool Greeting(string text)
+    {
+        var s = text.TrimStart().ToLowerInvariant();
+        string[] hello = ["hello", "hi ", "hi!", "hi,", "hi.", "hey", "good morning", "good afternoon", "good evening", "assalam", "salam", "aoa", "welcome back", "bye", "goodbye", "see you", "good night", "allah hafiz", "khuda hafiz"];
+        return hello.Any(h => s.StartsWith(h, StringComparison.Ordinal)) || s == "hi";
+    }
+
+    private static bool Celebration(string text)
+    {
+        var s = text.ToLowerInvariant();
+        string[] done = ["done", "all set", "i've created", "i created", "i have created", "i've made", "here you go", "finished", "it's ready", "is ready", "saved", "i've moved", "i moved", "opened"];
+        return done.Any(s.Contains);
+    }
+
+    private static bool Apology(string text) => text.Contains("sorry", StringComparison.OrdinalIgnoreCase) || text.Contains("can't", StringComparison.OrdinalIgnoreCase) || text.Contains("couldn't", StringComparison.OrdinalIgnoreCase);
+}
