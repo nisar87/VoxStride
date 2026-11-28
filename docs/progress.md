@@ -1,6 +1,6 @@
 # Progress report and audit
 
-_Last updated: 28 November 2026, release 0.9.1 (security fixes from the external audit)._
+_Last updated: 29 November 2026, release 0.9.2._
 
 ## Summary
 Every phase P0–P6 in the master plan is implemented, and so is the **live companion** (owner-approved scope, ADR-0013): real-time conversation through Gemini Live, an on-screen character (six designs, or the user's own picture), screen vision, documents, memory, a Twitch co-host, occasional screen comments, and an offline mode with Ollama. Each is verified by automated tests in CI on Linux and Windows, including real Windows UI Automation, a real Edge browser with the VoxStride extension, real speech recognition on synthesized live audio, and installer and uninstaller runs with measured performance.
@@ -8,6 +8,10 @@ Every phase P0–P6 in the master plan is implemented, and so is the **live comp
 Some items **can't be verified by automation**: they need the owner's physical PC, microphone or live API keys, or money or an independent party. Those are listed under *Open items* with what each one needs. P7 (expansion) is "only after release gates" by design and has not started.
 
 This is **not** a claim that everything has been verified on a physical PC.
+
+## 0.9.2: livelier companion (29 November 2026)
+- `CompanionMotion` (Core) drives gestures, moods, active-listening nods, talking hands, idle life and sleep, with two-joint arms solved from hand targets. 21 unit tests cover it (`CompanionMotionTests`), and the CI self-test renders a gesture sheet (`docs/images/companion-gestures.png`, check `gestures`). Idle CPU on CI: 0.9%.
+- Fix from the owner's first real test log: Gemini Live closes a session after about 2 quiet minutes. Five such closes used to end the conversation ("Couldn't connect"). They now resume quietly (`IdleClosesByTheServiceNeverWearOutTheReconnects`).
 
 ## External audit (28 November 2026) and fixes in 0.9.1
 An independent audit of 0.9.0 (commit f47f2e3) rated live mode **high risk** and listed 22 findings. All findings that code can fix are fixed in 0.9.1, each with a regression test that reproduces the audit's probe (`AuditFixTests`, new tests in `LiveCompanionTests`, `FileOpsTests`, `UpdateLogicTests`, `GeminiLiveCodecTests`). Details: ADR-0013 addendum (0.9.1), threat model T28–T33, release notes v0.9.1.

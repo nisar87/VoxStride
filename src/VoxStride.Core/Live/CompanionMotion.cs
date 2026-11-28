@@ -247,7 +247,7 @@ public sealed class CompanionMotion
                 bodyY = -10 * Math.Abs(Math.Sin(Math.PI * gp * 2)); smile = 1.4; happyEyes = env > 0.4;
                 break;
             case Gesture.ThumbsUp:
-                targetR = Pt.Lerp(RestR, new Pt(196, 218), env); thumb = env > 0.5; smile = Math.Max(smile, 1.1);
+                targetR = Pt.Lerp(RestR, new Pt(190, 204), env); thumb = env > 0.5; targetL = RestL; smile = Math.Max(smile, 1.1);
                 break;
             case Gesture.Giggle:
                 lean = 4 * Math.Sin(t * 22) * env; bodyY = -2 * env; happyEyes = true; smile = 1.4; blush = Math.Max(blush, 0.7);

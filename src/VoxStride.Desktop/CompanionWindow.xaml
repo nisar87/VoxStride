@@ -239,7 +239,7 @@
                             <Line X1="166" Y1="256" X2="166" Y2="284" Stroke="{DynamicResource Hoodie}" StrokeThickness="15" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                             <Ellipse Canvas.Left="157" Canvas.Top="279" Width="18" Height="18" Fill="{DynamicResource Skin}" Stroke="{DynamicResource SkinShade}" StrokeThickness="1.5"/>
                             <!-- thumb (shown for a thumbs-up): past the hand along the forearm, which points up in that pose -->
-                            <Rectangle x:Name="ThumbR" Canvas.Left="162.5" Canvas.Top="291" Width="7" Height="13" RadiusX="3.5" RadiusY="3.5"
+                            <Rectangle x:Name="ThumbR" Canvas.Left="162" Canvas.Top="290" Width="8" Height="16" RadiusX="4" RadiusY="4"
                                        Fill="{DynamicResource Skin}" Stroke="{DynamicResource SkinShade}" StrokeThickness="1.5" Visibility="Collapsed"/>
                         </Canvas>
                     </Canvas>

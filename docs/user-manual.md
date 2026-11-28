@@ -41,6 +41,7 @@ With a Gemini key, VoxStride appears as a character on your desktop and you just
   - Amber lights and looking up: it's thinking or working.
   - Blue lights and a moving mouth: it's talking.
   - Red mic: muted.
+- **It reacts like a person**: it waves hello, nods while you talk, puts a hand to its chin while thinking, types while it works, cheers or gives a thumbs-up when something is done, shrugs when something didn't work, and shows hearts when you thank it. It laughs at jokes, looks down at the bar while you type, glances around and stretches when nothing is happening, and falls asleep (Zzz) when the conversation is off. Click it (without dragging) and it giggles.
 - **Type instead**: write in the bar and press Enter.
 - **Before anything that can't be undone** (deleting, sending, paying, submitting), it asks. Say "yes" or "no", or click.
 - **Screen**: it looks at your screen when you ask about something on it. Choose Ask each time, Whenever it needs to, or Never under Settings › Permissions.

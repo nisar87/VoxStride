@@ -18,7 +18,7 @@ public sealed class CompanionMotionTests
     [InlineData(192, 166)]  // waving
     [InlineData(140, 194)]  // hand under the chin
     [InlineData(120, 250)]  // hands together
-    [InlineData(196, 218)]  // thumbs up
+    [InlineData(190, 204)]  // thumbs up
     public void ArmReachesItsTarget(double x, double y)
     {
         var shoulder = x < 120 ? CompanionMotion.ShoulderLeft : CompanionMotion.ShoulderRight;

@@ -9,11 +9,14 @@
 - **Talk like a person.** Real-time voice through Gemini Live: it answers in about a second, you can interrupt it, and there's no "proceed".
 - **It does things.** "Check the weather in France and put it in an Excel sheet" searches the web, creates the sheet and opens it.
 - **It sees your screen when you want it to.** "What does this error mean?", "translate this page". You choose: ask each time, whenever it needs to, or never.
+- **A character that feels alive.** It waves, nods while you talk, thinks with a hand on its chin, types while it works, cheers when a job is done, shrugs when something fails, laughs at your jokes and falls asleep when you leave it alone.
 - **Six characters, or your own picture.** Each character has its own look, voice and personality. There are 30 natural voices, and you can give it any personality you like.
 - **It remembers you**, and the memories stay on your PC. You can see and delete them any time.
 - **Twitch co-host.** It reads your stream chat, thanks subs and raids, and reacts to viewers out loud. Viewers can never make it do anything on your PC.
 - **Safe by design.** Every action goes through a typed, audited tool layer: no shell, no scripts, no admin rights. Anything that can't be undone (deleting, sending, paying, submitting) waits for your spoken "yes" or a click.
 - **Offline option.** With Ollama and a strong graphics card, VoxStride can use a local AI model instead of the cloud.
+
+<p align="center"><img src="docs/images/companion-gestures.png" width="760" alt="The character waving, thinking, typing, cheering, giving a thumbs-up, showing hearts, giggling, shrugging, asking and asleep"></p>
 
 [![CI](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml/badge.svg)](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml)
 
