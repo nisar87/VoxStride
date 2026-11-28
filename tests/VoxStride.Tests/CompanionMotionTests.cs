@@ -112,6 +112,7 @@ public sealed class CompanionMotionTests
         var p = Run(m, 60, 62);
         Assert.Equal("zzz", p.Fx);
         Assert.Equal(0, p.Lid);
+        Assert.False(m.IsAnimating(62.1), "sleeping must not need smooth (CPU-heavy) drawing");
         m.OnState(CompanionState.Listening, 63);                // wakes up and waves
         p = Run(m, 63, 63.8);
         Assert.Null(p.Fx);

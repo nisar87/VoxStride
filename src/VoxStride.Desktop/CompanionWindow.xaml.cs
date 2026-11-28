@@ -464,7 +464,8 @@ public partial class CompanionWindow : Window
             if (f.Foreground is not SolidColorBrush b || b.Color != colour) f.Foreground = new SolidColorBrush(colour);
             Canvas.SetLeft(f, Math.Round(x + dx, 1)); Canvas.SetTop(f, Math.Round(y + dy, 1));
             f.Opacity = Math.Round(Math.Max(0, opacity), 2);
-            f.RenderTransform = Math.Abs(size - 1) < 0.02 ? Transform.Identity : new ScaleTransform(Math.Round(size, 2), Math.Round(size, 2));
+            var sz = Math.Round(size, 2);
+            if (f.Tag is not double was || was != sz) { f.Tag = sz; f.RenderTransform = Math.Abs(sz - 1) < 0.02 ? Transform.Identity : new ScaleTransform(sz, sz); } // only when it changes
             f.Visibility = f.Opacity > 0.01 ? Visibility.Visible : Visibility.Hidden;
         }
     }

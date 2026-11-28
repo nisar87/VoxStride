@@ -75,7 +75,7 @@ public sealed class CompanionMotion
     public Mood CurrentMood(double t) => t < _moodUntil ? _mood : Mood.Neutral;
 
     /// <summary>True while something moves, so the window draws smoothly; false when the character is at rest.</summary>
-    public bool IsAnimating(double t) => t < _gestureEnd || t < _fxEnd || t < _typingUntil || t < _moodUntil
+    public bool IsAnimating(double t) => t < _gestureEnd || (t < _fxEnd && _fx != "zzz") || t < _typingUntil || t < _moodUntil
         || _state is CompanionState.Hearing or CompanionState.Speaking or CompanionState.Thinking or CompanionState.Working or CompanionState.AwaitingYes
         || Distance(_handL, RestL) > 0.5 || Distance(_handR, RestR) > 0.5;
 
@@ -157,7 +157,7 @@ public sealed class CompanionMotion
 
         // idle life: now and then glance, stretch or yawn; fall asleep when switched off for a while
         var asleep = _state is CompanionState.Off && t - _stateSince > 60;
-        if (_state is CompanionState.Listening or CompanionState.Off && !asleep && g == Gesture.None && t >= _nextIdle)
+        if (_state is CompanionState.Listening && g == Gesture.None && t >= _nextIdle) // only while a conversation is on: when off it rests (and the CPU too)
         {
             var quiet = t - _lastUserActivity;
             var pick = _rng.NextDouble();
