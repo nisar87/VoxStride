@@ -152,6 +152,11 @@
                             <Path Stroke="{StaticResource Ink}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 82,122 Q 93,108 104,122"/>
                             <Path Stroke="{StaticResource Ink}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 136,122 Q 147,108 158,122"/>
                         </Canvas>
+                        <!-- closed eyes (blinking, sleeping, yawning): soft downward curves -->
+                        <Canvas x:Name="ClosedEyes" Visibility="Collapsed">
+                            <Path Stroke="{StaticResource Ink}" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 82,118 Q 93,126 104,118"/>
+                            <Path Stroke="{StaticResource Ink}" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 136,118 Q 147,126 158,118"/>
+                        </Canvas>
                         <Canvas x:Name="EyeL" Canvas.Left="80" Canvas.Top="104">
                             <Canvas.RenderTransform><ScaleTransform x:Name="BlinkL" ScaleY="1" CenterY="14"/></Canvas.RenderTransform>
                             <Ellipse Width="26" Height="28" Fill="White"/>

@@ -285,6 +285,8 @@ public partial class CompanionWindow : Window
         ApplyState(state);
         if (gesture is not null)
         {
+            _clockOffset += 4; // let the previous gesture and its effects finish first
+            for (var i = 0; i < 25; i++) Animate(null, EventArgs.Empty);
             gesture(_motion, Now);
             for (var i = 0; i < 30; i++) { _clockOffset += seconds / 30; Animate(null, EventArgs.Empty); } // play the gesture up to that moment
         }
@@ -359,8 +361,10 @@ public partial class CompanionWindow : Window
         var lid = Math.Round(Math.Min(pose.Lid, t < _blinkUntil ? 0.12 : 1.2), 2);
         if (lid < 0.05) lid = 0.05;
         BlinkL.ScaleY = lid; BlinkR.ScaleY = lid;
+        var closed = !pose.HappyEyes && lid <= 0.15;
         HappyEyes.Visibility = pose.HappyEyes ? Visibility.Visible : Visibility.Collapsed;
-        EyeL.Visibility = EyeR.Visibility = pose.HappyEyes ? Visibility.Hidden : Visibility.Visible;
+        ClosedEyes.Visibility = closed ? Visibility.Visible : Visibility.Collapsed;
+        EyeL.Visibility = EyeR.Visibility = pose.HappyEyes || closed ? Visibility.Hidden : Visibility.Visible;
 
         // eyes: where the pose wants, the input bar while the user types, otherwise follow the mouse a little
         double lx = 0, ly = 0;
