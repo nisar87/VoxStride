@@ -222,7 +222,7 @@ public partial class MainWindow : Window
         RemovePictureButton.Visibility = s.CompanionImagePath is null ? Visibility.Collapsed : Visibility.Visible;
         UseMyBrowserBox.IsChecked = s.UseMyBrowser;
         RefreshExtensionStatus();
-        MicConsentBox.IsChecked = s.MicrophoneConsent; RetainBox.IsChecked = s.RetainTranscripts; StartupBox.IsChecked = s.LaunchAtLogon; LogTextBox.IsChecked = s.LogConversationText;
+        MicConsentBox.IsChecked = s.MicrophoneConsent; RetainBox.IsChecked = s.RetainTranscripts; StartupBox.IsChecked = s.LaunchAtLogon; LogTextBox.IsChecked = s.LogConversationText; ShortcutsBox.IsChecked = s.GlobalShortcuts;
         _app.RefreshProviderLabel();
     }
 
@@ -614,6 +614,7 @@ public partial class MainWindow : Window
         s.LaunchAtLogon = StartupBox.IsChecked == true;
         s.LogConversationText = LogTextBox.IsChecked == true;
         Log.IncludeContent = s.LogConversationText;
+        s.GlobalShortcuts = ShortcutsBox.IsChecked == true;
         s.DisabledKnownFolders = FolderPermChecks.Children.OfType<CheckBox>().Where(c => c.IsChecked != true).Select(c => (string)c.Tag).ToList();
         s.AllowedFolders = ExtraFoldersList.Items.OfType<string>().ToList();
         s.BlockedApps = Lines(BlockedAppsBox.Text);

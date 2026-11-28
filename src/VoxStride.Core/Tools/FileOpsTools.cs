@@ -231,9 +231,29 @@ public abstract class ManifestMoveToolBase(FileScope scope, FileToolServices ser
 {
     protected FileToolServices Services { get; } = services;
     public const string Operation = "files.move_batch";
+    /// <summary>A move or rename that changes a file's type (extension). Always asked, never auto-approved.</summary>
+    public const string ChangeTypeOperation = "files.change_type";
+
+    /// <summary>Program and script types: VoxStride never turns a file into one of these (audit F-11).</summary>
+    public static readonly IReadOnlySet<string> ExecutableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".com", ".scr", ".pif", ".cpl", ".msi", ".msp", ".msc", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".ps1xml", ".vbs", ".vbe",
+        ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".url", ".reg", ".jar", ".dll", ".sys", ".inf", ".chm", ".appref-ms", ".application",
+        ".settingcontent-ms", ".library-ms", ".scf", ".gadget", ".appx", ".msix", ".msixbundle", ".appxbundle", ".diagcab",
+    };
 
     protected ToolValidation Approve(ToolContext ctx, string root, List<OrganizeItem> items, List<SkippedItem> skipped, string title, string verb)
     {
+        for (var i = items.Count - 1; i >= 0; i--)
+        {
+            var from = Path.GetExtension(items[i].SourcePath); var to = Path.GetExtension(items[i].DestinationPath);
+            if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase) && ExecutableExtensions.Contains(to))
+            {
+                skipped.Add(new SkippedItem(items[i].SourcePath, $"I don't turn files into a program or script type ({to})"));
+                items.RemoveAt(i);
+            }
+        }
+        var changesType = items.Any(i => !string.Equals(Path.GetExtension(i.SourcePath), Path.GetExtension(i.DestinationPath), StringComparison.OrdinalIgnoreCase));
         if (items.Count == 0)
             return ToolValidation.Invalid("nothing_to_do", skipped.Count > 0 ? $"Nothing can be {verb}: " + string.Join("; ", skipped.Take(3).Select(x => $"{Path.GetFileName(x.Path)} ({x.Reason})")) : "Nothing to do.");
         var id = "m-" + Guid.NewGuid().ToString("N")[..12];
@@ -245,7 +265,8 @@ public abstract class ManifestMoveToolBase(FileScope scope, FileToolServices ser
         if (items.Count > 30) lines.Add($"…and {items.Count - 30} more");
         foreach (var s in skipped.Take(10)) lines.Add($"Left alone: {Path.GetFileName(s.Path)} ({s.Reason})");
         lines.Add("Nothing is overwritten. You can say \"undo that\" afterwards.");
-        return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, Operation, m.Digest, title, lines, RiskTier.Moderate, Scope: root));
+        if (changesType) lines.Insert(0, "This changes the file type, so the file may open in a different app.");
+        return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, changesType ? ChangeTypeOperation : Operation, m.Digest, title, lines, RiskTier.Moderate, Scope: root));
     }
 
     protected static string CommonRoot(IEnumerable<string> paths) => CommonAncestor(paths);

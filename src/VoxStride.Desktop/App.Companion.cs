@@ -15,6 +15,42 @@ public partial class App
     private bool _yieldMuted;
     private TwitchChatClient? _twitch;
     private System.Windows.Threading.DispatcherTimer? _twitchTimer;
+    private System.Windows.Threading.DispatcherTimer? _liveWatch;
+
+    /// <summary>Tokens the live conversation used today and whether that reached the daily limit (audit F-13).</summary>
+    private async Task<(long Used, bool Over)> LiveUsageTodayAsync()
+    {
+        if (Host is null || Settings.DailyTokenBudget <= 0) return (0, false);
+        var (i, o) = await Host.Store.GetUsageSinceAsync(new DateTimeOffset(DateTimeOffset.UtcNow.Date, TimeSpan.Zero), "GeminiLive", CancellationToken.None);
+        return (i + o, i + o >= Settings.DailyTokenBudget);
+    }
+
+    /// <summary>Every 30 s: stop when today's limit is reached or nobody has spoken for a while.</summary>
+    private void WatchLive(LiveCompanion c)
+    {
+        _liveWatch?.Stop();
+        _liveWatch = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _liveWatch.Tick += async (_, _) =>
+        {
+            try
+            {
+                if (Companion != c || !c.IsOn) { _liveWatch?.Stop(); return; }
+                if ((await LiveUsageTodayAsync()).Over)
+                {
+                    _vm.AddActivity("I stopped the live conversation: today's usage limit is reached. You can raise it in Settings › Reasoning providers.", "!");
+                    await StopCompanionAsync("daily usage limit reached");
+                    return;
+                }
+                if (Settings.LiveIdleMinutes > 0 && c.State is CompanionState.Listening && DateTimeOffset.UtcNow - c.LastUserActivity > TimeSpan.FromMinutes(Settings.LiveIdleMinutes))
+                {
+                    _vm.AddActivity($"I paused the live conversation after {Settings.LiveIdleMinutes} quiet minutes to save your Gemini usage. Click the mic (or say my name) to talk again.");
+                    await StopCompanionAsync("idle");
+                }
+            }
+            catch (Exception ex) { Log.Warn("live", "live watch failed", ex); }
+        };
+        _liveWatch.Start();
+    }
 
     public LiveCompanion? Companion { get; private set; }
 
@@ -56,6 +92,12 @@ public partial class App
         _liveStarting = true;
         try
         {
+            if (await LiveUsageTodayAsync() is { Over: true } usage)
+            {
+                _vm.AddActivity($"Today's usage limit ({Settings.DailyTokenBudget:N0} tokens) is reached, so I won't start the live conversation. Raise it in Settings › Reasoning providers.", "!");
+                Log.Info("live", $"not starting: daily limit reached used={usage.Used}");
+                return;
+            }
             if (_companionWindow is null) { _companionWindow = new CompanionWindow(this); }
             if (!_companionWindow.IsVisible) { Settings.CompanionVisible = true; _companionWindow.Show(); }
             if (Companion is not null) { await Companion.DisposeAsync(); Companion = null; }
@@ -76,6 +118,7 @@ public partial class App
             {
                 if (_muted) c.SetMicMuted(true);
                 StartTwitch(c);
+                WatchLive(c);
             }
         }
         catch (Exception ex) { Log.Error("live", "starting the companion failed", ex); }
@@ -104,6 +147,7 @@ public partial class App
 
     public async Task StopCompanionAsync(string reason)
     {
+        _liveWatch?.Stop(); _liveWatch = null;
         await StopTwitchAsync();
         if (Companion is null) return;
         var c = Companion;

@@ -326,6 +326,7 @@
                         </ComboBox>
                     </StackPanel>
                     <CheckBox x:Name="LogTextBox" Content="Include what I say and VoxStride's replies in the diagnostics log (kept only on this PC; helps fix recognition problems)" Margin="0,4" />
+                    <CheckBox x:Name="ShortcutsBox" Content="Use the Ctrl+Alt shortcuts (V talk, X stop, M mute, P pause). Turn off if they block AltGr letters like µ or € on your keyboard; takes effect after restart" Margin="0,4" />
                     <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,10,0,18" Click="SavePrivacy_Click" />
                     <TextBlock Text="Saved permissions" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"

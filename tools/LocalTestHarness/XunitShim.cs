@@ -55,12 +55,13 @@ namespace Xunit
         public static void InRange<T>(T v, T lo, T hi) where T : IComparable<T> { if (v.CompareTo(lo) < 0 || v.CompareTo(hi) > 0) throw new AssertException($"{v} not in [{lo},{hi}]"); }
         public static T Throws<T>(Action a) where T : Exception
         {
-            try { a(); } catch (T ex) { return ex; } catch (Exception ex) { throw new AssertException($"Expected {typeof(T).Name}, got {ex.GetType().Name}"); }
+            // Exact type, like real xUnit (a subclass is a failure; audit F-22).
+            try { a(); } catch (Exception ex) when (ex.GetType() == typeof(T)) { return (T)ex; } catch (Exception ex) { throw new AssertException($"Expected {typeof(T).Name}, got {ex.GetType().Name}"); }
             throw new AssertException($"Expected {typeof(T).Name}, nothing thrown");
         }
         public static async Task<T> ThrowsAsync<T>(Func<Task> a) where T : Exception
         {
-            try { await a(); } catch (T ex) { return ex; } catch (Exception ex) { throw new AssertException($"Expected {typeof(T).Name}, got {ex.GetType().Name}"); }
+            try { await a(); } catch (Exception ex) when (ex.GetType() == typeof(T)) { return (T)ex; } catch (Exception ex) { throw new AssertException($"Expected {typeof(T).Name}, got {ex.GetType().Name}"); }
             throw new AssertException($"Expected {typeof(T).Name}, nothing thrown");
         }
     }
@@ -97,7 +98,7 @@ namespace VoxStride.Tests.LocalHarness
                             var ps = m.GetParameters();
                             var callArgs = d.Select((v, i) => v is null ? null : Convert.ChangeType(v, Nullable.GetUnderlyingType(ps[i].ParameterType) ?? ps[i].ParameterType)).ToArray();
                             var r = m.Invoke(inst, callArgs);
-                            if (r is Task task) await task;
+                            if (r is Task task) await (fact.Timeout > 0 ? task.WaitAsync(TimeSpan.FromMilliseconds(fact.Timeout)) : task); // honours [Fact(Timeout=…)] like xUnit
                             pass++;
                         }
                         catch (Exception ex)

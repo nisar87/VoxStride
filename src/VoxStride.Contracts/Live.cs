@@ -25,6 +25,8 @@ public sealed record LiveInputText(string Text) : LiveServerEvent;
 /// <summary>Transcription of what the assistant is saying (arrives in pieces).</summary>
 public sealed record LiveOutputText(string Text) : LiveServerEvent;
 public sealed record LiveTurnComplete : LiveServerEvent;
+/// <summary>The service searched the web for this answer (its results are untrusted text the model has now read).</summary>
+public sealed record LiveWebSearched : LiveServerEvent;
 /// <summary>The user started talking over the assistant: stop playback now.</summary>
 public sealed record LiveInterrupted : LiveServerEvent;
 public sealed record LiveToolCall(IReadOnlyList<LiveFunctionCall> Calls) : LiveServerEvent;

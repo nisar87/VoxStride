@@ -122,6 +122,27 @@ public sealed class FileOpsTests : IDisposable
         Assert.Equal("invalid_name", bad.ErrorCode);
     }
 
+    [Fact] // audit F-11
+    public async Task RenamingIntoAScriptTypeIsRefused()
+    {
+        var a = Make(_desktop.Path, "notes.txt", "echo hi");
+        var r = await _h.Call(_h.Mint(), "files_rename", new JsonObject { ["path"] = a, ["newName"] = "notes.bat" });
+        Assert.Equal("nothing_to_do", r.ErrorCode);
+        Assert.Contains("program or script", r.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(a));
+        Assert.Empty(_h.Approvals.Requests);
+    }
+
+    [Fact] // audit F-11: other type changes are asked as their own operation (never auto-approved in live mode)
+    public async Task ChangingTheTypeIsAskedSeparately()
+    {
+        var a = Make(_desktop.Path, "notes.txt", "x");
+        await _h.Call(_h.Mint(), "files_rename", new JsonObject { ["path"] = a, ["newName"] = "notes.md" });
+        var req = Assert.Single(_h.Approvals.Requests);
+        Assert.Equal(ManifestMoveToolBase.ChangeTypeOperation, req.Operation);
+        Assert.DoesNotContain(req.Operation, VoxStride.Core.Live.LiveApproval.AutoInLive);
+    }
+
     [Fact]
     public async Task MoveNeedsApprovalNeverOverwritesAndUndoesAcrossFolders()
     {

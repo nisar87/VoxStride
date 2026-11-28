@@ -63,3 +63,25 @@
   frames at 3× the echo level.
 - **Offline mode:** an `OllamaProvider` uses /api/chat (tools, NDJSON). Without a Gemini key, the companion window
   mirrors the classic `ConversationCoordinator` states.
+
+## Addendum (0.9.1, after the external audit of 2026-11-28)
+The audit showed that "any words in the turn" was too weak an authority: the model chose what the words authorized
+(F-02), a context turn could be re-opened by later speech (F-03), and an answer could be taken from words spoken
+before the question (F-04/F-05). Changes:
+- **Turn ownership is decided when a tool call arrives**, not after waiting. A call that arrives while outside
+  context (chat, screen update) is being answered gets no tools at all, not even reading (`context_only`, F-03/F-09).
+  If the turn had ended, only a new turn the user is speaking at that moment can supply words.
+- **Careful mode.** After untrusted content enters the session (any non-`system_*` read tool, any context), every
+  change below High risk is confirmed with the user ("…Shall I go ahead?", voice or click) for that turn and the
+  next. After a Gemini web search (`groundingMetadata`), the same applies to every change except
+  `files_create_document`, which only creates a new file and never overwrites. High-risk actions were already asked
+  by the broker, so they aren't asked twice. With no way to ask, the change is refused (`needs_confirmation`).
+- **Answers:** a spoken yes/no counts only if it arrives at least `AnswerGuard` (600 ms) after the question AND the
+  microphone heard a new stretch of speech after the question. It is collected separately from the user's turn, so it
+  works whether or not the service ends the turn first. A typed yes/no also answers.
+- **One authorization per turn**, shared by its tool calls, so a second call no longer revokes the one waiting for a
+  yes (F-10).
+- **Memory** is given to the model as data, not instructions. Instruction-like or link-carrying "facts" are refused,
+  and every save is shown as a caption (F-12).
+- Residual risk: within a clean turn, the model can still pick a reversible tool the user didn't intend. Every such
+  action is reversible, journaled and shown. Irreversible ones always ask.

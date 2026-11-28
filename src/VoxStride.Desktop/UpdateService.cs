@@ -41,8 +41,8 @@ public sealed class UpdateService
         return json is null ? null : UpdateLogic.Evaluate(json, CurrentVersion);
     }
 
-    /// <summary>Downloads and verifies the installer. Returns its local path.</summary>
-    public async Task<string> DownloadAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct)
+    /// <summary>Downloads and verifies the installer. Returns its local path and its verified SHA-256.</summary>
+    public async Task<(string Path, string Sha256)> DownloadAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct)
     {
         if (info.ChecksumsUrl is null) throw new InvalidOperationException("This release has no checksum file, so it can't be verified. Download it manually from GitHub.");
         var sums = await Http.GetStringAsync(info.ChecksumsUrl, ct).ConfigureAwait(false);
@@ -74,10 +74,23 @@ public sealed class UpdateService
             File.Delete(path);
             throw new InvalidOperationException("The downloaded update didn't match its checksum, so I deleted it and kept your current version.");
         }
-        return path;
+        return (path, actual);
     }
 
-    /// <summary>Starts the silent per-user installer; it closes this app, updates in place and relaunches VoxStride.</summary>
-    public static void LaunchInstaller(string installerPath) =>
-        Process.Start(new ProcessStartInfo(installerPath, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /CLOSEAPPLICATIONS /relaunch=1") { UseShellExecute = true });
+    /// <summary>
+    /// Starts the silent per-user installer; it closes this app, updates in place and relaunches VoxStride. The file is
+    /// held open (no writers) and hashed again right before starting, so nothing can swap it after the check (audit F-06).
+    /// </summary>
+    public static void LaunchInstaller(string installerPath, string expectedSha256)
+    {
+        var hold = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            var actual = Convert.ToHexString(SHA256.HashData(hold));
+            if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The update file changed after it was checked, so I didn't start it.");
+            Process.Start(new ProcessStartInfo(installerPath, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /CLOSEAPPLICATIONS /relaunch=1") { UseShellExecute = true });
+        }
+        finally { _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => hold.Dispose(), TaskScheduler.Default); }
+    }
 }

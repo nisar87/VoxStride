@@ -98,23 +98,6 @@ public sealed class WaveInRecorder : IAudioCaptureDevice
 
     public static bool HasMicrophone() => waveInGetNumDevs() > 0;
 
-    /// <summary>Listens to every microphone at once for a moment and returns each device's peak level.</summary>
-    public static IReadOnlyList<(string Name, double Peak)> ProbeAll(TimeSpan duration)
-    {
-        var names = Devices();
-        var probes = new List<(string Name, WaveInRecorder Rec, double[] Peak)>();
-        for (var i = 0; i < names.Count; i++)
-        {
-            var r = new WaveInRecorder(i);
-            var peak = new double[1];
-            r.DataAvailable += d => peak[0] = Math.Max(peak[0], UtteranceSegmenter.Rms(d));
-            try { r.Start(); probes.Add((names[i], r, peak)); } catch (Exception) { r.Dispose(); }
-        }
-        Thread.Sleep(duration);
-        foreach (var p in probes) p.Rec.Dispose();
-        return probes.Select(p => (p.Name, p.Peak[0])).ToList();
-    }
-
     public void Start()
     {
         lock (_gate)
@@ -278,18 +261,19 @@ internal sealed class MicWatchdog : IDisposable
         return true;
     }
 
-    /// <summary>Names another microphone that does hear sound, if there is one.</summary>
+    /// <summary>
+    /// Advice when the chosen microphone is silent. It only lists the other microphones by name: it no longer opens
+    /// them all to listen, because opening a Bluetooth headset's microphone switches it to call mode and can disturb
+    /// other apps such as Teams (audit F-14).
+    /// </summary>
     internal static string SilenceAdvice(string activeLabel)
     {
         try
         {
-            var probe = WaveInRecorder.ProbeAll(TimeSpan.FromMilliseconds(1200));
-            Log.Info("mic", "probe all microphones: " + string.Join(", ", probe.Select(p => $"\"{p.Name}\" peak={p.Peak:0}")));
-            var alive = probe
-                .Where(p => p.Peak >= MicHealthCheck.SilenceThreshold && !activeLabel.Contains(p.Name, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(p => p.Peak).Select(p => p.Name).ToList();
-            if (alive.Count > 0)
-                return $"I haven't heard any sound from \"{activeLabel}\" yet, but \"{alive[0]}\" is picking up sound. If that's the one you're speaking into, choose it under Settings › Voice › Microphone";
+            var others = WaveInRecorder.Devices().Where(n => !activeLabel.Contains(n, StringComparison.OrdinalIgnoreCase)).Take(4).ToList();
+            Log.Info("mic", $"\"{activeLabel}\" is silent; other microphones (not opened): {string.Join(", ", others.Select(o => "\"" + o + "\""))}");
+            if (others.Count > 0)
+                return $"I haven't heard any sound from \"{activeLabel}\" yet. If you are speaking into another microphone ({string.Join(", ", others.Select(o => "\"" + o + "\""))}), choose it under Settings › Voice › Microphone";
         }
         catch (Exception) { }
         return $"I haven't heard any sound from \"{activeLabel}\" yet. If you are speaking, check the microphone isn't muted";

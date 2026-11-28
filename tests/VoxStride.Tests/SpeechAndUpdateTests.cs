@@ -154,7 +154,17 @@ public sealed class UpdateLogicTests
     {
         Assert.Null(UpdateLogic.Evaluate(Release("v9.0.0", prerelease: true), new Version(0, 2, 0)));
         Assert.Null(UpdateLogic.Evaluate(Release("v9.0.0", host: "evil.example.com"), new Version(0, 2, 0)));
+        Assert.Null(UpdateLogic.Evaluate(Release("v9.0.0", host: "evilgithub.com"), new Version(0, 2, 0)));   // audit F-06
+        Assert.Null(UpdateLogic.Evaluate(Release("v9.0.0", host: "github.com.evil.net"), new Version(0, 2, 0)));
     }
+
+    [Theory] // audit F-06
+    [InlineData("https://github.com/nisar87/VoxStride/releases/download/v1.0.0/SHA256SUMS.txt", true)]
+    [InlineData("https://github.com/someone/else/releases/download/v1.0.0/SHA256SUMS.txt", false)]
+    [InlineData("https://objects.githubusercontent.com/x/SHA256SUMS.txt", false)]
+    [InlineData("http://github.com/nisar87/VoxStride/releases/download/v1.0.0/SHA256SUMS.txt", false)]
+    [InlineData("https://github.com:8443/nisar87/VoxStride/releases/download/v1.0.0/SHA256SUMS.txt", false)]
+    public void OnlyOurReleaseDownloadsAreTrusted(string url, bool ok) => Assert.Equal(ok, UpdateLogic.IsOurDownload(new Uri(url)));
 
     [Fact]
     public void ChecksumLookupMatchesFileName()

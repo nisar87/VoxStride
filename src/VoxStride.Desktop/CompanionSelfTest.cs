@@ -43,7 +43,17 @@ internal sealed class SilentMic : IAudioCaptureDevice
     public int SampleRate => 16000;
     public event Action<byte[]>? DataAvailable;
     public event Action<string>? Error;
-    public void Start() { _ = DataAvailable; _ = Error; }
+    public void Start() { _ = Error; }
+    /// <summary>A short stretch of loud audio, as if the user started speaking (used to answer a question).</summary>
+    public void Speak()
+    {
+        for (var n = 0; n < 3; n++)
+        {
+            var b = new byte[1600];
+            for (var i = 0; i < 800; i++) { var v = (short)(i % 2 == 0 ? 5000 : -5000); b[2 * i] = (byte)v; b[2 * i + 1] = (byte)(v >> 8); }
+            DataAvailable?.Invoke(b);
+        }
+    }
     public void Stop() { }
     public void Dispose() { }
 }
@@ -129,7 +139,8 @@ public partial class App
 
             // 2) A scripted conversation through the real app.
             var transport = new ScriptedLiveTransport();
-            var hub = new AudioHub(() => new SilentMic());
+            var mic = new SilentMic();
+            var hub = new AudioHub(() => mic);
             ILiveAudioOut speaker;
             try { speaker = new WaveOutStream(); } catch (Exception) { speaker = new NullSpeaker(); }
             await using var companion = new LiveCompanion(() => transport, hub, speaker, Host.Registry, Host.Broker, Host.Authority, Host.LiveApprovals, null, new LiveOptions(), TimeProvider.System);
@@ -183,6 +194,8 @@ public partial class App
             Check("asks-before-deleting", asked && File.Exists(victim), $"waiting={asked} state={companion.State} stillThere={File.Exists(victim)}");
             if (asked) Save(window.Snapshot(CompanionState.AwaitingYes, 0, null, false), Path.Combine(outDir, "companion-live-asking.png"));
             transport.Raise(new LiveTurnComplete());
+            await Task.Delay(800);  // the user hears the question, then answers
+            mic.Speak();
             transport.Raise(new LiveInputText("Yes."));
             await Until(() => { lock (transport.ToolResponses) return transport.ToolResponses.Count >= 3; });
             var r3 = transport.ToolResponses.ElementAtOrDefault(2);
@@ -205,7 +218,7 @@ public partial class App
             transport.Raise(new LiveToolCall([new LiveFunctionCall("t5", "files_create_document", new JsonObject { ["name"] = "twitch made me " + Guid.NewGuid().ToString("N")[..6], ["format"] = "txt", ["text"] = "x", ["open"] = false })]));
             await Until(() => { lock (transport.ToolResponses) return transport.ToolResponses.Count >= 5; });
             var r5 = transport.ToolResponses.ElementAtOrDefault(4);
-            Check("twitch-viewers-cannot-act", cohost.Forwarded == 2 && r5?.Response["error"]?.GetValue<string>() == "not_requested", $"forwarded={cohost.Forwarded} response={r5?.Response["error"]}");
+            Check("twitch-viewers-cannot-act", cohost.Forwarded == 2 && r5?.Response["error"]?.GetValue<string>() == "context_only", $"forwarded={cohost.Forwarded} response={r5?.Response["error"]}");
 
             // interruption stops the voice
             transport.Raise(new LiveInputText("Tell me a long story."));

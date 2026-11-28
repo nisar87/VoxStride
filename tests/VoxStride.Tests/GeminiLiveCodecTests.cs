@@ -68,6 +68,8 @@ public sealed class GeminiLiveCodecTests
         Assert.IsType<LiveTurnComplete>(ev[3]);
         Assert.IsType<LiveInterrupted>(Assert.Single(GeminiLiveCodec.Parse("""{"serverContent":{"interrupted":true}}""", "m")));
         Assert.IsType<LiveSetupComplete>(Assert.Single(GeminiLiveCodec.Parse("""{"setupComplete":{}}""", "m")));
+        Assert.IsType<LiveWebSearched>(Assert.Single(GeminiLiveCodec.Parse("""{"serverContent":{"groundingMetadata":{"webSearchQueries":["paris weather"]}}}""", "m")));
+        Assert.IsType<LiveWebSearched>(Assert.Single(GeminiLiveCodec.Parse("""{"serverContent":{"modelTurn":{"parts":[{"executableCode":{"code":"google_search.search('x')"}}]}}}""", "m")));
     }
 
     [Fact]

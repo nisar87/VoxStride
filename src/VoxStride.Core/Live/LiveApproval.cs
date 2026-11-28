@@ -55,7 +55,12 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
             Log.Info("approval", $"live auto-approved {request.Operation} for run {request.RunId.ToString("N")[..8]} (reversible; asked for by the user)");
             return new Approval(Guid.NewGuid(), request.RunId, request.ManifestDigest, request.Operation, time.GetUtcNow().AddMinutes(5), "live-request:" + request.Operation);
         }
+        return await AskAsync(request, ct).ConfigureAwait(false);
+    }
 
+    /// <summary>Asks the user (voice or click, whichever comes first). Never auto-approves.</summary>
+    public async Task<Approval?> AskAsync(ApprovalRequest request, CancellationToken ct)
+    {
         var voice = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Asking?.Invoke(request); // show and say the question first, so the companion is visibly asking before we listen for the answer
         lock (_gate) { _voice?.TrySetResult(false); _voice = voice; }

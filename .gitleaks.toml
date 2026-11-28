@@ -1,0 +1,7 @@
+# gitleaks configuration (CI scans the full history on every push).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Not secrets: synthetic key-like test fixtures (they test that keys are removed from logs), and the browser extension's PUBLIC key (manifest 'key' fixes the extension id)"
+paths = ['''tests/VoxStride\.Tests/LogTests\.cs''', '''extension/manifest\.json''']

@@ -248,7 +248,7 @@ public partial class App : Application
             Log.Info("update", $"download start {u.Version.ToString(3)} from {u.InstallerUrl}");
             var dl = System.Diagnostics.Stopwatch.StartNew();
             var last = -1;
-            var path = await _updates.DownloadAsync(u, new Progress<double>(p =>
+            var (path, sha) = await _updates.DownloadAsync(u, new Progress<double>(p =>
             {
                 if ((int)p == last) return;
                 last = (int)p;
@@ -258,7 +258,7 @@ public partial class App : Application
             Log.Info("update", $"download verified in {dl.Elapsed.TotalSeconds:0}s; launching installer {path}");
             DiagnosticsLog.Flush(TimeSpan.FromSeconds(2));
             _vm.AddActivity("Update verified. Installing — VoxStride will restart in a few seconds.", "⬆");
-            UpdateService.LaunchInstaller(path);
+            UpdateService.LaunchInstaller(path, sha);
             await Task.Delay(800);
             ExitApp();
         }
@@ -426,6 +426,7 @@ public partial class App : Application
 
     private void RegisterHotkeys()
     {
+        if (!Settings.GlobalShortcuts) { Log.Info("hotkey", "global shortcuts are turned off in Settings › Privacy"); return; }
         var p = new HwndSourceParameters("VoxStrideHotkeys") { Width = 0, Height = 0, WindowStyle = 0, ParentWindow = new IntPtr(-3) /* HWND_MESSAGE */ };
         _hotkeySink = new HwndSource(p);
         _hotkeySink.AddHook(HotkeyHook);

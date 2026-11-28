@@ -35,11 +35,18 @@ public static partial class UpdateLogic
         }
         if (installer is null) return null;
         var url = new Uri(installer["browser_download_url"]!.GetValue<string>());
-        if (url.Scheme != Uri.UriSchemeHttps || !url.Host.EndsWith("github.com", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!IsOurDownload(url)) return null;
+        Uri? sumsUrl = sums?["browser_download_url"]?.GetValue<string>() is { } s && Uri.TryCreate(s, UriKind.Absolute, out var su) ? su : null;
+        if (sumsUrl is not null && !IsOurDownload(sumsUrl)) sumsUrl = null; // a checksum from anywhere else is worthless
         return new UpdateInfo(v, tag, release["body"]?.GetValue<string>() ?? "", url, installer["name"]!.GetValue<string>(),
-            installer["size"]?.GetValue<long>() ?? 0, sums?["browser_download_url"]?.GetValue<string>() is { } s ? new Uri(s) : null,
+            installer["size"]?.GetValue<long>() ?? 0, sumsUrl,
             DateTimeOffset.TryParse(release["published_at"]?.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var p) ? p : DateTimeOffset.MinValue);
     }
+
+    /// <summary>Exactly https://github.com/nisar87/VoxStride/releases/download/… (no look-alike hosts such as evilgithub.com; audit F-06).</summary>
+    public static bool IsOurDownload(Uri url) =>
+        url.Scheme == Uri.UriSchemeHttps && url.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && url.IsDefaultPort
+        && url.AbsolutePath.StartsWith("/nisar87/VoxStride/releases/download/", StringComparison.Ordinal) && !url.AbsolutePath.Contains("..", StringComparison.Ordinal);
 
     /// <summary>Finds the expected SHA-256 for a file in a "hash  filename" checksum list.</summary>
     public static string? ExpectedHash(string checksums, string fileName)

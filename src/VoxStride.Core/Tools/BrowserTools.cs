@@ -73,7 +73,24 @@ public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Cor
             return ValueTask.FromResult(ToolValidation.Invalid("bad_url", "Only public https addresses can be opened."));
         if (!(permissions ?? VoxStride.Core.Policy.UserPermissions.Default).SiteAllowed(u, out var why))
             return ValueTask.FromResult(ToolValidation.Invalid("site_blocked_by_user", why));
+        // A long query string can carry the user's data to a stranger's server (audit F-08): ask first.
+        var extra = u.Query.Length + u.Fragment.Length;
+        if (extra > MaxQuietQuery)
+            return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "web.open_long_url",
+                InvokeUiTool.OrganizationPlannerDigest(u.AbsoluteUri), $"Open {u.Host} with a long address?",
+                [$"Site: {u.Host}", $"Address: {(u.AbsoluteUri.Length <= 160 ? u.AbsoluteUri : u.AbsoluteUri[..157] + "…")}", "The address carries extra information to that site."], RiskTier.Moderate)));
         return ValueTask.FromResult(ToolValidation.Valid());
+    }
+
+    /// <summary>Query + fragment longer than this needs the user's approval.</summary>
+    public const int MaxQuietQuery = 160;
+
+    /// <summary>True when the browser landed on the host that was asked for (or one of its subdomains), never a look-alike.</summary>
+    public static bool SameSite(string wantedHost, string gotHost)
+    {
+        static string Bare(string h) => h.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? h[4..] : h;
+        var want = Bare(wantedHost); var got = Bare(gotHost);
+        return got.Equals(want, StringComparison.OrdinalIgnoreCase) || got.EndsWith("." + want, StringComparison.OrdinalIgnoreCase) || want.EndsWith("." + got, StringComparison.OrdinalIgnoreCase);
     }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
@@ -95,7 +112,7 @@ public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Cor
     {
         var page = (PageState)ctx.Items["page"];
         var want = new Uri(Str(args, "url"));
-        var ok = Uri.TryCreate(page.Url, UriKind.Absolute, out var got) && got.Host.EndsWith(want.Host.Replace("www.", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+        var ok = Uri.TryCreate(page.Url, UriKind.Absolute, out var got) && SameSite(want.Host, got.Host);
         return ValueTask.FromResult(new ToolVerification(ok, ok ? ToolOutcome.Success : ToolOutcome.Partial, ok ? null : $"The browser ended up at {got?.Host}."));
     }
 }

@@ -40,7 +40,8 @@ public sealed class AppSettings
     /// <summary>Recording device name; null = Windows default microphone.</summary>
     public string? MicrophoneName { get; set; }
     public bool AutoCheckUpdates { get; set; } = true;
-    public bool AutoInstallUpdates { get; set; } = true;
+    /// <summary>Off by default (audit F-06): an update is downloaded and checked, then installed only when the user clicks.</summary>
+    public bool AutoInstallUpdates { get; set; }
     public DateTimeOffset LastUpdateCheck { get; set; }
     public string? Voice { get; set; }
     public int VoiceRate { get; set; } = 1;
@@ -65,6 +66,8 @@ public sealed class AppSettings
     public bool TwitchCoHost { get; set; }
     public string? TwitchChannel { get; set; }
     public int LiveScreenCommentSeconds { get; set; } = 90;
+    /// <summary>End the live conversation after this many minutes with no words from the user (0 = never). Saves Gemini usage (audit F-13).</summary>
+    public int LiveIdleMinutes { get; set; } = 20;
     public bool CompanionVisible { get; set; } = true;
     /// <summary>Where the companion was last placed (null: bottom-right of the screen).</summary>
     public double? CompanionLeft { get; set; }
@@ -103,7 +106,9 @@ public sealed class AppSettings
     /// <summary>Default known folders the user switched off (e.g. "Pictures").</summary>
     public List<string> DisabledKnownFolders { get; set; } = [];
     /// <summary>Include what the user says and VoxStride's replies in the local diagnostics log (never audio, never keys).</summary>
-    public bool LogConversationText { get; set; } = true;
+    public bool LogConversationText { get; set; }
+    /// <summary>Register the Ctrl+Alt global shortcuts. Ctrl+Alt is AltGr on many keyboards, so users can turn them off (audit F-19).</summary>
+    public bool GlobalShortcuts { get; set; } = true;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, Converters = { new JsonStringEnumConverter() } };
 

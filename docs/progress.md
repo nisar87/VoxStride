@@ -1,6 +1,6 @@
 # Progress report and audit
 
-_Last updated: 28 November 2026, release 0.9.0 (green CI run 46159642002)._
+_Last updated: 28 November 2026, release 0.9.1 (security fixes from the external audit)._
 
 ## Summary
 Every phase P0–P6 in the master plan is implemented, and so is the **live companion** (owner-approved scope, ADR-0013): real-time conversation through Gemini Live, an on-screen character (six designs, or the user's own picture), screen vision, documents, memory, a Twitch co-host, occasional screen comments, and an offline mode with Ollama. Each is verified by automated tests in CI on Linux and Windows, including real Windows UI Automation, a real Edge browser with the VoxStride extension, real speech recognition on synthesized live audio, and installer and uninstaller runs with measured performance.
@@ -8,6 +8,31 @@ Every phase P0–P6 in the master plan is implemented, and so is the **live comp
 Some items **can't be verified by automation**: they need the owner's physical PC, microphone or live API keys, or money or an independent party. Those are listed under *Open items* with what each one needs. P7 (expansion) is "only after release gates" by design and has not started.
 
 This is **not** a claim that everything has been verified on a physical PC.
+
+## External audit (28 November 2026) and fixes in 0.9.1
+An independent audit of 0.9.0 (commit f47f2e3) rated live mode **high risk** and listed 22 findings. All findings that code can fix are fixed in 0.9.1, each with a regression test that reproduces the audit's probe (`AuditFixTests`, new tests in `LiveCompanionTests`, `FileOpsTests`, `UpdateLogicTests`, `GeminiLiveCodecTests`). Details: ADR-0013 addendum (0.9.1), threat model T28–T33, release notes v0.9.1.
+
+| Finding | Fix |
+|---|---|
+| F-01 typing into a terminal | Command windows, the Run box and Explorer's address bar are refused; text ending in Enter is asked |
+| F-02/F-03/F-09 live authority | Turn ownership decided on arrival; context turns get no tools; careful mode confirms changes after untrusted reads or web search |
+| F-04/F-05 stale or missing "yes" | Answers only after the question plus a new speech onset; independent of turn ends; typed answers |
+| F-06 updates | Auto-install off for new installs; exact host and path checks; hash re-checked while the file is held |
+| F-07 English-only button list | Every button asks unless on a short harmless list |
+| F-08/F-20 URLs | Long query strings asked; exact site check |
+| F-10 second call revokes the first | One authorization per turn |
+| F-11 rename to script, HTML auto-open | Executable types refused, type changes asked, HTML not opened |
+| F-12 memory poisoning | Memory passed as data; instruction-like facts refused; every save shown |
+| F-13 no live spending limit | Daily limit covers live; idle pause after 20 min |
+| F-14 opening every microphone | Removed; only device names are listed |
+| F-15 CSV/xlsx | Formula neutralising, 15-digit rule, XML-safe text, xlsx parts parsed in verification |
+| F-16/F-17 CI | Actions pinned by SHA, inputs via env, Inno Setup pinned, gitleaks over full history |
+| F-18 privacy defaults | Conversation text off in the log for new installs |
+| F-19 hotkeys | Can be switched off |
+| F-21 uninstall keys | Removed only with the data |
+| F-22 harness | Exact exception types and timeouts, like xUnit |
+
+**Corrections to earlier claims.** The 0.9.0 claims "a Twitch viewer's message could not trigger any change" and "asked before recycling and did it only after a spoken yes" were proven only in an artificial event order. Both are now tested in the realistic order (speech after the context message; no turn end before the yes). "In-app updates with SHA-256 verification" protects against broken downloads, not against a bad release: only code signing would close that, and it is an owner decision (open item 3).
 
 ## Test results (actual, from CI run 46159642002)
 | Suite | Linux | Windows |
@@ -77,9 +102,9 @@ The installed app at rest used **0.36 % CPU and 158 MB** with the character on s
 0. **First real live conversation** (owner): Gemini Live with the owner's key, the Twitch chat server and an Ollama model. The transport has model and schema fallbacks, and the log records every message type to diagnose anything that differs.
 1. **Physical voice verification** (owner): run Settings › Voice › Test speech and the wake-word test on the owner's microphone; collect wake latency and false triggers over a few hours. Diagnostics logging (0.3.1) records the evidence automatically.
 2. **Live provider smoke tests** with each provider's key (owner's keys stay on the owner's PC; CI has none).
-3. **Code signing** of the installer and updates: needs a paid certificate. Not purchased (CLAUDE.md: no costs without permission). Updates are integrity-checked (SHA-256 from the release) and fetched over HTTPS from GitHub only.
+3. **Code signing** of the installer and updates: needs a paid certificate. Not purchased (CLAUDE.md: no costs without permission). Updates are integrity-checked (SHA-256 from the same release) and fetched over HTTPS only from this repository's release downloads. Since 0.9.1 they install only after a click for new installs. Without signing, anyone who can publish a release can ship an update (audit F-06).
 4. **Browser extension store listing** (Chrome Web Store / Edge Add-ons) needs paid developer accounts. Until then it is installed unpacked (Settings › Browser).
-5. **Independent security review** by a party other than the author. The threat model and adversarial tests are in place.
+5. **Independent security review:** a first external audit was done on 28 November 2026 (findings fixed in 0.9.1). A review on a real Windows PC (keystrokes, microphone next to Teams, installer) is still open.
 6. **Physical multi-monitor/DPI, Notepad++, accessibility (screen reader) review** on a real desktop.
 7. **Hands-on competitor trials and the UFO benchmark** in a disposable Windows VM (P0).
 8. **Microsoft Store listing** (free for individuals; needs the owner's ID verification). It would provide signing and automatic updates, and give access to Windows' online speech engine.

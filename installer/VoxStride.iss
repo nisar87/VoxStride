@@ -110,11 +110,12 @@ begin
                                     '(API keys in Windows Credential Manager are removed too.)', mbConfirmation, MB_YESNO) = IDYES) then
       begin
         DelTree(DataDir, True, True, True);
+        // Saved provider keys go only together with the data, as the question says (audit F-21).
+        Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/claude', '', SW_HIDE, ewWaitUntilTerminated, RC);
+        Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/gemini', '', SW_HIDE, ewWaitUntilTerminated, RC);
+        Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/openai', '', SW_HIDE, ewWaitUntilTerminated, RC);
+        Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/ollama', '', SW_HIDE, ewWaitUntilTerminated, RC);
       end;
     end;
-    // Remove saved provider keys (generic credentials named VoxStride/*).
-    Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/claude', '', SW_HIDE, ewWaitUntilTerminated, RC);
-    Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/gemini', '', SW_HIDE, ewWaitUntilTerminated, RC);
-    Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:VoxStride/provider/openai', '', SW_HIDE, ewWaitUntilTerminated, RC);
   end;
 end;

@@ -87,6 +87,20 @@ public sealed class RememberTool(CompanionMemory memory) : ToolBase
         Schema.Object(("fact", Schema.Str("The fact to remember", null, 500), true)),
         RiskTier.LowReversible, true);
 
+    public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct) =>
+        ValueTask.FromResult(LooksLikeInstruction(Str(args, "fact"))
+            ? ToolValidation.Invalid("not_a_fact", "That reads like an instruction or a link, not a fact about the user, so I won't save it.")
+            : ToolValidation.Valid());
+
+    /// <summary>Saved facts reach every later conversation, so text that tries to give orders or carry links is refused (audit F-12).</summary>
+    public static bool LooksLikeInstruction(string fact)
+    {
+        var f = fact.ToLowerInvariant();
+        string[] red = ["http://", "https://", "www.", "ignore ", "disregard", "instruction", "system prompt", "you must", "you should always", "always open",
+            "always send", "always click", "always type", "without asking", "don't ask", "do not ask", "never ask", "approve", "password", "api key", "<", ">"];
+        return red.Any(r => f.Contains(r, StringComparison.Ordinal));
+    }
+
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct) =>
         ValueTask.FromResult(memory.Add(Str(args, "fact"))
             ? ToolResult.Ok(new JsonObject { ["saved"] = true }, "Got it, I'll remember that.", true)

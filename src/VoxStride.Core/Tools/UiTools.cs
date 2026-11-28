@@ -85,6 +85,56 @@ public sealed partial class UiSession(IUiAutomation ui, UserPermissions? permiss
     /// <summary>Buttons whose names suggest an effect that can't be taken back: these always need the user's approval.</summary>
     public static bool IsIrreversibleName(string name) => Irreversible().IsMatch(name);
 
+    /// <summary>
+    /// Command lines and other places where typed text runs as a command. Typing into these is refused (audit F-01):
+    /// VoxStride has no shell, and an open terminal must not become one.
+    /// </summary>
+    public static readonly string[] CommandProcesses =
+        ["powershell", "pwsh", "powershell_ise", "cmd", "WindowsTerminal", "wt", "conhost", "OpenConsole", "wsl", "wslhost", "bash", "mintty", "ssh", "putty", "kitty", "alacritty", "wezterm-gui", "Hyper", "ConEmu64", "ConEmu", "Cmder", "python", "pythonw", "node", "mmc", "regedit"];
+
+    public static bool IsCommandProcess(string processName) =>
+        CommandProcesses.Any(p => processName.Equals(p, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Why text may not be typed into this element of this window, or null. Covers terminals, the Run box and
+    /// File Explorer's address bar (typing a command there runs it).
+    /// </summary>
+    public static string? TypingRefusal(UiWindow w, UiElement el)
+    {
+        if (IsCommandProcess(w.ProcessName)) return $"{w.ProcessName} runs whatever is typed into it as a command, so I don't type there. You can type it yourself.";
+        if (w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
+        {
+            if (w.Title.Equals("Run", StringComparison.OrdinalIgnoreCase)) return "The Run box starts programs, so I don't type there.";
+            var label = (el.Name + " " + el.AutomationId).ToLowerInvariant();
+            if (label.Contains("address", StringComparison.Ordinal) || label.Contains("breadcrumb", StringComparison.Ordinal) || label.Contains("41477", StringComparison.Ordinal))
+                return "File Explorer's address bar can run commands, so I don't type there. Tell me the folder and I'll open it.";
+        }
+        return null;
+    }
+
+    private static readonly HashSet<string> SafeButtonNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "back", "forward", "next", "previous", "close", "cancel", "minimize", "maximize", "restore", "search", "refresh", "reload", "menu",
+        "more", "more options", "show more", "load more", "see more", "expand", "collapse", "settings", "options", "help", "open", "new",
+        "new tab", "new window", "bold", "italic", "underline", "zoom in", "zoom out", "play", "pause", "stop", "mute", "unmute", "volume",
+        "full screen", "fullscreen", "exit full screen", "copy", "undo", "redo", "find", "view", "home", "start", "go", "filter", "sort",
+        "print preview", "preview", "edit", "save", "save as", "details", "show", "hide", "list", "grid", "up", "down", "left", "right", "scroll up", "scroll down",
+    };
+
+    /// <summary>
+    /// Pressing this control needs the user's approval: anything named like Send/Delete/Pay, and every button that is
+    /// not on a small list of harmless ones. This does not depend on the language of the app: "Yes", "OK", "Enviar",
+    /// "Eliminar" and icon-only buttons are all asked about (audit F-07).
+    /// </summary>
+    public static bool PressNeedsApproval(string role, string name)
+    {
+        if (IsIrreversibleName(name)) return true;
+        var isButton = role.Equals("button", StringComparison.OrdinalIgnoreCase) || role.Equals("splitbutton", StringComparison.OrdinalIgnoreCase);
+        if (!isButton) return false;
+        var n = name.Trim().TrimEnd('.', '…').Trim();
+        return n.Length == 0 || !SafeButtonNames.Contains(n);
+    }
+
     [GeneratedRegex(@"\b(send|submit|delete|remove|erase|discard|pay|buy|purchase|order|check ?out|publish|post|tweet|share|confirm|uninstall|format|sign ?out|log ?out|transfer|reply all|empty|reset|wipe|overwrite|replace all|accept|agree|install|allow)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Irreversible();
 }
@@ -202,7 +252,7 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
         var action = Str(args, "action", "invoke");
         if (!el!.Enabled) return ToolValidation.Invalid("element_disabled", $"{Label(el)} is disabled right now.");
         if (action != "focus" && !el.Actions.Contains(action)) return ToolValidation.Invalid("action_unsupported", $"{Label(el)} can't be {action}d. It supports: {string.Join(", ", el.Actions)}.");
-        if (action is "invoke" or "toggle" or "select" && UiSession.IsIrreversibleName(el.Name))
+        if (action is "invoke" or "toggle" or "select" && UiSession.PressNeedsApproval(el.Role, el.Name))
             return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "ui.irreversible_press",
                 OrganizationPlannerDigest(w.Id, el.Id, el.Name), $"Press {Label(el)} in {w.ProcessName}?",
                 [$"Window: {w.Title}", $"Control: {Label(el)}", "This may send, delete, buy or confirm something and might not be undoable."], RiskTier.Moderate));
@@ -240,6 +290,7 @@ public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)
         if (err is not null) return err;
         if (Element(w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
         if (el!.IsPassword) return ToolValidation.Invalid("password_field", "I never type into password fields. Please enter it yourself.");
+        if (UiSession.TypingRefusal(w, el) is { } refused) return ToolValidation.Invalid("command_window", refused);
         if (!el.Actions.Contains("setvalue")) return ToolValidation.Invalid("not_editable", $"{Label(el)} can't be edited directly; ui_type_text may work.");
         return ToolValidation.Valid();
     }
@@ -276,6 +327,12 @@ public sealed class TypeTextUiTool(UiSession session) : UiToolBase(session)
         if (Element(w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
         if (el!.IsPassword) return ToolValidation.Invalid("password_field", "I never type into password fields. Please enter it yourself.");
         if (!el.Enabled) return ToolValidation.Invalid("element_disabled", $"{Label(el)} is disabled right now.");
+        if (UiSession.TypingRefusal(w, el) is { } refused) return ToolValidation.Invalid("command_window", refused);
+        var text = Str(args, "text");
+        if (text.Contains('\n') || text.Contains('\r'))
+            return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "ui.type_with_enter",
+                InvokeUiTool.OrganizationPlannerDigest(w.Id, el.Id, text), $"Type text and press Enter in {w.ProcessName}?",
+                [$"Window: {w.Title}", $"Control: {Label(el)}", $"Text: {(text.Length <= 120 ? text : text[..117] + "…")}", "Pressing Enter may send or run something."], RiskTier.Moderate));
         return ToolValidation.Valid();
     }
 

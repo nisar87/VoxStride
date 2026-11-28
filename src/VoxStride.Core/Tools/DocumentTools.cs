@@ -72,7 +72,8 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
             await fs.WriteAsync(bytes, ct);
         ctx.Items["bytes"] = bytes.Length;
         var opened = false;
-        if (args["open"]?.GetValue<bool>() != false && opener is not null)
+        // HTML is never opened automatically: a page written from untrusted content could run scripts (audit F-11).
+        if (args["open"]?.GetValue<bool>() != false && opener is not null && format != "html")
             opened = await opener.OpenAsync(target, ct);
         var what = format == "xlsx" ? "Excel sheet" : format.ToUpperInvariant() + " file";
         return ToolResult.Ok(new JsonObject { ["path"] = target, ["rows"] = rows.Count, ["opened"] = opened },
@@ -85,7 +86,16 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         var ok = File.Exists(target) && new FileInfo(target).Length == (int)ctx.Items["bytes"];
         if (ok && Str(args, "format") == "xlsx")
         {
-            try { using var z = ZipFile.OpenRead(target); ok = z.GetEntry("xl/worksheets/sheet1.xml") is not null; } catch (InvalidDataException) { ok = false; }
+            try
+            {
+                using var z = ZipFile.OpenRead(target);
+                foreach (var part in new[] { "[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml" })
+                {
+                    using var st = z.GetEntry(part)?.Open() ?? throw new InvalidDataException("missing " + part);
+                    _ = System.Xml.Linq.XDocument.Load(st); // every part must be well-formed XML, or Excel reports a broken file
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException) { ok = false; }
         }
         return ValueTask.FromResult(new ToolVerification(ok, ok ? ToolOutcome.Success : ToolOutcome.Unknown, ok ? null : "The file could not be read back."));
     }
@@ -101,7 +111,19 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
     }
 
     internal static string Csv(IEnumerable<IReadOnlyList<string>> rows) =>
-        string.Join("\r\n", rows.Select(r => string.Join(",", r.Select(c => c.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + c.Replace("\"", "\"\"") + "\"" : c)))) + "\r\n";
+        string.Join("\r\n", rows.Select(r => string.Join(",", r.Select(c => CsvCell(SafeCsv(c)))))) + "\r\n";
+
+    private static string CsvCell(string c) => c.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + c.Replace("\"", "\"\"") + "\"" : c;
+
+    /// <summary>
+    /// Cells starting with = + - @ (or tab/CR) are formulas to Excel, so text from a web page could run one when the
+    /// CSV opens (audit F-15). Such cells get a leading apostrophe; plain numbers like -5 stay numbers.
+    /// </summary>
+    internal static string SafeCsv(string c)
+    {
+        if (c.Length == 0 || c[0] is not ('=' or '+' or '-' or '@' or '\t' or '\r')) return c;
+        return c[0] is '-' or '+' && Xlsx.IsNumber(c, out _) ? c : "'" + c;
+    }
 }
 
 /// <summary>Minimal, dependency-free .xlsx (Office Open XML) writer: one sheet, inline strings and numbers, bold header.</summary>
@@ -154,6 +176,7 @@ public static class Xlsx
         d = 0;
         v = v.Trim();
         if (v.Length == 0 || v.Length > 20) return false;
+        if (v.Count(char.IsDigit) > 15) return false; // Excel keeps 15 digits: longer IDs or account numbers stay text (audit F-15)
         if (v.Length > 1 && v[0] == '0' && v[1] != '.') return false;
         if (v.Length > 2 && v[0] == '-' && v[1] == '0' && v[2] != '.') return false;
         return double.TryParse(v, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out d) && double.IsFinite(d);
@@ -166,7 +189,25 @@ public static class Xlsx
         return s;
     }
 
-    private static string Esc(string s) => SecurityElement.Escape(new string(s.Where(ch => ch is '\t' or '\n' or '\r' || ch >= ' ').ToArray()));
+    private static string Esc(string s) => SecurityElement.Escape(XmlSafe(s));
+
+    /// <summary>Removes characters that XML 1.0 does not allow (control characters, U+FFFE/U+FFFF, lone surrogates).</summary>
+    internal static string XmlSafe(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        for (var i = 0; i < s.Length; i++)
+        {
+            var ch = s[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { sb.Append(ch).Append(s[i + 1]); i++; }
+                continue;
+            }
+            if (char.IsLowSurrogate(ch)) continue;
+            if (ch is '\t' or '\n' or '\r' || ch >= ' ' && ch <= '\uD7FF' || ch >= '\uE000' && ch <= '\uFFFD') sb.Append(ch);
+        }
+        return sb.ToString();
+    }
 
     private static void Add(ZipArchive zip, string name, string content)
     {

@@ -153,7 +153,7 @@ public sealed class WebClickTool(WebSession session) : WebToolBase(session)
             if (!Session.Permissions.SiteAllowed(target, out var why)) return ValueTask.FromResult(ToolValidation.Invalid("site_blocked_by_user", why));
         }
         ctx.Items["obs"] = obs!;
-        if (UiSession.IsIrreversibleName(el.Name) || el.SubmitsForm && !el.IsSearch)
+        if (UiSession.PressNeedsApproval(el.Role, el.Name) || el.SubmitsForm && !el.IsSearch)
             return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "web.irreversible_click",
                 InvokeUiTool.OrganizationPlannerDigest(obs!.Url, el.Id, el.Name), $"Click {Label(el)} on {obs.Origin}?",
                 [$"Page: {Trim(obs.Title, 80)}", $"Site: {obs.Origin}", "This may send, buy, post or submit something and might not be undoable."], RiskTier.Moderate)));

@@ -114,6 +114,8 @@ public static class GeminiLiveCodec
         if (m["serverContent"] is JsonObject sc)
         {
             if (sc["interrupted"]?.GetValue<bool>() == true) events.Add(new LiveInterrupted());
+            if (sc["groundingMetadata"] is JsonObject || sc["modelTurn"]?["parts"] is JsonArray ps && ps.Any(p => p?["executableCode"] is not null || p?["codeExecutionResult"] is not null))
+                events.Add(new LiveWebSearched());
             if (sc["inputTranscription"]?["text"]?.GetValue<string>() is { Length: > 0 } it) events.Add(new LiveInputText(it));
             if (sc["modelTurn"]?["parts"] is JsonArray parts)
                 foreach (var p in parts)
