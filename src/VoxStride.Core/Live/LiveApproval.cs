@@ -36,7 +36,11 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
     public bool IsWaitingForVoice { get { lock (_gate) return _voice is not null; } }
 
     public void MarkLive(Guid runId) => _liveRuns[runId] = 0;
-    public void Forget(Guid runId) => _liveRuns.TryRemove(runId, out _);
+    public void Forget(Guid runId) { _liveRuns.TryRemove(runId, out _); _carefulRuns.TryRemove(runId, out _); }
+
+    private readonly ConcurrentDictionary<Guid, byte> _carefulRuns = new();
+    /// <summary>Careful mode for this run: reversible operations are asked too, never auto-approved (audit F-02).</summary>
+    public void MarkCareful(Guid runId) => _carefulRuns[runId] = 0;
 
     /// <summary>The user's spoken answer, from the live transcription of their voice.</summary>
     public bool AnswerByVoice(bool yes)
@@ -50,7 +54,7 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
     {
         if (!_liveRuns.ContainsKey(request.RunId)) return await inner.RequestAsync(request, ct).ConfigureAwait(false);
 
-        if (AutoInLive.Contains(request.Operation))
+        if (AutoInLive.Contains(request.Operation) && !_carefulRuns.ContainsKey(request.RunId))
         {
             Log.Info("approval", $"live auto-approved {request.Operation} for run {request.RunId.ToString("N")[..8]} (reversible; asked for by the user)");
             return new Approval(Guid.NewGuid(), request.RunId, request.ManifestDigest, request.Operation, time.GetUtcNow().AddMinutes(5), "live-request:" + request.Operation);

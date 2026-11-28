@@ -81,6 +81,15 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct) { Runs++; return ValueTask.FromResult(ToolResult.Ok(new JsonObject(), "Recycled.", true)); }
     }
 
+    private sealed class MoveTool : ToolBase
+    {
+        public int Runs;
+        public override ToolDefinition Definition { get; } = new("test_move", "move", Schema.Object(), RiskTier.Moderate, true);
+        public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct) =>
+            ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, "test_move", ManifestMoveToolBase.Operation, "digest-m", "Move 3 files to Archive?", ["3 files"], RiskTier.Moderate)));
+        public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct) { Runs++; return ValueTask.FromResult(ToolResult.Ok(new JsonObject(), "Moved.", true)); }
+    }
+
     private sealed class DocTool : ToolBase
     {
         public int Runs;
@@ -121,12 +130,13 @@ public sealed class LiveCompanionTests : IAsyncDisposable
     private readonly WriteTool _write = new();
     private readonly DeleteTool _delete = new();
     private readonly DocTool _doc = new();
+    private readonly MoveTool _move = new();
     private readonly LiveCompanion _c;
 
     public LiveCompanionTests()
     {
         _hub = new AudioHub(() => _mic) { AutoGainEnabled = false };
-        _registry.Add(new ReadTool()).Add(_write).Add(_delete).Add(new LookTool()).Add(_doc);
+        _registry.Add(new ReadTool()).Add(_write).Add(_delete).Add(new LookTool()).Add(_doc).Add(_move);
         _approval = new LiveApproval(_click, TimeProvider.System);
         var broker = new ToolBroker(_registry, _authority, new InMemoryJournal(), _approval, new NoStandingRules(), new RecordingSink(), TimeProvider.System);
         _c = new LiveCompanion(() => { var t = new FakeLiveTransport(); _transports.Add(t); return t; }, _hub, _speaker, _registry, broker, _authority, _approval, null,
@@ -367,6 +377,36 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         await Until(() => T.ToolResponses.Count == 2);
         Assert.Equal(1, _delete.Runs);
         Assert.Equal("Success", T.ToolResponses[1].Response["outcome"]!.GetValue<string>());
+    }
+
+    [Fact] // found by the CI self-test: a tool with its own approval card must be asked ONCE, not twice
+    public async Task InCarefulModeAMoveIsAskedOnceWithItsExactList()
+    {
+        await _c.StartAsync();
+        var asked = new List<string>();
+        _approval.Asking += q => asked.Add(q.Title);
+        T.Raise(new LiveInputText("what's on my screen? then move those files to Archive"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "screen_look", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_move", new JsonObject())]));
+        await Until(() => _approval.IsWaitingForVoice);
+        Assert.Equal("Move 3 files to Archive?", Assert.Single(asked)); // the precise card, not auto-approved, and only once
+        await SpeakAfterQuestion();
+        T.Raise(new LiveInputText("yes"));
+        await Until(() => T.ToolResponses.Count == 2);
+        Assert.Equal(1, _move.Runs);
+        Assert.Single(asked);
+    }
+
+    [Fact]
+    public async Task OutsideCarefulModeAMoveTheUserAskedForIsNotAsked()
+    {
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("move my old files to Archive"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_move", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);
+        Assert.Equal(1, _move.Runs);
+        Assert.Equal(0, _click.Asked);
     }
 
     [Fact] // the owner's flagship flow still runs straight through after a web search; anything else is confirmed

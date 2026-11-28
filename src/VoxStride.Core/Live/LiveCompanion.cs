@@ -654,11 +654,17 @@ public sealed class LiveCompanion : IAsyncDisposable
 
             bool careful;
             lock (_gate) careful = _carefulTurns > 0 || _searchedTurns > 0 && !ContainedChange(call.Name);
-            if (mutates && careful && tool.Definition.Risk < RiskTier.High)
+            if (mutates && careful && tool.Definition.Risk >= RiskTier.Moderate)
+            {
+                // Moderate and higher tools already produce an exact approval card (the list of files, the button…).
+                // In careful mode that card is always asked, never auto-approved, so the user hears one precise question.
+                if (_approval is null) return (Error("needs_confirmation", "I read something untrusted just now, so I need the user to confirm this change; there is no way to ask here."), null);
+                _approval.MarkCareful(auth.RunId);
+            }
+            else if (mutates && careful)
             {
                 // Something untrusted (screen, web page, file names, chat) was read recently and could be steering the
-                // model, so a change is confirmed with the user first (audit F-02, F-03). Irreversible actions are
-                // asked anyway by the broker, so they are not asked twice.
+                // model, so a change is confirmed with the user first (audit F-02, F-03).
                 if (_approval is null) return (Error("needs_confirmation", "I read something untrusted just now, so I need the user to confirm this change; there is no way to ask here."), null);
                 var title = Confirmation(call);
                 var digest = RunAuthority.HashTranscript(call.Name + call.Args.ToJsonString());
