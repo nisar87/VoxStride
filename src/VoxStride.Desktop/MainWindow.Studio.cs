@@ -229,7 +229,7 @@ public partial class MainWindow
         foreach (var (id, name, description) in ThemeManager.Themes)
         {
             var resolved = ThemeManager.Resolve(id);
-            var dict = new ResourceDictionary { Source = new Uri($"/VoxStride;component/Themes/{(resolved == "pearl" ? "Pearl" : resolved == "obsidian" ? "Obsidian" : "Aurora")}.xaml", UriKind.Relative) };
+            var dict = ThemeManager.Dictionary(resolved);
             var swatch = new Border { Height = 64, CornerRadius = new CornerRadius(10), Background = (Brush)dict["Vx.WindowBackground"], BorderBrush = (Brush)dict["Vx.Border"], BorderThickness = new Thickness(1) };
             var inner = new Border { Margin = new Thickness(12, 18, 12, 18), CornerRadius = new CornerRadius(14), Background = (Brush)dict["Vx.Surface"], BorderBrush = (Brush)dict["Vx.Border"], BorderThickness = new Thickness(1) };
             inner.Child = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = (Brush)dict["Vx.MicOrb"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 0, 0, 0) };
