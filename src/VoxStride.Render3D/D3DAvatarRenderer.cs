@@ -51,6 +51,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private int _w, _h;
     private Mesh[] _meshes = [];
     private ID3D11ShaderResourceView?[] _textures = [];
+    private ID3D11ShaderResourceView?[] _images = [];
     private ID3D11ShaderResourceView _white = null!;
     private AvatarModel? _model;
     public RendererInfo Info { get; }
@@ -129,7 +130,9 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     {
         UnloadModel();
         _model = model;
-        var images = model.Images.Select(img => { try { return decode(img) is { } d ? MakeTexture(d, mips: true) : null; } catch (Exception) { return null; } }).ToArray();
+        var used = model.TextureSource.ToHashSet();
+        var images = model.Images.Select((img, i) => { if (!used.Contains(i)) return null; try { return decode(img) is { } d ? MakeTexture(d, mips: true) : null; } catch (Exception) { return null; } }).ToArray();
+        _images = images;
         _textures = [.. model.TextureSource.Select(src => (uint)src < images.Length ? images[src] : null)];
         _meshes = [.. model.Primitives.Select(p =>
         {
@@ -339,8 +342,8 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private void UnloadModel()
     {
         foreach (var m in _meshes) { m.Stream0.Dispose(); m.Stream1.Dispose(); m.Index.Dispose(); }
-        foreach (var t in _textures.Distinct()) t?.Dispose();
-        _meshes = []; _textures = []; _model = null;
+        foreach (var t in _images) t?.Dispose();
+        _meshes = []; _textures = []; _images = []; _model = null;
     }
 
     public void Dispose()
@@ -348,6 +351,11 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
         UnloadModel(); ReleaseTargets();
         _white.Dispose(); _sampler.Dispose(); _cullNone.Dispose(); _cullBack.Dispose(); _cullFront.Dispose(); _opaque.Dispose(); _premultiplied.Dispose(); _depthWrite.Dispose(); _depthRead.Dispose();
         _frameCb.Dispose(); _materialCb.Dispose(); _skinCb.Dispose(); _layout.Dispose(); _vs.Dispose(); _ps.Dispose();
-        _ctx.ClearState(); _ctx.Flush(); _ctx.Dispose(); _device.Dispose();
+        _ctx.ClearState(); _ctx.Flush(); _ctx.Dispose();
+        _device.AddRef(); LastDeviceRefsAtDispose = _device.Release() - 1;   // 0 means nothing else still holds the device
+        _device.Dispose();
     }
+
+    /// <summary>Diagnostics: references to the device still held by other objects when it was disposed (should be 0).</summary>
+    public static long LastDeviceRefsAtDispose { get; private set; } = -1;
 }

@@ -86,8 +86,8 @@ public sealed class CinematicCharacter : IDisposable
     /// <summary>The default companion framing: head to hips, a soft key light from the upper left and a lavender rim.</summary>
     public AvatarView ViewFor(float yaw = 0, float zoom = 1)
     {
-        var target = _head + new Vector3(0, -0.24f, 0);
-        var dist = 1.55f / zoom;
+        var target = _head + new Vector3(0, -0.2f, 0);    // head (with headphones and hair) to hips, with a little headroom
+        var dist = 1.7f / zoom;
         var a = (Yaw + yaw) * MathF.PI / 180;
         var eye = target + new Vector3(MathF.Sin(a) * dist, 0.06f, MathF.Cos(a) * dist);
         return new AvatarView(eye, target, 30, Vector3.Normalize(new Vector3(-0.4f, 0.6f, 0.8f)), new Vector3(1.0f, 0.97f, 1.0f), new Vector3(0.06f, 0.05f, 0.08f), new Vector3(0.62f, 0.5f, 1.0f), 0.55f);

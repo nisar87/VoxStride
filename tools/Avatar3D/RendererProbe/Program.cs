@@ -14,7 +14,11 @@ using System.Windows.Media.Imaging;
 using Vortice.Direct3D11;
 using Vortice.DirectComposition;
 using Vortice.DXGI;
+using VoxStride.Contracts;
 using VoxStride.Core.Avatar;
+using Color = System.Windows.Media.Color;
+using Brushes = System.Windows.Media.Brushes;
+using Application = System.Windows.Application;
 using VoxStride.Core.Live;
 using VoxStride.Render3D;
 

@@ -39,7 +39,7 @@ public partial class App
             cycles.Add(await Private());
         }
         var drift = cycles.Count == 4 ? cycles[3] - cycles[1] : long.MaxValue;
-        check("cinematic-release", drift < 15, $"private memory: before {privBefore / 1048576} MB, after first use and dispose {afterFirst} MB (runtime/driver pools kept once), after 4 more create-render-dispose cycles {string.Join(" / ", cycles)} MB (drift {drift} MB)");
+        check("cinematic-release", drift < 15, $"private memory: before {privBefore / 1048576} MB, after first use and dispose {afterFirst} MB (runtime/driver pools kept once), after 4 more create-render-dispose cycles {string.Join(" / ", cycles)} MB (drift {drift} MB); device references left at dispose: {VoxStride.Render3D.D3DAvatarRenderer.LastDeviceRefsAtDispose}");
     }
 
     private async Task CinematicChecksAsync(string outDir, Action<string, bool, string> check)
