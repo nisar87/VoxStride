@@ -201,9 +201,39 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     /// <summary>Draws the posed character into a premultiplied BGRA buffer (stride = width × 4). Returns the GPU+readback time.</summary>
     public TimeSpan Render(AvatarPoser pose, AvatarView view, int width, int height, Span<byte> output)
     {
-        if (_model is null) throw new InvalidOperationException("No character loaded.");
         if (output.Length < width * height * 4) throw new ArgumentException("Output buffer too small.");
         var sw = Stopwatch.StartNew();
+        Draw(pose, view, width, height);
+        // resolve and read back
+        if (Msaa > 1) { _ctx.ResolveSubresource(_resolve!, 0, _color!, 0, Format.B8G8R8A8_UNorm); _ctx.CopyResource(_staging!, _resolve!); }
+        else _ctx.CopyResource(_staging!, _color!);
+        var map = _ctx.Map(_staging!, 0, MapMode.Read);
+        try
+        {
+            var src = (byte*)map.DataPointer; var row = width * 4;
+            for (var y = 0; y < height; y++) new ReadOnlySpan<byte>(src + y * map.RowPitch, row).CopyTo(output.Slice(y * row, row));
+        }
+        finally { _ctx.Unmap(_staging!, 0); }
+        return sw.Elapsed;
+    }
+
+    /// <summary>The Direct3D device (for a composition swap chain: prototype B).</summary>
+    public ID3D11Device Device => _device;
+
+    /// <summary>Draws straight into a GPU texture (e.g. a DirectComposition swap-chain buffer), with no read-back.</summary>
+    public TimeSpan RenderTo(AvatarPoser pose, AvatarView view, ID3D11Texture2D target)
+    {
+        var sw = Stopwatch.StartNew();
+        var d = target.Description;
+        Draw(pose, view, (int)d.Width, (int)d.Height);
+        if (Msaa > 1) _ctx.ResolveSubresource(target, 0, _color!, 0, Format.B8G8R8A8_UNorm);
+        else _ctx.CopyResource(target, _color!);
+        return sw.Elapsed;
+    }
+
+    private void Draw(AvatarPoser pose, AvatarView view, int width, int height)
+    {
+        if (_model is null) throw new InvalidOperationException("No character loaded.");
         EnsureTargets(width, height);
         _ctx.ClearRenderTargetView(_rtv!, new Color4(0, 0, 0, 0));
         _ctx.ClearDepthStencilView(_dsv!, DepthStencilClearFlags.Depth, 1, 0);
@@ -258,17 +288,6 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
             }
         }
 
-        // resolve and read back
-        if (Msaa > 1) { _ctx.ResolveSubresource(_resolve!, 0, _color!, 0, Format.B8G8R8A8_UNorm); _ctx.CopyResource(_staging!, _resolve!); }
-        else _ctx.CopyResource(_staging!, _color!);
-        var map = _ctx.Map(_staging!, 0, MapMode.Read);
-        try
-        {
-            var src = (byte*)map.DataPointer; var row = width * 4;
-            for (var y = 0; y < height; y++) new ReadOnlySpan<byte>(src + y * map.RowPitch, row).CopyTo(output.Slice(y * row, row));
-        }
-        finally { _ctx.Unmap(_staging!, 0); }
-        return sw.Elapsed;
     }
 
     private AvatarMaterial? Mat(int mesh) => _model is { } m && (uint)_meshes[mesh].Prim.Material < m.Materials.Length ? m.Materials[_meshes[mesh].Prim.Material] : null;

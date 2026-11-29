@@ -25,10 +25,21 @@ public partial class App
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         var before = Process.GetCurrentProcess(); var wsBefore = before.WorkingSet64; var privBefore = before.PrivateMemorySize64;
         await CinematicChecksAsync(outDir, check);
-        for (var i = 0; i < 3; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(200); }
-        var after = Process.GetCurrentProcess();
-        var grew = (after.PrivateMemorySize64 - privBefore) / 1048576;
-        check("cinematic-release", grew < 60, $"after loading, rendering ~400 frames and disposing: working set {wsBefore / 1048576} -> {after.WorkingSet64 / 1048576} MB, private {privBefore / 1048576} -> {after.PrivateMemorySize64 / 1048576} MB (+{grew} MB kept)");
+        async Task<long> Private() { for (var i = 0; i < 3; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(150); } return Process.GetCurrentProcess().PrivateMemorySize64 / 1048576; }
+        var afterFirst = await Private();
+        // repeated switching: create, animate 60 frames, dispose; memory must not keep growing
+        var cycles = new List<long>();
+        for (var c = 0; c < 4; c++)
+        {
+            var cc = CinematicCharacter.TryCreate("nova", out _);
+            if (cc is null) break;
+            var m = new CompanionMotion(c); m.OnState(CompanionState.Speaking, 0);
+            for (var i = 0; i < 60; i++) cc.Render(m.Update(i / 30.0, 0.3, 0), i / 30.0, 0, 1 / 30f, 360, 450);
+            cc.Dispose();
+            cycles.Add(await Private());
+        }
+        var drift = cycles.Count == 4 ? cycles[3] - cycles[1] : long.MaxValue;
+        check("cinematic-release", drift < 15, $"private memory: before {privBefore / 1048576} MB, after first use and dispose {afterFirst} MB (runtime/driver pools kept once), after 4 more create-render-dispose cycles {string.Join(" / ", cycles)} MB (drift {drift} MB)");
     }
 
     private async Task CinematicChecksAsync(string outDir, Action<string, bool, string> check)

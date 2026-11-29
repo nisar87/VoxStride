@@ -91,6 +91,31 @@ jobs:
           path: artifacts/installer/*.exe
           retention-days: 30
 
+  renderer-probes:
+    name: Cinematic renderer prototypes (B DirectComposition, C Helix)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    continue-on-error: true   # evaluation evidence for the prototype gate; a failing candidate is a finding, not a broken build
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Run probes
+        shell: pwsh
+        run: |
+          dotnet build tools/Avatar3D/RendererProbe/RendererProbe.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Get-ChildItem tools/Avatar3D/RendererProbe/bin/Release -Recurse -Filter RendererProbe.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList "$PWD\probe-out", "$PWD\src\VoxStride.Desktop\Assets\Characters3D\nova.vrm" -Wait -PassThru
+          Get-Content probe-out/probe.json
+          foreach ($png in Get-ChildItem probe-out -Filter *.png) {
+            Write-Host "BEGIN-PNG $($png.Name)"
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($png.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host ("PNG:" + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+            Write-Host "END-PNG"
+          }
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

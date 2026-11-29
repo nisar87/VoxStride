@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cinematic phase 2: renderer prototype gate. Not shipped; run by the 'renderer-probes' CI job.
+       B = Direct3D 11 -> DirectComposition swap chain in a native no-redirection window.
+       C = HelixToolkit.Wpf.SharpDX 3.x with Assimp import of the same model. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);NU1701;CS8618</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.DirectComposition" />
+    <PackageReference Include="HelixToolkit.Wpf.SharpDX" />
+    <PackageReference Include="HelixToolkit.SharpDX.Assimp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\VoxStride.Render3D\VoxStride.Render3D.csproj" />
+    <ProjectReference Include="..\..\..\src\VoxStride.Core\VoxStride.Core.csproj" />
+  </ItemGroup>
+</Project>
