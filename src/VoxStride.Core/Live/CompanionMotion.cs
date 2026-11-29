@@ -174,6 +174,9 @@ public sealed class CompanionMotion
         else { Play(Gesture.Shrug, t, 1.3); SetMood(Mood.Sad, t, 2.5); }
     }
 
+    /// <summary>Preview only (Companion Studio): show the sleeping pose straight away.</summary>
+    public void SleepNow(double t) { _state = CompanionState.Off; _stateSince = t - 61; _gestureEnd = 0; }
+
     /// <summary>The user clicked the character (without dragging it).</summary>
     public void OnPoke(double t) { _lastUserActivity = t; Play(Gesture.Giggle, t, 1.0); SetMood(Mood.Laugh, t, 1.6); Effect("hearts", t, 1.4); }
 

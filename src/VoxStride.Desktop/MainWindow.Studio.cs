@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using VoxStride.Contracts;
+using VoxStride.Core.Live;
+
+namespace VoxStride.Desktop;
+
+/// <summary>Control Center sections, in navigation order.</summary>
+public static class Pages
+{
+    public const int Overview = 0, Studio = 1, Providers = 2, Voice = 3, History = 4, Memory = 5, Integrations = 6, Privacy = 7, Appearance = 8, System = 9;
+}
+
+/// <summary>Companion Studio, the Overview card and Appearance: animated previews and theme choice. Previews never run commands.</summary>
+public partial class MainWindow
+{
+    private CharacterRig? _stageRig, _overviewRig;
+    private CompanionMotion? _stageMotion;
+    private DispatcherTimer? _stageTimer;
+    private DateTime _stageStart;
+    private double _stageVoiceUntil = -1, _stageMicUntil = -1;
+    private CompanionCharacter? _studioSelected;
+    private readonly Dictionary<string, (CharacterRig Rig, CompanionMotion Motion)> _gallery = [];
+
+    private double StageNow => (DateTime.UtcNow - _stageStart).TotalSeconds;
+
+    // ---------- Overview ----------
+
+    private void RefreshOverview()
+    {
+        var s = _app.Settings;
+        var ch = CompanionCharacters.Get(s.CompanionCharacter);
+        if (_overviewRig?.Id != ch.Id)
+        {
+            _overviewRig = CharacterRig.LoadCopy(ch.Id);
+            OverviewStage.Content = _overviewRig.Visual;
+            Pose(_overviewRig, new CompanionMotion { Style = ch.Style }, CompanionState.Listening, smile: true);
+        }
+        OverviewName.Text = s.CompanionImagePath is null ? ch.Name : $"{ch.Name} (your picture)";
+        var live = _app.Companion;
+        OverviewMode.Text = !s.LiveMode ? "Mode: classic voice (say \"Hey VoxStride\")"
+            : live is { IsOn: true } ? $"Live conversation: {Describe(live.State)}"
+            : _app.Host?.CanTalkLive == true ? "Live conversation: ready, not started" : "Live conversation: needs a Gemini key";
+        OverviewProvider.Text = $"AI for tasks: {(s.ActiveProvider?.ToString() ?? "local commands only")}";
+        OverviewMic.Text = !s.MicrophoneConsent ? "Microphone: not allowed yet (Privacy and security)" : $"Microphone: {s.MicrophoneName ?? "Windows default"}{(live?.MicMuted == true ? " (muted)" : "")}";
+        OverviewTalk.Content = live is { IsOn: true } ? "Stop talking" : "Start talking";
+    }
+
+    private static string Describe(CompanionState s) => s switch
+    {
+        CompanionState.Listening => "listening", CompanionState.Hearing => "hearing you", CompanionState.Thinking => "thinking",
+        CompanionState.Speaking => "talking", CompanionState.Working => "working", CompanionState.AwaitingYes => "waiting for your OK",
+        CompanionState.Connecting or CompanionState.Reconnecting => "connecting", CompanionState.Error => "couldn't connect", _ => "off",
+    };
+
+    private async void OverviewTalk_Click(object sender, RoutedEventArgs e) { await _app.ToggleCompanionAsync(); RefreshOverview(); }
+    private void OverviewShow_Click(object sender, RoutedEventArgs e) => _app.ShowCompanion();
+    private void OverviewStudio_Click(object sender, RoutedEventArgs e) => ShowPage(Pages.Studio);
+
+    /// <summary>Poses a preview rig once (no timer), e.g. a friendly resting smile.</summary>
+    private static void Pose(CharacterRig rig, CompanionMotion m, CompanionState state, bool smile)
+    {
+        m.OnState(state, 0);
+        if (smile) m.OnAssistantText("glad", false, 0);
+        CompanionPose p = default;
+        for (var t = 0.0; t < 2.5; t += 0.1) p = m.Update(t, 0, 0);
+        rig.Apply(p, 1, new Pt(0, 0.5), 0.9);
+    }
+
+    // ---------- Companion Studio ----------
+
+    private void ShowStudio()
+    {
+        if (StudioGallery.Items.Count == 0) BuildGallery();
+        SelectStudio(_studioSelected ?? CompanionCharacters.Get(_app.Settings.CompanionCharacter));
+        _stageTimer ??= new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+        _stageTimer.Tick -= StageTick;
+        _stageTimer.Tick += StageTick;
+        _stageTimer.Start();
+    }
+
+    /// <summary>Stops the previews and lets their art be freed (when the Studio is left or the window hidden).</summary>
+    private void HideStudio()
+    {
+        _stageTimer?.Stop();
+        if (IsVisible) return;
+        StudioGallery.Items.Clear(); _gallery.Clear();
+        StudioStage.Content = null; _stageRig = null; _stageMotion = null;
+        OverviewStage.Content = null; _overviewRig = null;
+    }
+
+    private void BuildGallery()
+    {
+        foreach (var ch in CompanionCharacters.All)
+        {
+            var rig = CharacterRig.LoadCopy(ch.Id);
+            var motion = new CompanionMotion(ch.Id.GetHashCode()) { Style = ch.Style };
+            Pose(rig, motion, CompanionState.Listening, smile: false);
+            _gallery[ch.Id] = (rig, motion);
+            var art = new Viewbox { Width = 110, Height = 132, Child = new ContentControl { Width = 240, Height = 300, Content = rig.Visual, Focusable = false } };
+            var label = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            label.Children.Add(new TextBlock { Text = ch.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
+            var tag = new TextBlock { Text = ch.Tagline, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+            tag.SetResourceReference(TextBlock.ForegroundProperty, "Vx.SubtleText");
+            label.Children.Add(tag);
+            var stack = new StackPanel(); stack.Children.Add(art); stack.Children.Add(label);
+            var card = new Button { Content = stack, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(8), Width = 140, Tag = ch, Cursor = System.Windows.Input.Cursors.Hand };
+            card.SetResourceReference(StyleProperty, "Chip");
+            AutomationPropertiesSetName(card, $"{ch.Name}, {ch.Tagline}");
+            card.Click += (_, _) => SelectStudio(ch);
+            card.MouseEnter += (_, _) => { motion.OnState(CompanionState.Connecting, StageNow); motion.OnState(CompanionState.Listening, StageNow); _hovered = ch.Id; };
+            card.MouseLeave += (_, _) => { if (_hovered == ch.Id) _hovered = null; };
+            StudioGallery.Items.Add(card);
+        }
+    }
+
+    private string? _hovered;
+    private static void AutomationPropertiesSetName(DependencyObject o, string name) => System.Windows.Automation.AutomationProperties.SetName(o, name);
+
+    private void SelectStudio(CompanionCharacter ch)
+    {
+        _studioSelected = ch;
+        foreach (Button b in StudioGallery.Items.OfType<Button>())
+            b.SetResourceReference(BorderBrushProperty, b.Tag == ch ? "Vx.Accent" : "Vx.Border");
+        if (_stageRig?.Id != ch.Id)
+        {
+            _stageRig = CharacterRig.LoadCopy(ch.Id);
+            StudioStage.Content = _stageRig.Visual;
+            _stageMotion = new CompanionMotion(Environment.TickCount) { Style = ch.Style };
+            _stageStart = DateTime.UtcNow;
+            _stageMotion.OnState(CompanionState.Connecting, 0);
+            _stageMotion.OnState(CompanionState.Listening, 0.01);   // says hello when chosen
+        }
+        StudioName.Text = ch.Name;
+        StudioTagline.Text = $"{ch.Tagline} · voice {ch.Voice} · {char.ToUpperInvariant(ch.Personality[0])}{ch.Personality[1..]}.";
+        CharacterBox.SelectedItem = ch;
+    }
+
+    private void StageTick(object? sender, EventArgs e)
+    {
+        if (!IsVisible || StudioPage.Visibility != Visibility.Visible) { _stageTimer?.Stop(); return; }
+        if (_stageRig is null || _stageMotion is null) return;
+        var t = StageNow;
+        // demo voice: a natural-looking syllable pattern (the real companion uses the real audio)
+        var voice = t < _stageVoiceUntil ? Math.Max(0, 0.15 + 0.35 * Math.Sin(t * 9.1) * Math.Sin(t * 3.7) + 0.2 * Math.Sin(t * 17)) : 0;
+        var bright = 0.3 + 0.3 * Math.Sin(t * 5.3);
+        var mic = t < _stageMicUntil ? Math.Abs(Math.Sin(t * 6)) * (Math.Sin(t * 0.9) > -0.3 ? 0.4 : 0) : 0;
+        if (_stageVoiceUntil > 0 && t >= _stageVoiceUntil) { _stageVoiceUntil = -1; _stageMotion.OnState(CompanionState.Listening, t); }
+        if (_stageMicUntil > 0 && t >= _stageMicUntil) { _stageMicUntil = -1; _stageMotion.OnState(CompanionState.Listening, t); }
+        var p = _stageMotion.Update(t, voice, mic, bright);
+        var blink = (t % 4.3) < 0.13 ? 0.12 : p.Lid;
+        _stageRig.Apply(p, blink, p.Look ?? new Pt(Math.Sin(t * 0.4) * 1.5, 0.5), 0.9);
+        if (_hovered is { } id && _gallery.TryGetValue(id, out var g))
+        {
+            var gp = g.Motion.Update(t, 0, 0);
+            g.Rig.Apply(gp, (t % 3.7) < 0.13 ? 0.12 : gp.Lid, gp.Look ?? new Pt(0, 0.5), 0.9);
+        }
+    }
+
+    private void StudioDemo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_stageMotion is not { } m || sender is not Button { Tag: string what }) return;
+        var t = StageNow;
+        _stageVoiceUntil = -1; _stageMicUntil = -1;
+        switch (what)
+        {
+            case "greet": m.OnState(CompanionState.Connecting, t); m.OnState(CompanionState.Listening, t); m.OnAssistantText("Hi there!", true, t); break;
+            case "speak": m.OnState(CompanionState.Speaking, t); m.OnAssistantText("So here's the plan, it's actually pretty simple.", true, t); _stageVoiceUntil = t + 4; break;
+            case "listen": m.OnState(CompanionState.Hearing, t); _stageMicUntil = t + 4; break;
+            case "think": m.OnState(CompanionState.Thinking, t); break;
+            case "work": m.OnState(CompanionState.Working, t); m.OnToolStarted(t); break;
+            case "celebrate": m.OnState(CompanionState.Listening, t); m.OnToolFinished(true, true, t); break;
+            case "laugh": m.OnState(CompanionState.Speaking, t); m.OnAssistantText("Haha, that's a good one!", true, t); _stageVoiceUntil = t + 2; break;
+            case "thanks": m.OnState(CompanionState.Listening, t); m.OnUserText("thank you so much, you're the best", t); break;
+            case "sleep": m.SleepNow(t); break;
+            case "voice": TestVoice_Click(sender, e); break;
+        }
+    }
+
+    private void StudioUse_Click(object sender, RoutedEventArgs e) => StudioSave_Click(sender, e);
+
+    private void StudioSave_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _app.Settings;
+        s.CompanionScale = Math.Round(StudioSizeSlider.Value, 2);
+        s.CompanionOpacity = Math.Round(StudioOpacitySlider.Value, 2);
+        _app.ApplyCompanionLook();
+        SaveVoice_Click(sender, e); // saves the character (and its voice), personality and the rest, as before
+    }
+
+    private void SaveIntegrations_Click(object sender, RoutedEventArgs e)
+    {
+        SaveVoice_Click(sender, e);   // Twitch
+        SavePrivacy_Click(sender, e); // browser extension
+    }
+
+    // ---------- Appearance ----------
+
+    private void BuildThemeCards()
+    {
+        ThemeCards.Items.Clear();
+        foreach (var (id, name, description) in ThemeManager.Themes)
+        {
+            var resolved = ThemeManager.Resolve(id);
+            var dict = new ResourceDictionary { Source = new Uri($"/VoxStride;component/Themes/{(resolved == "pearl" ? "Pearl" : resolved == "obsidian" ? "Obsidian" : "Aurora")}.xaml", UriKind.Relative) };
+            var swatch = new Border { Height = 64, CornerRadius = new CornerRadius(10), Background = (Brush)dict["Vx.WindowBackground"], BorderBrush = (Brush)dict["Vx.Border"], BorderThickness = new Thickness(1) };
+            var inner = new Border { Margin = new Thickness(12, 18, 12, 18), CornerRadius = new CornerRadius(14), Background = (Brush)dict["Vx.Surface"], BorderBrush = (Brush)dict["Vx.Border"], BorderThickness = new Thickness(1) };
+            inner.Child = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = (Brush)dict["Vx.MicOrb"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 0, 0, 0) };
+            swatch.Child = inner;
+            var stack = new StackPanel { Width = 190 };
+            stack.Children.Add(swatch);
+            stack.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 8, 0, 0) });
+            var d = new TextBlock { Text = description, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 2, 0, 0) };
+            d.SetResourceReference(TextBlock.ForegroundProperty, "Vx.SubtleText");
+            stack.Children.Add(d);
+            var card = new Button { Content = stack, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10), Tag = id };
+            card.SetResourceReference(StyleProperty, "Chip");
+            card.SetResourceReference(BorderBrushProperty, (_app.Settings.Theme ?? "aurora") == id ? "Vx.Accent" : "Vx.Border");
+            AutomationPropertiesSetName(card, $"{name} theme");
+            card.Click += (_, _) =>
+            {
+                _app.Settings.Theme = id;
+                _app.Settings.Save();
+                ThemeManager.Apply(id);
+                BuildThemeCards();
+            };
+            ThemeCards.Items.Add(card);
+        }
+    }
+
+    private void SaveAppearance_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _app.Settings;
+        s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
+        s.ReducedMotion = ReducedMotionBox.IsChecked == true;
+        s.Save();
+        _app.ApplyCompanionLook();
+        _vm.AddActivity("Appearance saved.");
+    }
+
+    /// <summary>Loads the Studio and Appearance controls from the settings.</summary>
+    private void LoadStudioSettings()
+    {
+        var s = _app.Settings;
+        StudioSizeSlider.Value = s.CompanionScale;
+        StudioOpacitySlider.Value = s.CompanionOpacity;
+        IntensitySlider.Value = s.AnimationIntensity;
+        ReducedMotionBox.IsChecked = s.ReducedMotion;
+    }
+}

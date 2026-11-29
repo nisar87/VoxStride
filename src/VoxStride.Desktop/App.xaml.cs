@@ -357,7 +357,7 @@ public partial class App : Application
         if (Host is null) return;
         if (!Settings.MicrophoneConsent && _muted)
         {
-            ShowMain(4);
+            ShowMain(Pages.Privacy);
             _vm.AddActivity("Enable the microphone under Privacy first.");
             return;
         }
@@ -397,11 +397,12 @@ public partial class App : Application
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add("Show companion", null, (_, _) => Dispatcher.Invoke(ShowCompanion));
         menu.Items.Add("Open VoxStride", null, (_, _) => Dispatcher.Invoke(() => ShowMain()));
-        menu.Items.Add("History", null, (_, _) => Dispatcher.Invoke(() => ShowMain(1)));
-        menu.Items.Add("Settings", null, (_, _) => Dispatcher.Invoke(() => ShowMain(2)));
+        menu.Items.Add("History", null, (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.History)));
+        menu.Items.Add("Companion Studio", null, (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.Studio)));
+        menu.Items.Add("Settings", null, (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.Overview)));
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Dispatcher.Invoke(ExitApp));
-        _tray.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() => ShowMain(5));
+        _tray.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.System));
         _tray.MouseClick += (_, a) => { if (a.Button == System.Windows.Forms.MouseButtons.Left) Dispatcher.Invoke(() => ShowMain()); };
     }
 

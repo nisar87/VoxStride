@@ -87,8 +87,8 @@ public partial class App
     public async Task StartCompanionAsync()
     {
         if (Host is null || _liveStarting || Companion is { IsOn: true }) return;
-        if (!Host.CanTalkLive) { ShowMain(3); _vm.AddActivity("Add a Gemini key under Reasoning providers to talk with me in real time."); return; }
-        if (!Settings.MicrophoneConsent) { ShowMain(4); _vm.AddActivity("Enable the microphone under Privacy first."); return; }
+        if (!Host.CanTalkLive) { ShowMain(Pages.Providers); _vm.AddActivity("Add a Gemini key under Reasoning providers to talk with me in real time."); return; }
+        if (!Settings.MicrophoneConsent) { ShowMain(Pages.Privacy); _vm.AddActivity("Enable the microphone under Privacy first."); return; }
         _liveStarting = true;
         try
         {
@@ -189,6 +189,14 @@ public partial class App
     }
 
     /// <summary>Switches to one of VoxStride's characters (look, voice and personality).</summary>
+    /// <summary>Re-applies size, look and motion settings to the companion (after the Studio or Appearance saved).</summary>
+    public void ApplyCompanionLook()
+    {
+        if (_companionWindow is null) return;
+        _companionWindow.ApplyScale(Settings.CompanionScale);
+        _companionWindow.ApplyLook();
+    }
+
     public async Task ChooseCharacterAsync(string id)
     {
         var ch = CompanionCharacters.Get(id);

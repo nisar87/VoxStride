@@ -465,6 +465,9 @@ public partial class CompanionWindow : Window
         var active = _state is CompanionState.Hearing or CompanionState.Speaking or CompanionState.AwaitingYes || Input.IsKeyboardFocused || Input.Text.Length > 0 || IsMouseOver;
         var barOpacity = Ease(Bar.Opacity, active ? 1 : 0.8, 0.25, 0.01);
         if (Bar.Opacity != barOpacity) Bar.Opacity = barOpacity;
+        // the whole companion can fade a little while idle (Studio setting), never while it is talking or asking
+        var rootOpacity = Ease(Root.Opacity, active || _state is CompanionState.Thinking or CompanionState.Working ? 1 : Math.Clamp(_app.Settings.CompanionOpacity, 0.6, 1), 0.2, 0.01);
+        if (Root.Opacity != rootOpacity) Root.Opacity = rootOpacity;
         UpdateWave(t);
         var ring = Math.Round(1 + Math.Min(0.12, _micLevel * 0.5), 3);
         if (MicRingScale.ScaleX != ring) { MicRingScale.ScaleX = ring; MicRingScale.ScaleY = ring; }
@@ -595,7 +598,8 @@ public partial class CompanionWindow : Window
         menu.Items.Add(new Separator());
         Add("Bigger", () => ApplyScale(_app.Settings.CompanionScale + 0.15, save: true));
         Add("Smaller", () => ApplyScale(_app.Settings.CompanionScale - 0.15, save: true));
-        Add("Settings", () => _app.ShowMain(2));
+        Add("Companion Studio", () => _app.ShowMain(Pages.Studio));
+        Add("Settings", () => _app.ShowMain(Pages.Overview));
         Add("Hide character (open from the tray)", () => { _app.Settings.CompanionVisible = false; _app.Settings.Save(); Hide(); });
         menu.IsOpen = true;
     }
@@ -604,7 +608,7 @@ public partial class CompanionWindow : Window
     {
         if (_app.Host?.CanTalkLive != true)
         {
-            if (_app.Settings.ActiveProvider is null) { _app.ShowMain(3); return; } // nothing to talk to yet
+            if (_app.Settings.ActiveProvider is null) { _app.ShowMain(Pages.Providers); return; } // nothing to talk to yet
             _app.ClassicTalk();                                                     // offline / classic voice mode
             return;
         }
@@ -640,7 +644,7 @@ public partial class CompanionWindow : Window
         e.Handled = true;
     }
 
-    private void ApplyScale(double scale, bool save = false)
+    internal void ApplyScale(double scale, bool save = false)
     {
         scale = Math.Clamp(scale, 0.55, 1.8);
         RootScale.ScaleX = scale; RootScale.ScaleY = scale;

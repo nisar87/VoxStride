@@ -30,7 +30,8 @@ public partial class MainWindow : Window
         _vm = vm;
         InitializeComponent();
         DataContext = vm;
-        _pages = [HomePage, HistoryPage, ProvidersPage, VoicePage, PrivacyPage, AboutPage];
+        _pages = [HomePage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
+        IsVisibleChanged += (_, _) => { if (!IsVisible) HideStudio(); };
         Nav.SelectedIndex = 0;
         WelcomePanel.Visibility = Visibility.Collapsed; // first run uses the setup wizard
         Loaded += (_, _) => { LoadSettingsIntoUi(); CommandBox.Focus(); };
@@ -48,10 +49,13 @@ public partial class MainWindow : Window
     {
         if (_pages is null) return;
         for (var i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
-        if (Nav.SelectedIndex == 1) _ = RefreshHistoryAsync();
-        if (Nav.SelectedIndex == 2) _ = RefreshUsageAsync();
-        if (Nav.SelectedIndex == 4) _ = RefreshRulesAsync();
-        if (Nav.SelectedIndex == 5) RefreshDiagnostics();
+        if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
+        if (Nav.SelectedIndex == Pages.Studio) ShowStudio(); else HideStudio();
+        if (Nav.SelectedIndex == Pages.History) _ = RefreshHistoryAsync();
+        if (Nav.SelectedIndex == Pages.Providers) _ = RefreshUsageAsync();
+        if (Nav.SelectedIndex == Pages.Privacy) _ = RefreshRulesAsync();
+        if (Nav.SelectedIndex == Pages.Appearance) BuildThemeCards();
+        if (Nav.SelectedIndex == Pages.System) RefreshDiagnostics();
     }
 
     public void ShowPage(int index) { Nav.SelectedIndex = index; }
@@ -219,6 +223,9 @@ public partial class MainWindow : Window
         _ = RefreshLiveUsageAsync();
         CharacterBox.ItemsSource = CompanionCharacters.All;
         CharacterBox.SelectedItem = CompanionCharacters.Get(s.CompanionCharacter);
+        CharacterBox.SelectionChanged -= CharacterBox_Changed;
+        CharacterBox.SelectionChanged += CharacterBox_Changed;
+        LoadStudioSettings();
         RemovePictureButton.Visibility = s.CompanionImagePath is null ? Visibility.Collapsed : Visibility.Visible;
         UseMyBrowserBox.IsChecked = s.UseMyBrowser;
         RefreshExtensionStatus();
@@ -400,6 +407,11 @@ public partial class MainWindow : Window
             else if (!liveBefore.LiveMode) { _app.ShowCompanion(); await _app.StartCompanionAsync(); }
         }
         _vm.AddActivity("Voice settings saved.");
+    }
+
+    private void CharacterBox_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (CharacterBox.SelectedItem is CompanionCharacter ch && StudioPage.Visibility == Visibility.Visible && ch != _studioSelected) SelectStudio(ch);
     }
 
     private void ForgetMemory_Click(object sender, RoutedEventArgs e)
