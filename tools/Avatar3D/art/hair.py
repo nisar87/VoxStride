@@ -295,13 +295,17 @@ def poisson_roots(ch, n, hairline, rng, min_dist):
 def keep_face_clear(pts, E, hc, half_width=0.078, brow=0.028, chin_drop=0.16):
     """Design rule: below the brow line no hair sits in front of the face (eyes, nose, mouth, chin).
     Points inside the face mask are pushed sideways past the cheek line (smoothly), then the path is relaxed."""
-    out = []
-    for q in pts:
-        if E.z - chin_drop < q.z < E.z + brow and q.y < hc.y - 0.035 and abs(q.x) < half_width:
-            side = 1.0 if q.x >= 0 else -1.0
-            q = Vector((side * half_width, max(q.y, hc.y - 0.06), q.z))
-        out.append(q)
-    return relax(out, 3, 0.4)
+    def mask(ps):
+        out = []
+        for q in ps:
+            if E.z - chin_drop < q.z < E.z + brow and q.y < hc.y - 0.035 and abs(q.x) < half_width:
+                side = 1.0 if q.x >= 0 else -1.0
+                q = Vector((side * half_width, max(q.y, hc.y - 0.05), q.z))
+            out.append(q)
+        return out
+    out = mask(pts)
+    for _ in range(3): out = mask(relax(out, 1, 0.4))   # relax, then re-apply: smoothing must never pull hair back over the face
+    return out
 
 def build_clumps(ch, outdir, style, seed=11, extra=()):
     rng = np.random.default_rng(seed)
@@ -356,7 +360,7 @@ def build_clumps(ch, outdir, style, seed=11, extra=()):
         phase = (p.x * 18 + p.y * 9) + rng.uniform(-0.6, 0.6)
         spine = wave(spine, style.get('waveAmp', 0.026) * rng.uniform(0.8, 1.2) * (0.35 if fringe else 1.0), style.get('waveLen', 0.19) * rng.uniform(0.9, 1.1), phase, Vector((0, 0, 1)))
         spine = resample(relax([col.push(q, min(lift * 0.6, 0.009) if q.z < exit_z else lift * 0.6)[0] for q in spine], 2, 0.35), 34)
-        spine = keep_face_clear(spine, E, hc)
+        spine = keep_face_clear(spine, E, hc, brow=0.028 if fringe else 0.055)
         back = p.y > hc.y - 0.02
         R = rng.uniform(0.010, 0.017) * (0.6 if fringe else 1.35 if back else 1.15 if not temple else 1.0)
         widths = [2 * R * (1 - 0.6 * (i / 33) ** 1.5) * (0.55 + 0.45 * min(1, i / 4)) for i in range(34)]
@@ -369,11 +373,11 @@ def build_clumps(ch, outdir, style, seed=11, extra=()):
             ribbon(spine, [w * (1.0 if k == 0 else 0.8) for w in widths], nf, int(rng.choice([0, 1, 2, 3] if k == 0 else [2, 3, 4, 5, 6])))
         made += 1
     # 2) back under-layer: wide, dense cards close to the head so no gaps show between clumps
-    for p, nrm in scalp_roots(ch, style.get('underCards', 170), lambda c: hairline(c) and c.y > hc.y - 0.03, rng):
+    for p, nrm in scalp_roots(ch, style.get('underCards', 170), lambda c: hairline(c) and c.y > hc.y + 0.015 and c.z < hc.z + 0.07, rng):   # behind the ears only
         def uflow(q, n): return Vector((0.12 if q.x > 0 else -0.12, 0.25, -1.0))
         sp = relax(grow(col, p, uflow, rng.uniform(0.45, 0.6), 0.006, ear_z + rng.uniform(-0.05, 0.02), Vector((0.06 * (1 if p.x > 0 else -1), 0.04, 0))), 10)
         sp = wave(sp, 0.018, 0.19, (p.x * 18 + p.y * 9), Vector((0, 0, 1)))
-        sp = resample(relax([col.push(q, 0.005)[0] for q in sp], 2, 0.35), 30)
+        sp = keep_face_clear(resample(relax([col.push(q, 0.005)[0] for q in sp], 2, 0.35), 30), E, hc, brow=0.055)
         ribbon(sp, [0.05 * (1 - 0.45 * (i / 29) ** 1.5) for i in range(30)], lambda i, q, tan: (q - hc).normalized() if q.z > hc.z - 0.06 else Vector((q.x, q.y - hc.y, 0)).normalized(), int(rng.choice([0, 1])))
     # 3) short scalp cards for coverage between clumps
     for p, nrm in scalp_roots(ch, style.get('scalpCards', 900), hairline, rng):
@@ -381,7 +385,7 @@ def build_clumps(ch, outdir, style, seed=11, extra=()):
         def sflow(q, n, a=away):
             w = smooth(E.y + 0.02, hc.y + 0.03, q.y)
             return Vector((a * 0.7, 0.25, -1.0)).lerp(Vector((0.15 if q.x > 0 else -0.15, 0.25, -1.0)), w)
-        pts = resample(relax(grow(col, p, sflow, rng.uniform(0.08, 0.14), rng.uniform(0.004, 0.010), -10.0), 6), 8)
+        pts = keep_face_clear(resample(relax(grow(col, p, sflow, rng.uniform(0.08, 0.14), rng.uniform(0.004, 0.010), -10.0), 6), 8), E, hc, brow=0.028)
         ribbon(pts, [0.014 * (1 - 0.5 * i / 7) for i in range(8)], lambda i, q, tan: (q - hc).normalized(), int(rng.choice([0, 1, 2])))
     me = bpy.data.meshes.new('nova_hair'); me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
     uvl = me.uv_layers.new(name='UVMap')

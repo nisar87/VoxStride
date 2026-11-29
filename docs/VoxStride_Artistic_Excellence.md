@@ -105,10 +105,79 @@ Kept: the headphone cups with the V, the outfit language and palette, and the wa
 
 **Voice protection.** No voice, provider, wake-word or conversation code was changed in this work. Character rendering runs on the UI thread's render timer only, as before.
 
+## 4d. Second pass (owner request of 29 Nov, 18:00): helmet, hair, face, engine
+
+- **Helmet diagnosis** (`helmet-diagnosis.png`): I rendered with the headband, scalp cap and hair switched off one at a time. The cause was the crown *cards*: uniform shells combed in one direction. Neither the cap nor the band was to blame.
+- **Technique change (hair):** the uniform shell layers were replaced by **clump grooming** (`hair.build_clumps`):
+  - Poisson-spaced clump roots with lift at the part;
+  - three crossed cards per clump, so the hair has volume from every angle;
+  - coherent S-waves (phase tied to position, so neighbouring clumps wave together);
+  - staggered exit heights (no seam at the nape);
+  - an under-layer behind the ears, and a short side-swept fringe that ends above the eye.
+  - A design rule (`keep_face_clear`) keeps every hair layer out of the face area below the brows.
+- **Engine (VoxStride.Render3D), verified on Windows CI run 46266946848:**
+  - **Key-light shadow maps** (PCF; hair cards cast shadows through their alpha). Size is set by the quality preset: Economy off, Balanced 1024, High 2048.
+  - **Shading roles** in glTF `extras.voxstride.shading`:
+    - skin: wrap lighting plus a warm subsurface tint at the light/shadow boundary;
+    - eye: a sharp moving glint;
+    - hair: Kajiya-Kay strand highlight.
+  - **Normal maps** (tangent frame from derivatives) and a **hemisphere ambient**.
+  - **Bug fixed:** plain glTF materials had *no diffuse shading at all* (their shade colour defaulted to white). They now get a lit/shadow ramp (`engine-shading-ramp.png`, left before, right after).
+  - MToon/VRoid materials are unchanged.
+  - **Cost on CI software rendering** (WARP, no GPU) with 1024 shadows: frame time median 116 ms (45 ms before). Automatic picks Economy, with shadows off, on PCs without a GPU. The real GPU cost is unmeasured.
+  - **Per-mode idle:**
+
+    | Mode | CPU | Working set |
+    |---|---|---|
+    | Classic | 0.51 % | 135 MB |
+    | Premium | 0.61 % | 134 MB |
+    | Cinematic (WARP) | 10.5 % | 225 MB |
+
+## 4e. Controlled comparison: three Nova candidates on different free bases
+
+The same outfit, hair system, materials, look-dev and rig are used for all three; only the head base differs. The **head-wrap tool** (`wrap.py`) fits the rigged MakeHuman head onto another sculpted head:
+1. similarity alignment;
+2. thin-plate-spline warp through 12 landmarks;
+3. projection onto the target's skin;
+4. smoothing and a neck falloff.
+
+Because the wrap goes through `FaceEdit`, **all 67 face shapes, the eyes, brows, lashes and teeth follow**. All three candidates export to VRM and pass VoxStride's loader and animator (22 state frames each, 0 warnings, ~160k triangles).
+
+| Candidate | Base and licence | How |
+|---|---|---|
+| **A** | MakeHuman/MPFB (CC0) | Nova face design (~40 CC0 targets + sculpt) |
+| **B** | CharMorph **Antonia** (CC-BY 3.0, Olaf Delgado-Friedrichs et al.; attribution required) | Full wrap (landmark error 3–11 mm), light Nova styling |
+| **C** | **Blender Studio Human Base Meshes v1.4.1**, stylised female (CC0; downloaded on CI, sha256 811f43ac…) | 35 % wrap plus the Nova face. A 60 % wrap read childlike and was rejected. Mouth landmarks were picked on grid renders (image-guided). |
+
+Raw bases compared: `bases-raw.png`. The Blender Studio *realistic* female body had no separate eyes, and its stylised head is a cartoon child, so they weren't used directly.
+
+**Independent review** (`candidates-A-B-C.png`; separate agent, images only):
+
+| | Model (offline render) overall | Engine (app shading) overall |
+|---|---|---|
+| A | **3.8** | **2.3** |
+| B | 2.8 | 1.8 |
+| C | 3.2 | 2.2 |
+
+- **Decision: keep A, drop B and C.**
+  - B: heavy jaw, plus a remaining band of hair across the neck (a known bug).
+  - C: reads as a generic VRM preset.
+  - Conclusion: changing the base mesh did **not** improve the result. The face design and the hair matter more than the base.
+- **Model vs engine gap (reviewer, candidate A):** about **65 % model** (no brow/cheek structure, blank expression, card-built hair, placeholder clothing) and **35 % engine** (flat skin, sticker eyes, card hair without coverage antialiasing, few readable shadows at app scale).
+- The reviewer missed some details that exist: the collar, piping, V badge and Kajiya-Kay highlight are there but don't *read*, which is itself a finding.
+- **Next (ranked by the reviewer):**
+  1. [model] Hair with tapered layered clumps and a swept fringe built as a sculpted mass, not stacked cards.
+  2. [engine] Hair alpha-to-coverage and root-to-tip gradient.
+  3. [model] Face structure (brow ridge, cheekbones, cupid's bow, lidded almond eyes, a warm resting expression).
+  4. [engine] Skin AO, softer blush and lip edges.
+  5. [engine] Eye parallax and lash cards.
+  6. [model] Tailored jacket silhouette.
+
 ## 5. Commercial licensing record (this work)
 
 - MakeHuman/MPFB **data** (base mesh, targets, eyes, brows, lashes, teeth, ARKit and viseme packs): CC0, as stated in each asset (e.g. "explicitly released as CC0 in September 2020"). MPFB2 **code** (GPL-3) runs only in the CI build job; it isn't shipped or linked.
 - Everything else on Nova (hair, outfit, accessories, iris, skin shading, look-dev) is **original VoxStride code and output**, with no third-party assets.
+- Candidate C base: Blender Studio Human Base Meshes, CC0 (blender.org demo files). Candidate B base: Antonia, CC-BY 3.0 (credit Olaf Delgado-Friedrichs and contributors if it were ever shipped; it was dropped). MB-Lab bases (AGPL) were excluded.
 - Nothing was purchased and no paid service was used.
 
 ## 6. Remaining limitations (honest)
