@@ -51,7 +51,9 @@ HS.set_character_skin(find('skins', spec['skin'], 'mhmat'), h)
 parts = {}
 for kind, subdir, asset_type in [('eyes', 'eyes', 'Eyes'), ('eyebrows', 'eyebrows', 'Eyebrows'), ('eyelashes', 'eyelashes', 'Eyelashes'), ('hair', 'hair', 'Hair'), ('teeth', 'teeth', 'Teeth')] + [(f'clothes{i}', 'clothes', 'Clothes') for i in range(len(spec.get('clothes', [])))]:
     pattern = spec['clothes'][int(kind[7:])] if kind.startswith('clothes') else spec[kind]
-    try: parts[kind] = HS.add_mhclo_asset(find(subdir, pattern), h, asset_type=asset_type, subdiv_levels=0)
+    try:
+        parts[kind] = HS.add_mhclo_asset(find(subdir, pattern), h, asset_type=asset_type, subdiv_levels=0)
+        log('added', kind, 'verts', len(parts[kind].data.vertices), 'faces', len(parts[kind].data.polygons), 'slots', len(parts[kind].material_slots))
     except SystemExit as e: log('skip', kind, e)
 for kind, o in parts.items():
     log('rigged', kind, o.name, 'parent', o.parent.name if o.parent else None, 'groups', len(o.vertex_groups), 'verts', len(o.data.vertices),
@@ -135,6 +137,7 @@ simple_material(h, rough=0.5)
 for kind, o in parts.items():
     if kind == 'hair':
         simple_material(o, tint=tuple(spec.get('hairTint', [1, 1, 1])), rough=0.35, alpha=True)
+        for slot in o.material_slots: slot.material.name = 'hair_' + slot.material.name   # to_vrm makes 'hair' materials alpha-tested
         for slot in o.material_slots:
             for n in slot.material.node_tree.nodes:
                 if n.type == 'TEX_IMAGE' and n.image:
@@ -190,6 +193,7 @@ render('talk-aa', 0, {'jawOpen': 0.45, 'viseme_aa': 0.8}); render('blink', 0, {'
 for kb in keys[1:]: kb.value = 0
 
 # ---------- export glTF (skin + morphs) ----------
+for kind, o in parts.items(): log('before export', kind, 'verts', len(o.data.vertices), 'faces', len(o.data.polygons), 'slots', [sl.material.name if sl.material else None for sl in o.material_slots])
 bpy.ops.object.select_all(action='DESELECT')
 for o in [rig, h, *parts.values()]: o.select_set(True)
 glb = os.path.join(outdir, 'character.glb')
