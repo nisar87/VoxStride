@@ -19,7 +19,8 @@ public static class Pages
 /// <summary>Companion Studio, the Overview card and Appearance: animated previews and theme choice. Previews never run commands.</summary>
 public partial class MainWindow
 {
-    private CharacterRig? _stageRig, _overviewRig;
+    private CharacterRig? _stageRig;
+    private string? _overviewId;
     private CompanionMotion? _stageMotion;
     private DispatcherTimer? _stageTimer;
     private DateTime _stageStart;
@@ -35,11 +36,13 @@ public partial class MainWindow
     {
         var s = _app.Settings;
         var ch = CompanionCharacters.Get(s.CompanionCharacter);
-        if (_overviewRig?.Id != ch.Id)
+        if (_overviewId != ch.Id)
         {
-            _overviewRig = CharacterRig.LoadCopy(ch.Id);
-            OverviewStage.Content = _overviewRig.Visual;
-            Pose(_overviewRig, new CompanionMotion { Style = ch.Style }, CompanionState.Listening, smile: true);
+            // A still portrait: drawn once into a small bitmap, so the vector art and its effects aren't kept alive.
+            var rig = CharacterRig.LoadCopy(ch.Id);
+            Pose(rig, new CompanionMotion { Style = ch.Style }, CompanionState.Listening, smile: true);
+            OverviewStage.Content = new Image { Source = Snapshot(rig.Visual, 240, 300, 0.75), Width = 240, Height = 300 };
+            _overviewId = ch.Id;
         }
         OverviewName.Text = s.CompanionImagePath is null ? ch.Name : $"{ch.Name} (your picture)";
         var live = _app.Companion;
@@ -49,6 +52,18 @@ public partial class MainWindow
         OverviewProvider.Text = $"AI for tasks: {(s.ActiveProvider?.ToString() ?? "local commands only")}";
         OverviewMic.Text = !s.MicrophoneConsent ? "Microphone: not allowed yet (Privacy and security)" : $"Microphone: {s.MicrophoneName ?? "Windows default"}{(live?.MicMuted == true ? " (muted)" : "")}";
         OverviewTalk.Content = live is { IsOn: true } ? "Stop talking" : "Start talking";
+    }
+
+    private static System.Windows.Media.Imaging.BitmapSource Snapshot(FrameworkElement visual, double w, double h, double scale)
+    {
+        var dpi = 96 * scale * 1.5; // sharp on high-DPI screens at the Overview's size
+        visual.Measure(new Size(w, h));
+        visual.Arrange(new Rect(0, 0, w, h));
+        visual.UpdateLayout();
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(w * dpi / 96), (int)(h * dpi / 96), dpi, dpi, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        bmp.Freeze();
+        return bmp;
     }
 
     private static string Describe(CompanionState s) => s switch
@@ -91,7 +106,7 @@ public partial class MainWindow
         if (IsVisible) return;
         StudioGallery.Items.Clear(); _gallery.Clear();
         StudioStage.Content = null; _stageRig = null; _stageMotion = null;
-        OverviewStage.Content = null; _overviewRig = null;
+        OverviewStage.Content = null; _overviewId = null;
     }
 
     private void BuildGallery()
