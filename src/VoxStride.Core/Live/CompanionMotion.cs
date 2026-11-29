@@ -123,7 +123,9 @@ public sealed class CompanionMotion
         var was = _state;
         _state = s; _stateSince = t;
         _lastUserActivity = t;
-        if (was is CompanionState.Connecting or CompanionState.Off or CompanionState.Error && s == CompanionState.Listening) Play(Gesture.Wave, t, 1.8); // hello!
+        // a state change wins at once: stop a gesture that no longer fits (e.g. a celebration when an error arrives)
+        if (CurrentGesture(t) is var g && g != Gesture.None && GesturePolicy.StopsOnEnter(g, s)) _gestureEnd = t;
+        if (was is CompanionState.Connecting or CompanionState.Off or CompanionState.Error && s == CompanionState.Listening) Play(Gesture.Wave, t, 1.8, force: true); // hello!
         if (s == CompanionState.Hearing) { _heardSince = t; _greetedThisTurn = false; }
         if (s == CompanionState.Error) SetMood(Mood.Sad, t, 4);
     }
@@ -394,7 +396,15 @@ public sealed class CompanionMotion
 
     // ---------------- helpers ----------------
 
-    private void Play(Gesture g, double t, double seconds) { _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6); }
+    private void Play(Gesture g, double t, double seconds, bool force = false)
+    {
+        if (!Policy.Allow(g, CurrentGesture(t), _state, t, force)) return;
+        Policy.Started(g, t);
+        _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6);
+    }
+
+    /// <summary>Gesture priorities, cooldowns and state rules (see <see cref="GesturePolicy"/>).</summary>
+    public GesturePolicy Policy { get; } = new();
     private void SetMood(Mood m, double t, double seconds) { _mood = m; _moodUntil = t + seconds; }
     private void Effect(string fx, double t, double seconds) { _fx = fx; _fxStart = t; _fxEnd = t + seconds; }
 

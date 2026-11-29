@@ -1,0 +1,91 @@
+using System;
+using System.Linq;
+using VoxStride.Contracts;
+using VoxStride.Core.Artistic;
+using VoxStride.Core.Live;
+using Xunit;
+
+namespace VoxStride.Tests;
+
+public class GestureIntelligenceTests
+{
+    private static CompanionPose Run(CompanionMotion m, double from, double to)
+    {
+        CompanionPose p = default;
+        for (var t = from; t <= to; t += 1 / 30.0) p = m.Update(t, 0, 0);
+        return p;
+    }
+
+    [Fact]
+    public void A_less_important_gesture_never_cuts_off_a_task_result()
+    {
+        var m = new CompanionMotion();
+        m.OnState(CompanionState.Listening, 0);
+        Run(m, 0, 3);                                   // the hello wave is over
+        m.OnToolFinished(false, true, 3);               // shrug: a result
+        m.OnPoke(3.2);                                  // giggle: an emotional reaction, lower priority
+        Assert.Equal(Gesture.Shrug, Run(m, 3.2, 3.5).Gesture);
+    }
+
+    [Fact]
+    public void The_same_gesture_is_not_repeated_within_its_cooldown()
+    {
+        var m = new CompanionMotion();
+        m.OnPoke(0); Assert.Equal(Gesture.Giggle, Run(m, 0, 0.3).Gesture);
+        Run(m, 0.3, 2);
+        m.OnPoke(2); Assert.NotEqual(Gesture.Giggle, Run(m, 2, 2.3).Gesture);   // within 4 s: no robotic repeat
+        Run(m, 2.3, 5);
+        m.OnPoke(5); Assert.Equal(Gesture.Giggle, Run(m, 5, 5.3).Gesture);
+    }
+
+    [Fact]
+    public void State_changes_stop_gestures_that_no_longer_fit()
+    {
+        var m = new CompanionMotion();
+        m.OnState(CompanionState.Working, 0);
+        m.OnToolFinished(true, true, 1);
+        Assert.NotEqual(Gesture.None, Run(m, 1, 1.2).Gesture);
+        m.OnState(CompanionState.Error, 1.25);           // a celebration must not continue into an error
+        Assert.Equal(Gesture.None, Run(m, 1.25, 1.3).Gesture);
+        m.OnState(CompanionState.AwaitingYes, 2);
+        m.OnPoke(2.1);                                  // the approval card needs attention: no giggle show
+        Assert.Equal(Gesture.None, Run(m, 2.1, 2.3).Gesture);
+        m.OnState(CompanionState.Off, 3);
+        Assert.Equal(Gesture.None, Run(m, 3, 3.1).Gesture);
+    }
+
+    [Fact]
+    public void Policy_rules()
+    {
+        Assert.True(GesturePolicy.Priority(Gesture.ThumbsUp) > GesturePolicy.Priority(Gesture.Giggle));
+        Assert.True(GesturePolicy.Priority(Gesture.Nod) > GesturePolicy.Priority(Gesture.Stretch));
+        Assert.False(GesturePolicy.FitsState(Gesture.Celebrate, CompanionState.Error));
+        Assert.False(GesturePolicy.FitsState(Gesture.Stretch, CompanionState.Hearing));
+        Assert.True(GesturePolicy.FitsState(Gesture.Nod, CompanionState.Hearing));
+        Assert.True(GesturePolicy.StopsOnEnter(Gesture.Nod, CompanionState.Off));
+        var p = new GesturePolicy();
+        Assert.True(p.Allow(Gesture.Wave, Gesture.None, CompanionState.Listening, 0)); p.Started(Gesture.Wave, 0);
+        Assert.False(p.Allow(Gesture.Wave, Gesture.None, CompanionState.Listening, 10));
+        Assert.True(p.Allow(Gesture.Wave, Gesture.None, CompanionState.Listening, 10, force: true));
+    }
+
+    [Fact]
+    public void Body_channels_follow_the_solved_arms_and_hand_drawings_never_flicker()
+    {
+        var m = new CompanionMotion(); var d = new ArtisticFaceDriver();
+        m.OnState(CompanionState.Listening, 0);         // hello wave on the right arm
+        float maxLift = 0; int swaps = 0; float prevOpen = 0;
+        for (var i = 0; i < 90; i++)
+        {
+            var t = i / 30.0; var p = m.Update(t, 0, 0);
+            d.Update(p, t, 1 / 30f, 0, 0, 0, 1);
+            Assert.Equal((float)p.ShoulderR, d["shoulderR"]); Assert.Equal((float)p.ElbowR, d["elbowR"]);
+            maxLift = Math.Max(maxLift, Math.Abs(d["shoulderR"]));
+            var sum = ArtisticFaceDriver.HandShapes.Sum(h => d["handR." + h]);
+            Assert.InRange(sum, 0.999f, 1.001f);          // exactly one hand drawing visible (cross-fading briefly)
+            if ((d["handR.open"] > 0.5f) != (prevOpen > 0.5f)) swaps++; prevOpen = d["handR.open"];
+        }
+        Assert.True(maxLift > 60, $"the wave raises the arm: {maxLift}°");
+        Assert.InRange(swaps, 1, 2);                    // open hand for the wave, then back: no flicker
+    }
+}

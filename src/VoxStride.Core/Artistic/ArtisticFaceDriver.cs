@@ -23,7 +23,16 @@ public sealed class ArtisticFaceDriver
     [
         "headYaw", "headPitch", "headRoll", "breath", "blink", "blinkL", "blinkR", "gazeX", "gazeY", "browRaise", "browConcern",
         "smile", "surprise", "mouthOpen", "jawOpen", "mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen",
+        // body (for the body kit): arm angles in degrees exactly as CompanionMotion solves them for every gesture, hair sway
+        // and body lean in degrees, body rise in drawing units, and one weight per painted hand shape
+        "shoulderL", "elbowL", "shoulderR", "elbowR", "hairSway", "bodyLean", "bodyY",
+        "handL.relaxed", "handL.open", "handL.thumb", "handL.point", "handL.fist",
+        "handR.relaxed", "handR.open", "handR.thumb", "handR.point", "handR.fist",
     ];
+    /// <summary>Painted hand shapes, in <see cref="HandShape"/> order.</summary>
+    public static readonly string[] HandShapes = ["relaxed", "open", "thumb", "point", "fist"];
+    /// <summary>A hand drawing stays at least this long before it may swap again (no flicker), and swaps over this cross-fade.</summary>
+    public const float HandHold = 0.12f, HandFade = 0.06f;
     public static readonly string[] VisemeChannels = ["mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen"];
 
     // smoothing rates (1/s): speech opens fast and closes a little slower so syllables don't flicker
@@ -123,6 +132,7 @@ public sealed class ArtisticFaceDriver
         Set("gazeX", _natural.GazeX); Set("gazeY", _natural.GazeY);
         Set("browRaise", Math.Clamp(_brow.X, -1, 1)); Set("browConcern", Math.Clamp(_concern.X, 0, 1)); Set("smile", Math.Clamp(_smile.X, 0, 1)); Set("surprise", Math.Clamp(_surprise.X, 0, 1));
         Set("mouthOpen", _open); Set("jawOpen", _open);
+        UpdateBody(p, t, dt, intensity);
         // effective weight of each painted shape (an open shape only shows as far as the mouth is open; m/b/p is closed)
         for (var i = 0; i < _shape.Length; i++) _weight[i] = i == 4 ? _shape[i] : _shape[i] * Math.Min(1, _open * 1.6f);
         // Painted shapes are drawn on top of each other in the order of VisemeChannels, each "over" the ones below.
@@ -134,6 +144,33 @@ public sealed class ArtisticFaceDriver
             var o = above >= 0.999f ? 0 : Math.Clamp(_weight[i] / (1 - above), 0, 1);
             Set(VisemeChannels[i], o);
             above += _weight[i];
+        }
+    }
+
+    private readonly HandState _handL = new(), _handR = new();
+
+    private sealed class HandState
+    {
+        public HandShape Shown = HandShape.Relaxed, Previous = HandShape.Relaxed;
+        public double Since = -10;
+        public float Fade = 1;
+        public void Update(HandShape wanted, double t, float dt)
+        {
+            if (wanted != Shown && t - Since >= HandHold) { Previous = Shown; Shown = wanted; Since = t; Fade = 0; }
+            Fade = Math.Min(1, Fade + dt / HandFade);
+        }
+    }
+
+    private void UpdateBody(in CompanionPose p, double t, float dt, float intensity)
+    {
+        Set("shoulderL", (float)p.ShoulderL); Set("elbowL", (float)p.ElbowL); Set("shoulderR", (float)p.ShoulderR); Set("elbowR", (float)p.ElbowR);
+        Set("hairSway", (float)p.HairSway * intensity); Set("bodyLean", (float)p.BodyLean * intensity); Set("bodyY", (float)p.BodyY * intensity);
+        _handL.Update(p.HandL, t, dt); _handR.Update(p.HandR, t, dt);
+        for (var i = 0; i < HandShapes.Length; i++)
+        {
+            var shape = (HandShape)i;
+            Set("handL." + HandShapes[i], _handL.Shown == shape ? _handL.Fade : _handL.Previous == shape ? 1 - _handL.Fade : 0);
+            Set("handR." + HandShapes[i], _handR.Shown == shape ? _handR.Fade : _handR.Previous == shape ? 1 - _handR.Fade : 0);
         }
     }
 
