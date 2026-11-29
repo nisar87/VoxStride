@@ -37,6 +37,8 @@ public partial class CompanionWindow
     }
 
     internal (long Drawn, long Skipped)? DemoArtisticFrames => _art?.FrameStats;
+    internal bool BubbleShown => Bubble.Visibility == Visibility.Visible;
+    internal string BubbleLabel => BubbleSpeaker.Text;
 
     private void Pump() => Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
 }

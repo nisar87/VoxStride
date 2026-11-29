@@ -179,6 +179,27 @@ public partial class App
             Save(Combine(looks, lookNames.ToArray()), Path.Combine(outDir, "companion-characters.png"));
             Check("characters", looks.Count == CompanionCharacters.All.Count + 1 && CompanionCharacters.All.Select(c => c.Voice).Distinct().Count() == CompanionCharacters.All.Count, $"{CompanionCharacters.All.Count} characters with distinct voices + picture avatar");
 
+            // Caption lifecycle in the real window: answered questions, finished replies and recovered errors don't linger
+            {
+                window.ApplyState(CompanionState.AwaitingYes); window.ShowQuestion("Move 12 files? Say yes or no.");
+                var asked = window.BubbleShown;
+                window.ApplyState(CompanionState.Working);
+                var questionGone = !window.BubbleShown;
+                window.ApplyState(CompanionState.Speaking); window.DemoCaption(CaptionSpeaker.Assistant, "Here is the answer.", false);
+                window.ApplyState(CompanionState.Listening);
+                var replyStays = window.BubbleShown;
+                window.ApplyState(CompanionState.Hearing);
+                var replyGoneOnNewTurn = !window.BubbleShown;
+                window.ApplyState(CompanionState.Error); window.DemoCaption(CaptionSpeaker.System, "I couldn't connect.", true);
+                window.ApplyState(CompanionState.Listening);
+                var errorGone = !window.BubbleShown;
+                window.ApplyState(CompanionState.Speaking); window.DemoCaption(CaptionSpeaker.Assistant, "Bye.", true); window.ApplyState(CompanionState.Off);
+                var offClears = !window.BubbleShown;
+                Check("caption-lifecycle", asked && questionGone && replyStays && replyGoneOnNewTurn && errorGone && offClears,
+                    $"question shown {asked}, gone when answered {questionGone}; reply kept after speaking {replyStays}, gone on the user's turn {replyGoneOnNewTurn}; error gone on recovery {errorGone}; off clears {offClears}");
+                window.ApplyState(CompanionState.Listening);
+            }
+
             // Cinematic mode: the real 3D character (renderer prototype A: Direct3D 11 off-screen -> transparent WPF window).
             await CinematicSelfTestAsync(outDir, Check);
             await ArtisticSelfTestAsync(outDir, Check);

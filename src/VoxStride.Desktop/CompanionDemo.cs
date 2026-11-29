@@ -63,7 +63,7 @@ public partial class App
             return (0, 0, VoiceShape.Unknown);
         }
 
-        var ei = 0; var n = (int)Math.Round(duration * fps); var state = CompanionState.Off;
+        var ei = 0; var n = (int)Math.Round(duration * fps); var state = CompanionState.Off; string? lastReply = null;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         for (var fi = 0; fi < n; fi++)
         {
@@ -74,12 +74,13 @@ public partial class App
                 if (e["state"] is { } s)
                 {
                     var next = Enum.Parse<CompanionState>(s.GetValue<string>());
+                    if (state == CompanionState.Speaking && next != CompanionState.Speaking && lastReply is not null) { window.DemoCaption(CaptionSpeaker.Assistant, lastReply, true); lastReply = null; } // the reply's turn ended, as LiveCompanion reports it
                     if (state == CompanionState.AwaitingYes && next != CompanionState.AwaitingYes) window.ClearQuestion();
                     state = next; window.DemoState(state);
                     if (state == CompanionState.AwaitingYes) window.ShowQuestion(e["ask"]?.GetValue<string>() ?? "Move 12 files into new folders? Say yes or no.");
                 }
                 if (e["userText"] is { } ut) window.DemoCaption(CaptionSpeaker.User, ut.GetValue<string>(), true);
-                if (e["assistantText"] is { } at) window.DemoCaption(CaptionSpeaker.Assistant, at.GetValue<string>(), false);
+                if (e["assistantText"] is { } at) { lastReply = at.GetValue<string>(); window.DemoCaption(CaptionSpeaker.Assistant, lastReply, false); }
                 if (e["toolStarted"] is not null) window.DemoToolStarted("Sorting your files");
                 if (e["toolFinished"] is JsonObject tf) window.DemoToolFinished(tf["ok"]!.GetValue<bool>(), tf["changed"]?.GetValue<bool>() ?? true);
                 if (e["poke"] is not null) window.DemoPoke();

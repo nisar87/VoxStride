@@ -17,6 +17,8 @@ public static class SpeechShapes
 {
     public const double WindowSeconds = 0.04;
     public const double SilenceLevel = 0.035;
+    /// <summary>Spectral tilt (dB, 1.5–3.5 kHz over 0.15–1 kHz) above which an unvoiced sound counts as a sibilant.</summary>
+    public const double SibilantTiltDb = 17;   // measured: breathy h ≈ 12 dB, s ≈ 22 dB (after pre-emphasis)
 
     /// <summary>Loudness, brightness (zero-crossing rate) and phonetic class of each 40 ms window of 16-bit mono PCM.</summary>
     public static (double[] Level, double[] Brightness, VoiceShape[] Shape) Analyse(byte[] pcm, int sampleRate)
@@ -74,7 +76,8 @@ public static class SpeechShapes
     {
         if (f.Level < SilenceLevel) return VoiceShape.Silence;
         if (!f.Voiced)
-            return f.Brightness >= 0.6 && f.Level >= 0.06 ? VoiceShape.Teeth : f.Brightness >= 0.35 || f.Level < 0.1 ? VoiceShape.Soft : VoiceShape.Mid;
+            // sibilants (s, sh) concentrate their energy high up (rising spectral tilt); breathy h and f/th are flat and weak
+            return f.Brightness >= 0.6 && f.Level >= 0.06 && f.TiltDb >= SibilantTiltDb ? VoiceShape.Teeth : f.Brightness >= 0.35 || f.Level < 0.1 ? VoiceShape.Soft : VoiceShape.Mid;
         if (f.Brightness >= 0.7) return VoiceShape.Teeth;                                     // voiced sibilant (z, zh)
         if (f.Level < 0.14 && f.F1 < 380 && f.TiltDb < -30) return VoiceShape.Closed;          // nasal murmur / closure (m, n, b)
         if (f.F1 >= 640) return VoiceShape.Open;

@@ -61,7 +61,7 @@ public partial class CompanionWindow : Window
         _frame = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
         _frame.Tick += Animate;
         IsVisibleChanged += (_, _) => { if (IsVisible) _frame.Start(); else _frame.Stop(); };
-        _bubbleTimer.Tick += (_, _) => { _bubbleTimer.Stop(); if (AskButtons.Visibility != Visibility.Visible) Bubble.Visibility = Visibility.Collapsed; };
+        _bubbleTimer.Tick += (_, _) => { _bubbleTimer.Stop(); if (AskButtons.Visibility != Visibility.Visible) HideBubble(); };
         Input.TextChanged += (_, _) =>
         {
             Placeholder.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -261,8 +261,12 @@ public partial class CompanionWindow : Window
         Dispatcher.BeginInvoke(() => ApplyState(companion.State));
     }
 
+    private CaptionKind _bubbleKind;
+    private void HideBubble() { _bubbleTimer.Stop(); Bubble.Visibility = Visibility.Collapsed; AskButtons.Visibility = Visibility.Collapsed; _bubbleKind = CaptionKind.None; }
+
     public void ShowQuestion(string question)
     {
+        _bubbleKind = CaptionKind.Question;
         BubbleSpeaker.Text = "Needs your OK";
         BubbleDot.SetResourceReference(Shape.FillProperty, "Vx.Warn");
         BubbleText.Text = question;
@@ -274,8 +278,8 @@ public partial class CompanionWindow : Window
 
     public void ClearQuestion()
     {
-        AskButtons.Visibility = Visibility.Collapsed;
-        _bubbleTimer.Stop(); _bubbleTimer.Start();
+        // answered (or no longer asked): the question goes at once, it never lingers as "Needs your OK"
+        if (_bubbleKind == CaptionKind.Question || AskButtons.Visibility == Visibility.Visible) HideBubble();
     }
 
     private void OnState(CompanionState s) => Dispatcher.BeginInvoke(() => ApplyState(s));
@@ -317,8 +321,9 @@ public partial class CompanionWindow : Window
                 BubbleDot.SetResourceReference(Shape.FillProperty, c.Speaker == CaptionSpeaker.Assistant ? "Vx.Accent2" : "Vx.SubtleText");
                 BubbleText.Text = c.Text;
                 Bubble.Visibility = Visibility.Visible;
+                _bubbleKind = c.Speaker == CaptionSpeaker.Assistant ? CaptionKind.Reply : CaptionKind.Notice;
                 _bubbleTimer.Stop();
-                if (c.TurnEnded) _bubbleTimer.Start();
+                if (c.TurnEnded) { _bubbleTimer.Interval = CaptionPolicy.ReadTime(c.Text); _bubbleTimer.Start(); }
                 break;
         }
     });
@@ -360,7 +365,8 @@ public partial class CompanionWindow : Window
             BubbleText.Text = reply;
             AskButtons.Visibility = Visibility.Collapsed;
             Bubble.Visibility = Visibility.Visible;
-            _bubbleTimer.Stop(); _bubbleTimer.Start();
+            _bubbleKind = CaptionKind.Reply;
+            _bubbleTimer.Stop(); _bubbleTimer.Interval = CaptionPolicy.ReadTime(reply); _bubbleTimer.Start();
         }
     }
 
@@ -378,7 +384,9 @@ public partial class CompanionWindow : Window
 
     internal void ApplyState(CompanionState s)
     {
+        var from = _state;
         _state = s;
+        if (Bubble.Visibility == Visibility.Visible && CaptionPolicy.HideOnState(_bubbleKind, from, s)) HideBubble();
         _motion.OnState(s, Now);
         if (s is CompanionState.Hearing) _userSoFar = "";
         WakeAnimation();
@@ -518,10 +526,10 @@ public partial class CompanionWindow : Window
         if (ask && bubble is not null) ShowQuestion(bubble);
         else if (bubble is not null)
         {
-            AskButtons.Visibility = Visibility.Collapsed; BubbleText.Text = bubble; Bubble.Visibility = Visibility.Visible;
+            AskButtons.Visibility = Visibility.Collapsed; BubbleText.Text = bubble; Bubble.Visibility = Visibility.Visible; _bubbleKind = CaptionKind.Reply;
             BubbleSpeaker.Text = _speakerName; BubbleDot.SetResourceReference(Shape.FillProperty, "Vx.Accent2");
         }
-        else Bubble.Visibility = Visibility.Collapsed;
+        else HideBubble();
         if (gesture is null) for (var i = 0; i < 40; i++) Animate(null, EventArgs.Empty); // settle the eased animations
         else for (var i = 0; i < 6; i++) Animate(null, EventArgs.Empty);
         UpdateLayout();
