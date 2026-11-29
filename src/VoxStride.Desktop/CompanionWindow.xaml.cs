@@ -106,10 +106,12 @@ public partial class CompanionWindow : Window
             }
         }
         else { _cine.ApplyTints(s); return; } // the same 3D character is already showing (colours may have changed)
-        if (_rig?.Id != c.Id || CharacterHost.Content != _rig?.Visual)
+        var premium = s.CharacterMode == "premium";
+        var key = CharacterRig.Key(c.Id, premium);
+        if (_rig?.Id != key || CharacterHost.Content != _rig?.Visual)
         {
             _rig?.Detach();
-            try { _rig = CharacterRig.Load(c.Id); CharacterRig.Trim(c.Id); }
+            try { _rig = CharacterRig.Load(c.Id, premium); CharacterRig.Trim(key); }
             catch (Exception ex) when (ex is System.Windows.Markup.XamlParseException or System.Xaml.XamlException or InvalidOperationException or System.IO.IOException)
             {
                 Log.Error("ui", "the character art couldn't be loaded", ex);
@@ -160,7 +162,7 @@ public partial class CompanionWindow : Window
             DropCinematic();
             _rig = null;
             var c = CompanionCharacters.Get(_app.Settings.CompanionCharacter);
-            try { _rig = CharacterRig.Load(c.Id); CharacterHost.Content = _rig.Visual; _rig.Tint(_ledColour); } catch (Exception inner) { Log.Error("ui", "classic fallback failed", inner); }
+            try { _rig = CharacterRig.Load(c.Id, _app.Settings.CharacterMode == "premium"); CharacterHost.Content = _rig.Visual; _rig.Tint(_ledColour); } catch (Exception inner) { Log.Error("ui", "classic fallback failed", inner); }
         }
     }
 

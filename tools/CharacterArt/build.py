@@ -100,5 +100,25 @@ def main():
                 open(fn, 'w').write(pose_svg(full, pose))
                 subprocess.run(['rsvg-convert', '-w', '360', fn, '-o', fn[:-4] + '.png'], check=True)
 
+def premium_all():
+    """Premium illustrated mode: same rig, richer art (tools/CharacterArt/premium.py). Nova has her own premium design;
+    the others get the premium face, eyes, lips and shading on their own hair and outfits."""
+    import premium
+    pout = os.path.join(OUT, 'Premium'); os.makedirs(pout, exist_ok=True)
+    for L in ALL:
+        PL = premium.NOVA if L.id == 'nova' else L
+        xaml, names = svg_to_xaml(premium.character(PL, preview_bg=False), 'p' + L.id)
+        missing = REQUIRED - names
+        if missing:
+            raise SystemExit(f'premium {L.id}: missing layers {sorted(missing)}')
+        with open(os.path.join(pout, f'{L.id}.xaml'), 'w', encoding='utf-8') as f:
+            f.write(xaml)
+        print(f'premium {L.id}: {len(xaml)//1024} KB XAML')
+        if '--preview' in sys.argv:
+            fn = f'/tmp/character-previews/premium-{L.id}.svg'
+            open(fn, 'w').write(premium.character(PL, preview_bg=True))
+            subprocess.run(['rsvg-convert', '-w', '360', fn, '-o', fn[:-4] + '.png'], check=True)
+
 if __name__ == '__main__':
     main()
+    premium_all()

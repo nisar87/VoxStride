@@ -35,16 +35,20 @@ public sealed class CharacterRig
     }
 
     /// <summary>Loads (once) and returns the character's rig. Unknown ids fall back to Nova.</summary>
-    public static CharacterRig Load(string id)
+    public static CharacterRig Load(string id, bool premium = false)
     {
-        if (Cache.TryGetValue(id, out var cached)) return cached;
-        var rig = new CharacterRig(id, LoadArt(id));
-        Cache[id] = rig;
+        var key = premium ? "premium:" + id : id;
+        if (Cache.TryGetValue(key, out var cached)) return cached;
+        var rig = new CharacterRig(key, LoadArt(id, premium));
+        Cache[key] = rig;
         return rig;
     }
 
     /// <summary>A new, separate copy (for previews shown next to the live character).</summary>
-    public static CharacterRig LoadCopy(string id) => new(id, LoadArt(id));
+    public static CharacterRig LoadCopy(string id, bool premium = false) => new(premium ? "premium:" + id : id, LoadArt(id, premium));
+
+    /// <summary>The cache/identity key of a character in a style.</summary>
+    public static string Key(string id, bool premium) => premium ? "premium:" + id : id;
 
     /// <summary>Forgets cached rigs other than <paramref name="keep"/> (frees memory after the user tried several characters).</summary>
     public static void Trim(string keep)
@@ -52,11 +56,11 @@ public sealed class CharacterRig
         foreach (var k in new List<string>(Cache.Keys)) if (k != keep) Cache.Remove(k);
     }
 
-    private static Canvas LoadArt(string id)
+    private static Canvas LoadArt(string id, bool premium = false)
     {
         foreach (var name in (string[])[id, "nova"])
         {
-            try { return (Canvas)Application.LoadComponent(new Uri($"/VoxStride;component/Characters/{name}.xaml", UriKind.Relative)); }
+            try { return (Canvas)Application.LoadComponent(new Uri($"/VoxStride;component/Characters/{(premium ? "Premium/" : "")}{name}.xaml", UriKind.Relative)); }
             catch (IOException) when (name != "nova") { } // no art for this id: use Nova
         }
         throw new InvalidOperationException("The character art is missing from the build.");

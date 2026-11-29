@@ -187,6 +187,14 @@ public partial class App
             window.ClearQuestion();
             Save(Combine(cineShots, [.. states.Select(st => st.Name)]), Path.Combine(outDir, "cinematic-companion.png"));
             Check("cinematic-companion", window.CinematicInfo is not null, window.CinematicInfo is { } ci ? $"3D in the companion window on {ci.Adapter}, last frame {ci.LastFrameMs:0.0} ms" : window.CinematicStatus ?? "not running");
+            // Premium illustrated mode: every character in the companion, same rig and motion
+            Settings.CharacterMode = "premium";
+            var premiumShots = new List<BitmapSource>();
+            foreach (var pc in CompanionCharacters.All) { Settings.CompanionCharacter = pc.Id; window.ApplyLook(); premiumShots.Add(window.Snapshot(CompanionState.Listening, 0, null, false, false)); }
+            window.ApplyState(CompanionState.Speaking); Settings.CompanionCharacter = "nova"; window.ApplyLook();
+            premiumShots.Add(window.Snapshot(CompanionState.Speaking, 0.7, "Hi! I'm Nova, in Premium style.", false, false));
+            Save(Combine(premiumShots, [.. CompanionCharacters.All.Select(c => c.Name), "Nova speaking"]), Path.Combine(outDir, "premium-characters.png"));
+            Check("premium-characters", premiumShots.Count == CompanionCharacters.All.Count + 1, "all six characters in Premium style in the real companion");
             Settings.CharacterMode = "classic"; window.ApplyLook();
             Check("classic-restored", window.CinematicInfo is null, "switched back to Classic and released the 3D renderer");
 

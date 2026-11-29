@@ -39,7 +39,7 @@ public partial class MainWindow
         if (_overviewId != ch.Id)
         {
             // A still portrait: drawn once into a small bitmap, so the vector art and its effects aren't kept alive.
-            var rig = CharacterRig.LoadCopy(ch.Id);
+            var rig = CharacterRig.LoadCopy(ch.Id, _app.Settings.CharacterMode == "premium");
             Pose(rig, new CompanionMotion { Style = ch.Style }, CompanionState.Listening, smile: true);
             OverviewStage.Content = new Image { Source = Snapshot(rig.Visual, 240, 300, 0.75), Width = 240, Height = 300 };
             _overviewId = ch.Id;
@@ -117,7 +117,7 @@ public partial class MainWindow
     {
         foreach (var ch in CompanionCharacters.All)
         {
-            var rig = CharacterRig.LoadCopy(ch.Id);
+            var rig = CharacterRig.LoadCopy(ch.Id, _app.Settings.CharacterMode == "premium");
             var motion = new CompanionMotion(ch.Id.GetHashCode()) { Style = ch.Style };
             Pose(rig, motion, CompanionState.Listening, smile: false);
             _gallery[ch.Id] = (rig, motion);
@@ -146,9 +146,9 @@ public partial class MainWindow
         _studioSelected = ch;
         foreach (Button b in StudioGallery.Items.OfType<Button>())
             b.SetResourceReference(BorderBrushProperty, b.Tag is CompanionCharacter c && c.Id == ch.Id ? "Vx.Accent" : "Vx.Border");
-        if (_stageRig?.Id != ch.Id)
+        if (_stageRig?.Id != CharacterRig.Key(ch.Id, _app.Settings.CharacterMode == "premium"))
         {
-            _stageRig = CharacterRig.LoadCopy(ch.Id);
+            _stageRig = CharacterRig.LoadCopy(ch.Id, _app.Settings.CharacterMode == "premium");
             StudioStage.Content = _stageRig.Visual;
             if (StudioView3D.IsChecked == true) Show3DStage();
             _stageMotion = new CompanionMotion(Environment.TickCount) { Style = ch.Style };
@@ -259,7 +259,7 @@ public partial class MainWindow
         var s = _app.Settings;
         s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
         s.ReducedMotion = ReducedMotionBox.IsChecked == true;
-        s.CharacterMode = ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : "classic";
+        s.CharacterMode = ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
         ModeStatus.Text = _app.CinematicStatusText();
@@ -274,9 +274,12 @@ public partial class MainWindow
         StudioOpacitySlider.Value = s.CompanionOpacity;
         IntensitySlider.Value = s.AnimationIntensity;
         ReducedMotionBox.IsChecked = s.ReducedMotion;
-        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto");
+        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium");
+        ModePremium.IsChecked = s.CharacterMode == "premium";
         ModeCinematic.IsChecked = s.CharacterMode == "cinematic";
         ModeAuto.IsChecked = s.CharacterMode == "auto";
         ModeStatus.Text = _app.CinematicStatusText();
+        // previews are rebuilt in the new style next time they're shown
+        StudioGallery.Items.Clear(); _gallery.Clear(); _overviewId = null; _stageRig = null;
     }
 }
