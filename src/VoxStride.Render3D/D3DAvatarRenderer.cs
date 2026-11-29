@@ -10,6 +10,7 @@ using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 using VoxStride.Core.Avatar;
+using AlphaMode = VoxStride.Core.Avatar.AlphaMode;
 
 namespace VoxStride.Render3D;
 
