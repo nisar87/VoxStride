@@ -15,7 +15,7 @@ from mathutils.bvhtree import BVHTree
 from artkit import log
 import face as F
 
-def strand_atlas(path, cols=8, size=(1024, 2048), root='#24093A', mid='#7428BE', tip='#C68BEA', seed=3):
+def strand_atlas(path, cols=8, size=(1024, 2048), root='#1F0833', mid='#6624B0', tip='#9E63DD', seed=3):
     from materials import hex2rgb
     rng = np.random.default_rng(seed); W, H = size; cw = W // cols
     rgb = np.zeros((H, W, 3), np.float32); cov = np.zeros((H, W), np.float32)
@@ -26,10 +26,10 @@ def strand_atlas(path, cols=8, size=(1024, 2048), root='#24093A', mid='#7428BE',
         grad[i] = r * (1 - v / 0.35) + m * (v / 0.35) if v < 0.35 else m * (1 - (v - 0.35) / 0.65) + t * ((v - 0.35) / 0.65)
     for c in range(cols):
         dense = 1.0 - c / cols * 0.55                   # columns 0.. are dense (inner layers), last ones wispy
-        n = int(70 * dense) + 12
+        n = int(170 * dense) + 40
         x0 = c * cw
         for s in range(n):
-            u = np.clip(rng.normal(0.5, 0.16), 0.08, 0.92)
+            u = np.clip(rng.normal(0.5, 0.2), 0.03, 0.97)
             sway = rng.uniform(-0.05, 0.05); freq = rng.uniform(1, 3); ph = rng.uniform(0, 6.3)
             end = rng.uniform(0.72, 1.0) if rng.random() < 0.5 else 1.0     # some strands end early: natural tips
             width = rng.uniform(0.7, 1.6); bright = rng.uniform(0.75, 1.25)
@@ -43,7 +43,7 @@ def strand_atlas(path, cols=8, size=(1024, 2048), root='#24093A', mid='#7428BE',
                 rgb[ys, xi] = np.maximum(rgb[ys, xi], grad[ys] * bright * a[:, None])
         # soft base fill so dense columns hide what's behind
         uu = (np.arange(cw) / cw)
-        base = np.clip(1 - np.abs(uu - 0.5) / 0.45, 0, 1) ** 1.6 * 0.6 * dense
+        base = np.clip(1 - np.abs(uu - 0.5) / 0.34, 0, 1) ** 0.6 * 0.9 * (0.55 + 0.45 * dense)
         cov[:, x0:x0 + cw] = np.maximum(cov[:, x0:x0 + cw], base[None, :] * np.clip(1 - yy[:, None] * 0.5, 0, 1))
     col = np.where(cov[..., None] > 0, np.clip(rgb / np.maximum(cov[..., None], 1e-3), 0, 1.4), grad[:, None, :])
     col = np.where(rgb.sum(-1, keepdims=True) > 0, col, grad[:, None, :] * 0.9)
@@ -53,15 +53,22 @@ def strand_atlas(path, cols=8, size=(1024, 2048), root='#24093A', mid='#7428BE',
     return path
 
 class Collider:
-    def __init__(self, body):
+    def __init__(self, body, extra=()):
         # collide with the smooth (subdivided) surface; the rest pose, object space
         tmp = body.modifiers.new('collide_subd', 'SUBSURF'); tmp.levels = 2
         arm = [m for m in body.modifiers if m.type == 'ARMATURE']
         for m in arm: m.show_viewport = False
         dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); me = ev.to_mesh()
-        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        bm = bmesh.new(); bm.from_mesh(me)
         ev.to_mesh_clear(); body.modifiers.remove(tmp)
         for m in arm: m.show_viewport = True
+        for o in extra:                     # garments (jacket + collar) so hair falls over them
+            am = [m for m in o.modifiers if m.type == 'ARMATURE']
+            for m in am: m.show_viewport = False
+            e2 = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m2 = e2.to_mesh(); m2.transform(o.matrix_world)
+            m2.transform(body.matrix_world.inverted()); bm.from_mesh(m2); e2.to_mesh_clear()
+            for m in am: m.show_viewport = True
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
         self.bvh = BVHTree.FromBMesh(bm); bm.free()
     def push(self, p, clearance):
         loc, nrm, _, d = self.bvh.find_nearest(p)
@@ -101,7 +108,8 @@ def grow(col, p, flow_fn, length, clearance, exit_z, fall_bias=Vector((0, 0, 0))
             d = f if d is None else (d * 0.6 + f * 0.4).normalized()
             q = q0 + d * step
             loc, nrm, _, _ = col.bvh.find_nearest(q); q = loc + nrm * clearance        # stay on the shell
-            if q.z < exit_z: on_shell = False
+            # leave the shell below ear level, or where the skull turns under (occiput) so locks don't loop inward
+            if q.z < exit_z or (nrm.z < -0.12 and travelled > 0.03): on_shell = False
         else:
             g = (Vector((0, 0, -1)) + fall_bias).normalized()
             d = (d + g * 0.12).normalized()
@@ -138,7 +146,7 @@ def resample(pts, n):
         f = (s - seg[j]) / max(seg[j + 1] - seg[j], 1e-9); out.append(pts[j].lerp(pts[j + 1], f))
     return out
 
-def build(ch, outdir, style, seed=11):
+def build(ch, outdir, style, seed=11, extra=()):
     rng = np.random.default_rng(seed); random.seed(seed)
     L = F.landmarks(ch); E = (L[('eye', 1)] + L[('eye', -1)]) / 2
     top = max(v.co.z for v in ch.body.data.vertices)
@@ -149,8 +157,8 @@ def build(ch, outdir, style, seed=11):
         zl = E.z + 0.052 - max(0.0, min(1.0, f)) * 0.115
         side = abs(c.x) > 0.055 and c.y < hc.y + 0.02 and c.z < E.z + 0.035   # around the ears/temples
         return c.z > zl and not side and c.z < top + 0.01
-    col = Collider(ch.body)
-    roots = scalp_roots(ch, style.get('locks', 520), hairline, rng)
+    col = Collider(ch.body, extra)
+    roots = scalp_roots(ch, style.get('locks', 720), hairline, rng)
     atlas = strand_atlas(os.path.join(outdir, 'nova_hair.png'), cols=8)
     verts, faces, uvs, layer_of = [], [], [], []
     def add_card(pts, width, colidx, cols=8):
@@ -185,18 +193,20 @@ def build(ch, outdir, style, seed=11):
                     if q.x < 0.068: return Vector((1.0, -0.2, 0.0 if q.z < E.z + 0.045 else -0.35))
                     return Vector((0.25, -0.2, -1.0))
                 length = rng.uniform(0.42, 0.56); bias = Vector((0.1, -0.18, 0))
-            elif temple:    # face-framing: down the side of the face, then in front of the shoulder
-                flow = lambda q, n, a=away: Vector((a * 0.25, -0.05, -1.0))
-                length = rng.uniform(0.48, 0.62); bias = Vector((0.05 * away, -0.2, 0))
+            elif temple:    # face-framing: down the side of the face, then onto the front of the shoulder (not the chest)
+                flow = lambda q, n, a=away: Vector((a * 0.35, -0.05, -1.0))
+                length = rng.uniform(0.44, 0.58); bias = Vector((0.3 * away, -0.12, 0))
             else:           # one continuous field: away from the part at the front, straight down the back
                 def flow(q, n, a=away):
                     w = smooth(E.y + 0.02, hc.y + 0.03, q.y)
                     top = Vector((a * 0.7, 0.25, -1.0)); back = Vector((0.15 if q.x > 0 else -0.15, 0.25, -1.0))
                     return top.lerp(back, w)
                 length = rng.uniform(*style.get('length', (0.52, 0.70))); bias = Vector((0, 0.22, 0))
-            pts = relax(grow(col, p, flow, length, ly['clear'], ear_z + rng.uniform(-0.02, 0.02), bias), 10)
-            amp = style.get('waveAmp', 0.018) * rng.uniform(0.7, 1.3) * (1.25 if (fringe or temple) else 1.0)
-            pts = wave(pts, amp, style.get('waveLen', 0.14) * rng.uniform(0.85, 1.2), rng.uniform(0, 6.3), Vector((0, 0, 1)))
+            crown = max(0.0, min(1.0, (p.z - (E.z + 0.06)) / 0.05)) * max(0.0, 1 - abs(p.x) / 0.06)
+            clear = ly['clear'] * (1 - 0.45 * crown)
+            pts = relax(grow(col, p, flow, length, clear, ear_z + rng.uniform(-0.02, 0.02), bias), 10)
+            amp = style.get('waveAmp', 0.014) * rng.uniform(0.7, 1.3)
+            pts = wave(pts, amp, style.get('waveLen', 0.16) * rng.uniform(0.85, 1.2), rng.uniform(0, 6.3), Vector((0, 0, 1)))
             pts = relax([col.push(q, ly['clear'] * 0.7)[0] for q in pts], 2, 0.35)
             pts = resample(pts, 36)
             guides.append(('fringe' if fringe else 'temple' if temple else 'crown', li, pts))
@@ -229,7 +239,7 @@ def cap(ch, o_name, hairline):
     for a in list(me.attributes):
         if a.name == 'mh_index': me.attributes.remove(a)
     m = bpy.data.materials.new('nova_hair_cap'); m.use_nodes = True
-    b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (0.035, 0.012, 0.09, 1); b.inputs['Roughness'].default_value = 0.6
+    b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (0.05, 0.015, 0.12, 1); b.inputs['Roughness'].default_value = 0.85; b.inputs['Specular IOR Level'].default_value = 0.2
     me.materials.clear(); me.materials.append(m)
     for poly in me.polygons: poly.use_smooth = True
     bind_to_head(ch, o); log('hair cap', len(me.polygons), 'faces')
@@ -238,8 +248,11 @@ def cap(ch, o_name, hairline):
 def material(o, atlas):
     m = bpy.data.materials.new('nova_hair'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
     t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(atlas)
-    nt.links.new(t.outputs['Color'], b.inputs['Base Color']); nt.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
-    b.inputs['Roughness'].default_value = 0.36; b.inputs['Anisotropic'].default_value = 0.7
+    nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
+    # alpha test (like the runtime's MASK mode): hair reads as solid strands instead of translucent smoke
+    gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 0.4
+    nt.links.new(t.outputs['Alpha'], gt.inputs[0]); nt.links.new(gt.outputs[0], b.inputs['Alpha'])
+    b.inputs['Roughness'].default_value = 0.42; b.inputs['Anisotropic'].default_value = 0.6; b.inputs['Specular IOR Level'].default_value = 0.3
     ut = nt.nodes.new('ShaderNodeTangent'); ut.direction_type = 'UV_MAP'; ut.uv_map = 'UVMap'
     nt.links.new(ut.outputs['Tangent'], b.inputs['Tangent'])
     b.inputs['Sheen Weight'].default_value = 0.08; b.inputs['Sheen Tint'].default_value = (0.8, 0.7, 1.0, 1)

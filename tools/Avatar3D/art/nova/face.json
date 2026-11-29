@@ -19,10 +19,10 @@
   "nose/nose-nostrils-width-decr.target.gz": 0.3,
   "nose/nose-hump-decr.target.gz": 0.6,
   "nose/nose-curve-concave.target.gz": 0.2,
-  "mouth/mouth-upperlip-volume-incr.target.gz": 0.15,
-  "mouth/mouth-lowerlip-volume-incr.target.gz": 0.3,
+  "mouth/mouth-upperlip-volume-incr.target.gz": 0.0,
+  "mouth/mouth-lowerlip-volume-incr.target.gz": 0.15,
   "mouth/mouth-cupidsbow-incr.target.gz": 0.6,
-  "mouth/mouth-scale-horiz-decr.target.gz": 0.2,
+  "mouth/mouth-scale-horiz-decr.target.gz": 0.3,
   "mouth/mouth-angles-up.target.gz": 0.35,
   "mouth/mouth-philtrum-volume-incr.target.gz": 0.0,
   "mouth/mouth-trans-up.target.gz": 0.15,
@@ -73,6 +73,16 @@
     0.0,
     -0.0008,
     -0.0012
+   ]
+  },
+  {
+   "_": "lower lid a touch higher (warmer, less staring)",
+   "at": "eye_lower",
+   "radius": 0.013,
+   "offset": [
+    0.0,
+    0.0,
+    0.0009
    ]
   }
  ]

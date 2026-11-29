@@ -67,7 +67,8 @@ class Renderer:
         for p, pos, nrm in draws:
             mat = j['materials'][p['material']] if isinstance(p['material'], int) else p['material']
             mt = mat.get('extensions', {}).get('VRMC_materials_mtoon', {})
-            data = np.concatenate([pos, nrm, p['uv']], 1).astype(np.float32)
+            uvs = p['uv'] if p['uv'] is not None else np.zeros((len(pos), 2), np.float32)
+            data = np.concatenate([pos, nrm, uvs], 1).astype(np.float32)
             vbo = ctx.buffer(data.tobytes()); ibo = ctx.buffer(p['idx'].astype(np.uint32).tobytes())
             vao = ctx.vertex_array(P, [(vbo, '3f 3f 2f', 'pos', 'nrm', 'uv')], ibo)
             tex = p.get('texture') or self.tex.get(p['material']) or self.white

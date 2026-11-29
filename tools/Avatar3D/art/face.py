@@ -19,6 +19,7 @@ def landmarks(ch):
         L[('eye_outer', side)] = p + Vector((side * 0.016, -0.004, 0.001))
         L[('eye_inner', side)] = p + Vector((-side * 0.014, -0.006, -0.001))
         L[('eye_upper', side)] = p + Vector((0, -0.012, 0.009))
+        L[('eye_lower', side)] = p + Vector((0, -0.012, -0.009))
     return L
 
 def run(ch, spec_path):

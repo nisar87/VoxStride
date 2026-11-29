@@ -4,7 +4,7 @@ import numpy as np
 from artkit import log
 
 IRIS_UV = [(0.290, 0.291), (0.706, 0.703)]   # measured from the CC0 eye UV layout
-IRIS_R, PUPIL_R = 0.132, 0.045
+IRIS_R, PUPIL_R = 0.150, 0.048
 
 def hex2rgb(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
@@ -108,7 +108,7 @@ def skin(ch, look):
         e = L[('eye', side)]
         layer(ellipsoid_mask(N, coord, (e.x + side * 0.012, e.y - 0.006, e.z - 0.030), (0.024, 0.03, 0.018)), look.get('blush', '#E58A8C'), 0.45)
         layer(ellipsoid_mask(N, coord, (e.x + side * 0.002, e.y - 0.004, e.z + 0.008), (0.022, 0.03, 0.011), 0.8), look.get('shadow', '#B48AD6'), 0.30, 'MULTIPLY')
-        layer(ellipsoid_mask(N, coord, (e.x + side * 0.016, e.y + 0.004, e.z + 0.004), (0.009, 0.02, 0.004), 0.7), look.get('liner', '#3A2450'), 0.22, 'MULTIPLY')
+        layer(ellipsoid_mask(N, coord, (e.x + side * 0.016, e.y + 0.004, e.z + 0.004), (0.009, 0.02, 0.004), 0.7), look.get('liner', '#3A2450'), 0.10, 'MULTIPLY')
     mid = (L[('eye', 1)] + L[('eye', -1)]) / 2
     layer(ellipsoid_mask(N, coord, (0, mid.y - 0.03, mid.z - 0.035), (0.012, 0.03, 0.014)), '#E89A90', 0.25)
     N.link(cur, b.inputs['Base Color'])
@@ -121,10 +121,11 @@ def skin(ch, look):
     nz = N.add('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900; N.link(coord, nz.inputs['Vector'])
     bump = N.add('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.02; bump.inputs['Distance'].default_value = 0.0002
     N.link(nz.outputs['Fac'], bump.inputs['Height']); N.link(bump.outputs['Normal'], b.inputs['Normal'])
-    lips, lb = principled('nova_lips', srgb(look.get('lips', '#C86A78')), look.get('lipsRough', 0.32))
+    lips, lb = principled('nova_lips', srgb(look.get('lips', '#C9707A')), look.get('lipsRough', 0.42))
     lb.inputs['Subsurface Weight'].default_value = 0.25; lb.inputs['Subsurface Radius'].default_value = (1.0, 0.3, 0.2); lb.inputs['Subsurface Scale'].default_value = 0.006
-    lb.inputs['Coat Weight'].default_value = 0.2; lb.inputs['Coat Roughness'].default_value = 0.08
+    lb.inputs['Coat Weight'].default_value = 0.1; lb.inputs['Coat Roughness'].default_value = 0.08
     names = [mm.name if mm else '' for mm in body.materials]
+    if 'slot_names' not in body: body['slot_names'] = names      # keep the MakeHuman regions (ears, nails...) addressable
     for i, n in enumerate(names):
         body.materials[i] = lips if 'lips' in n else m
     log('skin: procedural Nova skin + lips')

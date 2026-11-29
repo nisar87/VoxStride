@@ -87,7 +87,7 @@ class Model:
             for p in mesh['primitives']:
                 a = p['attributes']
                 d = dict(node=ni, skin=n.get('skin'), material=p['material'],
-                         pos=glb.acc(a['POSITION']), nrm=glb.acc(a['NORMAL']), uv=glb.acc(a['TEXCOORD_0']),
+                         pos=glb.acc(a['POSITION']), nrm=glb.acc(a['NORMAL']), uv=glb.acc(a['TEXCOORD_0']) if 'TEXCOORD_0' in a else None,
                          idx=glb.acc(p['indices']).reshape(-1).astype(np.uint32),
                          targets=[(glb.acc(t['POSITION']), glb.acc(t['NORMAL']) if 'NORMAL' in t else None) for t in p.get('targets', [])])
                 if 'JOINTS_0' in a:

@@ -33,7 +33,8 @@ class Character:
     def head_top(self): return max(v.co.z for v in self.body.data.vertices)
 
     def material_verts(self, needle):
-        mats = [i for i, m in enumerate(self.body.data.materials) if m and needle in m.name]
+        names = list(self.body.data.get('slot_names', [m.name if m else '' for m in self.body.data.materials]))
+        mats = [i for i, n in enumerate(names) if needle in n]
         vs = set()
         for p in self.body.data.polygons:
             if p.material_index in mats: vs.update(p.vertices)
