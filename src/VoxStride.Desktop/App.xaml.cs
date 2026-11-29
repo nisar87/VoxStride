@@ -19,7 +19,7 @@ public partial class App : Application
     private HwndSource? _hotkeySink;
     private OverlayWindow? _overlay;
     private MainWindow? _main;
-    private MainWindow Main => _main ??= new MainWindow(this, _vm);
+    private MainWindow ControlCenter => _main ??= new MainWindow(this, _vm);
     private readonly AssistantViewModel _vm = new();
     private DispatcherTimer? _elapsedTimer;
     private bool _muted;
@@ -103,7 +103,7 @@ public partial class App : Application
 
         var background = e.Args.Contains("--background") && Settings.FirstRunCompleted;
         var companionIsTheUi = Settings.LiveMode && Host.CanTalkLive && Settings.FirstRunCompleted && Settings.CompanionVisible;
-        if (!background && !companionIsTheUi) Main.Show();
+        if (!background && !companionIsTheUi) ControlCenter.Show();
         if (!Settings.FirstRunCompleted) _ = Dispatcher.BeginInvoke(ShowSetup); // after startup finishes, never blocking it
         if (e.Args.Contains("--updated")) _vm.AddActivity($"VoxStride was updated to version {UpdateService.CurrentVersion.ToString(3)}.", "✔");
         if (Settings.ActiveProvider is not null && !Settings.CloudSpeechConsent && Settings.MicrophoneConsent)
@@ -373,7 +373,7 @@ public partial class App : Application
 
     public void ShowMain(int page = 0)
     {
-        var main = Main;
+        var main = ControlCenter;
         main.Show();
         if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
         main.Activate();
