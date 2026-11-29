@@ -159,3 +159,6 @@ Also adjusted from the screenshots: resting arms now hang almost straight (bent 
 - How it looks and feels at your screen's scaling, on your graphics card, with your microphone and speakers (lip sync timing, waveform).
 - GPU and memory over a long session.
 - Whether the three themes, the Studio and the new layout feel right. Nothing is released until you say so.
+
+## Released
+Released as 0.10.0 with the owner's authorization on 29 November 2026.

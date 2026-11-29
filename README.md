@@ -18,7 +18,7 @@
 
 <p align="center"><img src="docs/images/living/companion-gestures.png" width="760" alt="The character waving, thinking, typing, cheering, giving a thumbs-up, showing hearts, giggling, shrugging, asking and asleep"></p>
 
-- **Companion Studio and a new Control Center** _(on `main`, not released yet)_. Try every character and expression without running anything, choose the voice, size and personality, and pick a theme: Aurora Glass, Pearl Intelligence, Obsidian Luxe or follow Windows.
+- **Companion Studio and a new Control Center**. Try every character and expression without running anything, choose the voice, size and personality, and pick a theme: Aurora Glass, Pearl Intelligence, Obsidian Luxe or follow Windows.
 
 <p align="center"><img src="docs/images/living/control-center-themes.png" width="760" alt="Companion Studio and Overview in the Aurora Glass, Pearl Intelligence and Obsidian Luxe themes"></p>
 
