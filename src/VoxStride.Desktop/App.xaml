@@ -5,6 +5,10 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- the theme (ThemeManager swaps this one) -->
+                <ResourceDictionary Source="/VoxStride;component/Themes/Aurora.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
             <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
             <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
             <SolidColorBrush x:Key="AccentBrush" Color="#4F46E5" />

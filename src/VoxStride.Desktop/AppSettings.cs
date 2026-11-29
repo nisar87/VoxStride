@@ -109,6 +109,14 @@ public sealed class AppSettings
     public bool LogConversationText { get; set; }
     /// <summary>Register the Ctrl+Alt global shortcuts. Ctrl+Alt is AltGr on many keyboards, so users can turn them off (audit F-19).</summary>
     public bool GlobalShortcuts { get; set; } = true;
+    /// <summary>Visual theme: aurora (default), pearl, obsidian or system.</summary>
+    public string Theme { get; set; } = "aurora";
+    /// <summary>Less movement: no idle gestures, smaller motions, no floating effects (accessibility).</summary>
+    public bool ReducedMotion { get; set; }
+    /// <summary>How much the character moves (0.5 calm … 1.3 lively).</summary>
+    public double AnimationIntensity { get; set; } = 1.0;
+    /// <summary>Companion transparency when idle (0.6 … 1).</summary>
+    public double CompanionOpacity { get; set; } = 1.0;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, Converters = { new JsonStringEnumConverter() } };
 

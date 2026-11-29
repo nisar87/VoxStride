@@ -124,6 +124,8 @@ public sealed class LiveCompanion : IAsyncDisposable
     public double OutputBrightness => _speaker.Brightness;
     /// <summary>A tool finished: (name, worked, changed something). Drives the character's reaction.</summary>
     public event Action<string, bool, bool>? ToolFinished;
+    /// <summary>The real result of each change (not of look-ups), for the task card.</summary>
+    public event Action<CompanionTaskResult>? TaskResult;
 
     /// <summary>When the user last spoke or typed (or the conversation started).</summary>
     public DateTimeOffset LastUserActivity => _lastUserWords;
@@ -707,6 +709,15 @@ public sealed class LiveCompanion : IAsyncDisposable
 
             var r = await _broker.DispatchAsync(new ToolRequest(auth.RunId, step, $"{auth.RunId:N}-{call.Id}-{call.Name}", 1, call.Name, call.Args, call.Id), auth, ct).ConfigureAwait(false);
             ToolFinished?.Invoke(call.Name, r.Outcome == ToolOutcome.Success && (r.Verified || !mutates), mutates); // only a verified change counts as done
+            if (mutates)
+            {
+                string? target = null;
+                foreach (var k in (string[])["name", "fileName", "title", "path", "destination", "url", "app"])
+                    if (call.Args[k] is JsonValue v && v.TryGetValue<string>(out var str) && str.Trim().Length > 0) { target = Path.GetFileName(str.Trim().TrimEnd('/', '\\')); break; }
+                if (r.ObservedState?["path"] is JsonValue pv && pv.TryGetValue<string>(out var created)) target = Path.GetFileName(created);
+                TaskResult?.Invoke(new CompanionTaskResult(call.Name, target is { Length: > 0 } ? target : Describe(call.Name),
+                    r.Outcome == ToolOutcome.Success, r.Verified, r.Message ?? r.ErrorCode ?? ""));
+            }
             Log.Write(r.Outcome == ToolOutcome.Success ? LogLevel.Info : LogLevel.Warn, "tool",
                 $"live run {runTag} {step} {call.Name} -> outcome={r.Outcome} verified={r.Verified} error={r.ErrorCode ?? "-"} ms={r.Duration.TotalMilliseconds:0} message={Log.Text(r.Message ?? "", 300)}", null);
             if (call.Name == "memory_remember" && r.Outcome == ToolOutcome.Success && call.Args["fact"] is JsonValue fv && fv.TryGetValue<string>(out var fact))

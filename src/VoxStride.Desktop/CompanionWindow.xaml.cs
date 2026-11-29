@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using VoxStride.Contracts;
+using Shape = System.Windows.Shapes.Shape;
 using VoxStride.Core.Live;
 
 namespace VoxStride.Desktop;
@@ -40,6 +41,8 @@ public partial class CompanionWindow : Window
     {
         _app = app;
         InitializeComponent();
+        BuildWave();
+        _taskTimer.Tick += (_, _) => { _taskTimer.Stop(); TaskCard.Visibility = Visibility.Collapsed; };
         var s = app.Settings;
         ApplyScale(s.CompanionScale);
         ApplyLook();
@@ -72,7 +75,10 @@ public partial class CompanionWindow : Window
         if (picture is not null) { PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
-        _motion.Style = c.Style;
+        var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.ReducedMotion ? 0.6 : 1);
+        _motion.Style = c.Style with { Energy = c.Style.Energy * intensity };
+        _motion.ReducedMotion = s.ReducedMotion;
+        _speakerName = c.Name;
         if (_rig?.Id != c.Id)
         {
             _rig?.Detach();
@@ -119,6 +125,7 @@ public partial class CompanionWindow : Window
             _companion.Caption -= OnCaption;
             _companion.Activity -= OnActivity;
             _companion.ToolFinished -= OnToolFinished;
+            _companion.TaskResult -= OnTaskResult;
         }
         _companion = companion;
         if (companion is null) { ShowUnavailable(); return; }
@@ -126,12 +133,16 @@ public partial class CompanionWindow : Window
         companion.Caption += OnCaption;
         companion.Activity += OnActivity;
         companion.ToolFinished += OnToolFinished;
+        companion.TaskResult += OnTaskResult;
         Dispatcher.BeginInvoke(() => ApplyState(companion.State));
     }
 
     public void ShowQuestion(string question)
     {
+        BubbleSpeaker.Text = "Needs your OK";
+        BubbleDot.SetResourceReference(Shape.FillProperty, "Vx.Warn");
         BubbleText.Text = question;
+        RevealBubble();
         AskButtons.Visibility = Visibility.Visible;
         Bubble.Visibility = Visibility.Visible;
         _bubbleTimer.Stop();
@@ -177,6 +188,9 @@ public partial class CompanionWindow : Window
                 goto case CaptionSpeaker.System;
             case CaptionSpeaker.System:
                 if (AskButtons.Visibility == Visibility.Visible) break;
+                if (Bubble.Visibility != Visibility.Visible) RevealBubble();
+                BubbleSpeaker.Text = c.Speaker == CaptionSpeaker.Assistant ? _speakerName : "VoxStride";
+                BubbleDot.SetResourceReference(Shape.FillProperty, c.Speaker == CaptionSpeaker.Assistant ? "Vx.Accent2" : "Vx.SubtleText");
                 BubbleText.Text = c.Text;
                 Bubble.Visibility = Visibility.Visible;
                 _bubbleTimer.Stop();
@@ -215,8 +229,8 @@ public partial class CompanionWindow : Window
             AgentState.Failed => "Couldn't finish that",
             _ => StatusText.Text,
         };
-        if (s == AgentState.Muted) { MicButton.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)); MicGlyph.Text = "\uEC54"; }
-        else if (s == AgentState.Standby) { MicButton.Background = new SolidColorBrush(Color.FromRgb(0x7C, 0x5C, 0xFF)); MicGlyph.Text = "\uE720"; MicButton.ToolTip = "Talk (Ctrl+Alt+V)"; }
+        if (s == AgentState.Muted) SetMic(off: true, muted: true);
+        else if (s == AgentState.Standby) { SetMic(off: false, muted: false); MicButton.ToolTip = "Talk (Ctrl+Alt+V)"; }
         if (reply is { Length: > 0 })
         {
             BubbleText.Text = reply;
@@ -261,11 +275,99 @@ public partial class CompanionWindow : Window
         StatusText.Text = text;
         StatusDot.Fill = new SolidColorBrush(color);
         SetLeds(color);
-        MicGlyph.Text = muted || s is CompanionState.Off or CompanionState.Error ? "" : ""; // mic off / mic
-        MicButton.Background = new SolidColorBrush(muted ? Color.FromRgb(0xE5, 0x48, 0x4D) : s is CompanionState.Off or CompanionState.Error ? Color.FromRgb(0x55, 0x55, 0x66) : Color.FromRgb(0x7C, 0x5C, 0xFF));
+        SetMic(off: muted || s is CompanionState.Off or CompanionState.Error, muted: muted);
         MicButton.ToolTip = s is CompanionState.Off or CompanionState.Error ? "Start talking (Ctrl+Alt+V)" : muted ? "Unmute (Ctrl+Alt+M)" : "Mute the mic (Ctrl+Alt+M)";
         ThinkDots.Visibility = s is CompanionState.Thinking or CompanionState.Working or CompanionState.Connecting ? Visibility.Visible : Visibility.Collapsed;
         if (s != CompanionState.AwaitingYes && AskButtons.Visibility == Visibility.Visible) ClearQuestion();
+    }
+
+    /// <summary>Mic orb: theme gradient when on, red when muted, quiet glass when off.</summary>
+    private void SetMic(bool off, bool muted)
+    {
+        MicIcon.Data = (Geometry)FindResource(off ? "IconMicOff" : "IconMic");
+        MicButton.SetResourceReference(BackgroundProperty, muted ? "Vx.Bad" : off ? "Vx.Button" : "Vx.MicOrb");
+        MicIcon.SetResourceReference(Shape.StrokeProperty, off && !muted ? "Vx.Text" : "Vx.OnAccent");
+    }
+
+    // ---------------- captions and task cards ----------------
+
+    private string _speakerName = "Nova";
+    private double _bubbleShownAt = -10;
+    private readonly DispatcherTimer _taskTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+
+    /// <summary>Slides the caption surface in (unless reduced motion is on).</summary>
+    private void RevealBubble()
+    {
+        _bubbleShownAt = _app.Settings.ReducedMotion ? -10 : Now;
+        WakeAnimation();
+    }
+
+    private void OnTaskResult(CompanionTaskResult r) => Dispatcher.BeginInvoke(() => ShowTask(r));
+
+    /// <summary>Shows a real tool result: done and checked, done but not checked, or not done. Nothing is invented here.</summary>
+    internal void ShowTask(CompanionTaskResult r)
+    {
+        var (icon, brush, status) = !r.Succeeded ? ("M6,6 L18,18 M18,6 L6,18", "Vx.Bad", "Didn't work")
+            : r.Verified ? ("M4,12 L10,18 L20,6", "Vx.Ok", "Done · checked")
+            : ("M12,5 L12,14 M12,18.5 L12,19", "Vx.Warn", "Done, but I couldn't check it");
+        TaskIcon.Data = Geometry.Parse(icon);
+        TaskIcon.SetResourceReference(Shape.StrokeProperty, brush);
+        TaskIconBack.SetResourceReference(Shape.FillProperty, brush);
+        TaskTitle.Text = r.Title;
+        TaskStatus.Text = status;
+        TaskDetails.Text = r.Message;
+        TaskDetails.Visibility = Visibility.Collapsed;
+        TaskCard.Visibility = Visibility.Visible;
+        TaskCard.ToolTip = r.Message.Length > 0 ? "Click for details" : null;
+        _taskTimer.Stop(); _taskTimer.Start();
+    }
+
+    private void TaskCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (TaskDetails.Text.Length == 0) return;
+        TaskDetails.Visibility = TaskDetails.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        _taskTimer.Stop();
+        if (TaskDetails.Visibility != Visibility.Visible) _taskTimer.Start();
+    }
+
+    private void TaskClose_Click(object sender, RoutedEventArgs e) => HideTask();
+    internal void HideTask() { TaskCard.Visibility = Visibility.Collapsed; _taskTimer.Stop(); }
+
+    // ---------------- waveform ----------------
+
+    private readonly System.Windows.Shapes.Rectangle[] _bars = new System.Windows.Shapes.Rectangle[9];
+    private readonly double[] _barLevels = new double[9];
+    private double _lastWaveShift;
+
+    private void BuildWave()
+    {
+        for (var i = 0; i < _bars.Length; i++)
+        {
+            var r = new System.Windows.Shapes.Rectangle { Width = 3, Height = 3, RadiusX = 1.5, RadiusY = 1.5 };
+            r.SetResourceReference(Shape.FillProperty, "Vx.AccentGradient");
+            Canvas.SetLeft(r, 1 + i * 5);
+            Canvas.SetTop(r, 11.5);
+            Wave.Children.Add(r);
+            _bars[i] = r;
+        }
+    }
+
+    /// <summary>The waveform shows the user's real voice while listening and VoxStride's own voice while it talks.</summary>
+    private void UpdateWave(double t)
+    {
+        var level = _state == CompanionState.Speaking || _mouth > 0.03 ? _mouth : _state is CompanionState.Hearing or CompanionState.Listening ? _micLevel * 2.5 : 0;
+        if (t - _lastWaveShift >= 0.06)
+        {
+            _lastWaveShift = t;
+            Array.Copy(_barLevels, 1, _barLevels, 0, _barLevels.Length - 1);
+            _barLevels[^1] = Math.Min(1, level);
+        }
+        for (var i = 0; i < _bars.Length; i++)
+        {
+            var centre = 1 - Math.Abs(i - 4) / 6.0;                      // taller in the middle
+            var h = Math.Round(3 + _barLevels[i] * 22 * centre, 0);
+            if (_bars[i].Height != h) { _bars[i].Height = h; Canvas.SetTop(_bars[i], Math.Round((26 - h) / 2, 1)); }
+        }
     }
 
     private Color _ledColour = Color.FromRgb(0x9A, 0xF6, 0xFF);
@@ -288,7 +390,7 @@ public partial class CompanionWindow : Window
             gesture(_motion, Now);
             for (var i = 0; i < 30; i++) { _clockOffset += seconds / 30; Animate(null, EventArgs.Empty); } // play the gesture up to that moment
         }
-        if (muted) { MicButton.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)); MicGlyph.Text = "\uEC54"; StatusText.Text = "Mic muted — click the mic to talk"; StatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)); }
+        if (muted) { SetMic(off: true, muted: true); StatusText.Text = "Mic muted — click the mic to talk"; StatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)); }
         if (ask && bubble is not null) ShowQuestion(bubble);
         else if (bubble is not null) { AskButtons.Visibility = Visibility.Collapsed; BubbleText.Text = bubble; Bubble.Visibility = Visibility.Visible; }
         else Bubble.Visibility = Visibility.Collapsed;
@@ -352,6 +454,16 @@ public partial class CompanionWindow : Window
             catch (InvalidOperationException) { }
         }
         _lookX = Ease(_lookX, lx, 0.35, 0.1); _lookY = Ease(_lookY, ly, 0.35, 0.1);
+
+        // captions slide in; the bar is quieter while nothing is happening
+        var slide = Math.Round(Math.Max(0, 1 - (t - _bubbleShownAt) / 0.25) * 10, 1);
+        if (BubbleSlide.Y != slide) BubbleSlide.Y = slide;
+        var active = _state is CompanionState.Hearing or CompanionState.Speaking or CompanionState.AwaitingYes || Input.IsKeyboardFocused || Input.Text.Length > 0 || IsMouseOver;
+        var barOpacity = Ease(Bar.Opacity, active ? 1 : 0.8, 0.25, 0.01);
+        if (Bar.Opacity != barOpacity) Bar.Opacity = barOpacity;
+        UpdateWave(t);
+        var ring = Math.Round(1 + Math.Min(0.12, _micLevel * 0.5), 3);
+        if (MicRingScale.ScaleX != ring) { MicRingScale.ScaleX = ring; MicRingScale.ScaleY = ring; }
 
         // the mic ring and headset lights pulse with the user's voice
         MicRing.Opacity = Math.Round(0.25 + Math.Min(0.75, _micLevel * 3), 2);

@@ -76,6 +76,7 @@ public partial class App : Application
         var startup = System.Diagnostics.Stopwatch.StartNew();
         Settings = AppSettings.Load();
         Log.IncludeContent = Settings.LogConversationText;
+        ThemeManager.Apply(Settings.Theme);
         Log.Info("app", $"===== VoxStride {UpdateService.CurrentVersion.ToString(3)} starting (log session {DiagnosticsLog.SessionId}) args=[{string.Join(" ", e.Args)}] conversationText={(Settings.LogConversationText ? "on" : "off")} =====");
         var approvals = new WpfApproval(Dispatcher, async (op, scope) =>
         {

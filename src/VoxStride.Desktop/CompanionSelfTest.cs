@@ -137,6 +137,27 @@ public partial class App
             Check("gestures", gestureFrames.Count == gestures.Length && gestureFrames.All(f => f.PixelWidth > 100), $"{gestureFrames.Count} gestures rendered");
             window.ApplyState(CompanionState.Listening);
 
+            // The three themes: caption, a verified task card and the capsule bar, on the same character.
+            var themeFrames = new List<BitmapSource>();
+            var themeNames = new List<string>();
+            foreach (var (id, name, _) in ThemeManager.Themes.Where(t => t.Id != "system"))
+            {
+                ThemeManager.Apply(id);
+                window.ShowTask(new CompanionTaskResult("files_create_document", "France weather.xlsx", true, true, "Created Documents\\France weather.xlsx and opened it."));
+                themeFrames.Add(window.Snapshot(CompanionState.Speaking, 0.5, "Here's the forecast for Paris, Lyon and Nice. I've put it in an Excel sheet for you!", false));
+                themeNames.Add(name);
+            }
+            window.ShowTask(new CompanionTaskResult("files_move_batch", "12 files", true, false, "Moved 12 files to Archive."));
+            themeFrames.Add(window.Snapshot(CompanionState.Listening, 0, null, false));
+            themeNames.Add("unverified result");
+            window.ShowTask(new CompanionTaskResult("files_rename", "notes.txt", false, false, "That file is open in another program."));
+            themeFrames.Add(window.Snapshot(CompanionState.Listening, 0, null, false));
+            themeNames.Add("failed result");
+            ThemeManager.Apply("aurora");
+            window.HideTask();
+            Save(Combine(themeFrames, themeNames.ToArray()), Path.Combine(outDir, "companion-themes.png"));
+            Check("themes", themeFrames.Count == 5, "Aurora, Pearl, Obsidian + task card states");
+
             // Every character, plus the user's own picture.
             var looks = new List<BitmapSource>();
             var lookNames = new List<string>();

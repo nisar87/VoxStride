@@ -99,6 +99,8 @@ public sealed class CompanionMotion
 
     /// <summary>The current character's body language (set when the character changes).</summary>
     public MotionStyle Style { get; set; } = MotionStyle.Default;
+    /// <summary>Reduced motion (accessibility): no idle gestures or floating effects, gentler movement.</summary>
+    public bool ReducedMotion { get; set; }
     private int _celebrations;
 
     public Gesture CurrentGesture(double t) => t < _gestureEnd ? _gesture : Gesture.None;
@@ -201,7 +203,7 @@ public sealed class CompanionMotion
 
         // idle life: now and then glance, stretch or yawn; fall asleep when switched off for a while
         var asleep = _state is CompanionState.Off && t - _stateSince > 60;
-        if (_state is CompanionState.Listening && g == Gesture.None && t >= _nextIdle) // only while a conversation is on: when off it rests (and the CPU too)
+        if (_state is CompanionState.Listening && !ReducedMotion && g == Gesture.None && t >= _nextIdle) // only while a conversation is on: when off it rests (and the CPU too)
         {
             var quiet = t - _lastUserActivity;
             var pick = _rng.NextDouble();
@@ -360,6 +362,7 @@ public sealed class CompanionMotion
         var (sr, er) = SolveArm(ShoulderRight, _handR, elbowOut: +1);
 
         string? fx = null; double fxp = 0;
+        if (ReducedMotion && _fx is "hearts" or "sparkles") _fxEnd = 0; // no floating effects
         if (_fx is not null && t >= _fxStart && t < _fxEnd)
         {
             fx = _fx;

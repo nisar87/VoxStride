@@ -19,27 +19,57 @@
             <GradientStop Color="#FF4F7BFF" Offset="1"/>
         </LinearGradientBrush>
         <Style x:Key="BarButton" TargetType="Button">
-            <Setter Property="Width" Value="38"/>
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Background" Value="{DynamicResource Vx.Button}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Vx.Text}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" CornerRadius="19" Background="{TemplateBinding Background}">
+                        <Border x:Name="b" CornerRadius="18" Background="{TemplateBinding Background}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Opacity" Value="0.85"/>
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Vx.ButtonHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Vx.Accent2}"/>
+                                <Setter TargetName="b" Property="BorderThickness" Value="2"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="16,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Vx.Text}"/>
+            <Setter Property="Background" Value="{DynamicResource Vx.Button}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" CornerRadius="15" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.88"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderThickness" Value="2"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Geometry x:Key="IconMic">M12,3 C13.7,3 15,4.3 15,6 L15,11 C15,12.7 13.7,14 12,14 C10.3,14 9,12.7 9,11 L9,6 C9,4.3 10.3,3 12,3 Z M6,11 C6,14.3 8.7,17 12,17 C15.3,17 18,14.3 18,11 M12,17 L12,21 M9,21 L15,21</Geometry>
+        <Geometry x:Key="IconMicOff">M12,3 C13.7,3 15,4.3 15,6 L15,11 C15,12.7 13.7,14 12,14 C10.3,14 9,12.7 9,11 L9,6 C9,4.3 10.3,3 12,3 Z M6,11 C6,14.3 8.7,17 12,17 C15.3,17 18,14.3 18,11 M12,17 L12,21 M9,21 L15,21 M4,4 L20,20</Geometry>
+        <Geometry x:Key="IconSend">M4,12 L20,4 L14,20 L11.5,13 Z M11.5,13 L20,4</Geometry>
+        <Geometry x:Key="IconMore">M6,12 m-1.6,0 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 M12,12 m-1.6,0 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 M18,12 m-1.6,0 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0</Geometry>
     </Window.Resources>
 
     <Grid x:Name="Root" RenderTransformOrigin="0.5,1">
@@ -53,18 +83,50 @@
             <RowDefinition Height="Auto"/>   <!-- bar -->
         </Grid.RowDefinitions>
 
-        <!-- Speech bubble: what VoxStride is saying, or a yes/no question -->
-        <Border x:Name="Bubble" Grid.Row="0" Margin="14,6,14,0" Padding="14,10" CornerRadius="16" Background="#F7FFFFFF"
-                BorderBrush="#33000000" BorderThickness="1" Visibility="Collapsed" MaxHeight="170">
-            <StackPanel>
-                <TextBlock x:Name="BubbleText" TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource Ink}" FontFamily="Segoe UI"
-                           TextTrimming="CharacterEllipsis" MaxHeight="120"/>
-                <StackPanel x:Name="AskButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed">
-                    <Button x:Name="YesButton" Content="Yes" Padding="16,4" Margin="0,0,6,0" Click="Yes_Click"/>
-                    <Button x:Name="NoButton" Content="No" Padding="16,4" Click="No_Click"/>
+        <!-- Captions, questions and task results: a floating glass surface above the character -->
+        <StackPanel Grid.Row="0" Margin="12,6,12,0">
+            <!-- a verified result of the last task (only real tool results are shown here) -->
+            <Border x:Name="TaskCard" Padding="10,8" CornerRadius="14" Background="{DynamicResource Vx.Card}" BorderBrush="{DynamicResource Vx.Border}"
+                    BorderThickness="1" Visibility="Collapsed" Margin="0,0,0,6" Cursor="Hand" MouseLeftButtonUp="TaskCard_Click"
+                    AutomationProperties.Name="Task result">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid Width="28" Height="28" VerticalAlignment="Top" Margin="0,0,10,0">
+                        <Ellipse x:Name="TaskIconBack" Fill="{DynamicResource Vx.Ok}" Opacity="0.22"/>
+                        <Path x:Name="TaskIcon" Stretch="Uniform" Margin="7" Stroke="{DynamicResource Vx.Ok}" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M4,12 L10,18 L20,6"/>
+                    </Grid>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock x:Name="TaskTitle" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Vx.Text}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="TaskStatus" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TaskDetails" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" MaxHeight="90"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Style="{StaticResource BarButton}" Width="24" Height="24" VerticalAlignment="Top" Click="TaskClose_Click" ToolTip="Hide"
+                            AutomationProperties.Name="Hide task result">
+                        <Path Stretch="Uniform" Width="9" Height="9" Stroke="{DynamicResource Vx.SubtleText}" StrokeThickness="2" Data="M0,0 L10,10 M10,0 L0,10"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- what VoxStride is saying (live captions), or a yes/no question -->
+            <Border x:Name="Bubble" Padding="14,10,14,12" CornerRadius="18" Background="{DynamicResource Vx.Surface}"
+                    BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1" Visibility="Collapsed" MaxHeight="210">
+                <Border.RenderTransform><TranslateTransform x:Name="BubbleSlide" Y="0"/></Border.RenderTransform>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse x:Name="BubbleDot" Width="6" Height="6" Fill="{DynamicResource Vx.Accent2}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="BubbleSpeaker" Text="Nova" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Vx.SubtleText}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="BubbleText" TextWrapping="Wrap" FontSize="14" LineHeight="20" Foreground="{DynamicResource Vx.Text}"
+                               FontFamily="{StaticResource UiFont}" TextTrimming="CharacterEllipsis" MaxHeight="124"/>
+                    <StackPanel x:Name="AskButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0" Visibility="Collapsed">
+                        <Button x:Name="NoButton" Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="No_Click" AutomationProperties.Name="No, don't do it">No</Button>
+                        <Button x:Name="YesButton" Style="{StaticResource PillButton}" Background="{DynamicResource Vx.AccentGradient}" Foreground="White"
+                                Click="Yes_Click" AutomationProperties.Name="Yes, go ahead">Yes, go ahead</Button>
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
-        </Border>
+            </Border>
+        </StackPanel>
 
         <!-- The character -->
         <Viewbox Grid.Row="1" Stretch="Uniform" Margin="10,4,10,0">
@@ -129,38 +191,48 @@
           </Grid>
         </Viewbox>
 
-        <!-- status line -->
-        <Border Grid.Row="2" HorizontalAlignment="Center" Margin="0,2,0,4" Padding="10,3" CornerRadius="10" Background="#B0202030">
+        <!-- status chip -->
+        <Border Grid.Row="2" HorizontalAlignment="Center" Margin="0,2,0,5" Padding="10,3" CornerRadius="10" Background="{DynamicResource Vx.Surface}"
+                BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
             <StackPanel Orientation="Horizontal">
-                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#FF3CE08C" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <TextBlock x:Name="StatusText" Text="Starting…" Foreground="White" FontSize="12" FontFamily="Segoe UI"/>
+                <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#FF3CE08C" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock x:Name="StatusText" Text="Starting…" Foreground="{DynamicResource Vx.Text}" FontSize="11.5" FontFamily="{StaticResource UiFont}"/>
             </StackPanel>
         </Border>
 
-        <!-- the bar -->
-        <!-- a cheap static shadow (no blur effect, which would be re-rendered with every animation frame) -->
-        <Border Grid.Row="3" Margin="10,3,6,5" CornerRadius="26" Background="#33000000" IsHitTestVisible="False"/>
-        <Border Grid.Row="3" Margin="8,0,8,8" Padding="6" CornerRadius="26" Background="#E6181828" BorderBrush="#40FFFFFF" BorderThickness="1">
-            <DockPanel LastChildFill="True">
-                <Grid DockPanel.Dock="Left" Width="44" Height="44">
-                    <Ellipse x:Name="MicRing" Width="44" Height="44" Stroke="#FF3CE08C" StrokeThickness="3" Opacity="0.4"/>
-                    <Button x:Name="MicButton" Style="{StaticResource BarButton}" Background="#FF7C5CFF" Click="Mic_Click" ToolTip="Mic on — click to mute (Ctrl+Alt+M)">
-                        <TextBlock x:Name="MicGlyph" Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="16"/>
+        <!-- the capsule: mic orb, input, live waveform, send, menu (one glass surface; a static shadow, no blur) -->
+        <Border Grid.Row="3" Margin="12,4,8,4" CornerRadius="28" Background="{DynamicResource Vx.Shadow}" IsHitTestVisible="False"/>
+        <Border x:Name="Bar" Grid.Row="3" Margin="8,0,8,8" CornerRadius="28" Background="{DynamicResource Vx.Surface}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+            <Grid>
+                <Border CornerRadius="27,27,8,8" Background="{DynamicResource Vx.Sheen}" Height="26" VerticalAlignment="Top" IsHitTestVisible="False"/>
+                <DockPanel LastChildFill="True" Margin="6">
+                    <Grid DockPanel.Dock="Left" Width="44" Height="44">
+                        <Ellipse x:Name="MicRing" Width="44" Height="44" Stroke="#FF3CE08C" StrokeThickness="2.5" Opacity="0.4">
+                            <Ellipse.RenderTransform><ScaleTransform x:Name="MicRingScale" CenterX="22" CenterY="22"/></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Button x:Name="MicButton" Style="{StaticResource BarButton}" Width="38" Height="38" Background="{DynamicResource Vx.MicOrb}" Click="Mic_Click"
+                                ToolTip="Mic on — click to mute (Ctrl+Alt+M)" AutomationProperties.Name="Microphone">
+                            <Path x:Name="MicIcon" Data="{StaticResource IconMic}" Stroke="White" StrokeThickness="1.8" Width="16" Height="16" Stretch="Uniform"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Button>
+                    </Grid>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Click="Menu_Click" ToolTip="More" AutomationProperties.Name="More options">
+                        <Path Data="{StaticResource IconMore}" Fill="{DynamicResource Vx.Text}" Width="16" Height="16" Stretch="Uniform"/>
                     </Button>
-                </Grid>
-                <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Background="#33FFFFFF" Click="Menu_Click" ToolTip="More">
-                    <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
-                </Button>
-                <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Background="#33FFFFFF" Click="Send_Click" ToolTip="Send">
-                    <TextBlock Text="&#xE724;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
-                </Button>
-                <Grid Margin="6,0">
-                    <TextBox x:Name="Input" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"
-                             FontSize="14" FontFamily="Segoe UI" VerticalContentAlignment="Center" KeyDown="Input_KeyDown"/>
-                    <TextBlock x:Name="Placeholder" Text="Just talk, or type here…" Foreground="#99FFFFFF" FontSize="14" FontFamily="Segoe UI"
-                               VerticalAlignment="Center" IsHitTestVisible="False" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/>
-                </Grid>
-            </DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Click="Send_Click" ToolTip="Send" AutomationProperties.Name="Send">
+                        <Path Data="{StaticResource IconSend}" Stroke="{DynamicResource Vx.Text}" StrokeThickness="1.7" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform"/>
+                    </Button>
+                    <!-- live waveform: the user's voice while listening, VoxStride's own voice while it talks -->
+                    <Canvas x:Name="Wave" DockPanel.Dock="Right" Width="46" Height="26" Margin="2,0,4,0" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                    <Grid Margin="8,0,4,0">
+                        <TextBox x:Name="Input" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Vx.Text}" CaretBrush="{DynamicResource Vx.Text}"
+                                 FontSize="14" FontFamily="{StaticResource UiFont}" VerticalContentAlignment="Center" KeyDown="Input_KeyDown"
+                                 AutomationProperties.Name="Type a message"/>
+                        <TextBlock x:Name="Placeholder" Text="Just talk, or type here…" Foreground="{DynamicResource Vx.SubtleText}" FontSize="14" FontFamily="{StaticResource UiFont}"
+                                   VerticalAlignment="Center" IsHitTestVisible="False" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

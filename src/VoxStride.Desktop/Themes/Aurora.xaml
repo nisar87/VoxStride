@@ -1,0 +1,32 @@
+<!-- VoxStride theme: Aurora Glass: translucent dark glass, violet highlights, cyan light. Every colour the companion and the Control Center use comes from here. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="Vx.ThemeName">Aurora</sys:String>
+    <sys:String x:Key="Vx.ThemeMode">Dark</sys:String>
+    <Color x:Key="Vx.AccentColor">#8A6BFF</Color>
+    <Color x:Key="Vx.Accent2Color">#5BD8FF</Color>
+    <SolidColorBrush x:Key="Vx.Accent" Color="#8A6BFF"/>
+    <SolidColorBrush x:Key="Vx.Accent2" Color="#5BD8FF"/>
+    <LinearGradientBrush x:Key="Vx.AccentGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#8A6BFF"/><GradientStop Offset="1" Color="#5BD8FF"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="Vx.OnAccent" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="Vx.Text" Color="#F4F2FF"/>
+    <SolidColorBrush x:Key="Vx.SubtleText" Color="#B8B2D6"/>
+    <SolidColorBrush x:Key="Vx.Surface" Color="#D9171A30"/>
+    <SolidColorBrush x:Key="Vx.SurfaceStrong" Color="#E61E2140"/>
+    <SolidColorBrush x:Key="Vx.Card" Color="#CC23264A"/>
+    <LinearGradientBrush x:Key="Vx.Border" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#998A6BFF"/><GradientStop Offset="0.5" Color="#22FFFFFF"/><GradientStop Offset="1" Color="#665BD8FF"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Vx.Sheen" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#26FFFFFF"/><GradientStop Offset="0.5" Color="#05FFFFFF"/><GradientStop Offset="1" Color="#00FFFFFF"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="Vx.Button" Color="#2EFFFFFF"/>
+    <SolidColorBrush x:Key="Vx.ButtonHover" Color="#4DFFFFFF"/>
+    <SolidColorBrush x:Key="Vx.Input" Color="#1AFFFFFF"/>
+    <SolidColorBrush x:Key="Vx.Nav" Color="#40FFFFFF"/>
+    <SolidColorBrush x:Key="Vx.NavSelected" Color="#338A6BFF"/>
+    <SolidColorBrush x:Key="Vx.Ok" Color="#3CE08C"/>
+    <SolidColorBrush x:Key="Vx.Warn" Color="#F5B73B"/>
+    <SolidColorBrush x:Key="Vx.Bad" Color="#FF5C6C"/>
+    <SolidColorBrush x:Key="Vx.Glow" Color="#668A6BFF"/>
+    <SolidColorBrush x:Key="Vx.Shadow" Color="#66000000"/>
+    <RadialGradientBrush x:Key="Vx.MicOrb" GradientOrigin="0.35,0.3" Center="0.5,0.5" RadiusX="0.6" RadiusY="0.6"><GradientStop Offset="0" Color="#9E84FF"/><GradientStop Offset="1" Color="#5E3CF0"/></RadialGradientBrush>
+    <LinearGradientBrush x:Key="Vx.WindowBackground" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#FF151833"/><GradientStop Offset="0.55" Color="#FF1D1546"/><GradientStop Offset="1" Color="#FF0E2B3E"/></LinearGradientBrush>
+</ResourceDictionary>

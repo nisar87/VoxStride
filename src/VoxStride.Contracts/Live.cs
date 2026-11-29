@@ -66,6 +66,12 @@ public interface ILiveAudioOut : IDisposable
     double Brightness => 0;
 }
 
+/// <summary>
+/// The real result of a change the companion made, for the task card: what it was, whether it worked, and whether
+/// VoxStride could check it afterwards. Never invented: it comes straight from the tool's result.
+/// </summary>
+public sealed record CompanionTaskResult(string Tool, string Title, bool Succeeded, bool Verified, string Message);
+
 public enum CompanionState { Off, Connecting, Listening, Hearing, Thinking, Speaking, Working, AwaitingYes, Reconnecting, Error }
 
 public enum CaptionSpeaker { User, Assistant, System }
