@@ -39,12 +39,12 @@ public partial class App
                 }
                 frames.Add(art.Bitmap!.Clone()); labels.Add(label);
             }
-            motion.OnState(CompanionState.Idle, t); Run(1.0, "idle");
+            motion.OnState(CompanionState.Listening, t); Run(1.0, "idle (listening)");
             Run(0.2, "blink", blink: 1);
             motion.OnState(CompanionState.Hearing, t); Run(1.0, "listening");
             motion.OnState(CompanionState.Thinking, t); Run(1.0, "thinking");
             motion.OnState(CompanionState.Speaking, t); Run(0.6, "speaking (loud)", _ => 0.9); Run(0.5, "speaking (soft)", x => 0.25 + 0.2 * Math.Sin(x * 20));
-            motion.OnState(CompanionState.Idle, t); motion.OnToolFinished(true, true, t); Run(0.8, "celebrate (verified)");
+            motion.OnState(CompanionState.Listening, t); motion.OnToolFinished(true, true, t); Run(0.8, "celebrate (verified)");
             motion.OnState(CompanionState.Off, t); Run(1.0, "asleep", blink: 1);
             Save(Combine(frames, [.. labels], columns: 4), Path.Combine(outDir, "artistic-states.png"));
             var sorted = times.Skip(5).OrderBy(x => x).ToArray(); double P(double q) => sorted.Length == 0 ? 0 : sorted[(int)((sorted.Length - 1) * q)];

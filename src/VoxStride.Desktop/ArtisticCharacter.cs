@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using VoxStride.Contracts;
 using VoxStride.Core.Artistic;
 using VoxStride.Core.Live;
 using VoxStride.Render3D;
