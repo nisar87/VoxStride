@@ -36,6 +36,7 @@ public partial class CompanionWindow : Window
     private CharacterRig? _rig;
     private CinematicCharacter? _cine;
     private double _cineLastFrame = -1;
+    private CinematicCharacter.Quality _quality = CinematicCharacter.QualityFor("auto", false);
     /// <summary>Why the 3D character isn't showing (null when it is, or when Classic was chosen). Shown in the Studio.</summary>
     public string? CinematicStatus { get; private set; }
     public RenderInfoSnapshot? CinematicInfo => _cine is null ? null : new RenderInfoSnapshot(_cine.Info.Adapter, _cine.Info.Software, _cine.Info.Msaa, _cine.LastFrameMs);
@@ -90,7 +91,8 @@ public partial class CompanionWindow : Window
         {
             DropCinematic();
             var forceSoftware = Environment.GetEnvironmentVariable("VOXSTRIDE_FORCE_WARP") == "1";
-            _cine = CinematicCharacter.TryCreateFrom(modelPath!, modelPath!, out var error, forceSoftware);
+            _cine = CinematicCharacter.TryCreateFrom(modelPath!, modelPath!, out var error, forceSoftware, s.CinematicQuality == "economy" ? 1 : 4);
+            if (_cine is not null) _quality = CinematicCharacter.QualityFor(s.CinematicQuality, _cine.Info.Software);
             if (_cine is not null && s.CharacterMode == "auto" && _cine.Info.Software)
             {
                 _cine.Dispose(); _cine = null; error = "Automatic chose Classic: this PC has no usable graphics card for 3D (software rendering only).";
@@ -131,6 +133,8 @@ public partial class CompanionWindow : Window
         _ => "",
     };
 
+    public void RestartCinematic() { DropCinematic(); ApplyLook(); }
+
     /// <summary>Frees the 3D renderer (switching to Classic, another character, or on failure).</summary>
     private void DropCinematic()
     {
@@ -143,13 +147,13 @@ public partial class CompanionWindow : Window
     private void RenderCinematic(CompanionPose pose, double t, double lid, bool busy)
     {
         if (_cine is null) return;
-        if (!busy && t - _cineLastFrame < 0.14) return;     // ~7 fps at rest, every tick while something happens
+        if (t - _cineLastFrame < (busy ? _quality.ActiveInterval : _quality.IdleInterval) - 0.004) return;   // frame pacing by quality
         var dt = (float)Math.Clamp(_cineLastFrame < 0 ? 1 / 30.0 : t - _cineLastFrame, 1 / 120.0, 0.25);
         _cineLastFrame = t;
         try
         {
             var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
-            var size = _app.Settings.CompanionScale * scale;
+            var size = _app.Settings.CompanionScale * scale * _quality.Resolution;
             var blink = (float)Math.Clamp((1 - lid) / 0.88, 0, 1);
             _cine.Yaw = (float)(-_lookX * 2.5);                     // the body turns a little toward the mouse
             _cine.Render(pose, t, blink, dt, (int)Math.Round(240 * size), (int)Math.Round(300 * size), (float)_app.Settings.AnimationIntensity);

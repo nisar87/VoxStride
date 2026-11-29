@@ -77,7 +77,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private struct Stream1Vertex { public Vector2 UV; public uint Joints; public Vector4 Weights; }
 
-    public D3DAvatarRenderer(bool forceSoftware = false)
+    public D3DAvatarRenderer(bool forceSoftware = false, int maxMsaa = 4)
     {
         var flags = DeviceCreationFlags.BgraSupport;
         ID3D11Device? device = null; ID3D11DeviceContext? ctx = null; FeatureLevel level = default;
@@ -98,7 +98,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
             if (d.VendorId == 0x1414 && d.DeviceId == 0x8c) software = true; // Basic Render Driver
         }
         catch (Exception) { }
-        Msaa = _device.CheckMultisampleQualityLevels(Format.B8G8R8A8_UNorm, 4) > 0 ? 4 : 1;
+        Msaa = maxMsaa >= 4 && _device.CheckMultisampleQualityLevels(Format.B8G8R8A8_UNorm, 4) > 0 ? 4 : maxMsaa >= 2 && _device.CheckMultisampleQualityLevels(Format.B8G8R8A8_UNorm, 2) > 0 ? 2 : 1;
         Info = new RendererInfo(adapterName, software, level.ToString(), Msaa, vram);
 
         var vsCode = Compiler.Compile(AvatarShaders.Source, "VSMain", "avatar.hlsl", "vs_4_0", ShaderFlags.OptimizationLevel3);

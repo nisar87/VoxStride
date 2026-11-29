@@ -79,7 +79,16 @@ public sealed class CinematicCharacter : IDisposable
     /// <summary>Loads the character's 3D model and creates the renderer; on any failure returns null and the reason (the caller stays in Classic).</summary>
     public static CinematicCharacter? TryCreate(string id, out string? error, bool forceSoftware = false) => TryCreateFrom(ModelPath(id), id, out error, forceSoftware);
 
-    public static CinematicCharacter? TryCreateFrom(string path, string id, out string? error, bool forceSoftware = false)
+    /// <summary>Quality presets: render-size multiplier, anti-aliasing, frame interval while active and at rest (seconds).</summary>
+    public sealed record Quality(string Name, double Resolution, int Msaa, double ActiveInterval, double IdleInterval);
+    public static Quality QualityFor(string? setting, bool software) => (setting is null or "auto" ? (software ? "economy" : "balanced") : setting) switch
+    {
+        "economy" => new("Economy", 0.75, 1, 1 / 20.0, 1 / 5.0),
+        "high" => new("High", 1.25, 4, 1 / 60.0, 1 / 10.0),
+        _ => new("Balanced", 1.0, 4, 1 / 30.0, 1 / 7.0),
+    };
+
+    public static CinematicCharacter? TryCreateFrom(string path, string id, out string? error, bool forceSoftware = false, int maxMsaa = 4)
     {
         error = null;
         D3DAvatarRenderer? renderer = null;
@@ -88,7 +97,7 @@ public sealed class CinematicCharacter : IDisposable
             if (!File.Exists(path)) { error = $"No 3D model for {id} yet."; return null; }
             var sw = Stopwatch.StartNew();
             var model = AvatarModel.Load(File.ReadAllBytes(path));
-            renderer = new D3DAvatarRenderer(forceSoftware);
+            renderer = new D3DAvatarRenderer(forceSoftware, maxMsaa);
             renderer.Load(model, Decode);
             Log.Info("cinematic", $"{id}: {model.TriangleCount:N0} triangles, {model.Nodes.Length} nodes, adapter {renderer.Info.Adapter} (software={renderer.Info.Software}, {renderer.Info.FeatureLevel}, MSAA {renderer.Info.Msaa}x) in {sw.ElapsedMilliseconds} ms");
             return new CinematicCharacter(id, model, renderer);

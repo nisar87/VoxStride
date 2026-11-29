@@ -120,6 +120,8 @@ public sealed class AppSettings
     public string CharacterMode { get; set; } = "classic";
     /// <summary>The user's own 3D character (a validated .vrm copied into VoxStride's folder), used in Cinematic mode instead of the built-in one.</summary>
     public string? CustomModelPath { get; set; }
+    /// <summary>3D quality: "auto", "economy" (no anti-aliasing, lower resolution, 20 fps), "balanced" (4× AA, 30 fps) or "high" (4× AA, sharper, 60 fps while active).</summary>
+    public string CinematicQuality { get; set; } = "auto";
     public string? CustomModelName { get; set; }
     /// <summary>Colour customisation for 3D characters ("#RRGGBB", null = the character's own colours).</summary>
     public string? HairTint { get; set; }

@@ -197,6 +197,9 @@ public partial class App
         return _companionWindow?.CinematicStatus ?? (Settings.CharacterMode == "classic" ? "Classic is on." : "The 3D character starts when the companion is shown.");
     }
 
+    /// <summary>Recreates the 3D renderer (after a quality change).</summary>
+    public void RestartCinematic() => _companionWindow?.RestartCinematic();
+
     public void ApplyCompanionLook()
     {
         if (_companionWindow is null) return;

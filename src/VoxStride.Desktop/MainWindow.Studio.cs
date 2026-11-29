@@ -139,6 +139,7 @@ public partial class MainWindow
     }
 
     private string? _hovered;
+    private string? _lastQuality;
     private static void AutomationPropertiesSetName(DependencyObject o, string name) => System.Windows.Automation.AutomationProperties.SetName(o, name);
 
     private void SelectStudio(CompanionCharacter ch)
@@ -259,6 +260,8 @@ public partial class MainWindow
         var s = _app.Settings;
         s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
         s.ReducedMotion = ReducedMotionBox.IsChecked == true;
+        s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
+        if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.CharacterMode = ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
@@ -276,6 +279,8 @@ public partial class MainWindow
         ReducedMotionBox.IsChecked = s.ReducedMotion;
         ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium");
         ModePremium.IsChecked = s.CharacterMode == "premium";
+        QualityBox.SelectedItem = QualityBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CinematicQuality) ?? QualityBox.Items[0];
+        _lastQuality = s.CinematicQuality;
         ModeCinematic.IsChecked = s.CharacterMode == "cinematic";
         ModeAuto.IsChecked = s.CharacterMode == "auto";
         ModeStatus.Text = _app.CinematicStatusText();
