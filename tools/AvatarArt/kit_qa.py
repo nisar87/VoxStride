@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rigkit  # noqa: E402
 from preview2d import Renderer2D  # noqa: E402
+from qa_audio import mix_soundtrack  # noqa: E402
 
 
 # the companion's arm geometry (CompanionMotion: shoulders, segment lengths, angle convention of HandAt)
@@ -39,24 +40,6 @@ def draw_arms(d, vals, x0, y0, gesture):
         hx, hy = P(hand); d.ellipse([hx - 7, hy - 7, hx + 7, hy + 7], fill=(255, 120, 160) if shape != "relaxed" else (220, 200, 210))
         if shape != "relaxed": d.text((hx + 9, hy - 8), shape, fill=(255, 220, 240))
     d.text((x0, y0 + 170 * k), f"arms: {gesture}", fill=(255, 220, 160))
-
-
-def mix_soundtrack(script_path, duration, out):
-    import wave
-    sc = json.load(open(script_path)); base = os.path.dirname(os.path.abspath(script_path)); rate = 24000
-    track = np.zeros(int(duration * rate) + 1, np.float32)
-    cuts = sorted(e["t"] for e in sc.get("events", []) if e.get("interrupt"))
-    speech = sc["speech"] if isinstance(sc["speech"], list) else [sc["speech"]]
-    for c in speech:
-        with wave.open(os.path.join(base, c["wav"])) as w:
-            rate = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768
-        st = c["start"]; end = st + len(x) / rate
-        cut = next((t for t in cuts if st <= t < end), end)          # barge-in: the speaker queue is cleared there
-        x = x[:int((cut - st) * rate)]
-        i0 = int(st * rate); track[i0:i0 + len(x)] += x[:max(0, len(track) - i0)]
-    with wave.open(out, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes((np.clip(track, -1, 1) * 32767).astype("<i2").tobytes())
-    return out
 
 
 def main():

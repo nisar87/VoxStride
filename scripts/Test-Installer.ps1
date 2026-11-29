@@ -64,6 +64,10 @@ try {
       Copy-Item (Join-Path (Split-Path $DemoScript) '*.wav') $demoDir -ErrorAction SilentlyContinue
       Copy-Item $DemoScript $demoDir -ErrorAction SilentlyContinue
       Write-Host "COMPANION-DEMO exit=$($d.ExitCode) frames=$n $(Get-Content (Join-Path $demoDir 'demo.json') -Raw -ErrorAction SilentlyContinue)"
+      # the desktop video, printed into the log (artifact storage is not reachable from every review environment)
+      $mp4 = Join-Path $demoDir 'companion-desktop.mp4'
+      & python -I (Join-Path $PSScriptRoot '..\tools\AvatarArt\demo_encode.py') $demoDir $mp4
+      if (Test-Path $mp4) { Write-Host "BEGIN-MP4 companion-desktop.mp4"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($mp4)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host "MP4:$_" }; Write-Host "END-MP4 companion-desktop.mp4" }
     } catch { Write-Host "COMPANION-DEMO failed: $_" }
     finally { Remove-Item Env:VOXSTRIDE_FORCE_WARP -ErrorAction SilentlyContinue }
   }
