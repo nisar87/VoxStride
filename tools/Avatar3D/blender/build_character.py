@@ -114,8 +114,8 @@ for kind, o in parts.items():
         for slot in o.material_slots:
             for n in slot.material.node_tree.nodes:
                 if n.type == 'TEX_IMAGE' and n.image:
-                    a = n.image.pixels[3::4]
-                    log('hair texture', n.image.name, tuple(n.image.size), 'transparent share', round(sum(1 for v in a if v < 0.5) / max(1, len(a)), 3))
+                    import numpy as _np; _px = _np.empty(len(n.image.pixels), dtype=_np.float32); n.image.pixels.foreach_get(_px); a = _px[3::4]
+                    log('hair texture', n.image.name, tuple(n.image.size), 'transparent share', round(float((a < 0.5).mean()) if len(a) else 0.0, 3))
     elif kind in ('eyebrows', 'eyelashes'): simple_material(o, tint=tuple(spec.get('browTint', [1, 1, 1])), alpha=True)
     elif kind == 'eyes': simple_material(o, tint=tuple(spec.get('eyeTint', [1, 1, 1])), rough=0.1)
     else: simple_material(o, tint=tuple(spec.get('clothTint', [1, 1, 1])) if kind.startswith('clothes') else None)

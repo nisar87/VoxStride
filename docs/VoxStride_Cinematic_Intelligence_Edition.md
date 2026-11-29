@@ -96,6 +96,44 @@ Living implementation and verification report for the owner's brief of 29 Novemb
   - The companion keeps its identity and conversation.
 - **Frame pacing.** Every timer tick (25 fps) while something is happening, about 7 fps at rest, and nothing while hidden. The Classic idle gates are unchanged (CI: 0.87% CPU, 177.9 MB with Classic, the default). **To do:** measure Cinematic idle CPU on a real GPU. On WARP a frame costs about 23 to 35 ms, so Automatic never picks 3D without a GPU.
 
+## Free art alternatives: investigation (owner request, 29 November 2026)
+
+The owner asked me to exhaust free routes before any decision on buying assets or hiring an artist. Results, with what was actually run:
+
+| Route | What I did | Result | Verdict |
+|---|---|---|---|
+| **Blender (Python) + MPFB2 + MakeHuman CC0 assets** | Blender 5.0.1 runs headless here as a Python module, and MPFB2 (GPL authoring tool; its data is CC0) works with it. On GitHub Actions, `.github/workflows/character-build.yml` downloads the CC0 asset packs, builds a character from `tools/Avatar3D/blender/characters/nova.json`, converts it to VRM 1.0 (`to_vrm.py`) and validates and animates it with VoxStride's own loader. | **The pipeline works end to end:** 52 humanoid bones, 68 face shapes (ARKit face units and visemes), 17 VRM expressions, eyes, eyebrows, eyelashes, teeth, hair and clothes, all CC0. The first renders show material problems (face too dark, hair cards opaque, suit texture), which are being fixed. Style is semi-realistic MakeHuman, not the stylised film look of the references. | **Most promising free route** for an adult, semi-realistic or stylised character with real facial rigging. Art direction (face sculpt targets, hair, a Nova jacket) is still needed. |
+| Procedural hair and clothes in Blender (my own scripts) | `tools/Avatar3D/blender/nova_mh_spike.py`: hair cap with ribbon locks, an offset-shell jacket, headphones | Technically works but looks amateur: strip hair, shell clothes | Not good enough on its own. The CC0 hair and clothes packs are better. |
+| VRoid Studio | Free desktop app (Windows/macOS) whose models can be used commercially. It can't run in this cloud sandbox or on CI (it's a GUI). | Produces polished anime-style VRM models, which VoxStride already imports | **Owner-run option:** build Nova in VoxStride Studio's style and import her with *Import a .vrm…*. Style is anime. |
+| CC0 / permissive VRM samples (pixiv, VirtualCast) | Used for the prototype | Anime-style, simple outfits | Fine for development only |
+| Commercially compatible free base meshes | MakeHuman CC0 (above). Many other "free" marketplace bases are CC-BY-NC or have no redistribution rights. | Only CC0/CC-BY MakeHuman content qualifies without legal risk | Use CC0 only |
+| Image-to-3D (TripoSR (MIT), TRELLIS (MIT), InstantMesh (Apache-2.0); Hunyuan3D-2 has a restrictive licence) | Model weights come from Hugging Face, which this sandbox can't reach. They also need a GPU for practical speed. | Produce static, unrigged meshes with baked lighting and no facial rig | Not suitable for an animated face. Could help with props such as headphones or a pendant later. |
+| Better shading for any base | The renderer already has toon shading with rim light, outlines, emissive and tints. A stylised PBR skin path is next. | n/a | Planned |
+
+**Conclusion so far.** The free CC0 MakeHuman/MPFB pipeline can produce a *legally clean*, fully rigged and expressive adult character, built automatically on CI. Matching the painterly, stylised references still needs art direction work that I'll keep iterating (face targets, materials, hair and a Nova jacket). The owner's alternative is an anime-style Nova made by hand in VRoid Studio and imported. **The professional-art requirement stays open,** as the owner decided.
+
+## Premium illustrated mode
+**Implemented (preview).** `tools/CharacterArt/premium.py` generates richer vector art on the same rig and layer ids, so CompanionMotion and CharacterRig drive it unchanged:
+- adult proportions;
+- layered irises with radial detail and catchlights;
+- lashes (for the characters drawn with them);
+- glossy two-tone lips with 11 visemes;
+- soft cel shading and lavender rim light;
+- layered side-swept hair;
+- for Nova: a pearl jacket with violet piping, a high collar and a glowing pendant.
+
+All six characters get the Premium face. Nova also has her own hair, outfit and headphones; the others keep their own hair and outfits. Choose it in Appearance → Character style. CI evidence: `premium-characters.png` (self-test). **Honest assessment:** clearly richer than Classic, but still well below the painterly reference `11_Premium_Illustrated_Style_Detail`.
+
+## Companion Studio, personalisation and import
+- **3D preview** in the Studio with real-time rendering. Drag to turn, wheel to zoom; it uses the same demo motions as the 2D stage and is released whenever the Studio isn't showing.
+- **Create your companion (3D):** hair, eye and outfit colours from swatches, applied as material tints in the renderer. **Colours from a photo** decodes the picture on the PC, offers its six main colours (k-means), and stores only the colours you pick. The photo is never stored or uploaded. **Not implemented:** building a 3D likeness from a photo (stated in the UI).
+- **Import a .vrm:** validated with the hardened loader (sizes, accessor bounds, no external URIs, complete rig). A report shows triangles, bones, expressions, lip-sync support and the licence fields (author, redistribution, modification, commercial use). The user confirms they have the right to use it. It is stored in `%LOCALAPPDATA%\VoxStride\Characters3D`, and *Remove it* deletes it. VRM 0.x is refused with export advice.
+
+## Design system and settings
+- Glossy cards with a top highlight per theme (`Vx.CardGloss`, `Vx.CardEdge`), switch-style toggles with focus rings for every checkbox in the Control Center, and accent sliders.
+- **Searchable settings:** a search box above the navigation. Typing "microphone", "theme" or "key" lists matching sections and jumps to them (keyboard: Down, Enter, Esc).
+- **3D quality presets.** Automatic (Balanced on a GPU, Economy in software), Economy (no AA, 0.75× resolution, 20 fps), Balanced (4× AA, 30 fps) and High (4× AA, 1.25× resolution, 60 fps while active). Changing the preset recreates the renderer.
+
 ## Phase 5: flagship Nova (artistic gate)
 **Not passed.** The prototype Nova (`Assets/Characters3D/nova.vrm`, built reproducibly by `tools/Avatar3D/make_nova.py` from the licensed pixiv sample) has:
 - violet hair and eyes;
