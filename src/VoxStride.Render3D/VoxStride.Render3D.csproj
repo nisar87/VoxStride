@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cinematic mode: real-time Direct3D 11 renderer for rigged 3D characters (VRM 1.0). No WPF dependency:
+       it renders into an off-screen premultiplied-alpha buffer that the transparent companion window shows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" />
+    <PackageReference Include="Vortice.D3DCompiler" />
+    <PackageReference Include="Vortice.DXGI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VoxStride.Core\VoxStride.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -179,6 +179,9 @@ public partial class App
             Save(Combine(looks, lookNames.ToArray()), Path.Combine(outDir, "companion-characters.png"));
             Check("characters", looks.Count == CompanionCharacters.All.Count + 1 && CompanionCharacters.All.Select(c => c.Voice).Distinct().Count() == CompanionCharacters.All.Count, $"{CompanionCharacters.All.Count} characters with distinct voices + picture avatar");
 
+            // Cinematic mode: the real 3D character (renderer prototype A: Direct3D 11 off-screen -> transparent WPF window).
+            await CinematicSelfTestAsync(outDir, Check);
+
             // The Control Center: every section, then the Studio and Overview in each theme.
             var main = new MainWindow(this, _vm) { Width = 1100, Height = 760, Left = -3000, Top = 0, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
             main.Show();

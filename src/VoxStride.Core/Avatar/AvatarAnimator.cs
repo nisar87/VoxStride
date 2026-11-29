@@ -74,7 +74,7 @@ public sealed class AvatarAnimator
         var z = 0.035f + inward * 1.1f + high * 0.16f;
         var target = a.Shoulder + new Vector3(dx, -dy, z);
         if (target.X * a.Out < 0.03f) target.X = 0.03f * a.Out;           // hands meet in the middle; they never cross
-        var restOut = Math.Abs(a.Shoulder.X) + 0.02f;                       // a hanging hand stays clear of the hips and clothes
+        var restOut = Math.Abs(a.Shoulder.X) + 0.075f;                      // a hanging hand stays clear of the hips and clothes
         if (dy > (a.Upper + a.Lower) * 0.6f && Math.Abs(target.X) < restOut && inward <= 0) target.X = restOut * a.Out;
         var reach = a.Upper + a.Lower - 0.002f;
         var d = target - a.Shoulder; var len = d.Length();

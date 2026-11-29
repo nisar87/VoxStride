@@ -12,11 +12,11 @@ in vec3 pos; in vec3 nrm; in vec2 uv;
 out vec3 vN; out vec2 vUV; out vec3 vP;
 void main(){ vec3 p = pos + nrm*outline; vN=nrm; vUV=uv; vP=pos; gl_Position = mvp*vec4(p,1.0); }'''
 FS = '''#version 330
-uniform sampler2D tex; uniform vec3 shade; uniform float shift; uniform float toony; uniform vec3 L; uniform vec3 eye;
-uniform int isOutline; uniform vec3 outlineColor; uniform vec3 rim; uniform float rimPower; uniform vec3 tint; uniform float emissive;
+uniform sampler2D tex; uniform sampler2D etex; uniform vec3 shade; uniform float shift; uniform float toony; uniform vec3 L; uniform vec3 eye;
+uniform vec4 baseColor; uniform int isOutline; uniform vec3 outlineColor; uniform vec3 rim; uniform float rimPower; uniform vec3 tint; uniform vec3 emissive;
 in vec3 vN; in vec2 vUV; in vec3 vP; out vec4 o;
 void main(){
-  vec4 b = texture(tex, vUV); if (b.a < 0.5) discard; b.rgb *= tint;
+  vec4 b = texture(tex, vUV)*baseColor; if (b.a < 0.5) discard; b.rgb *= tint;
   if (isOutline==1){ o = vec4(outlineColor*mix(vec3(1.0),b.rgb,0.5),1.0); return; }
   vec3 N = normalize(vN); vec3 V = normalize(eye - vP);
   if (dot(N,V) < 0.0) N = -N;
@@ -26,7 +26,7 @@ void main(){
   c *= vec3(1.0, 0.98, 1.02);
   float f = pow(1.0 - clamp(dot(N,V),0.0,1.0), rimPower);
   c += rim * f;
-  c += b.rgb * emissive;
+  c += emissive * texture(etex, vUV).rgb;
   o = vec4(c, 1.0);
 }'''
 
@@ -46,13 +46,17 @@ class Renderer:
         self.ctx = moderngl.create_standalone_context(backend='egl')
         self.prog = self.ctx.program(vertex_shader=VS, fragment_shader=FS)
         self.fbo = self.ctx.framebuffer(self.ctx.texture((w * ssaa, h * ssaa), 4), self.ctx.depth_renderbuffer((w * ssaa, h * ssaa)))
-        j = model.g.json; self.tex = {}; self.overrides = overrides or {}
+        j = model.g.json; self.tex = {}; self.etex = {}
+        self.white = self.ctx.texture((1, 1), 4, bytes([255, 255, 255, 255])); self.overrides = overrides or {}
         for mi, mat in enumerate(j['materials']):
             ti = mat['pbrMetallicRoughness'].get('baseColorTexture', {}).get('index')
             if ti is None: continue
             img = self.overrides.get(('image', j['textures'][ti]['source'])) or model.g.image(j['textures'][ti]['source'])
             t = self.ctx.texture(img.size, 4, img.transpose(Image.FLIP_TOP_BOTTOM).tobytes() if False else img.tobytes()); t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.anisotropy = 8
             self.tex[mi] = t
+            ei = mat.get('emissiveTexture', {}).get('index')
+            if ei is not None:
+                eimg = model.g.image(j['textures'][ei]['source']); et = self.ctx.texture(eimg.size, 4, eimg.tobytes()); et.build_mipmaps(); self.etex[mi] = et
 
     def render(self, posed, eye=(0, 1.38, 1.1), at=(0, 1.3, 0), fov=26, light=(-0.4, 0.6, 1.0), extra=None):
         ctx = self.ctx; self.fbo.use(); ctx.clear(0, 0, 0, 0); ctx.enable(moderngl.DEPTH_TEST)
@@ -68,11 +72,13 @@ class Renderer:
             vao = ctx.vertex_array(P, [(vbo, '3f 3f 2f', 'pos', 'nrm', 'uv')], ibo)
             tex = p.get('texture') or self.tex.get(p['material'])
             tex.use(0); P['tex'].value = 0
+            (self.etex.get(p['material']) or self.white).use(1); P['etex'].value = 1
+            P['baseColor'].value = tuple(mat['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1]))
             o = self.overrides.get(('mat', mat.get('name')), {})
             P['shade'].value = tuple(o.get('shade', mt.get('shadeColorFactor', [1, 1, 1])))
             P['shift'].value = o.get('shift', mt.get('shadingShiftFactor', 0)); P['toony'].value = o.get('toony', mt.get('shadingToonyFactor', 0.9))
-            P['rim'].value = tuple(o.get('rim', (0.10, 0.08, 0.16))); P['rimPower'].value = o.get('rimPower', 3.0)
-            P['tint'].value = tuple(o.get('tint', (1, 1, 1))); P['emissive'].value = o.get('emissive', 0.0)
+            P['rim'].value = tuple(o.get('rim', [a + b for a, b in zip(mt.get('parametricRimColorFactor', [0, 0, 0]), (0.06, 0.05, 0.1))])); P['rimPower'].value = o.get('rimPower', 3.0)
+            P['tint'].value = tuple(o.get('tint', (1, 1, 1))); P['emissive'].value = tuple(o.get('emissive', mat.get('emissiveFactor', [0, 0, 0])))
             ctx.disable(moderngl.CULL_FACE)
             P['isOutline'].value = 0; P['outline'].value = 0.0; vao.render()
             ow = o.get('outline', mt.get('outlineWidthFactor')) if mt.get('outlineWidthMode') == 'worldCoordinates' or 'outline' in o else None

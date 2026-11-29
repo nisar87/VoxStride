@@ -1,0 +1,124 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Numerics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using VoxStride.Contracts;
+using VoxStride.Core.Avatar;
+using VoxStride.Core.Live;
+using VoxStride.Render3D;
+
+namespace VoxStride.Desktop;
+
+/// <summary>
+/// Cinematic mode: a real rigged 3D character rendered by Direct3D 11 and shown in the transparent companion window
+/// (premultiplied alpha, so the desktop shows through around and between the character's edges).
+/// The same CompanionMotion that animates the 2D characters drives it, so states, gestures and lip sync are shared.
+/// </summary>
+public sealed class CinematicCharacter : IDisposable
+{
+    private readonly D3DAvatarRenderer _renderer;
+    private readonly AvatarPoser _poser;
+    private readonly AvatarAnimator _animator;
+    private WriteableBitmap? _bitmap;
+    private byte[] _buffer = [];
+    private Vector3 _head;
+    public AvatarModel Model { get; }
+    public Image View { get; } = new() { Stretch = Stretch.Fill, SnapsToDevicePixels = true };
+    public RendererInfo Info => _renderer.Info;
+    public string Id { get; }
+    public double LastFrameMs { get; private set; }
+    public float Yaw { get; set; }
+    public float Zoom { get; set; } = 1;
+
+    private CinematicCharacter(string id, AvatarModel model, D3DAvatarRenderer renderer)
+    {
+        Id = id; Model = model; _renderer = renderer;
+        _poser = new AvatarPoser(model); _animator = new AvatarAnimator(model);
+        _poser.Update(new AvatarRigPose(), 0);
+        _head = _poser.World[model.Bone("head")].Translation;
+        RenderOptions.SetBitmapScalingMode(View, BitmapScalingMode.HighQuality);
+    }
+
+    public static string ModelPath(string id) => Path.Combine(AppContext.BaseDirectory, "Assets", "Characters3D", id + ".vrm");
+    public static bool Available(string id) => File.Exists(ModelPath(id));
+
+    /// <summary>Loads the character's 3D model and creates the renderer; on any failure returns null and the reason (the caller stays in Classic).</summary>
+    public static CinematicCharacter? TryCreate(string id, out string? error, bool forceSoftware = false)
+    {
+        error = null;
+        D3DAvatarRenderer? renderer = null;
+        try
+        {
+            var path = ModelPath(id);
+            if (!File.Exists(path)) { error = $"No 3D model for {id} yet."; return null; }
+            var sw = Stopwatch.StartNew();
+            var model = AvatarModel.Load(File.ReadAllBytes(path));
+            renderer = new D3DAvatarRenderer(forceSoftware);
+            renderer.Load(model, Decode);
+            Log.Info("cinematic", $"{id}: {model.TriangleCount:N0} triangles, {model.Nodes.Length} nodes, adapter {renderer.Info.Adapter} (software={renderer.Info.Software}, {renderer.Info.FeatureLevel}, MSAA {renderer.Info.Msaa}x) in {sw.ElapsedMilliseconds} ms");
+            return new CinematicCharacter(id, model, renderer);
+        }
+        catch (Exception ex)
+        {
+            renderer?.Dispose();
+            error = ex is AvatarFormatException ? ex.Message : $"3D isn't available on this PC ({ex.GetType().Name}: {ex.Message})";
+            Log.Warn("cinematic", $"{id}: falling back to Classic", ex);
+            return null;
+        }
+    }
+
+    /// <summary>Decodes a PNG/JPEG texture with WIC (via WPF) into straight BGRA.</summary>
+    public static DecodedImage? Decode(AvatarImage img)
+    {
+        using var ms = new MemoryStream(img.Data, writable: false);
+        var frame = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
+        if (frame.PixelWidth > 4096 || frame.PixelHeight > 4096) return null;
+        var bgra = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+        var data = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+        bgra.CopyPixels(data, bgra.PixelWidth * 4, 0);
+        return new DecodedImage(bgra.PixelWidth, bgra.PixelHeight, data);
+    }
+
+    /// <summary>The default companion framing: head to hips, a soft key light from the upper left and a lavender rim.</summary>
+    public AvatarView ViewFor(float yaw = 0, float zoom = 1)
+    {
+        var target = _head + new Vector3(0, -0.24f, 0);
+        var dist = 1.55f / zoom;
+        var a = (Yaw + yaw) * MathF.PI / 180;
+        var eye = target + new Vector3(MathF.Sin(a) * dist, 0.06f, MathF.Cos(a) * dist);
+        return new AvatarView(eye, target, 30, Vector3.Normalize(new Vector3(-0.4f, 0.6f, 0.8f)), new Vector3(1.0f, 0.97f, 1.0f), new Vector3(0.06f, 0.05f, 0.08f), new Vector3(0.62f, 0.5f, 1.0f), 0.55f);
+    }
+
+    public Vector3 HeadPosition => _head;
+
+    /// <summary>Poses and draws one frame at the given pixel size.</summary>
+    public void Render(CompanionPose pose, double t, float blink, float dt, int width, int height, float intensity = 1, AvatarView? view = null)
+    {
+        width = Math.Clamp(width, 16, 2048); height = Math.Clamp(height, 16, 2048);
+        _poser.Update(_animator.Pose(pose, t, blink, intensity), dt);
+        if (_bitmap is null || _bitmap.PixelWidth != width || _bitmap.PixelHeight != height)
+        {
+            _bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
+            _buffer = new byte[width * height * 4];
+            View.Source = _bitmap;
+        }
+        LastFrameMs = _renderer.Render(_poser, view ?? ViewFor(0, Zoom), width, height, _buffer).TotalMilliseconds;
+        _bitmap.WritePixels(new Int32Rect(0, 0, width, height), _buffer, width * 4, 0);
+    }
+
+    /// <summary>The last frame's pixels (premultiplied BGRA), e.g. for hit-testing or snapshots.</summary>
+    public ReadOnlySpan<byte> Pixels => _buffer;
+    public WriteableBitmap? Bitmap => _bitmap;
+    public bool DeviceLost => _renderer.DeviceLost;
+    public void ResetPhysics() => _poser.ResetPhysics();
+
+    public void Dispose()
+    {
+        View.Source = null; _bitmap = null; _buffer = [];
+        _renderer.Dispose();
+    }
+}
