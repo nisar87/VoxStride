@@ -29,8 +29,8 @@ public sealed class WaveOutStream : ILiveAudioOut
     [DllImport("winmm.dll")] private static extern int waveOutClose(nint h);
     [DllImport("winmm.dll")] private static extern int waveOutGetPosition(nint h, ref MMTIME t, int size);
 
-    private sealed record Chunk(nint Header, nint Data, long StartSample, long Samples, double[] Levels, double[] Bright);
-    private const int LevelWindow = 960; // 40 ms at 24 kHz: smooth mouth movement
+    private sealed record Chunk(nint Header, nint Data, long StartSample, long Samples, double[] Levels, double[] Bright, VoxStride.Contracts.VoiceShape[] Shapes);
+    private int LevelWindow => Math.Max(160, (int)Math.Round(_rate * VoxStride.Core.Live.SpeechShapes.WindowSeconds)); // 40 ms windows (same as the analysis)
 
     private readonly Lock _gate = new();
     private readonly List<Chunk> _queue = [];
@@ -45,6 +45,24 @@ public sealed class WaveOutStream : ILiveAudioOut
 
     public double Level => Now().Level;
     public double Brightness => Now().Bright;
+    /// <summary>Mouths move slightly before the sound (lips form the next shape ~40–60 ms early); the shape is already
+    /// analysed for queued audio, so reading a little ahead costs nothing and never delays playback.</summary>
+    public VoxStride.Contracts.VoiceShape Shape => ShapeAt(LeadSeconds);
+    public const double LeadSeconds = 0.04;
+    private VoxStride.Contracts.VoiceShape ShapeAt(double lead)
+    {
+        lock (_gate)
+        {
+            if (_h == 0 || _queue.Count == 0) return VoxStride.Contracts.VoiceShape.Unknown;
+            var t = new MMTIME { wType = 2 /* TIME_SAMPLES */ };
+            if (waveOutGetPosition(_h, ref t, Marshal.SizeOf<MMTIME>()) != 0) return VoxStride.Contracts.VoiceShape.Unknown;
+            var pos = (long)t.u + (long)(lead * _rate);
+            foreach (var c in _queue)
+                if (pos >= c.StartSample && pos < c.StartSample + c.Samples)
+                    return c.Shapes[Math.Min(c.Shapes.Length - 1, (int)((pos - c.StartSample) / LevelWindow))];
+            return (long)t.u < _queuedSamples ? VoxStride.Contracts.VoiceShape.Silence : VoxStride.Contracts.VoiceShape.Unknown;
+        }
+    }
 
     /// <summary>Loudness and brightness of the 40 ms window that the speakers are playing right now.</summary>
     private (double Level, double Bright) Now()
@@ -86,8 +104,8 @@ public sealed class WaveOutStream : ILiveAudioOut
                 return;
             }
             var samples = pcm.Length / 2;
-            var (levels, bright) = VoxStride.Core.Live.LipSync.Analyse(pcm);
-            _queue.Add(new Chunk(hdr, data, _queuedSamples, samples, levels, bright));
+            var (levels, bright, shapes) = VoxStride.Core.Live.SpeechShapes.Analyse(pcm, sampleRate);
+            _queue.Add(new Chunk(hdr, data, _queuedSamples, samples, levels, bright, shapes));
             _queuedSamples += samples;
         }
     }

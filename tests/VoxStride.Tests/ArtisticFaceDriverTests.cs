@@ -95,7 +95,7 @@ public class ArtisticFaceDriverTests
         Assert.True(d["blinkL"] >= 0.45f && d["blinkL"] == d["blinkR"]);
         var still = new ArtisticFaceDriver(); t = 0;
         for (var i = 0; i < 90; i++) { still.Update(new CompanionPose { HeadTilt = 14 }, t, Dt, 0, 4, 0, 0); t += Dt; }
-        Assert.Equal(0f, still["headRoll"]); Assert.Equal(0f, still["headYaw"]); Assert.Equal(0.5f, still["breath"]);
+        Assert.Equal(0f, still["headRoll"]); Assert.Equal(0f, still["headYaw"]); Assert.True(still["breath"] <= 0.2f);
     }
 
     [Fact]

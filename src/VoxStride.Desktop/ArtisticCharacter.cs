@@ -26,6 +26,15 @@ public sealed class ArtisticCharacter : IDisposable
     private WriteableBitmap? _bitmap;
     private byte[] _buffer = [];
     private readonly ArtisticFaceDriver _face = new();
+    private readonly ArtisticFrameGate _gate = new();
+    /// <summary>Frames drawn and frames skipped because nothing visible changed (for the self-test and diagnostics).</summary>
+    public (long Drawn, long Skipped) FrameStats => (_gate.Drawn, _gate.Skipped);
+    /// <summary>Spontaneous blinks from the natural-motion layer (off for still snapshots and fixed-state tests).</summary>
+    public bool NaturalBlinks { get => _face.NaturalBlinks; set => _face.NaturalBlinks = value; }
+    /// <summary>A blink or saccade is in progress: don't skip this frame.</summary>
+    public bool MotionFast => _face.Fast;
+    /// <summary>A blink, saccade or glance is happening or about to (the window should tick smoothly now).</summary>
+    public bool WantsSmoothFrames(double t) => _face.WantsSmoothFrames(t);
     public ArtisticRig Rig { get; }
     public Image View { get; } = new() { Stretch = Stretch.Fill, SnapsToDevicePixels = true };
     public RendererInfo Info => _renderer.Info;
@@ -85,10 +94,13 @@ public sealed class ArtisticCharacter : IDisposable
         if (_bitmap is null || _bitmap.PixelWidth != width || _bitmap.PixelHeight != height)
         {
             _bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
+            _gate.Invalidate();
             _buffer = new byte[width * height * 4];
             View.Source = _bitmap;
         }
         var scale = Math.Min(width / (float)Rig.Width, height / (float)Rig.Height);
+        // nothing visible changed (less than ~⅓ px of movement, no fade): keep the frame on screen, skip the work
+        if (!_gate.ShouldRender(_pose, width, height, scale, Environment.TickCount64 / 1000.0)) return;
         var offset = new Vector2((width - Rig.Width * scale) / 2, height - Rig.Height * scale);
         LastFrameMs = _renderer.Render(_pose, width, height, scale, offset, _buffer).TotalMilliseconds;
         _bitmap.WritePixels(new Int32Rect(0, 0, width, height), _buffer, width * 4, 0);

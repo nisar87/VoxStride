@@ -21,6 +21,7 @@ public partial class App
     {
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         var art = ArtisticCharacter.TryCreate("nova", out var error);
+        if (art is not null) art.NaturalBlinks = false; // fixed states: blinks only where the test asks for them
         check("artistic-load", art is not null, art is null ? error ?? "?" : $"{art.Rig.Parts.Length} parts, {art.Rig.TriangleCount:N0} triangles, atlas {art.Rig.AtlasWidth}x{art.Rig.AtlasHeight}, fixture={art.IsFixture}; adapter={art.Info.Adapter}; software={art.Info.Software}; MSAA {art.Info.Msaa}x");
         if (art is null) return;
         const int W = 360, H = 450;

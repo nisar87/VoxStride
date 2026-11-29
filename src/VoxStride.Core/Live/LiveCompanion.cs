@@ -122,6 +122,8 @@ public sealed class LiveCompanion : IAsyncDisposable
     public double OutputLevel => _speaker.Level;
     /// <summary>Brightness of the voice playing right now (chooses the mouth shape).</summary>
     public double OutputBrightness => _speaker.Brightness;
+    /// <summary>Phonetic class of the voice about to play (see <see cref="SpeechShapes"/>).</summary>
+    public VoiceShape OutputShape => _speaker.Shape;
     /// <summary>A tool finished: (name, worked, changed something). Drives the character's reaction.</summary>
     public event Action<string, bool, bool>? ToolFinished;
     /// <summary>The real result of each change (not of look-ups), for the task card.</summary>

@@ -47,4 +47,18 @@ public static class LipSync
         if (smile > 1.1 && level > 0.3) return Viseme.Big;
         return level < 0.1 ? Viseme.M : Viseme.A;
     }
+
+    /// <summary>The mouth shape for a measured phonetic class (see <see cref="SpeechShapes"/>). Loudness still decides how
+    /// far it opens (<see cref="CompanionPose.MouthOpen"/>); short dips between syllables still close the lips.</summary>
+    public static Viseme FromShape(VoxStride.Contracts.VoiceShape shape, double level, double previousLevel, double smile) => shape switch
+    {
+        VoxStride.Contracts.VoiceShape.Silence => level < 0.04 && previousLevel > 0.18 ? Viseme.M : smile > 0.8 ? Viseme.Smile : Viseme.Rest,
+        VoxStride.Contracts.VoiceShape.Closed => Viseme.M,
+        VoxStride.Contracts.VoiceShape.Open => smile > 1.1 && level > 0.3 ? Viseme.Big : Viseme.A,
+        VoxStride.Contracts.VoiceShape.Mid => level < 0.1 ? Viseme.M : Viseme.A,
+        VoxStride.Contracts.VoiceShape.Spread or VoxStride.Contracts.VoiceShape.Teeth => Viseme.E,
+        VoxStride.Contracts.VoiceShape.Round => Viseme.O,
+        VoxStride.Contracts.VoiceShape.Soft => Viseme.F,
+        _ => Choose(level, 0.3, previousLevel, smile),
+    };
 }

@@ -61,6 +61,10 @@ public readonly record struct CompanionPose
     public double FxProgress { get; init; }   // 0..1 for rising effects
     public Gesture Gesture { get; init; }
     public Mood Mood { get; init; }
+    /// <summary>The conversation state this pose was made for (drives blink rate, gaze and breathing in the 2.5D motion).</summary>
+    public CompanionState State { get; init; }
+    /// <summary>Phonetic class of the voice playing (Unknown when not measured).</summary>
+    public VoiceShape Shape { get; init; }
 }
 
 /// <summary>
@@ -188,7 +192,10 @@ public sealed class CompanionMotion
     public CompanionPose Update(double t, double voice, double mic) => Update(t, voice, mic, 0.3);
 
     /// <param name="brightness">Brightness of the voice playing right now (see <see cref="LipSync"/>): chooses the mouth shape.</param>
-    public CompanionPose Update(double t, double voice, double mic, double brightness)
+    public CompanionPose Update(double t, double voice, double mic, double brightness) => Update(t, voice, mic, brightness, VoiceShape.Unknown);
+
+    /// <param name="shape">Phonetic class of the voice (see <see cref="SpeechShapes"/>); Unknown falls back to brightness.</param>
+    public CompanionPose Update(double t, double voice, double mic, double brightness, VoiceShape shape)
     {
         var dt = _last < 0 ? 0.04 : Math.Clamp(t - _last, 0, 0.25);
         _last = t;
@@ -353,7 +360,8 @@ public sealed class CompanionMotion
         Viseme mouth;
         var talking = voice > 0.02 || _state == CompanionState.Speaking && voice > 0;
         if (g == Gesture.Yawn && lid < 0.6) mouth = Viseme.Yawn;
-        else if (talking) mouth = mood == Mood.Laugh && voice > 0.15 ? Viseme.Laugh : LipSync.Choose(voice, brightness, _prevVoice, smile);
+        else if (talking) mouth = mood == Mood.Laugh && voice > 0.15 ? Viseme.Laugh
+            : shape == VoiceShape.Unknown ? LipSync.Choose(voice, brightness, _prevVoice, smile) : LipSync.FromShape(shape, voice, _prevVoice, smile);
         else if (happyEyes && smile >= 1.3) mouth = Viseme.Laugh;
         else if (mood == Mood.Surprised) mouth = Viseme.O;
         else if (smile < -0.2) mouth = Viseme.Sad;
@@ -380,7 +388,7 @@ public sealed class CompanionMotion
             Blush = Math.Round(blush, 2), ShoulderL = Round(sl), ElbowL = Round(el), ShoulderR = Round(sr), ElbowR = Round(er),
             HandL = shapeL, HandR = shapeR, Mouth = mouth, MouthOpen = Math.Round(Math.Clamp(voice * 1.7, 0, 1), 2),
             HairSway = Round(_sway), BrowTiltL = Round(browTiltL), BrowTiltR = Round(browTiltR),
-            Fx = fx, FxProgress = Math.Round(fxp, 3), Gesture = g, Mood = mood,
+            Fx = fx, FxProgress = Math.Round(fxp, 3), Gesture = g, Mood = mood, State = _state, Shape = shape,
         };
     }
 

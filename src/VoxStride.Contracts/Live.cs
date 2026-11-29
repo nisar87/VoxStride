@@ -64,6 +64,24 @@ public interface ILiveAudioOut : IDisposable
     double Level { get; }
     /// <summary>Brightness (0..1, zero-crossing rate) of the audio playing right now: high for s/f/ee, low for o/oo. Chooses the mouth shape.</summary>
     double Brightness => 0;
+    /// <summary>Phonetic class of the speech the speakers are about to play (measured from the queued audio itself, read a
+    /// few milliseconds ahead so the mouth leads the sound slightly, as real mouths do). Never delays playback.</summary>
+    VoiceShape Shape => VoiceShape.Unknown;
+}
+
+/// <summary>What the mouth is doing in the speech being played, from local acoustic analysis (formants, voicing, frication).
+/// It is a class of sounds, not a recognised phoneme.</summary>
+public enum VoiceShape : byte
+{
+    Unknown,   // no analysis (fall back to loudness/brightness)
+    Silence,   // nothing audible
+    Closed,    // lips together: m/b/p closures and nasal murmur
+    Open,      // open vowels: a, æ, ʌ (high first formant)
+    Mid,       // neutral/mid vowels: ə, ɛ, ɜ
+    Spread,    // front close vowels: i, ɪ, e (low F1, high F2)
+    Round,     // rounded vowels: o, u, ɔ, w (low F2)
+    Teeth,     // sibilants s/z/sh/ch/t: teeth together, lips apart
+    Soft,      // weak fricatives f/v/th/h
 }
 
 /// <summary>

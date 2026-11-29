@@ -31,14 +31,21 @@ public sealed class ArtisticFaceDriver
     /// <summary>Below this level the voice counts as silence and the mouth closes.</summary>
     public const float SilenceGate = 0.035f;
 
-    private readonly Random _rng;
     private readonly float[] _values = new float[Channels.Length];
     private readonly float[] _shape = new float[VisemeChannels.Length];
     private readonly float[] _weight = new float[VisemeChannels.Length];
-    private float _open, _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise;
-    private float _saccadeX, _saccadeY; private double _nextSaccade;
+    private float _open;
+    private NaturalMotion.Spring _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise;
+    private readonly NaturalMotion _natural;
 
-    public ArtisticFaceDriver(int seed = 7) { _rng = new Random(seed); }
+    public ArtisticFaceDriver(int seed = 7) { _natural = new NaturalMotion(seed + 4); }
+
+    /// <summary>Spontaneous blinks (off for still snapshots).</summary>
+    public bool NaturalBlinks { get => _natural.Blinks; set => _natural.Blinks = value; }
+    /// <summary>The involuntary layer is mid-blink or mid-saccade: render this frame even if little else moved.</summary>
+    public bool Fast => _natural.Fast;
+    public NaturalMotion Natural => _natural;
+    public bool WantsSmoothFrames(double t) => _natural.WantsSmoothFrames(t);
 
     public float this[string channel] => _values[Array.IndexOf(Channels, channel)];
     public ReadOnlySpan<float> Values => _values;
@@ -83,18 +90,13 @@ public sealed class ArtisticFaceDriver
         static float Ease(float cur, float target, float dt, float rate) => cur + (target - cur) * (1 - MathF.Exp(-rate * dt));
         var look = p.Look is { } l ? ((float)l.X, (float)l.Y) : (lookX, lookY);
 
-        // head: follows gaze a little, plus the pose's tilt and nod
-        _yaw = Ease(_yaw, Math.Clamp(look.Item1 / 4f * 0.55f + (float)p.HeadTilt / 14f * 0.35f, -1, 1) * intensity, dt, HeadRate);
-        _pitch = Ease(_pitch, Math.Clamp((float)p.HeadNod / 5f + look.Item2 / 4f * 0.3f, -1, 1) * intensity, dt, HeadRate);
-        _roll = Ease(_roll, Math.Clamp((float)p.HeadTilt / 14f, -1, 1) * intensity, dt, HeadRate);
+        // involuntary layer: blinks, gaze behaviour, head drift and beats, breathing (see NaturalMotion)
+        _natural.Update(t, dt, p.State, p.Mood, (float)p.MouthOpen, look.Item1 / 4f, look.Item2 / 4f, intensity);
 
-        // micro-saccades: small held jumps every 0.6–2.6 s while the eyes are open; not continuous jitter
-        if (t >= _nextSaccade)
-        {
-            _saccadeX = (float)(_rng.NextDouble() * 2 - 1) * 0.06f * intensity;
-            _saccadeY = (float)(_rng.NextDouble() * 2 - 1) * 0.04f * intensity;
-            _nextSaccade = t + 0.6 + _rng.NextDouble() * 2.0;
-        }
+        // deliberate head pose (tilt and nod from the state/gesture), springy, plus the natural layer
+        _yaw.Step(Math.Clamp((float)p.HeadTilt / 14f * 0.35f, -1, 1) * intensity, dt, 6);
+        _pitch.Step(Math.Clamp((float)p.HeadNod / 5f, -1, 1) * intensity, dt, 7);
+        _roll.Step(Math.Clamp((float)p.HeadTilt / 14f, -1, 1) * intensity, dt, 6);
 
         // mouth: attack/release envelope on the playing voice level; closes on silence
         var openTarget = OpenTarget(p.Mouth, p.MouthOpen);
@@ -106,20 +108,20 @@ public sealed class ArtisticFaceDriver
         for (var i = 0; i < _shape.Length; i++) { _shape[i] = Ease(_shape[i], target[i], dt, ShapeRate); sum += _shape[i]; }
         if (sum > 1) for (var i = 0; i < _shape.Length; i++) _shape[i] /= sum;
 
-        // expressions (slow, eased)
+        // expressions: critically damped springs, so changes of emotion start and settle smoothly
         var smileBoost = p.Mouth is Viseme.Smile or Viseme.Laugh ? 0.5f : 0f;
-        _smile = Ease(_smile, Math.Clamp((float)p.Smile / 1.2f + smileBoost, 0, 1), dt, ExpressionRate);
-        _brow = Ease(_brow, Math.Clamp(-(float)(p.BrowL + p.BrowR) / 6f, -1, 1), dt, ExpressionRate * 2);
-        _concern = Ease(_concern, Math.Clamp((float)(p.BrowTiltL + p.BrowTiltR) / 12f + (p.Mood == Mood.Sad ? 0.5f : 0), 0, 1), dt, ExpressionRate);
-        _surprise = Ease(_surprise, p.Mood == Mood.Surprised ? 1 : 0, dt, ExpressionRate * 1.5f);
+        _smile.Step(Math.Clamp((float)p.Smile / 1.2f + smileBoost, 0, 1), dt, 6);
+        _brow.Step(Math.Clamp(-(float)(p.BrowL + p.BrowR) / 6f, -1, 1), dt, 9);
+        _concern.Step(Math.Clamp((float)(p.BrowTiltL + p.BrowTiltR) / 12f + (p.Mood == Mood.Sad ? 0.5f : 0), 0, 1), dt, 5);
+        _surprise.Step(p.Mood == Mood.Surprised ? 1 : 0, dt, 8);
 
-        var b = Math.Clamp(p.HappyEyes ? Math.Max(blink, 0.45f) : blink, 0, 1);
-        Set("headYaw", _yaw); Set("headPitch", _pitch); Set("headRoll", _roll);
-        Set("breath", 0.5f + 0.5f * MathF.Sin((float)t * 1.7f) * intensity);
+        var b = Math.Clamp(Math.Max(p.HappyEyes ? Math.Max(blink, 0.45f) : blink, _natural.Blink), 0, 1);
+        Set("headYaw", Math.Clamp(_yaw.X + _natural.HeadYaw, -1, 1)); Set("headPitch", Math.Clamp(_pitch.X + _natural.HeadPitch, -1, 1));
+        Set("headRoll", Math.Clamp(_roll.X + _natural.HeadRoll, -1, 1));
+        Set("breath", _natural.Breath);
         Set("blink", b); Set("blinkL", b); Set("blinkR", b);
-        Set("gazeX", Math.Clamp(look.Item1 / 4f + (b < 0.3f ? _saccadeX : 0), -1, 1));
-        Set("gazeY", Math.Clamp(look.Item2 / 4f + (b < 0.3f ? _saccadeY : 0), -1, 1));
-        Set("browRaise", _brow); Set("browConcern", _concern); Set("smile", _smile); Set("surprise", _surprise);
+        Set("gazeX", _natural.GazeX); Set("gazeY", _natural.GazeY);
+        Set("browRaise", Math.Clamp(_brow.X, -1, 1)); Set("browConcern", Math.Clamp(_concern.X, 0, 1)); Set("smile", Math.Clamp(_smile.X, 0, 1)); Set("surprise", Math.Clamp(_surprise.X, 0, 1));
         Set("mouthOpen", _open); Set("jawOpen", _open);
         // effective weight of each painted shape (an open shape only shows as far as the mouth is open; m/b/p is closed)
         for (var i = 0; i < _shape.Length; i++) _weight[i] = i == 4 ? _shape[i] : _shape[i] * Math.Min(1, _open * 1.6f);

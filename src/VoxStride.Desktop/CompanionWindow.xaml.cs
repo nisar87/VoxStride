@@ -166,7 +166,9 @@ public partial class CompanionWindow : Window
         {
             var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
             var size = _app.Settings.CompanionScale * scale;
-            var blink = (float)Math.Clamp((1 - lid) / 0.88, 0, 1);
+            // the 2.5D face blinks by itself (natural-motion layer); the window only passes deliberate closures (sleep)
+            _art.NaturalBlinks = _forcedMouth is null;
+            var blink = (float)Math.Clamp((1 - pose.Lid) / 0.88, 0, 1);
             _art.Apply(pose, t, blink, dt, (float)_lookX, (float)_lookY, (float)_app.Settings.AnimationIntensity);
             _art.Render((int)Math.Round(240 * size), (int)Math.Round(300 * size));
             if (_art.DeviceLost) throw new InvalidOperationException("the graphics device was reset");
@@ -200,7 +202,9 @@ public partial class CompanionWindow : Window
         {
             var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
             var size = _app.Settings.CompanionScale * scale * _quality.Resolution;
-            var blink = (float)Math.Clamp((1 - lid) / 0.88, 0, 1);
+            // the 2.5D face blinks by itself (natural-motion layer); the window only passes deliberate closures (sleep)
+            _art.NaturalBlinks = _forcedMouth is null;
+            var blink = (float)Math.Clamp((1 - pose.Lid) / 0.88, 0, 1);
             _cine.Yaw = (float)(-_lookX * 2.5);                     // the body turns a little toward the mouse
             _cine.Render(pose, t, blink, dt, (int)Math.Round(240 * size), (int)Math.Round(300 * size), (float)_app.Settings.AnimationIntensity);
             if (_cine.DeviceLost) throw new InvalidOperationException("the graphics device was reset");
@@ -543,7 +547,8 @@ public partial class CompanionWindow : Window
         if (!IsVisible) return;
         var t = Now;
         var classicTalking = _companion is null && _app.Host?.Speech?.IsSpeaking == true; // classic mode: the Windows voice is talking
-        var busy = _motion.IsAnimating(t) || classicTalking || _state is CompanionState.Connecting or CompanionState.Reconnecting || t - _lastTyping < 2;
+        var busy = _motion.IsAnimating(t) || classicTalking || _state is CompanionState.Connecting or CompanionState.Reconnecting || t - _lastTyping < 2
+            || _art?.WantsSmoothFrames(t) == true; // 2.5D: speed up just before a blink or glance, rest in between
         var wanted = TimeSpan.FromMilliseconds(busy ? 40 : 150); // 25 fps when something is happening, ~7 fps at rest
         if (_frame.Interval != wanted) _frame.Interval = wanted;
         if (_forcedMouth is not null) { _blinkUntil = -1; _nextBlink = Math.Max(_nextBlink, t + 5); } // eyes open in snapshots
@@ -556,7 +561,8 @@ public partial class CompanionWindow : Window
         _micLevel = Ease(_micLevel, input, 0.4, 0.01);
 
         var brightness = _forcedMouth is not null || classicTalking ? 0.3 + 0.4 * Math.Abs(Math.Sin(t * 7.3)) : _companion?.OutputBrightness ?? 0;
-        var pose = _motion.Update(t, _mouth, _micLevel, brightness);
+        var shape = _forcedMouth is not null || classicTalking ? VoiceShape.Unknown : _companion?.OutputShape ?? VoiceShape.Unknown;
+        var pose = _motion.Update(t, _mouth, _micLevel, brightness, shape);
         ApplyPose(pose, t);
 
         // blinking: natural, irregular intervals with the occasional double blink
