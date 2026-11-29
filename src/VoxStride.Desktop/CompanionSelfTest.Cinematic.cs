@@ -9,7 +9,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using VoxStride.Contracts;
 using VoxStride.Core.Live;
 
@@ -128,7 +127,7 @@ public partial class App
         canvas.Background = bg;
         for (var i = 0; i < 12; i++)
             canvas.Children.Add(new TextBlock { Text = "Quarterly report draft — paragraph " + (i + 1) + ": the quick brown fox jumps over the lazy dog.", Foreground = dark ? Brushes.Gainsboro : Brushes.DimGray, FontSize = 14, Margin = new Thickness(16, 16 + i * 36, 0, 0) });
-        canvas.Children.Add(new Rectangle { Width = 140, Height = 90, Fill = Brushes.OrangeRed, Margin = new Thickness(430, 360, 0, 0), RadiusX = 12, RadiusY = 12 });
+        canvas.Children.Add(new System.Windows.Shapes.Rectangle { Width = 140, Height = 90, Fill = Brushes.OrangeRed, Margin = new Thickness(430, 360, 0, 0), RadiusX = 12, RadiusY = 12 });
         return new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = 60, Top = 60, Width = 600, Height = 500, Content = canvas, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
     }
 
