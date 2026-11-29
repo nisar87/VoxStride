@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "feature/**"]
-    paths: ["tools/Avatar3D/blender/**", ".github/workflows/character-build.yml"]
+    paths: ["tools/Avatar3D/blender/**", "tools/Avatar3D/*.py", ".github/workflows/character-build.yml"]
 
 permissions:
   contents: read
