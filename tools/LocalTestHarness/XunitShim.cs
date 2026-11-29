@@ -22,6 +22,11 @@ namespace Xunit
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new AssertException($"Expected: {expected}\nActual:   {actual}");
         }
+        public static void Equal(double expected, double actual, int precision)
+        {
+            if (Math.Round(expected, precision) != Math.Round(actual, precision)) throw new AssertException($"Expected: {expected}\nActual:   {actual} (precision {precision})");
+        }
+        public static void Equal(float expected, float actual, int precision) => Equal((double)expected, actual, precision);
         public static void Equal<T>(IEnumerable<T> expected, IEnumerable<T> actual)
         {
             if (!expected.SequenceEqual(actual)) throw new AssertException($"Sequences differ. Expected [{string.Join(",", expected)}] Actual [{string.Join(",", actual)}]");

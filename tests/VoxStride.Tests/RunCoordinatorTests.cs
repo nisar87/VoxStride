@@ -153,7 +153,7 @@ public sealed class RunCoordinatorTests : IDisposable
         { Delay = TimeSpan.FromSeconds(30) }; // long enough that a slow CI runner can never finish it before the cancel
         var rc = Make(new CountingSelector(p), new RunOptions { SpeakResults = false, WaitingNoticeInterval = TimeSpan.FromMilliseconds(200) });
         var run = rc.RunAsync(Cmd("make my desktop tidy somehow"), CancellationToken.None);
-        await Task.Delay(700);
+        for (var i = 0; i < 60 && !EventsNow().Any(e => e.Phase == "waiting"); i++) await Task.Delay(50); // slow CI runners
         Assert.Contains(EventsNow(), e => e.Phase == "waiting");
         await rc.CancelActiveAsync("test");
         var r = await run;

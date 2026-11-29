@@ -36,3 +36,4 @@ screenshots/
 playwright-profile/
 test-output/
 evidence-local/
+__pycache__/
