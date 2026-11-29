@@ -28,8 +28,8 @@
   </Canvas>
   <Canvas x:Name="body" CacheMode="{StaticResource Cache}">
     <Canvas.RenderTransform><TransformGroup><ScaleTransform x:Name="body_s" CenterX="120" CenterY="150"/><RotateTransform x:Name="body_r" CenterX="120" CenterY="150"/><TranslateTransform x:Name="body_t"/></TransformGroup></Canvas.RenderTransform>
-    <Path Data="M50,300 C50,262 56,232 72,216 C80,210 92,208 100,208 L140,208 C148,208 160,210 168,216 C184,232 190,262 190,300 Z" Fill="{StaticResource cloth}"/>
-    <Path Data="M48,300 C48,258 58,228 84,212 L92,212 C74,228 66,262 66,300 Z" Fill="#FFFFFFFF" Opacity="0.08"/>
+    <Path Data="M50,330 C50,262 56,232 72,216 C80,210 92,208 100,208 L140,208 C148,208 160,210 168,216 C184,232 190,262 190,330 Z" Fill="{StaticResource cloth}"/>
+    <Path Data="M50,330 C50,258 58,228 84,212 L92,212 C74,228 66,262 66,330 Z" Fill="#FFFFFFFF" Opacity="0.08"/>
     <Path Data="M62,240 C66,228 76,220 88,215" Stroke="#2EFFFFFF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
     <Path Data="M104,212 L120,252 L136,212 Z" Fill="#FFF2F3F8"/>
     <Path Data="M110,212 L120,236 L130,212" Stroke="#FF9AA0B8" StrokeThickness="1"/>

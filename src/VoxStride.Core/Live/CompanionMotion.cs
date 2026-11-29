@@ -305,8 +305,13 @@ public sealed class CompanionMotion
         var tiltSpeed = dt > 0 ? (tilt - _lastTilt) / dt : 0;
         _lastTilt = tilt;
         var swayTarget = Math.Clamp(-tiltSpeed * 0.12 - lean * 0.6, -7, 7);
-        _swayVel += ((swayTarget - _sway) * 90 - _swayVel * 9) * dt;
-        _sway += _swayVel * dt;
+        var swaySteps = Math.Max(1, (int)Math.Ceiling(dt / 0.02)); // small steps: stable on slow frames
+        for (var i = 0; i < swaySteps; i++)
+        {
+            _swayVel += ((swayTarget - _sway) * 90 - _swayVel * 9) * (dt / swaySteps);
+            _sway += _swayVel * (dt / swaySteps);
+        }
+        _sway = Math.Clamp(_sway, -9, 9);
         if (Math.Abs(_sway) < 0.05 && Math.Abs(_swayVel) < 0.05) { _sway = 0; _swayVel = 0; }
 
         // the mouth: the real voice picks the shape while talking, the mood when not

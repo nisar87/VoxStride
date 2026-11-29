@@ -85,7 +85,7 @@
                     </Image.RenderTransform>
                 </Image>
             </Grid>
-            <Canvas x:Name="Character" Width="240" Height="300" Background="Transparent" Cursor="SizeAll"
+            <Canvas x:Name="Character" Width="240" Height="300" Background="Transparent" Cursor="SizeAll" ClipToBounds="True"
                     MouseLeftButtonDown="Character_MouseDown" MouseRightButtonUp="Character_RightClick">
                 <!-- soft contact shadow and a faint aura behind the character -->
                 <Ellipse Canvas.Left="44" Canvas.Top="286" Width="152" Height="14" IsHitTestVisible="False">

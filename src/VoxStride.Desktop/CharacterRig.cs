@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Markup;
 using System.Windows.Media;
 using VoxStride.Core.Live;
 
@@ -39,30 +38,28 @@ public sealed class CharacterRig
     public static CharacterRig Load(string id)
     {
         if (Cache.TryGetValue(id, out var cached)) return cached;
-        var asm = typeof(CharacterRig).Assembly;
-        using var s = asm.GetManifestResourceStream($"VoxStride.Characters.{id}.xaml") ?? asm.GetManifestResourceStream("VoxStride.Characters.nova.xaml")
-            ?? throw new InvalidOperationException("The character art is missing from the build.");
-        var root = (Canvas)XamlReader.Load(s);
-        var rig = new CharacterRig(id, root);
+        var rig = new CharacterRig(id, LoadArt(id));
         Cache[id] = rig;
         return rig;
     }
 
     /// <summary>A new, separate copy (for previews shown next to the live character).</summary>
-    public static CharacterRig LoadCopy(string id)
+    public static CharacterRig LoadCopy(string id) => new(id, LoadArt(id));
+
+    /// <summary>Forgets cached rigs other than <paramref name="keep"/> (frees memory after the user tried several characters).</summary>
+    public static void Trim(string keep)
     {
-        var asm = typeof(CharacterRig).Assembly;
-        using var s = asm.GetManifestResourceStream($"VoxStride.Characters.{id}.xaml") ?? asm.GetManifestResourceStream("VoxStride.Characters.nova.xaml")!;
-        return new CharacterRig(id, (Canvas)XamlReader.Load(s));
+        foreach (var k in new List<string>(Cache.Keys)) if (k != keep) Cache.Remove(k);
     }
 
-    public static IReadOnlyList<string> Available()
+    private static Canvas LoadArt(string id)
     {
-        var list = new List<string>();
-        foreach (var n in typeof(CharacterRig).Assembly.GetManifestResourceNames())
-            if (n.StartsWith("VoxStride.Characters.", StringComparison.Ordinal) && n.EndsWith(".xaml", StringComparison.Ordinal))
-                list.Add(n["VoxStride.Characters.".Length..^5]);
-        return list;
+        foreach (var name in (string[])[id, "nova"])
+        {
+            try { return (Canvas)Application.LoadComponent(new Uri($"/VoxStride;component/Characters/{name}.xaml", UriKind.Relative)); }
+            catch (IOException) when (name != "nova") { } // no art for this id: use Nova
+        }
+        throw new InvalidOperationException("The character art is missing from the build.");
     }
 
     private UIElement? Part(string name) => _root.FindName(name) as UIElement;

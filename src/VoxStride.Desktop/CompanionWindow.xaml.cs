@@ -75,7 +75,7 @@ public partial class CompanionWindow : Window
         if (_rig?.Id != c.Id)
         {
             _rig?.Detach();
-            try { _rig = CharacterRig.Load(c.Id); }
+            try { _rig = CharacterRig.Load(c.Id); CharacterRig.Trim(c.Id); }
             catch (Exception ex) when (ex is System.Windows.Markup.XamlParseException or System.Xaml.XamlException or InvalidOperationException or System.IO.IOException)
             {
                 Log.Error("ui", "the character art couldn't be loaded", ex);
