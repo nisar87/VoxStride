@@ -126,7 +126,7 @@ public partial class MainWindow
     {
         _studioSelected = ch;
         foreach (Button b in StudioGallery.Items.OfType<Button>())
-            b.SetResourceReference(BorderBrushProperty, b.Tag == ch ? "Vx.Accent" : "Vx.Border");
+            b.SetResourceReference(BorderBrushProperty, b.Tag is CompanionCharacter c && c.Id == ch.Id ? "Vx.Accent" : "Vx.Border");
         if (_stageRig?.Id != ch.Id)
         {
             _stageRig = CharacterRig.LoadCopy(ch.Id);
