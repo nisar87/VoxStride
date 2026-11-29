@@ -51,7 +51,59 @@ Skills (`.claude/skills/`): nova-art-pipeline, hair-cards, garment-from-body, lo
 | v3–v9 | Hair generator, 7 iterations | From random spikes → controlled shell combing → one continuous flow field → smooth waves with volume. Guide-path debug views found the root causes (misclassified temple locks, radial card spikes, flow crossing). |
 | v10 | Outfit from the body | Body-tight → draped against a smoothed body; clean V opening, collar, piping |
 | v11 | Headphones, pendant, full assembly | **Independent review:** originality up (1.5 → 3.5); execution down (smoky translucent hair, small ringed irises, glossy oversized lips, grey skin). Overall 2.0, not yet a flagship. |
-| v12 | Fixes from the review | *in progress* |
+| v12 | Fixes from review 1: front locks onto the shoulders, smaller and calmer lips, larger iris, alpha-tested hair, stronger glow, relaxed pose for full-body shots | Pendant, top and collar now read |
+| v13–v14 | Denser strand atlas, deeper violet, nape-loop fix (locks leave the shell where the skull turns under) | Hair more solid; crown still "planks" |
+| v15 | Resting smile baked into the neutral face (16 % smile, 12 % cheek) | Subtle warmth |
+| v16 | Atlas fill fades in from the roots | Marginal → technique change |
+| v17 | **Technique change:** a scalp layer of 1,400 short narrow cards on the same flow field, plus 560 long locks | Finer crown; not solved |
+
+Evidence: `docs/images/artistic/face-v0-v2.png`, `hair-v3-v9.png`, `hair-guides-debug.png`, `outfit-v10.png`, `nova-v11-v14.png`, `nova-v16-v17.png`, `runtime-v14-states.png`, `runtime-v17-states.png`.
+
+### Independent reviews (separate agent; it sees only images and references)
+
+| Category | mh-3 baseline | v11 | v17 Blender | v17 in the app renderer |
+|---|---|---|---|---|
+| Facial quality | 4.0 | 3.0–3.4 | 3.5 | 2.0 |
+| Originality (not a stock model) | 1.5 | 2.8–3.5 | 3.0 | 2.5 |
+| Hair | 3.0 | 1.5–2.3 | 2.5 | 2.0 |
+| Clothing & accessories | 2.0 | 3.0–3.5 | 4.0 | 3.5 |
+| Materials & lighting | 3.5 | 2.0–3.8 | 4.0 | 2.0 |
+| Expressions & body language | – | – | – | 3.0 |
+| **Overall** | 2.5 | 2.0–3.0 | **3.2** | **2.2** |
+
+The two v11 numbers are from two reviewers. **Reviewer verdict for v17:** not a flagship yet; roughly 30–35 % of the way to the reference quality and "2–3 major art passes away". The main problems, in order:
+1. The head reads as a glossy *helmet*: the scalp cap, crown cards and headband together.
+2. Hair construction: card ribbons on top, a nape seam, flyaway strands.
+3. The face still reads as a symmetrical stock base: staring eyes, waxy skin, over-glossy lips.
+4. The jacket is buried under the hair.
+5. Real-time shading, posing (hands clipping the torso in some states) and readability of expressions at app scale.
+
+Kept: the headphone cups with the V, the outfit language and palette, and the wavy lock direction.
+
+## 4b. Renderer improvements (VoxStride.Render3D), verified on Windows CI
+
+- **Colour bug fixed:** glTF colour factors are linear, but the renderer shades in display space, so untextured materials came out too dark and saturated (lips dark red, top navy). PBR materials now convert factors (gamma 2.2). MToon/VRoid materials are unchanged.
+- **Stylised PBR-lite path** for plain glTF materials: GGX specular from the key light; a procedural lavender studio environment (sky, softbox band, violet side box) for reflections; Fresnel so pearl and gloss get a sheen, scaled by smoothness so skin stays matte; metals tint their reflections. One pass, no extra textures; transparency and premultiplied output unchanged.
+- **Hair cards:** Kajiya-Kay highlight along the strand direction (derived from UV screen-space derivatives) for alpha-tested double-sided PBR materials.
+- The local preview (`tools/Avatar3D/preview.py`) mirrors the shader for fast iteration. Unit test `ReadsPbrMaterialValuesForTheStylisedPbrPath`. The Windows CI self-test compiles and runs the D3D shader (all checks green, run 46263745041).
+- Before/after in the app-style render: `docs/images/artistic/runtime-shader-before-after.png`.
+- **Still missing in the renderer:** normal maps, a subsurface approximation for skin, shadows, bloom on emissives, and a background/rim setting per scene.
+
+## 4c. Performance per mode (Windows CI runner, companion visible and idle for 30 s; **no GPU: Cinematic runs on WARP software rendering**)
+
+| Mode | CPU (avg, % of all cores) | Working set | Private |
+|---|---|---|---|
+| Classic | 0.34 % | 136 MB | 53 MB |
+| Premium illustrated | 0.52 % | 139 MB | 55 MB |
+| Cinematic 3D (current shipped sample model, WARP) | 8.6 % | 219 MB | 130 MB |
+
+- **Cinematic frame time** (360×450, WARP): median 45 ms, p95 56 ms.
+- **Repeated create/render/dispose:** memory drift 2 MB over 4 cycles; 0 device references left.
+- **Classic gates still met:** idle CPU 1.1 %, working set 175.6 MB.
+- These are software-rendering numbers. A physical GPU will be far cheaper for Cinematic and is **not measured yet** (owner's PC checklist).
+- The new art Nova (172k triangles, 13 MB) is **not** in the app yet and has no in-app measurement. It is over the 120k-triangle budget and needs optimisation first.
+
+**Voice protection.** No voice, provider, wake-word or conversation code was changed in this work. Character rendering runs on the UI thread's render timer only, as before.
 
 ## 5. Commercial licensing record (this work)
 
@@ -62,5 +114,12 @@ Skills (`.claude/skills/`): nova-art-pipeline, hair-cards, garment-from-body, lo
 ## 6. Remaining limitations (honest)
 
 - Nova is **not yet at flagship quality**. The latest independent score is in §4.
-- The runtime export of the new art (VRM: baked skin texture, hair alpha-test, double-sided cards, emissive) and its render inside VoxStride are **not started** for the new pieces.
-- Animation and performance verification of the new build: **not started**.
+- **Runtime export: implemented** (`nova_export.py`). It bakes the skin to a texture, drops covered body faces and the cornea, applies garment modifiers, converts to VRM and validates with VoxStride's loader and animator (22 state frames, no warnings). It is not yet the shipped model: the art Nova has **not** passed review and is over budget.
+- The app-style render is clearly weaker than the Blender render: no normal maps, SSS, shadows or bloom (§4b).
+- Hands clip into the torso in some states with this body (working, speaking, asking): the animator's hand targets need tuning for these proportions.
+- **Next art passes** (from the reviews):
+  1. Remove the helmet look: a matte crown, a thinner headband close to the skull, and no glossy cap.
+  2. Hair: S-wave clumps behind the shoulders, no nape seam, cull flyaways.
+  3. Face: asymmetry, iris and lash work, skin roughness variation.
+  4. Outfit: pull the hair behind the shoulders so the jacket and collar read; silver trousers with stripes and sneakers.
+  5. Runtime: wrap-lit skin, rim and bloom, then hand-collision tuning and closer framing.
