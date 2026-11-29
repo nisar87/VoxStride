@@ -1,0 +1,79 @@
+{
+ "_doc": "Nova's face design (on top of nova-base.json). MPFB CC0 targets by relative path -> weight; then sculpt moves (metres, object space, the face looks at -Y).",
+ "targets": {
+  "eyes/l-eye-scale-incr.target.gz": 0.8,
+  "eyes/r-eye-scale-incr.target.gz": 0.8,
+  "eyes/l-eye-height2-incr.target.gz": 0.1,
+  "eyes/r-eye-height2-incr.target.gz": 0.1,
+  "eyes/l-eye-corner1-up.target.gz": 0.25,
+  "eyes/r-eye-corner1-up.target.gz": 0.25,
+  "eyes/l-eye-bag-decr.target.gz": 0.6,
+  "eyes/r-eye-bag-decr.target.gz": 0.6,
+  "nose/nose-scale-vert-decr.target.gz": 0.4,
+  "nose/nose-point-up.target.gz": 0.45,
+  "nose/nose-point-width-decr.target.gz": 0.4,
+  "nose/nose-width1-decr.target.gz": 0.3,
+  "nose/nose-width2-decr.target.gz": 0.3,
+  "nose/nose-width3-decr.target.gz": 0.25,
+  "nose/nose-volume-decr.target.gz": 0.3,
+  "nose/nose-nostrils-width-decr.target.gz": 0.3,
+  "nose/nose-hump-decr.target.gz": 0.6,
+  "nose/nose-curve-concave.target.gz": 0.2,
+  "mouth/mouth-upperlip-volume-incr.target.gz": 0.15,
+  "mouth/mouth-lowerlip-volume-incr.target.gz": 0.3,
+  "mouth/mouth-cupidsbow-incr.target.gz": 0.6,
+  "mouth/mouth-scale-horiz-decr.target.gz": 0.2,
+  "mouth/mouth-angles-up.target.gz": 0.35,
+  "mouth/mouth-philtrum-volume-incr.target.gz": 0.0,
+  "mouth/mouth-trans-up.target.gz": 0.15,
+  "cheek/l-cheek-bones-incr.target.gz": 0.4,
+  "cheek/r-cheek-bones-incr.target.gz": 0.4,
+  "cheek/l-cheek-trans-up.target.gz": 0.3,
+  "cheek/r-cheek-trans-up.target.gz": 0.3,
+  "cheek/l-cheek-volume-decr.target.gz": 0.2,
+  "cheek/r-cheek-volume-decr.target.gz": 0.2,
+  "chin/chin-width-decr.target.gz": 0.45,
+  "chin/chin-height-decr.target.gz": 0.2,
+  "chin/chin-prominent-incr.target.gz": 0.5,
+  "chin/chin-bones-decr.target.gz": 0.4,
+  "head/head-invertedtriangular.target.gz": 0.25,
+  "eyebrows/eyebrows-angle-up.target.gz": 0.35,
+  "neck/neck-scale-horiz-decr.target.gz": 0.3,
+  "ears/l-ear-scale-decr.target.gz": 0.3,
+  "ears/r-ear-scale-decr.target.gz": 0.3,
+  "eyes/l-eye-height1-decr.target.gz": 0.25,
+  "eyes/r-eye-height1-decr.target.gz": 0.25
+ },
+ "sculpt": [
+  {
+   "_": "stylised eyes: a little larger than any human target allows",
+   "at": "eye",
+   "radius": 0.034,
+   "scale": [
+    1.1,
+    1.0,
+    1.12
+   ]
+  },
+  {
+   "_": "lift the outer eye corners (almond, cat-like)",
+   "at": "eye_outer",
+   "radius": 0.014,
+   "offset": [
+    0.0,
+    0.0,
+    0.0018
+   ]
+  },
+  {
+   "_": "upper lid sits a little lower over the iris (softer, less staring)",
+   "at": "eye_upper",
+   "radius": 0.016,
+   "offset": [
+    0.0,
+    -0.0008,
+    -0.0012
+   ]
+  }
+ ]
+}
