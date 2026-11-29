@@ -157,7 +157,24 @@ for kind, o in parts.items():
                 for n in slot.material.node_tree.nodes:
                     if n.type == 'TEX_IMAGE': n.image = img
             log('eye texture', pick)
-    else: simple_material(o, tint=tuple(spec.get('clothTint', [1, 1, 1])) if kind.startswith('clothes') else None)
+    else:
+        original = [sl.material for sl in o.material_slots]
+        simple_material(o, tint=tuple(spec.get('clothTint', [1, 1, 1])) if kind.startswith('clothes') else None)
+        if kind.startswith('clothes') and spec.get('clothFlat'):
+            # a solid colour (no printed pattern) shaded by the asset's own ambient-occlusion map, so folds stay readable
+            for sl, m0 in zip(o.material_slots, original):
+                imgs = [n.image for n in m0.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image] if m0 and m0.node_tree else []
+                ao = next((i for i in imgs if '_ao' in i.name.lower() or 'ambient' in i.name.lower()), None)
+                tree = sl.material.node_tree
+                for n in [n for n in tree.nodes if n.type in ('TEX_IMAGE', 'MIX')]: tree.nodes.remove(n)
+                b = tree.nodes['Principled BSDF']; col = (*spec['clothFlat'], 1)
+                if ao:
+                    t = tree.nodes.new('ShaderNodeTexImage'); t.image = ao
+                    mix = tree.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = 1
+                    tree.links.new(t.outputs['Color'], mix.inputs['A']); mix.inputs['B'].default_value = col
+                    tree.links.new(mix.outputs['Result'], b.inputs['Base Color'])
+                else: b.inputs['Base Color'].default_value = col
+                log('flat cloth', sl.material.name, 'ao', ao.name if ao else None)
 
 # remove body parts hidden under clothes (MPFB hides them with a mask modifier)
 for mod in list(h.modifiers):

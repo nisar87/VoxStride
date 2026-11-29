@@ -1,6 +1,6 @@
 {
   "name": "Nova (CC0 MakeHuman build)",
-  "version": "mh-2",
+  "version": "mh-3",
   "macros": {
     "african": 0.05,
     "asian": 0.35,
@@ -47,14 +47,19 @@
     0.7
   ],
   "eyeTint": [
-    1,
-    1,
-    1
+    0.78,
+    0.62,
+    1.0
   ],
   "clothTint": [
     0.96,
     0.94,
     1.0
   ],
-  "eyeTexture": "purple"
+  "eyeTexture": "ice",
+  "clothFlat": [
+    0.93,
+    0.91,
+    0.98
+  ]
 }
