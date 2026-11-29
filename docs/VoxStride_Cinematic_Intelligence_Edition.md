@@ -132,6 +132,7 @@ All six characters get the Premium face. Nova also has her own hair, outfit and 
 ## Design system and settings
 - Glossy cards with a top highlight per theme (`Vx.CardGloss`, `Vx.CardEdge`), switch-style toggles with focus rings for every checkbox in the Control Center, and accent sliders.
 - **Searchable settings:** a search box above the navigation. Typing "microphone", "theme" or "key" lists matching sections and jumps to them (keyboard: Down, Enter, Esc).
+- **High contrast theme.** Built at runtime from the Windows system colours (solid surfaces, no glass or gradients). It is used automatically whenever Windows high contrast is on, and follows it if it's switched while VoxStride runs (read-only; VoxStride never changes the setting). It can also be chosen by hand. The self-test checks its text contrast with the others.
 - **3D quality presets.** Automatic (Balanced on a GPU, Economy in software), Economy (no AA, 0.75× resolution, 20 fps), Balanced (4× AA, 30 fps) and High (4× AA, 1.25× resolution, 60 fps while active). Changing the preset recreates the renderer.
 
 ## Phase 5: flagship Nova (artistic gate)
