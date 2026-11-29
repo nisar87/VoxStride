@@ -118,6 +118,13 @@ public sealed class AppSettings
     /// <summary>Character rendering: "classic" (2D vector, lightest), "cinematic" (real-time 3D where the character has a 3D model)
     /// or "auto" (3D only on a real GPU, otherwise classic). Classic stays the default until 3D is verified on real PCs.</summary>
     public string CharacterMode { get; set; } = "classic";
+    /// <summary>The user's own 3D character (a validated .vrm copied into VoxStride's folder), used in Cinematic mode instead of the built-in one.</summary>
+    public string? CustomModelPath { get; set; }
+    public string? CustomModelName { get; set; }
+    /// <summary>Colour customisation for 3D characters ("#RRGGBB", null = the character's own colours).</summary>
+    public string? HairTint { get; set; }
+    public string? EyeTint { get; set; }
+    public string? OutfitTint { get; set; }
     /// <summary>Companion transparency when idle (0.6 … 1).</summary>
     public double CompanionOpacity { get; set; } = 1.0;
 
@@ -151,7 +158,7 @@ public sealed class AppSettings
     {
         var d = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (k, v) in JsonSerializer.SerializeToNode(this, Json)!.AsObject())
-            d[k] = k is nameof(UserName) or nameof(CompanionPersonality) or nameof(CompanionImagePath) ? (v is null ? "null" : "(set, not logged)") : v?.ToJsonString() ?? "null"; // personal text stays out of the log
+            d[k] = k is nameof(UserName) or nameof(CompanionPersonality) or nameof(CompanionImagePath) or nameof(CustomModelPath) or nameof(CustomModelName) ? (v is null ? "null" : "(set, not logged)") : v?.ToJsonString() ?? "null"; // personal text stays out of the log
         return d;
     }
 

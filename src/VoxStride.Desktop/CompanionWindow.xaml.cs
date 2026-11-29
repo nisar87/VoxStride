@@ -84,12 +84,13 @@ public partial class CompanionWindow : Window
         _motion.Style = c.Style with { Energy = c.Style.Energy * intensity };
         _motion.ReducedMotion = s.ReducedMotion;
         _speakerName = c.Name;
-        if (WantCinematic(s.CharacterMode, c.Id) is { } why) { CinematicStatus = why.Length == 0 ? null : why; DropCinematic(); }
-        else if (_cine?.Id != c.Id)
+        var modelPath = CinematicCharacter.ResolveModel(s, c.Id);
+        if (WantCinematic(s.CharacterMode, c.Id, modelPath) is { } why) { CinematicStatus = why.Length == 0 ? null : why; DropCinematic(); }
+        else if (_cine?.Id != modelPath)
         {
             DropCinematic();
             var forceSoftware = Environment.GetEnvironmentVariable("VOXSTRIDE_FORCE_WARP") == "1";
-            _cine = CinematicCharacter.TryCreate(c.Id, out var error, forceSoftware);
+            _cine = CinematicCharacter.TryCreateFrom(modelPath!, modelPath!, out var error, forceSoftware);
             if (_cine is not null && s.CharacterMode == "auto" && _cine.Info.Software)
             {
                 _cine.Dispose(); _cine = null; error = "Automatic chose Classic: this PC has no usable graphics card for 3D (software rendering only).";
@@ -97,13 +98,14 @@ public partial class CompanionWindow : Window
             CinematicStatus = error;
             if (_cine is not null)
             {
+                _cine.ApplyTints(s);
                 _rig?.Detach(); _rig = null;
                 CharacterHost.Content = _cine.View;
                 _cineLastFrame = -1;
                 return;
             }
         }
-        else return; // the same 3D character is already showing
+        else { _cine.ApplyTints(s); return; } // the same 3D character is already showing (colours may have changed)
         if (_rig?.Id != c.Id || CharacterHost.Content != _rig?.Visual)
         {
             _rig?.Detach();
@@ -120,9 +122,9 @@ public partial class CompanionWindow : Window
     }
 
     /// <summary>Null when the 3D character should be used, otherwise the reason it isn't.</summary>
-    private static string? WantCinematic(string? mode, string id) => mode switch
+    private static string? WantCinematic(string? mode, string id, string? modelPath) => mode switch
     {
-        "cinematic" or "auto" when CinematicCharacter.Available(id) => null,
+        "cinematic" or "auto" when modelPath is not null => null,
         "cinematic" or "auto" => $"No 3D model for {CompanionCharacters.Get(id).Name} yet; showing the Classic character.",
         _ => "",
     };

@@ -91,6 +91,9 @@ public partial class MainWindow
 
     private void ShowStudio()
     {
+        BuildSwatches();
+        ModelReport.Text = _app.Settings.CustomModelName is { } cm ? $"Using your imported avatar: {cm}." : "";
+        RemoveModelButton.IsEnabled = _app.Settings.CustomModelPath is not null;
         if (StudioGallery.Items.Count == 0) BuildGallery();
         SelectStudio(_studioSelected ?? CompanionCharacters.Get(_app.Settings.CompanionCharacter));
         _stageTimer ??= new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
@@ -103,6 +106,7 @@ public partial class MainWindow
     private void HideStudio()
     {
         _stageTimer?.Stop();
+        if (StudioView3D.IsChecked == true) StudioView3D.IsChecked = false; // frees the 3D preview whenever the Studio isn't showing
         if (IsVisible) return;
         StudioGallery.Items.Clear(); _gallery.Clear();
         StudioStage.Content = null; _stageRig = null; _stageMotion = null;
@@ -146,6 +150,7 @@ public partial class MainWindow
         {
             _stageRig = CharacterRig.LoadCopy(ch.Id);
             StudioStage.Content = _stageRig.Visual;
+            if (StudioView3D.IsChecked == true) Show3DStage();
             _stageMotion = new CompanionMotion(Environment.TickCount) { Style = ch.Style };
             _stageStart = DateTime.UtcNow;
             _stageMotion.OnState(CompanionState.Connecting, 0);
@@ -169,7 +174,8 @@ public partial class MainWindow
         if (_stageMicUntil > 0 && t >= _stageMicUntil) { _stageMicUntil = -1; _stageMotion.OnState(CompanionState.Listening, t); }
         var p = _stageMotion.Update(t, voice, mic, bright);
         var blink = (t % 4.3) < 0.13 ? 0.12 : p.Lid;
-        _stageRig.Apply(p, blink, p.Look ?? new Pt(Math.Sin(t * 0.4) * 1.5, 0.5), 0.9);
+        if (_stage3D is not null) Render3DStage(p, t, (t % 4.3) < 0.13 ? 1 : 0);
+        else _stageRig.Apply(p, blink, p.Look ?? new Pt(Math.Sin(t * 0.4) * 1.5, 0.5), 0.9);
         if (_hovered is { } id && _gallery.TryGetValue(id, out var g))
         {
             var gp = g.Motion.Update(t, 0, 0);

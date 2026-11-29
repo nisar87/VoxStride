@@ -55,6 +55,8 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private ID3D11ShaderResourceView _white = null!;
     private AvatarModel? _model;
     public RendererInfo Info { get; }
+    /// <summary>Per-material colour multipliers (customisation: hair, eyes, outfit). Same order as the model's materials.</summary>
+    public Vector3[] MaterialTints { get; private set; } = [];
     public int Msaa { get; }
 
     private sealed class Mesh
@@ -130,6 +132,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     {
         UnloadModel();
         _model = model;
+        MaterialTints = [.. model.Materials.Select(_ => Vector3.One)];
         var used = model.TextureSource.ToHashSet();
         var images = model.Images.Select((img, i) => { if (!used.Contains(i)) return null; try { return decode(img) is { } d ? MakeTexture(d, mips: true) : null; } catch (Exception) { return null; } }).ToArray();
         _images = images;
@@ -281,12 +284,13 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
             _ctx.OMSetBlendState(blend ? _premultiplied : _opaque);
             _ctx.OMSetDepthStencilState(blend ? _depthRead : _depthWrite, 0);
             _ctx.RSSetState(mat?.DoubleSided != false ? _cullNone : _cullBack);
-            Write(_materialCb, MaterialFor(mat, outline: false));
+            var tint = (uint)p.Material < MaterialTints.Length ? MaterialTints[p.Material] : Vector3.One;
+            Write(_materialCb, MaterialFor(mat, outline: false, tint));
             _ctx.DrawIndexed((uint)p.Indices.Length, 0, 0);
             if (mat is { OutlineWidth: > 0 } && !blend)
             {
                 _ctx.RSSetState(_cullFront);
-                Write(_materialCb, MaterialFor(mat, outline: true));
+                Write(_materialCb, MaterialFor(mat, outline: true, tint));
                 _ctx.DrawIndexed((uint)p.Indices.Length, 0, 0);
             }
         }
@@ -295,11 +299,11 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
 
     private AvatarMaterial? Mat(int mesh) => _model is { } m && (uint)_meshes[mesh].Prim.Material < m.Materials.Length ? m.Materials[_meshes[mesh].Prim.Material] : null;
 
-    private static MaterialData MaterialFor(AvatarMaterial? m, bool outline) => m is null
+    private static MaterialData MaterialFor(AvatarMaterial? m, bool outline, Vector3 tint) => m is null
         ? new MaterialData { BaseColor = Vector4.One, Shade = new Vector3(0.8f), Toony = 0.9f, AlphaCutoff = 0.5f, RimPower = 5 }
         : new MaterialData
         {
-            BaseColor = m.BaseColor, Shade = m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
+            BaseColor = m.BaseColor * new Vector4(tint, 1), Shade = m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
             OutlineWidth = m.OutlineWidth, IsOutline = outline ? 1 : 0, OutlineColor = m.OutlineColor, RimPower = Math.Max(1, m.RimPower), Rim = m.RimColor,
             Unlit = m.Unlit ? 1 : 0, Emissive = m.Emissive, AlphaMode = (float)(int)m.Alpha,
         };

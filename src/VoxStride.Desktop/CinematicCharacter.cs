@@ -44,16 +44,47 @@ public sealed class CinematicCharacter : IDisposable
     }
 
     public static string ModelPath(string id) => Path.Combine(AppContext.BaseDirectory, "Assets", "Characters3D", id + ".vrm");
+
+    /// <summary>The 3D model to use: the user's imported one when set and still present, otherwise the built-in model for the character.</summary>
+    public static string? ResolveModel(AppSettings s, string id) =>
+        s.CustomModelPath is { } p && File.Exists(p) ? p : File.Exists(ModelPath(id)) ? ModelPath(id) : null;
+
+    /// <summary>Colours for hair, eyes and outfit from the settings, applied by material name (works for VRoid, MakeHuman and most VRM models).</summary>
+    public void ApplyTints(AppSettings s)
+    {
+        var tints = _renderer.MaterialTints;
+        for (var i = 0; i < tints.Length && i < Model.Materials.Length; i++)
+        {
+            var n = Model.Materials[i].Name.ToLowerInvariant();
+            string? hex = n.Contains("hair") || n.Contains("brow") ? s.HairTint
+                : (n.Contains("iris") || (n.Contains("eye") && !n.Contains("white") && !n.Contains("highlight") && !n.Contains("line") && !n.Contains("lash"))) ? s.EyeTint
+                : n.Contains("cloth") || n.Contains("tops") || n.Contains("jacket") || n.Contains("suit") || n.Contains("shirt") || n.Contains("bottoms") ? s.OutfitTint : null;
+            tints[i] = ParseTint(hex);
+        }
+    }
+
+    /// <summary>"#RRGGBB" to a multiplier that keeps the texture's shading (white = unchanged).</summary>
+    public static Vector3 ParseTint(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex) || hex.Length != 7 || hex[0] != '#') return Vector3.One;
+        try
+        {
+            var c = (System.Windows.Media.Color)ColorConverter.ConvertFromString(hex);
+            return new Vector3(c.R / 255f, c.G / 255f, c.B / 255f) * 1.35f;   // brighten: base textures are mid-tones
+        }
+        catch (FormatException) { return Vector3.One; }
+    }
     public static bool Available(string id) => File.Exists(ModelPath(id));
 
     /// <summary>Loads the character's 3D model and creates the renderer; on any failure returns null and the reason (the caller stays in Classic).</summary>
-    public static CinematicCharacter? TryCreate(string id, out string? error, bool forceSoftware = false)
+    public static CinematicCharacter? TryCreate(string id, out string? error, bool forceSoftware = false) => TryCreateFrom(ModelPath(id), id, out error, forceSoftware);
+
+    public static CinematicCharacter? TryCreateFrom(string path, string id, out string? error, bool forceSoftware = false)
     {
         error = null;
         D3DAvatarRenderer? renderer = null;
         try
         {
-            var path = ModelPath(id);
             if (!File.Exists(path)) { error = $"No 3D model for {id} yet."; return null; }
             var sw = Stopwatch.StartNew();
             var model = AvatarModel.Load(File.ReadAllBytes(path));
