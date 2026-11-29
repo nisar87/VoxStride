@@ -1,0 +1,17 @@
+{
+  "name": "Nova (CC0 MakeHuman build)",
+  "version": "mh-1",
+  "macros": {"african": 0.05, "asian": 0.35, "caucasian": 0.6, "gender": 0.0, "age": 0.42, "muscle": 0.45, "weight": 0.4, "height": 0.6, "proportions": 0.9},
+  "targets": {
+    "eyes/l-eye-scale-incr.target.gz": 0.5, "eyes/r-eye-scale-incr.target.gz": 0.5,
+    "eyes/l-eye-height2-incr.target.gz": 0.3, "eyes/r-eye-height2-incr.target.gz": 0.3,
+    "eyes/l-eye-corner1-up.target.gz": 0.2, "eyes/r-eye-corner1-up.target.gz": 0.2,
+    "nose/nose-scale-horiz-decr.target.gz": 0.35, "nose/nose-point-width-decr.target.gz": 0.35,
+    "mouth/mouth-lowerlip-volume-incr.target.gz": 0.35, "mouth/mouth-upperlip-volume-incr.target.gz": 0.25,
+    "chin/chin-width-decr.target.gz": 0.3, "head/head-oval.target.gz": 0.4, "neck/neck-scale-horiz-decr.target.gz": 0.2
+  },
+  "skin": "young",
+  "eyes": "low-poly", "eyebrows": "eyebrow010", "eyelashes": "eyelashes02", "hair": "long01", "teeth": "teeth_base",
+  "clothes": ["female_casualsuit02"],
+  "hairTint": [0.55, 0.32, 0.95], "browTint": [0.5, 0.35, 0.7], "eyeTint": [0.75, 0.55, 1.0], "clothTint": [0.92, 0.9, 1.0]
+}

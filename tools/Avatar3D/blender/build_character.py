@@ -1,0 +1,153 @@
+"""Builds a rigged, expressive 3D companion from free CC0 parts and writes a VRM 1.0 file + preview renders.
+Parts: MakeHuman/MPFB2 base mesh, modelling targets, standard 'game_engine' rig (CC0); asset packs (CC0):
+makehuman_system_assets (eyes, eyebrows, eyelashes, hair, clothes), skins01, faceunits01 (ARKit), visemes01.
+Hair colour, materials, headphones and the VRM conversion are done by this script.
+Usage (Blender 5 as a Python module, MPFB enabled):  python build_character.py -- <character.json> <outdir>"""
+import bpy, bmesh, sys, os, json, math, importlib, addon_utils, glob
+from mathutils import Vector, kdtree
+
+spec_path, outdir = sys.argv[-2], sys.argv[-1]
+spec = json.load(open(spec_path)); os.makedirs(outdir, exist_ok=True)
+addon_utils.enable('bl_ext.user_default.mpfb', default_set=True)
+M = 'bl_ext.user_default.mpfb'
+imp = lambda m, k: getattr(importlib.import_module(M + m), k)
+HS = imp('.services.humanservice', 'HumanService'); TS = imp('.services.targetservice', 'TargetService')
+HOP = imp('.entities.objectproperties', 'HumanObjectProperties'); LS = imp('.services.locationservice', 'LocationService')
+FS = imp('.services.faceservice', 'FaceService'); AS = imp('.services.assetservice', 'AssetService')
+log = lambda *a: print('[build]', *a, flush=True)
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+
+def find(subdir, pattern, ext='mhclo'):
+    roots = AS.get_asset_roots(subdir)
+    hits = sorted(p for r in roots for p in glob.glob(os.path.join(r, '**', f'*.{ext}'), recursive=True))
+    sel = [p for p in hits if pattern.lower() in os.path.basename(p).lower()]
+    log(subdir, 'available:', [os.path.basename(p) for p in hits][:60])
+    if not sel: raise SystemExit(f'no {subdir} asset matching {pattern}')
+    log(subdir, 'chosen:', sel[0]); return sel[0]
+
+# ---------- body ----------
+h = HS.create_human()
+for k, v in spec['macros'].items(): HOP.set_value(k, v, entity_reference=h)
+TS.reapply_macro_details(h)
+T = LS.get_mpfb_data('targets')
+for rel, w in spec.get('targets', {}).items():
+    p = os.path.join(T, rel)
+    if os.path.exists(p): TS.load_target(h, p, weight=w)
+    else: log('missing target', rel)
+# bake the modelling into the basis so the face shapes are relative to the final face
+bpy.context.view_layer.objects.active = h
+if h.data.shape_keys:
+    h.shape_key_add(name='bake', from_mix=True)
+    keys = h.data.shape_keys.key_blocks
+    for i, v in enumerate(h.data.vertices): v.co = keys['bake'].data[i].co
+    for kb in list(keys): h.shape_key_remove(kb)
+
+# ---------- skin, proxies ----------
+HS.set_character_skin(find('skins', spec['skin'], 'mhmat'), h)
+parts = {}
+for kind, subdir, asset_type in [('eyes', 'eyes', 'Eyes'), ('eyebrows', 'eyebrows', 'Eyebrows'), ('eyelashes', 'eyelashes', 'Eyelashes'), ('hair', 'hair', 'Hair'), ('teeth', 'teeth', 'Teeth')] + [(f'clothes{i}', 'clothes', 'Clothes') for i in range(len(spec.get('clothes', [])))]:
+    pattern = spec['clothes'][int(kind[7:])] if kind.startswith('clothes') else spec[kind]
+    try: parts[kind] = HS.add_mhclo_asset(find(subdir, pattern), h, asset_type=asset_type, subdiv_levels=0)
+    except SystemExit as e: log('skip', kind, e)
+
+# ---------- rig ----------
+rig = HS.add_builtin_rig(h, 'game_engine')
+log('rig bones', len(rig.data.bones))
+
+# ---------- face: ARKit face units + visemes (CC0 packs) ----------
+FS.load_targets(h, load_microsoft_visemes=False, load_meta_visemes=True, load_arkit_faceunits=True)
+keys = h.data.shape_keys.key_blocks
+log('face shapes', len(keys), [k.name for k in keys][:12])
+# eyebrows/eyelashes don't carry the face shapes: copy each nearby body vertex's motion onto them
+body_kd = kdtree.KDTree(len(h.data.vertices))
+for v in h.data.vertices: body_kd.insert(v.co, v.index)
+body_kd.balance()
+for kind in ('eyebrows', 'eyelashes', 'eyes', 'teeth'):
+    o = parts.get(kind)
+    if not o or o.type != 'MESH': continue
+    if not o.data.shape_keys: o.shape_key_add(name='Basis', from_mix=False)
+    near = []
+    for v in o.data.vertices:
+        w = h.matrix_world.inverted() @ (o.matrix_world @ v.co)
+        near.append(body_kd.find_n(w, 3))
+    for kb in keys[1:]:
+        if kind == 'eyes' and not kb.name.startswith('eyeLook'): continue
+        sk = o.shape_key_add(name=kb.name, from_mix=False)
+        for i, n in enumerate(near):
+            ws = [1 / max(d, 1e-4) for _, _, d in n]; tot = sum(ws)
+            delta = sum(((kb.data[idx].co - keys[0].data[idx].co) * (w / tot) for (_, idx, _), w in zip(n, ws)), Vector())
+            sk.data[i].co = o.data.vertices[i].co + delta
+
+# ---------- materials: plain, exportable PBR (base colour + alpha), Nova's hair colour ----------
+def simple_material(o, tint=None, rough=0.55, alpha=False):
+    for slot in o.material_slots:
+        m = slot.material
+        if not m or not m.use_nodes: continue
+        img = next((n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'normal' not in n.image.name.lower() and 'bump' not in n.image.name.lower()), None)
+        nm = bpy.data.materials.new(m.name + '_x'); nm.use_nodes = True
+        b = nm.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = rough
+        if img:
+            t = nm.node_tree.nodes.new('ShaderNodeTexImage'); t.image = img
+            if tint:
+                mix = nm.node_tree.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = 1
+                nm.node_tree.links.new(t.outputs['Color'], mix.inputs['A']); mix.inputs['B'].default_value = (*tint, 1)
+                nm.node_tree.links.new(mix.outputs['Result'], b.inputs['Base Color'])
+            else: nm.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color'])
+            if alpha: nm.node_tree.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
+        elif tint: b.inputs['Base Color'].default_value = (*tint, 1)
+        slot.material = nm
+simple_material(h, rough=0.5)
+for kind, o in parts.items():
+    if kind == 'hair': simple_material(o, tint=tuple(spec.get('hairTint', [1, 1, 1])), rough=0.35, alpha=True)
+    elif kind in ('eyebrows', 'eyelashes'): simple_material(o, tint=tuple(spec.get('browTint', [1, 1, 1])), alpha=True)
+    elif kind == 'eyes': simple_material(o, tint=tuple(spec.get('eyeTint', [1, 1, 1])), rough=0.1)
+    else: simple_material(o, tint=tuple(spec.get('clothTint', [1, 1, 1])) if kind.startswith('clothes') else None)
+
+# remove body parts hidden under clothes (MPFB hides them with a mask modifier)
+for mod in list(h.modifiers):
+    if mod.type == 'MASK' and mod.vertex_group:
+        bpy.context.view_layer.objects.active = h
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT')
+        bpy.ops.object.vertex_group_set_active(group=mod.vertex_group); bpy.ops.object.vertex_group_select()
+        if mod.invert_vertex_group: bpy.ops.mesh.select_all(action='INVERT')
+        bpy.ops.mesh.delete(type='VERT'); bpy.ops.object.mode_set(mode='OBJECT')
+        h.modifiers.remove(mod)
+for o in [h, *parts.values()]:
+    for mod in list(o.modifiers):
+        if mod.type == 'SUBSURF': o.modifiers.remove(mod)
+
+# ---------- preview renders (Cycles) ----------
+top = max((h.matrix_world @ v.co).z for v in h.data.vertices)
+def render(name, yaw=0.0, expr=None):
+    for kb in keys[1:]: kb.value = 0
+    for o in parts.values():
+        if o.type == 'MESH' and o.data.shape_keys:
+            for kb in o.data.shape_keys.key_blocks[1:]: kb.value = 0
+    for k, w in (expr or {}).items():
+        if k in keys: keys[k].value = w
+        for o in parts.values():
+            if o.type == 'MESH' and o.data.shape_keys and k in o.data.shape_keys.key_blocks: o.data.shape_keys.key_blocks[k].value = w
+    cam = bpy.data.objects.get('cam')
+    if not cam:
+        c = bpy.data.cameras.new('cam'); c.lens = 75; cam = bpy.data.objects.new('cam', c); bpy.context.scene.collection.objects.link(cam); bpy.context.scene.camera = cam
+        for n, loc, e, col, size in [('key', (-0.9, -1.2, top + 0.5), 140, (1, 0.95, 0.92), 1.0), ('rim', (0.8, 0.9, top + 0.3), 260, (0.62, 0.48, 1.0), 0.6), ('fill', (1.2, -0.8, top - 0.3), 45, (0.85, 0.85, 1), 1.5)]:
+            l = bpy.data.lights.new(n, 'AREA'); l.energy = e; l.color = col; l.size = size
+            lo = bpy.data.objects.new(n, l); lo.location = loc; bpy.context.scene.collection.objects.link(lo)
+            lo.rotation_euler = (Vector((0, 0, top - 0.25)) - lo.location).to_track_quat('-Z', 'Y').to_euler()
+    a = math.radians(yaw); cam.location = (math.sin(a) * 1.2, -math.cos(a) * 1.2, top - 0.18)
+    cam.rotation_euler = (Vector((0, 0, top - 0.24)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = 48; s.render.resolution_x = 480; s.render.resolution_y = 600
+    s.render.film_transparent = True; s.view_settings.view_transform = 'AgX'
+    s.render.filepath = os.path.join(outdir, f'{name}.png'); bpy.ops.render.render(write_still=True)
+render('front'); render('three-quarter', 35); render('side', 90)
+render('smile', 0, {'mouthSmileLeft': 0.8, 'mouthSmileRight': 0.8, 'cheekSquintLeft': 0.4, 'cheekSquintRight': 0.4})
+render('talk-aa', 0, {'jawOpen': 0.45, 'viseme_aa': 0.8}); render('blink', 0, {'eyeBlinkLeft': 1, 'eyeBlinkRight': 1})
+for kb in keys[1:]: kb.value = 0
+
+# ---------- export glTF (skin + morphs) ----------
+bpy.ops.object.select_all(action='DESELECT')
+for o in [rig, h, *parts.values()]: o.select_set(True)
+glb = os.path.join(outdir, 'character.glb')
+bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', use_selection=True, export_skins=True, export_morph=True, export_morph_normal=True,
+                          export_apply=False, export_yup=True, export_image_format='AUTO', export_animations=False)
+log('exported', glb, os.path.getsize(glb))

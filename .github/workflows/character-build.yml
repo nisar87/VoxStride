@@ -1,0 +1,56 @@
+name: Character build (free CC0 pipeline)
+
+# Builds a rigged 3D companion from CC0 MakeHuman/MPFB assets in Blender and converts it to VRM 1.0.
+# Dev pipeline for the Cinematic art investigation: the output is evidence and a candidate asset, not shipped automatically.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feature/**"]
+    paths: ["tools/Avatar3D/blender/**", ".github/workflows/character-build.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Blender (bpy) and MPFB2
+        run: |
+          pip install -q bpy==5.0.1 pillow numpy
+          git clone -q https://github.com/makehumancommunity/mpfb2 /tmp/mpfb2 && git -C /tmp/mpfb2 checkout -q d9648f3257a0b9712281d466245f30d656250154
+      - name: CC0 asset packs (MakeHuman community)
+        run: |
+          mkdir -p /tmp/packs && cd /tmp/packs
+          for p in makehuman_system_assets skins01 faceunits01 visemes02; do
+            page=$(curl -fsSL "https://static.makehumancommunity.org/assets/assetpacks/$p.html")
+            url=$(echo "$page" | grep -oE 'https://files[0-9]*\.makehumancommunity\.org/[^"]+\.zip' | head -1)
+            echo "$p -> $url"
+            echo "$page" | grep -oiE 'CC0|CC-BY' | sort | uniq -c
+            curl -fsSL -o "$p.zip" "$url"
+          done
+          ls -la /tmp/packs
+      - name: Install MPFB and packs into Blender
+        run: python tools/Avatar3D/blender/install_mpfb.py -- /tmp/mpfb2/src/mpfb /tmp/packs
+      - name: Build Nova
+        run: |
+          python tools/Avatar3D/blender/build_character.py -- tools/Avatar3D/blender/characters/nova.json out
+          python tools/Avatar3D/blender/to_vrm.py out/character.glb tools/Avatar3D/blender/characters/nova.json out/nova-mh.vrm
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Validate with VoxStride's loader and animate every state
+        run: dotnet run --project tools/Avatar3D/PoseDump -c Release -- out/nova-mh.vrm out/states.json states
+      - name: Print previews
+        run: |
+          for f in out/*.png; do n=$(basename $f); echo "BEGIN-PNG $n"; base64 -w 4000 $f | sed 's/^/PNG:/'; echo "END-PNG $n"; done
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: always()
+        with:
+          name: character-nova-mh
+          path: out/
