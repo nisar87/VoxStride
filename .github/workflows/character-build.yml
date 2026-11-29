@@ -41,6 +41,11 @@ jobs:
         run: |
           python tools/Avatar3D/blender/build_character.py -- tools/Avatar3D/blender/characters/nova.json out
           python tools/Avatar3D/blender/to_vrm.py out/character.glb tools/Avatar3D/blender/characters/nova.json out/nova-mh.vrm
+      - name: Rigged CC0 base for the artistic tools (printed so the dev sandbox can fetch it)
+        run: |
+          python tools/Avatar3D/blender/build_character.py -- tools/Avatar3D/blender/characters/nova-base.json out-base
+          ls -la out-base
+          echo "BEGIN-FILE base.blend"; base64 -w 8000 out-base/base.blend | sed 's/^/B64:/'; echo "END-FILE base.blend"
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json

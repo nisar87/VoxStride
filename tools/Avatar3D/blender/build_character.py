@@ -42,6 +42,9 @@ if h.data.shape_keys:
     for i, v in enumerate(h.data.vertices): v.co = keys['bake'].data[i].co
     for kb in list(keys): h.shape_key_remove(kb)
 
+# remember each vertex's MakeHuman index, so MPFB's CC0 targets can still be applied after masking (artistic tools)
+idx = h.data.attributes.new('mh_index', 'INT', 'POINT'); idx.data.foreach_set('value', list(range(len(h.data.vertices))))
+
 # ---------- rig (before the proxies, so MPFB weights hair, clothes, eyes and teeth to it) ----------
 rig = HS.add_builtin_rig(h, 'game_engine')
 log('rig bones', len(rig.data.bones))
@@ -50,7 +53,8 @@ log('rig bones', len(rig.data.bones))
 HS.set_character_skin(find('skins', spec['skin'], 'mhmat'), h)
 parts = {}
 for kind, subdir, asset_type in [('eyes', 'eyes', 'Eyes'), ('eyebrows', 'eyebrows', 'Eyebrows'), ('eyelashes', 'eyelashes', 'Eyelashes'), ('hair', 'hair', 'Hair'), ('teeth', 'teeth', 'Teeth')] + [(f'clothes{i}', 'clothes', 'Clothes') for i in range(len(spec.get('clothes', [])))]:
-    pattern = spec['clothes'][int(kind[7:])] if kind.startswith('clothes') else spec[kind]
+    pattern = spec['clothes'][int(kind[7:])] if kind.startswith('clothes') else spec.get(kind)
+    if not pattern: log('none', kind); continue
     try:
         parts[kind] = HS.add_mhclo_asset(find(subdir, pattern), h, asset_type=asset_type, subdiv_levels=0)
         log('added', kind, 'verts', len(parts[kind].data.vertices), 'faces', len(parts[kind].data.polygons), 'slots', len(parts[kind].material_slots))
@@ -230,3 +234,9 @@ glb = os.path.join(outdir, 'character.glb')
 bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', use_selection=True, export_skins=True, export_morph=True, export_morph_normal=True,
                           export_apply=False, export_yup=True, export_image_format='AUTO', export_animations=False)
 log('exported', glb, os.path.getsize(glb))
+if spec.get('saveBlend'):
+    # the rigged CC0 base for local artistic work (my own scripts); packed and compressed
+    bpy.ops.file.pack_all()
+    blend = os.path.join(outdir, 'base.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True, copy=True)
+    log('saved', blend, os.path.getsize(blend))
