@@ -1,0 +1,6 @@
+{
+  "_doc": "Candidate B: realistic-cinematic Nova on CharMorph's Antonia head (CC-BY 3.0, Olaf Delgado-Friedrichs et al.), wrapped onto the rigged CC0 MakeHuman body.",
+  "wrap": {"path": "/tmp/research/cmdb/characters/antonia/char.blend", "object": "cm_antonia",
+           "skin": [2, 3, 9, 10, 11, 12], "eyes": [0, 1, 7, 8], "mouth": [4, 13, 14]},
+  "face": "face-light.json"
+}

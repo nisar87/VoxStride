@@ -1,0 +1,9 @@
+{
+ "_doc": "Nova stylisation for wrapped candidates: the base face keeps its own sculpt; only eyes, lids and a resting smile are styled.",
+ "targets": {},
+ "bakeShapes": {"mouthSmileLeft": 0.14, "mouthSmileRight": 0.14, "cheekSquintLeft": 0.1, "cheekSquintRight": 0.1},
+ "sculpt": [
+  {"_": "slightly larger eyes", "at": "eye", "radius": 0.032, "scale": [1.06, 1.0, 1.07]},
+  {"_": "lift the outer eye corners", "at": "eye_outer", "radius": 0.014, "offset": [0.0, 0.0, 0.0015]}
+ ]
+}

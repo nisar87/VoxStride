@@ -1,0 +1,42 @@
+{
+ "_doc": "Candidate C: stylised-cinematic Nova on Blender Studio's stylised female base (Human Base Meshes v1.4.1, CC0), wrapped onto the rigged CC0 MakeHuman body at 35% plus Nova's full adult face design (C2: the first try at 60% read childlike and was rejected) so proportions stay clearly adult. Mouth landmarks picked on orthographic grid renders (image-guided).",
+ "wrap": {
+  "path": "/tmp/art/hbm_female.blend",
+  "object": "GEO-body_female_stylized",
+  "skin": null,
+  "strength": 0.35,
+  "landmarks": {
+   "eyeL": [
+    0.6835,
+    -0.0924,
+    1.4631
+   ],
+   "eyeR": [
+    0.5884,
+    -0.0924,
+    1.4631
+   ],
+   "mouthL": [
+    0.6699782218933106,
+    -0.137,
+    1.381
+   ],
+   "mouthR": [
+    0.6019782218933105,
+    -0.137,
+    1.381
+   ],
+   "upper": [
+    0.6359782218933105,
+    -0.15,
+    1.387
+   ],
+   "lower": [
+    0.6359782218933105,
+    -0.146,
+    1.368
+   ]
+  }
+ },
+ "face": "face.json"
+}

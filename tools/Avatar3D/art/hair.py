@@ -44,7 +44,8 @@ def strand_atlas(path, cols=8, size=(1024, 2048), root='#1F0833', mid='#6624B0',
         # soft base fill so dense columns hide what's behind
         uu = (np.arange(cw) / cw)
         base = np.clip(1 - np.abs(uu - 0.5) / 0.34, 0, 1) ** 0.6 * 0.9 * (0.55 + 0.45 * dense)
-        cov[:, x0:x0 + cw] = np.maximum(cov[:, x0:x0 + cw], base[None, :] * np.clip(1 - yy[:, None] * 0.5, 0, 1))
+        ramp = np.clip((yy[:, None] - 0.04) / 0.22, 0, 1) * np.clip(1 - yy[:, None] * 0.5, 0, 1)   # roots: strands only
+        cov[:, x0:x0 + cw] = np.maximum(cov[:, x0:x0 + cw], base[None, :] * ramp)
     col = np.where(cov[..., None] > 0, np.clip(rgb / np.maximum(cov[..., None], 1e-3), 0, 1.4), grad[:, None, :])
     col = np.where(rgb.sum(-1, keepdims=True) > 0, col, grad[:, None, :] * 0.9)
     img = np.concatenate([np.clip(col, 0, 1), cov[..., None]], -1)
@@ -95,7 +96,7 @@ def scalp_roots(ch, n, hairline, rng):
     log('scalp', len(tris), 'triangles, roots', n)
     return out
 
-def grow(col, p, flow_fn, length, clearance, exit_z, fall_bias=Vector((0, 0, 0)), step=0.006):
+def grow(col, p, flow_fn, length, clearance, exit_z, fall_bias=Vector((0, 0, 0)), step=0.006, fall_clear=None):
     """Comb the lock along the offset shell (distance `clearance` from the skin) following `flow_fn(p, n)`,
     until it drops below `exit_z`; then let it fall (gravity + `fall_bias`) with collision only."""
     loc, nrm, _, _ = col.bvh.find_nearest(p)
@@ -114,7 +115,7 @@ def grow(col, p, flow_fn, length, clearance, exit_z, fall_bias=Vector((0, 0, 0))
             g = (Vector((0, 0, -1)) + fall_bias).normalized()
             d = (d + g * 0.12).normalized()
             q = q0 + d * step
-            q, _ = col.push(q, clearance * 0.8)
+            q, _ = col.push(q, clearance * 0.8 if fall_clear is None else fall_clear)
         d = (q - q0).normalized() if (q - q0).length > 1e-6 else d
         pts.append(q); travelled += step
     return pts
@@ -158,7 +159,7 @@ def build(ch, outdir, style, seed=11, extra=()):
         side = abs(c.x) > 0.055 and c.y < hc.y + 0.02 and c.z < E.z + 0.035   # around the ears/temples
         return c.z > zl and not side and c.z < top + 0.01
     col = Collider(ch.body, extra)
-    roots = scalp_roots(ch, style.get('locks', 720), hairline, rng)
+    roots = scalp_roots(ch, style.get('locks', 560), hairline, rng)
     atlas = strand_atlas(os.path.join(outdir, 'nova_hair.png'), cols=8)
     verts, faces, uvs, layer_of = [], [], [], []
     def add_card(pts, width, colidx, cols=8):
@@ -180,6 +181,7 @@ def build(ch, outdir, style, seed=11, extra=()):
         {'share': 0.35, 'clear': 0.022, 'width': 0.034, 'cols': [1, 2, 3, 4]},
         {'share': 0.25, 'clear': 0.042, 'width': 0.030, 'cols': [2, 3, 4, 5, 6]}])
     k = 0; total = len(roots); made = 0; guides = []
+    def smooth(a, b, x): t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
     ear_z = E.z - 0.03
     for li, ly in enumerate(layers):
         cnt = int(total * ly['share'])
@@ -187,7 +189,6 @@ def build(ch, outdir, style, seed=11, extra=()):
             away = 1.0 if p.x >= part_x else -1.0
             fringe = p.y < E.y + 0.045 and away > 0 and p.z > E.z + 0.035 and p.x < part_x + 0.07
             temple = p.y < hc.y - 0.01 and abs(p.x) > 0.045 and p.z < E.z + 0.05 and not fringe
-            def smooth(a, b, x): t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
             if fringe:      # across the forehead, above the brows, until past the outer eye corner; then down the temple
                 def flow(q, n):
                     if q.x < 0.068: return Vector((1.0, -0.2, 0.0 if q.z < E.z + 0.045 else -0.35))
@@ -210,9 +211,22 @@ def build(ch, outdir, style, seed=11, extra=()):
             pts = relax([col.push(q, ly['clear'] * 0.7)[0] for q in pts], 2, 0.35)
             pts = resample(pts, 36)
             guides.append(('fringe' if fringe else 'temple' if temple else 'crown', li, pts))
-            add_card(pts, ly['width'] * rng.uniform(0.8, 1.25), int(rng.choice(ly['cols'])))
+            add_card(pts, ly['width'] * rng.uniform(0.8, 1.25) * (1 - 0.4 * crown), int(rng.choice(ly['cols'])))
             made += 1
         k += cnt
+    # scalp layer: many short, narrow cards combed along the same flow, staying on the head (fine-grained crown)
+    sroots = scalp_roots(ch, style.get('scalpCards', 1400), hairline, rng)
+    for p, nrm in sroots:
+        away = 1.0 if p.x >= part_x else -1.0
+        def sflow(q, n, a=away):
+            w = smooth(E.y + 0.02, hc.y + 0.03, q.y)
+            return Vector((a * 0.7, 0.25, -1.0)).lerp(Vector((0.15 if q.x > 0 else -0.15, 0.25, -1.0)), w)
+        fr = p.y < E.y + 0.045 and away > 0 and p.z > E.z + 0.035 and p.x < part_x + 0.07
+        f = (lambda q, n: Vector((1.0, -0.2, 0.0 if q.z < E.z + 0.045 else -0.35))) if fr else sflow
+        pts = grow(col, p, f, rng.uniform(0.10, 0.16), rng.uniform(0.004, 0.012), -10.0, Vector((0, 0, 0)))
+        pts = resample(relax(pts, 6), 10)
+        add_card(pts, rng.uniform(0.012, 0.017), int(rng.choice([0, 1, 2, 3])))
+        made += 1
     cap(ch, o_name='Human.nova_hair_cap', hairline=hairline)
     me = bpy.data.meshes.new('nova_hair'); me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
     uvl = me.uv_layers.new(name='UVMap')
@@ -266,3 +280,116 @@ def bind_to_head(ch, o):
     head = next(b.name for b in ch.rig.data.bones if b.name.lower() == 'head')
     g = o.vertex_groups.new(name=head); g.add(list(range(len(o.data.vertices))), 1.0, 'REPLACE')
     md = o.modifiers.new('Armature', 'ARMATURE'); md.object = ch.rig
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Technique 2: clump grooming (stylised film hair). Replaces the uniform-shell look ("helmet") of technique 1.
+# ---------------------------------------------------------------------------------------------------------
+def poisson_roots(ch, n, hairline, rng, min_dist):
+    cand = scalp_roots(ch, n * 12, hairline, rng); out = []
+    for p, nrm in cand:
+        if all((p - q).length >= min_dist for q, _ in out): out.append((p, nrm))
+        if len(out) >= n: break
+    return out
+
+def keep_face_clear(pts, E, hc, half_width=0.078, brow=0.028, chin_drop=0.16):
+    """Design rule: below the brow line no hair sits in front of the face (eyes, nose, mouth, chin).
+    Points inside the face mask are pushed sideways past the cheek line (smoothly), then the path is relaxed."""
+    out = []
+    for q in pts:
+        if E.z - chin_drop < q.z < E.z + brow and q.y < hc.y - 0.035 and abs(q.x) < half_width:
+            side = 1.0 if q.x >= 0 else -1.0
+            q = Vector((side * half_width, max(q.y, hc.y - 0.06), q.z))
+        out.append(q)
+    return relax(out, 3, 0.4)
+
+def build_clumps(ch, outdir, style, seed=11, extra=()):
+    rng = np.random.default_rng(seed)
+    L = F.landmarks(ch); E = (L[('eye', 1)] + L[('eye', -1)]) / 2
+    top = max(v.co.z for v in ch.body.data.vertices)
+    hc = Vector((0, E.y + 0.075, E.z + 0.02)); part_x = style.get('partX', -0.028)
+    def hairline(c):
+        f = (c.y - (E.y - 0.02)) / 0.18
+        zl = E.z + 0.052 - max(0.0, min(1.0, f)) * 0.115
+        side = abs(c.x) > 0.055 and c.y < hc.y + 0.02 and c.z < E.z + 0.035
+        return c.z > zl and not side and c.z < top + 0.01
+    def smooth(a, b, x): t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+    col = Collider(ch.body, extra)
+    atlas = strand_atlas(os.path.join(outdir, 'nova_hair.png'), cols=8)
+    verts, faces, uvs = [], [], []
+    def ribbon(pts, widths, normal_fn, colidx, cols=8):
+        n = len(pts); base = len(verts)
+        for i, p in enumerate(pts):
+            t = i / (n - 1); tan = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+            side = tan.cross(normal_fn(i, p, tan)).normalized()
+            if side.length < 0.5: side = Vector((1, 0, 0))
+            w = widths[i]
+            verts.append(p - side * w * 0.5); verts.append(p + side * w * 0.5)
+            uvs.append((colidx / cols, 1 - t)); uvs.append(((colidx + 1) / cols, 1 - t))
+        for i in range(n - 1):
+            a = base + i * 2; faces.append((a, a + 1, a + 3, a + 2))
+    ear_z = E.z - 0.03
+    # 1) clump spines
+    roots = poisson_roots(ch, style.get('clumps', 190), hairline, rng, style.get('clumpSpacing', 0.0145))
+    made = 0
+    for p, nrm in roots:
+        away = 1.0 if p.x >= part_x else -1.0
+        fringe = p.y < E.y + 0.045 and away > 0 and p.z > E.z + 0.035 and p.x < part_x + 0.07
+        temple = p.y < hc.y - 0.01 and abs(p.x) > 0.045 and p.z < E.z + 0.05 and not fringe
+        dpart = abs(p.x - part_x)
+        lift = 0.012 + 0.03 * math.exp(-dpart / 0.03) * smooth(E.y - 0.02, E.y + 0.06, p.y) + rng.uniform(-0.004, 0.008)   # volume at the part
+        if fringe:
+            def flow(q, n):
+                if q.x < 0.088: return Vector((1.0, -0.15, 0.25 if q.z < E.z + 0.062 else -0.2))
+                return Vector((0.45, -0.1, -1.0))
+            length = rng.uniform(0.15, 0.22); bias = Vector((0.3, -0.05, 0))      # short side-swept fringe: ends above the eye
+        elif temple:
+            flow = lambda q, n, a=away: Vector((a * 0.35, -0.05, -1.0)); length = rng.uniform(0.44, 0.56); bias = Vector((0.32 * away, 0.02, 0))   # outside the collar, onto the shoulder
+        else:
+            def flow(q, n, a=away):
+                w = smooth(E.y + 0.02, hc.y + 0.03, q.y)
+                return Vector((a * 0.7, 0.25, -1.0)).lerp(Vector((0.15 if q.x > 0 else -0.15, 0.25, -1.0)), w)
+            length = rng.uniform(*style.get('length', (0.50, 0.68))); bias = Vector((0.10 * (1 if p.x > 0 else -1), 0.06, 0))   # down the back, resting on it
+        exit_z = ear_z + rng.uniform(-0.05, 0.03)                     # staggered: no seam at the nape
+        spine = relax(grow(col, p, flow, length, lift, exit_z, bias, fall_clear=0.009), 10)
+        # coherent S-waves: phase follows position so neighbouring clumps wave together
+        phase = (p.x * 18 + p.y * 9) + rng.uniform(-0.6, 0.6)
+        spine = wave(spine, style.get('waveAmp', 0.026) * rng.uniform(0.8, 1.2) * (0.35 if fringe else 1.0), style.get('waveLen', 0.19) * rng.uniform(0.9, 1.1), phase, Vector((0, 0, 1)))
+        spine = resample(relax([col.push(q, min(lift * 0.6, 0.009) if q.z < exit_z else lift * 0.6)[0] for q in spine], 2, 0.35), 34)
+        spine = keep_face_clear(spine, E, hc)
+        back = p.y > hc.y - 0.02
+        R = rng.uniform(0.010, 0.017) * (0.6 if fringe else 1.35 if back else 1.15 if not temple else 1.0)
+        widths = [2 * R * (1 - 0.6 * (i / 33) ** 1.5) * (0.55 + 0.45 * min(1, i / 4)) for i in range(34)]
+        # three crossed cards around the spine: volume from every angle
+        for k, ang in enumerate((0.0,) if fringe else (0.0, 1.05, 2.1)):     # the fringe lies flat on the forehead
+            def nf(i, q, tan, ang=ang):
+                out = (q - hc).normalized() if q.z > hc.z - 0.06 else Vector((q.x, q.y - hc.y, 0)).normalized()
+                out = (out - tan * out.dot(tan)).normalized()
+                return out * math.cos(ang) + tan.cross(out) * math.sin(ang)
+            ribbon(spine, [w * (1.0 if k == 0 else 0.8) for w in widths], nf, int(rng.choice([0, 1, 2, 3] if k == 0 else [2, 3, 4, 5, 6])))
+        made += 1
+    # 2) back under-layer: wide, dense cards close to the head so no gaps show between clumps
+    for p, nrm in scalp_roots(ch, style.get('underCards', 170), lambda c: hairline(c) and c.y > hc.y - 0.03, rng):
+        def uflow(q, n): return Vector((0.12 if q.x > 0 else -0.12, 0.25, -1.0))
+        sp = relax(grow(col, p, uflow, rng.uniform(0.45, 0.6), 0.006, ear_z + rng.uniform(-0.05, 0.02), Vector((0.06 * (1 if p.x > 0 else -1), 0.04, 0))), 10)
+        sp = wave(sp, 0.018, 0.19, (p.x * 18 + p.y * 9), Vector((0, 0, 1)))
+        sp = resample(relax([col.push(q, 0.005)[0] for q in sp], 2, 0.35), 30)
+        ribbon(sp, [0.05 * (1 - 0.45 * (i / 29) ** 1.5) for i in range(30)], lambda i, q, tan: (q - hc).normalized() if q.z > hc.z - 0.06 else Vector((q.x, q.y - hc.y, 0)).normalized(), int(rng.choice([0, 1])))
+    # 3) short scalp cards for coverage between clumps
+    for p, nrm in scalp_roots(ch, style.get('scalpCards', 900), hairline, rng):
+        away = 1.0 if p.x >= part_x else -1.0
+        def sflow(q, n, a=away):
+            w = smooth(E.y + 0.02, hc.y + 0.03, q.y)
+            return Vector((a * 0.7, 0.25, -1.0)).lerp(Vector((0.15 if q.x > 0 else -0.15, 0.25, -1.0)), w)
+        pts = resample(relax(grow(col, p, sflow, rng.uniform(0.08, 0.14), rng.uniform(0.004, 0.010), -10.0), 6), 8)
+        ribbon(pts, [0.014 * (1 - 0.5 * i / 7) for i in range(8)], lambda i, q, tan: (q - hc).normalized(), int(rng.choice([0, 1, 2])))
+    me = bpy.data.meshes.new('nova_hair'); me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
+    uvl = me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        for li_ in poly.loop_indices: uvl.data[li_].uv = uvs[me.loops[li_].vertex_index]
+        poly.use_smooth = True
+    o = bpy.data.objects.new('Human.nova_hair', me); bpy.context.scene.collection.objects.link(o); o.matrix_world = ch.body.matrix_world.copy()
+    material(o, atlas); bind_to_head(ch, o)
+    cap(ch, o_name='Human.nova_hair_cap', hairline=hairline)
+    log('clump hair:', made, 'clumps, tris', len(faces) * 2)
+    return o

@@ -39,7 +39,12 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _ctx;
     private readonly ID3D11VertexShader _vs;
-    private readonly ID3D11PixelShader _ps;
+    private readonly ID3D11PixelShader _ps, _psShadow;
+    private readonly ID3D11SamplerState _shadowSampler;
+    private readonly ID3D11RasterizerState _shadowRaster;
+    private ID3D11Texture2D? _shadowTex; private ID3D11DepthStencilView? _shadowDsv; private ID3D11ShaderResourceView? _shadowSrv; private int _shadowSize;
+    /// <summary>Key-light shadow map size in texels (0 = no shadows). Set by the quality preset.</summary>
+    public int ShadowMapSize { get; set; } = 1024;
     private readonly ID3D11InputLayout _layout;
     private readonly ID3D11Buffer _frameCb, _materialCb, _skinCb;
     private readonly ID3D11SamplerState _sampler;
@@ -69,10 +74,10 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FrameData { public Matrix4x4 ViewProj; public Vector3 LightDir; public float OutlineScale; public Vector3 Eye; public float Exposure; public Vector3 LightColor; public float RimStrength; public Vector3 Ambient; public float Pad0; public Vector3 RimLight; public float Pad1; }
+    private struct FrameData { public Matrix4x4 ViewProj; public Vector3 LightDir; public float OutlineScale; public Vector3 Eye; public float Exposure; public Vector3 LightColor; public float RimStrength; public Vector3 Ambient; public float Pad0; public Vector3 RimLight; public float Pad1; public Matrix4x4 LightViewProj; public float ShadowOn, ShadowTexel; public Vector2 Pad2; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MaterialData { public Vector4 BaseColor; public Vector3 Shade; public float ShadingShift; public float Toony, AlphaCutoff, OutlineWidth, IsOutline; public Vector3 OutlineColor; public float RimPower; public Vector3 Rim; public float Unlit; public Vector3 Emissive; public float AlphaMode; public float Metallic, Roughness, Pbr, HairCard; }
+    private struct MaterialData { public Vector4 BaseColor; public Vector3 Shade; public float ShadingShift; public float Toony, AlphaCutoff, OutlineWidth, IsOutline; public Vector3 OutlineColor; public float RimPower; public Vector3 Rim; public float Unlit; public Vector3 Emissive; public float AlphaMode; public float Metallic, Roughness, Pbr, HairCard; public float Role, NormalScale, HasNormal, Pad3; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Stream1Vertex { public Vector2 UV; public uint Joints; public Vector4 Weights; }
@@ -105,6 +110,10 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
         var psCode = Compiler.Compile(AvatarShaders.Source, "PSMain", "avatar.hlsl", "ps_4_0", ShaderFlags.OptimizationLevel3);
         _vs = _device.CreateVertexShader(vsCode.Span);
         _ps = _device.CreatePixelShader(psCode.Span);
+        var shCode = Compiler.Compile(AvatarShaders.Source, "PSShadow", "avatar.hlsl", "ps_4_0", ShaderFlags.OptimizationLevel3);
+        _psShadow = _device.CreatePixelShader(shCode.Span);
+        _shadowSampler = _device.CreateSamplerState(new SamplerDescription(Filter.ComparisonMinMagLinearMipPoint, TextureAddressMode.Clamp, TextureAddressMode.Clamp, TextureAddressMode.Clamp, 0, 1, ComparisonFunction.LessEqual, new Color4(1, 1, 1, 1), 0, 0));
+        _shadowRaster = _device.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid) { DepthBias = 800, SlopeScaledDepthBias = 2.0f, DepthBiasClamp = 0.02f });
         _layout = _device.CreateInputLayout(
         [
             new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
@@ -254,11 +263,21 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
 
         var viewM = Matrix4x4.CreateLookAt(view.Eye, view.Target, Vector3.UnitY);
         var proj = Matrix4x4.CreatePerspectiveFieldOfView(view.FovDegrees * MathF.PI / 180, width / (float)height, 0.05f, 20f);
-        Write(_frameCb, new FrameData
+        // key-light shadow map: orthographic, around the framed part of the character
+        var ld = Vector3.Normalize(view.LightDir);
+        var lightVp = Matrix4x4.CreateLookAt(view.Target + ld * 3f, view.Target, MathF.Abs(ld.Y) > 0.95f ? Vector3.UnitZ : Vector3.UnitY) * Matrix4x4.CreateOrthographic(1.6f, 1.6f, 0.5f, 6f);
+        var shadows = ShadowMapSize > 0;
+        var frame = new FrameData
         {
-            ViewProj = viewM * proj, LightDir = Vector3.Normalize(view.LightDir), OutlineScale = 1, Eye = view.Eye, Exposure = view.Exposure,
+            ViewProj = viewM * proj, LightDir = ld, OutlineScale = 1, Eye = view.Eye, Exposure = view.Exposure,
             LightColor = view.LightColor, RimStrength = view.RimStrength, Ambient = view.Ambient, RimLight = view.RimLight,
-        });
+            LightViewProj = lightVp, ShadowOn = shadows ? 1 : 0, ShadowTexel = shadows ? 1f / ShadowMapSize : 0,
+        };
+        _ctx.PSSetShaderResource(3, null!);
+        if (shadows) ShadowPass(pose, frame, lightVp, width, height);
+        Write(_frameCb, frame);
+        _ctx.PSSetShaderResource(3, shadows ? _shadowSrv! : _white);
+        _ctx.PSSetSampler(1, _shadowSampler);
 
         // order: opaque/mask first, then blended parts by render queue
         var order = Enumerable.Range(0, _meshes.Length).OrderBy(i => Mat(i)?.Alpha == AlphaMode.Blend ? 1 : 0).ThenBy(i => Mat(i)?.RenderQueueOffset ?? 0).ToArray();
@@ -267,19 +286,13 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
         foreach (var i in order)
         {
             var mesh = _meshes[i]; var p = mesh.Prim; var mat = Mat(i);
-            if (mesh.Dynamic) UpdateMorphs(mesh, pose.MorphWeights[i]);
-            if (p.Skin >= 0 ? p.Skin != lastSkin : p.Node != lastNode)
-            {
-                if (p.Skin >= 0) { var n = _model.Skins[p.Skin].Joints.Length; pose.JointMatrices(p.Skin, joints[..n]); WriteJoints(joints[..n]); }
-                else { joints[0] = pose.World[p.Node]; WriteJoints(joints[..1]); }
-                lastSkin = p.Skin; lastNode = p.Node;
-            }
-            _ctx.IASetVertexBuffers(0, [mesh.Stream0, mesh.Stream1], [24u, 28u], [0u, 0u]);
-            _ctx.IASetIndexBuffer(mesh.Index, Format.R32_UInt, 0);
+            BindMesh(i, pose, joints, ref lastSkin, ref lastNode);
             var tex = mat is not null && (uint)mat.BaseTexture < _textures.Length ? _textures[mat.BaseTexture] : null;
             _ctx.PSSetShaderResource(0, tex ?? _white);
             var em = mat is not null && (uint)mat.EmissiveTexture < _textures.Length ? _textures[mat.EmissiveTexture] : null;
             _ctx.PSSetShaderResource(1, em ?? _white);
+            var nt = mat is not null && (uint)mat.NormalTexture < _textures.Length ? _textures[mat.NormalTexture] : null;
+            _ctx.PSSetShaderResource(2, nt ?? _white);
             var blend = mat?.Alpha == AlphaMode.Blend;
             _ctx.OMSetBlendState(blend ? _premultiplied : _opaque);
             _ctx.OMSetDepthStencilState(blend ? _depthRead : _depthWrite, 0);
@@ -297,6 +310,57 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
 
     }
 
+    private void BindMesh(int i, AvatarPoser pose, Span<Matrix4x4> joints, ref int lastSkin, ref int lastNode)
+    {
+        var mesh = _meshes[i]; var p = mesh.Prim;
+        if (mesh.Dynamic) UpdateMorphs(mesh, pose.MorphWeights[i]);
+        if (p.Skin >= 0 ? p.Skin != lastSkin : p.Node != lastNode)
+        {
+            if (p.Skin >= 0) { var n = _model!.Skins[p.Skin].Joints.Length; pose.JointMatrices(p.Skin, joints[..n]); WriteJoints(joints[..n]); }
+            else { joints[0] = pose.World[p.Node]; WriteJoints(joints[..1]); }
+            lastSkin = p.Skin; lastNode = p.Node;
+        }
+        _ctx.IASetVertexBuffers(0, [mesh.Stream0, mesh.Stream1], [24u, 28u], [0u, 0u]);
+        _ctx.IASetIndexBuffer(mesh.Index, Format.R32_UInt, 0);
+    }
+
+    /// <summary>Depth from the key light (opaque and alpha-tested parts; hair cards cast through their alpha).</summary>
+    private void ShadowPass(AvatarPoser pose, FrameData frame, Matrix4x4 lightVp, int width, int height)
+    {
+        EnsureShadowMap(ShadowMapSize);
+        _ctx.OMSetRenderTargets(Array.Empty<ID3D11RenderTargetView>(), _shadowDsv);
+        _ctx.ClearDepthStencilView(_shadowDsv!, DepthStencilClearFlags.Depth, 1, 0);
+        _ctx.RSSetViewport(new Viewport(_shadowSize, _shadowSize));
+        _ctx.RSSetState(_shadowRaster); _ctx.OMSetDepthStencilState(_depthWrite, 0); _ctx.OMSetBlendState(_opaque);
+        _ctx.PSSetShader(_psShadow);
+        var f = frame; f.ViewProj = lightVp; Write(_frameCb, f);
+        Span<Matrix4x4> joints = stackalloc Matrix4x4[256];
+        int lastSkin = -2, lastNode = -2;
+        for (var i = 0; i < _meshes.Length; i++)
+        {
+            var mat = Mat(i);
+            if (mat?.Alpha == AlphaMode.Blend) continue;
+            BindMesh(i, pose, joints, ref lastSkin, ref lastNode);
+            var tex = mat is not null && (uint)mat.BaseTexture < _textures.Length ? _textures[mat.BaseTexture] : null;
+            _ctx.PSSetShaderResource(0, tex ?? _white);
+            Write(_materialCb, MaterialFor(mat, outline: false, Vector3.One));
+            _ctx.DrawIndexed((uint)_meshes[i].Prim.Indices.Length, 0, 0);
+        }
+        _ctx.PSSetShader(_ps);
+        _ctx.OMSetRenderTargets(_rtv!, _dsv);
+        _ctx.RSSetViewport(new Viewport(width, height));
+    }
+
+    private void EnsureShadowMap(int size)
+    {
+        if (_shadowTex is not null && _shadowSize == size) return;
+        _shadowSrv?.Dispose(); _shadowDsv?.Dispose(); _shadowTex?.Dispose();
+        _shadowTex = _device.CreateTexture2D(new Texture2DDescription(Format.R32_Typeless, (uint)size, (uint)size, 1, 1, BindFlags.DepthStencil | BindFlags.ShaderResource));
+        _shadowDsv = _device.CreateDepthStencilView(_shadowTex, new DepthStencilViewDescription(DepthStencilViewDimension.Texture2D, Format.D32_Float));
+        _shadowSrv = _device.CreateShaderResourceView(_shadowTex, new ShaderResourceViewDescription(_shadowTex, ShaderResourceViewDimension.Texture2D, Format.R32_Float));
+        _shadowSize = size;
+    }
+
     private AvatarMaterial? Mat(int mesh) => _model is { } m && (uint)_meshes[mesh].Prim.Material < m.Materials.Length ? m.Materials[_meshes[mesh].Prim.Material] : null;
 
     private static MaterialData MaterialFor(AvatarMaterial? m, bool outline, Vector3 tint) => m is null
@@ -304,11 +368,15 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
         : new MaterialData
         {
             // glTF colour factors are linear; this renderer shades in display (sRGB-like) space, so PBR materials convert them
-            BaseColor = (m.HasPbr ? ToDisplay(m.BaseColor) : m.BaseColor) * new Vector4(tint, 1), Shade = m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
+            BaseColor = (m.HasPbr ? ToDisplay(m.BaseColor) : m.BaseColor) * new Vector4(tint, 1),
+            // plain glTF materials carry no shade colour (white = no diffuse shading at all); give them a lit/shadow ramp
+            Shade = m.HasPbr ? (m.Shading == "skin" ? new Vector3(0.84f, 0.68f, 0.70f) : new Vector3(0.52f, 0.48f, 0.64f)) : m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
             OutlineWidth = m.OutlineWidth, IsOutline = outline ? 1 : 0, OutlineColor = m.OutlineColor, RimPower = Math.Max(1, m.RimPower), Rim = m.RimColor,
             Unlit = m.Unlit ? 1 : 0, Emissive = m.HasPbr ? ToDisplay(m.Emissive) : m.Emissive, AlphaMode = (float)(int)m.Alpha,
             Metallic = m.Metallic, Roughness = m.Roughness, Pbr = m.HasPbr && !outline ? 1 : 0,
-            HairCard = m.HasPbr && m.Alpha == AlphaMode.Mask && m.DoubleSided ? 1 : 0,
+            HairCard = m.HasPbr && (m.Shading == "hair" || (m.Shading == "" && m.Alpha == AlphaMode.Mask && m.DoubleSided)) ? 1 : 0,
+            Role = m.Shading switch { "skin" => 1, "eye" => 2, "hair" => 3, _ => 0 }, NormalScale = m.NormalScale,
+            HasNormal = m.NormalTexture >= 0 && !outline ? 1 : 0,
         };
 
     /// <summary>Linear → display (gamma 2.2) for colour factors.</summary>
@@ -360,6 +428,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     public void Dispose()
     {
         UnloadModel(); ReleaseTargets();
+        _shadowSrv?.Dispose(); _shadowDsv?.Dispose(); _shadowTex?.Dispose(); _shadowSampler.Dispose(); _shadowRaster.Dispose(); _psShadow.Dispose();
         _white.Dispose(); _sampler.Dispose(); _cullNone.Dispose(); _cullBack.Dispose(); _cullFront.Dispose(); _opaque.Dispose(); _premultiplied.Dispose(); _depthWrite.Dispose(); _depthRead.Dispose();
         _frameCb.Dispose(); _materialCb.Dispose(); _skinCb.Dispose(); _layout.Dispose(); _vs.Dispose(); _ps.Dispose();
         _ctx.ClearState(); _ctx.Flush(); _ctx.Dispose();

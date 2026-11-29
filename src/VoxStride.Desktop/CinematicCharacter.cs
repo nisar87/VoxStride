@@ -29,6 +29,8 @@ public sealed class CinematicCharacter : IDisposable
     public AvatarModel Model { get; }
     public Image View { get; } = new() { Stretch = Stretch.Fill, SnapsToDevicePixels = true };
     public RendererInfo Info => _renderer.Info;
+    /// <summary>Key-light shadow map size (0 = off), from the quality preset.</summary>
+    public int ShadowMapSize { get => _renderer.ShadowMapSize; set => _renderer.ShadowMapSize = value; }
     public string Id { get; }
     public double LastFrameMs { get; private set; }
     public float Yaw { get; set; }
@@ -80,12 +82,12 @@ public sealed class CinematicCharacter : IDisposable
     public static CinematicCharacter? TryCreate(string id, out string? error, bool forceSoftware = false) => TryCreateFrom(ModelPath(id), id, out error, forceSoftware);
 
     /// <summary>Quality presets: render-size multiplier, anti-aliasing, frame interval while active and at rest (seconds).</summary>
-    public sealed record Quality(string Name, double Resolution, int Msaa, double ActiveInterval, double IdleInterval);
+    public sealed record Quality(string Name, double Resolution, int Msaa, double ActiveInterval, double IdleInterval, int ShadowMap = 1024);
     public static Quality QualityFor(string? setting, bool software) => (setting is null or "auto" ? (software ? "economy" : "balanced") : setting) switch
     {
-        "economy" => new("Economy", 0.75, 1, 1 / 20.0, 1 / 5.0),
-        "high" => new("High", 1.25, 4, 1 / 60.0, 1 / 10.0),
-        _ => new("Balanced", 1.0, 4, 1 / 30.0, 1 / 7.0),
+        "economy" => new("Economy", 0.75, 1, 1 / 20.0, 1 / 5.0, 0),
+        "high" => new("High", 1.25, 4, 1 / 60.0, 1 / 10.0, 2048),
+        _ => new("Balanced", 1.0, 4, 1 / 30.0, 1 / 7.0, 1024),
     };
 
     public static CinematicCharacter? TryCreateFrom(string path, string id, out string? error, bool forceSoftware = false, int maxMsaa = 4)

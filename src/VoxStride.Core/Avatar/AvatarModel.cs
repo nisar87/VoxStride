@@ -43,6 +43,10 @@ public sealed record AvatarMaterial(
     public float Roughness { get; init; } = 1;
     /// <summary>True for plain glTF PBR materials (not MToon, not unlit): drawn with the stylised PBR-lite path.</summary>
     public bool HasPbr { get; init; }
+    /// <summary>Optional shading role from <c>extras.voxstride.shading</c>: "skin", "eye" or "hair" (empty = generic).</summary>
+    public string Shading { get; init; } = "";
+    /// <summary>glTF normalTexture.scale.</summary>
+    public float NormalScale { get; init; } = 1;
 }
 
 public sealed record MorphBind(int Node, int Index, float Weight);
@@ -241,6 +245,8 @@ public sealed class AvatarModel
                 Metallic = Math.Clamp(Glb.Float(pbr?["metallicFactor"], 1), 0, 1),
                 Roughness = Math.Clamp(Glb.Float(pbr?["roughnessFactor"], 1), 0.03f, 1),
                 HasPbr = pbr is not null && mt is null && !unlit,
+                Shading = (m["extras"]?["voxstride"]?["shading"]?.GetValue<string>() ?? "") is "skin" or "eye" or "hair" ? m["extras"]!["voxstride"]!["shading"]!.GetValue<string>() : "",
+                NormalScale = Math.Clamp(Glb.Float(m["normalTexture"]?["scale"], 1), 0, 4),
             };
         }).ToArray();
 

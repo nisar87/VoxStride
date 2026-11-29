@@ -225,7 +225,7 @@ def collar(ch, jacket, neck_z, cy):
     for v in new:
         out = Vector((v.co.x, v.co.y - cy, 0)).normalized()
         front = v.co.y < cy
-        v.co = Vector((v.co.x, v.co.y, neck_z + (0.045 if not front else 0.035))) + out * 0.018
+        v.co = Vector((v.co.x, v.co.y, neck_z + (0.045 if not front else 0.022))) + out * 0.022
     res2 = bmesh.ops.extrude_edge_only(bm, edges=[e for e in bm.edges if e.is_boundary and all(v in set(new) for v in e.verts)])
     for v in [x for x in res2['geom'] if isinstance(x, bmesh.types.BMVert)]:
         out = Vector((v.co.x, v.co.y - cy, 0)).normalized(); v.co += Vector((0, 0, 0.012)) + out * 0.012

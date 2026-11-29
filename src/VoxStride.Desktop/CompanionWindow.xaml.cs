@@ -92,7 +92,7 @@ public partial class CompanionWindow : Window
             DropCinematic();
             var forceSoftware = Environment.GetEnvironmentVariable("VOXSTRIDE_FORCE_WARP") == "1";
             _cine = CinematicCharacter.TryCreateFrom(modelPath!, modelPath!, out var error, forceSoftware, s.CinematicQuality == "economy" ? 1 : 4);
-            if (_cine is not null) _quality = CinematicCharacter.QualityFor(s.CinematicQuality, _cine.Info.Software);
+            if (_cine is not null) { _quality = CinematicCharacter.QualityFor(s.CinematicQuality, _cine.Info.Software); _cine.ShadowMapSize = _quality.ShadowMap; }
             if (_cine is not null && s.CharacterMode == "auto" && _cine.Info.Software)
             {
                 _cine.Dispose(); _cine = null; error = "Automatic chose Classic: this PC has no usable graphics card for 3D (software rendering only).";

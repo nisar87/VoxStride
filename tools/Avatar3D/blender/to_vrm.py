@@ -61,6 +61,8 @@ j.setdefault('extensions', {})['VRMC_vrm'] = {
 # glTF alpha for hair/brows/lashes: alpha-tested cards
 for m in j['materials']:
     n = m.get('name', '').lower()
+    role = 'skin' if any(k in n for k in ('skin', 'lips')) else 'eye' if n.startswith('nova_eye') or 'high-poly' in n else 'hair' if ('hair' in n and 'cap' not in n) else None
+    if role: m.setdefault('extras', {}).setdefault('voxstride', {})['shading'] = role
     if any(k in n for k in ('hair', 'brow', 'lash')) and 'cap' not in n: m['alphaMode'] = 'MASK'; m['alphaCutoff'] = 0.4; m['doubleSided'] = True
 for m in j['materials']:
     pbr = m.get('pbrMetallicRoughness', {})
