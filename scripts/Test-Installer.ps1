@@ -7,7 +7,10 @@
 #>
 param(
   [Parameter(Mandatory)] [string] $Installer,
-  [string] $Evidence = "installer-evidence.json"
+  [string] $Evidence = "installer-evidence.json",
+  # optional QA recording of the real companion window (2.5D) playing a scripted conversation; not a pass/fail gate
+  [string] $DemoScript = "",
+  [string] $DemoOut = ""
 )
 $ErrorActionPreference = 'Stop'
 $appDir = Join-Path $env:LOCALAPPDATA 'Programs\VoxStride'
@@ -52,6 +55,18 @@ try {
   $selfDir = Join-Path $env:TEMP 'voxstride-companion'
   $p = Start-Process -FilePath $exe -ArgumentList '--companion-selftest', '--out', $selfDir -Wait -PassThru
   $selfJson = Join-Path $selfDir 'companion-selftest.json'
+  if ($DemoScript -and (Test-Path $DemoScript)) {
+    try {
+      $demoDir = [IO.Path]::GetFullPath($DemoOut)
+      $env:VOXSTRIDE_FORCE_WARP = '1'
+      $d = Start-Process -FilePath $exe -ArgumentList '--companion-demo', '--script', ([IO.Path]::GetFullPath($DemoScript)), '--out', $demoDir, '--mode', 'artistic' -Wait -PassThru
+      $n = (Get-ChildItem (Join-Path $demoDir 'frames') -Filter *.png -ErrorAction SilentlyContinue).Count
+      Copy-Item (Join-Path (Split-Path $DemoScript) '*.wav') $demoDir -ErrorAction SilentlyContinue
+      Copy-Item $DemoScript $demoDir -ErrorAction SilentlyContinue
+      Write-Host "COMPANION-DEMO exit=$($d.ExitCode) frames=$n $(Get-Content (Join-Path $demoDir 'demo.json') -Raw -ErrorAction SilentlyContinue)"
+    } catch { Write-Host "COMPANION-DEMO failed: $_" }
+    finally { Remove-Item Env:VOXSTRIDE_FORCE_WARP -ErrorAction SilentlyContinue }
+  }
   $result.companion = if (Test-Path $selfJson) { Get-Content $selfJson -Raw | ConvertFrom-Json } else { @{ status = 'missing' } }
   Write-Host '----- companion self-test -----'
   if (Test-Path $selfJson) { Get-Content $selfJson -Raw | Write-Host }

@@ -135,13 +135,13 @@ public class ArtisticFaceDriverTests
             Assert.Contains(rig.Parameters, p => p.Name == c);
         var pose = new ArtisticPose(rig); pose.Evaluate();
         for (var i = 0; i < rig.Parts.Length; i++)
-            Assert.Equal(rig.Parts[i].Id == "base" ? 1f : 0f, pose.Opacity[i]);
+            Assert.Equal(rig.Parts[i].Id is "base" or "face" || rig.Parts[i].Id.StartsWith("eye.open") ? 1f : 0f, pose.Opacity[i]); // rest = the master
         var d = new ArtisticFaceDriver(); double t = 0;
         for (var i = 0; i < 15; i++) { d.Update(new CompanionPose { Mouth = Viseme.O, MouthOpen = 0.9 }, t, Dt, 1, 0, 0, 1); t += Dt; }
         d.ApplyTo(pose); pose.Evaluate();
         float Op(string id) => pose.Opacity[Array.FindIndex(rig.Parts, p => p.Id == id)];
         Assert.True(Op("mouth.o") > 0.8f, $"mouth.o {Op("mouth.o")}");
         Assert.True(Op("mouth.a") < 0.05f, $"mouth.a {Op("mouth.a")}");
-        Assert.True(Op("eye.closed.L") > 0.95f && Op("eye.closed.R") > 0.95f, "blink shows the closed-lid art");
+        Assert.True(Op("eye.open.L") < 0.05f && Op("eye.open.R") < 0.05f, "closed lids: the open eyes are gone, the closed-eye art shows");
     }
 }

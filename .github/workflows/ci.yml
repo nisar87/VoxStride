@@ -77,9 +77,15 @@ jobs:
           & $iscc /DAppVersion=0.1.0 "/DSourceDir=$PWD\artifacts\publish\win-x64" installer\VoxStride.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem artifacts/installer
+      - name: Companion demo scenario (synthetic speech, QA only)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet numpy
+          python -I tools/AvatarArt/qa_speech.py TestResults/demo-input --voice female
       - name: Install, smoke test, uninstall (clean runner)
         shell: pwsh
-        run: scripts/Test-Installer.ps1 -Installer (Get-ChildItem artifacts/installer/*.exe | Select-Object -First 1).FullName -Evidence TestResults/installer-evidence.json
+        run: scripts/Test-Installer.ps1 -Installer (Get-ChildItem artifacts/installer/*.exe | Select-Object -First 1).FullName -Evidence TestResults/installer-evidence.json -DemoScript TestResults/demo-input/script.json -DemoOut TestResults/companion-demo
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: always()
         with:

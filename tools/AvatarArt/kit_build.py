@@ -137,56 +137,114 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
     chin_y, sh_y = S(L["chin_y"]), S(L["shoulder_y"])
 
     parts, params, report = [], list(BASE_PARAMS), {"canvas": [W, H], "scale": s, "variants": {}}
+    def add_param(name, lo=0, hi=1, d=0):
+        if name not in [q[0] for q in params]: params.append((name, lo, hi, d))
     parts.append(rigkit.Part("base", m, 0, step=max(16, W // 48)))
 
-    edits = {}
-    for fname, pid, param, keys, order in prof.variants:
+    def aligned(fname):
+        """The edit, aligned to the master (global then on the skin ring of its features) and colour-matched."""
         p = os.path.join(kit, fname)
         if not os.path.exists(p):
-            continue
-        if fname not in edits:
-            e = key_grey(rgba(p, (W0, H0)))
-            if s < 1:
-                e = np.asarray(Image.fromarray(e, "RGBA").resize((W, H), Image.LANCZOS))
-            dx, dy, _ = phase_shift(m, e)
-            edits[fname] = (shift_image(e, dx, dy), (dx, dy))
-        e, g = edits[fname]
-        # union box of the feature(s), padded
+            return None
+        e = key_grey(rgba(p, (W0, H0)))
+        if s < 1:
+            e = np.asarray(Image.fromarray(e, "RGBA").resize((W, H), Image.LANCZOS))
+        dx, dy, _ = phase_shift(m, e)
+        return shift_image(e, dx, dy), (dx, dy)
+
+    def refine(e, keys):
         bx = np.array([boxes[k] for k in keys])
         x0, y0, x1, y1 = bx[:, 0].min(), bx[:, 1].min(), bx[:, 2].max(), bx[:, 3].max()
         pad = int(0.25 * max(x1 - x0, y1 - y0))
         box = [max(0, x0 - pad), max(0, y0 - pad), min(W, x1 + pad), min(H, y1 + pad)]
-        # local refinement on the skin ring around the feature (the feature itself changed, so it can't be used)
         fboxes = [boxes[k] for k in keys]
-        ring = ring_mask(m, e, box, fboxes, 2)
-        ldx, ldy = ring_shift(m, e, ring)
+        ldx, ldy = ring_shift(m, e, ring_mask(m, e, box, fboxes, 2))
         e2 = shift_image(e, ldx, ldy) if (ldx or ldy) else e
-        feather = max(3.0, 0.18 * min(x1 - x0, y1 - y0) + pad * 0.5)
-        mask = np.zeros((H, W), np.float32)
-        for k in keys:
-            b = boxes[k]
-            pp = int(0.25 * max(b[2] - b[0], b[3] - b[1]))
-            mask = np.maximum(mask, soft_box_mask((H, W), [b[0] - pp, b[1] - pp, b[2] + pp, b[3] + pp], max(3.0, pp * 0.9)))
-        # colour match on the same ring (median per channel), so the patch edge disappears
         ring = ring_mask(m, e2, box, fboxes, 2)
         gain = np.ones(3, np.float32)
         if ring.sum() > 50:
             mm = np.median(m[..., :3][ring].astype(np.float32), 0); em = np.median(e2[..., :3][ring].astype(np.float32), 0)
             gain = np.clip(mm / np.maximum(em, 1), 0.8, 1.25)
-        patch = e2.astype(np.float32)
-        patch[..., :3] = np.clip(patch[..., :3] * gain, 0, 255)
-        patch[..., 3] = patch[..., 3] * mask
-        patch = patch.astype(np.uint8)
-        if patch[..., 3].max() == 0:
-            continue
-        part = rigkit.Part(pid, patch, order, step=8)
-        part.opacity = 1.0
-        part.key(param, 0, None, opacity=0.0).key(param, 1, None, opacity=1.0)
+        out_ = e2.astype(np.float32); out_[..., :3] = np.clip(out_[..., :3] * gain, 0, 255)
+        return out_, (ldx, ldy), gain
+
+    def feature_mask(keys, core=0.5, outer=1.4):
+        """Soft mask over the features: opaque out to `core` × padding, fading to 0 at `outer` × padding."""
+        mk = np.zeros((H, W), np.float32)
+        for k in keys:
+            b = boxes[k]; pp = 0.25 * max(b[2] - b[0], b[3] - b[1])
+            fe = max(2.0, pp * (outer - core))
+            mk = np.maximum(mk, soft_box_mask((H, W), [b[0] - pp * outer, b[1] - pp * outer, b[2] + pp * outer, b[3] + pp * outer], fe))
+        return mk
+
+    # ---- face layer: finely meshed so brows, lids and mouth corners can deform; the closed-eye art sits inside it,
+    # hidden under the open-eye layers until a blink moves the lids down ----
+    import cv2
+    face = m.astype(np.float32).copy()
+    closed = aligned(prof.file("eyes_closed"))
+    eye_keys = [k for k in ("eyes.L", "eyes.R") if k in boxes]
+    if closed is not None:
+        for k in eye_keys:
+            c, sh, gain = refine(closed[0], [k])
+            core = feature_mask([k], core=0.6, outer=0.95)               # covers everything the lid can uncover
+            face[..., :3] = face[..., :3] * (1 - core[..., None]) + c[..., :3] * core[..., None]
+            report["variants"][f"eye.closed.{k[-1]}"] = {"file": prof.file("eyes_closed"), "param": f"blink{k[-1]}", "globalShift": [round(closed[1][0], 2), round(closed[1][1], 2)], "localShift": [round(sh[0], 2), round(sh[1], 2)], "gain": [round(float(x), 3) for x in gain]}
+    fmask = np.zeros((H, W), np.float32)
+    cv2.ellipse(fmask, (int(fc[0]), int(fc[1] + 0.05 * hr)), (int(hr * 0.92), int(hr * 1.12)), 0, 0, 360, 1.0, -1)
+    fmask = cv2.GaussianBlur(fmask, (0, 0), hr * 0.08)
+    face[..., 3] = face[..., 3] * fmask
+    parts.append(rigkit.Part("face", face.astype(np.uint8), 2, step=max(4, W // 170)))
+
+    # ---- open eyes: real lids that close (geometry), never a transparent cross-fade ----
+    for k in eye_keys:
+        side = k[-1]
+        mk = feature_mask([k], core=0.6, outer=1.4)
+        bk = "brows." + k[-1]
+        if bk in boxes:                                                    # never carry part of the eyebrow down with the lid
+            top = boxes[bk][3] + 2; ramp = max(2, int(0.15 * (boxes[k][3] - boxes[k][1])))
+            rows = np.clip((np.arange(H) - top) / ramp, 0, 1).astype(np.float32)
+            mk = mk * rows[:, None]
+        eye = m.astype(np.float32).copy(); eye[..., 3] = eye[..., 3] * mk
+        part = rigkit.Part(f"eye.open.{side}", eye.astype(np.uint8), 10, step=max(3, W // 340))
+        b = boxes[k]; cx = (b[0] + b[2]) / 2; hw = (b[2] - b[0]) / 2 + 0.3 * (b[3] - b[1])
+        y_low = b[1] + 0.68 * (b[3] - b[1])                                 # where upper and lower lids meet
+        def close(p, b=b, cx=cx, hw=hw, y_low=y_low):
+            wx = np.clip((hw - np.abs(p[:, 0] - cx)) / (0.3 * hw), 0, 1)     # the whole lid descends evenly; only the outer corners taper
+            above = p[:, 1] < y_low
+            dy = np.where(above, (y_low - p[:, 1]) * 0.97, (y_low - p[:, 1]) * 0.25)   # upper lid comes down, lower lid rises a little
+            return np.stack([np.zeros(len(p)), dy * wx], 1)
+        part.key(f"blink{side}", 0.85, lambda p, f=close: f(p) * 0.85, opacity=1.0).key(f"blink{side}", 1, close, opacity=0.0)
+        add_param(f"blink{side}")
         parts.append(part)
-        if param not in [q[0] for q in params]:
-            params.append((param, 0, 1, 0))
-        report["variants"][pid] = {"file": fname, "param": param, "globalShift": [round(g[0], 2), round(g[1], 2)],
-                                   "localShift": [round(ldx, 2), round(ldy, 2)], "gain": [round(float(x), 3) for x in gain]}
+
+    # ---- painted variants (mouth shapes, surprise, concern): opaque once shown; the mouth's opening is geometry ----
+    mb = boxes["mouth"]; mcx = (mb[0] + mb[2]) / 2; mcy = (mb[1] + mb[3]) / 2
+    for fname, pid, param, keys, order in prof.variants:
+        if param in ("blinkL", "blinkR"):
+            continue                                                    # handled as lids above
+        al = aligned(fname)
+        if al is None:
+            continue
+        e2, sh, gain = refine(al[0], keys)
+        mk = feature_mask(keys, core=0.5, outer=1.4)
+        patch = e2.copy(); patch[..., 3] = patch[..., 3] * mk
+        if patch[..., 3].max() < 1:
+            continue
+        part = rigkit.Part(pid, patch.astype(np.uint8), order, step=6)
+        if pid.startswith("mouth."):
+            part.key(param, 0, None, opacity=0.0).key(param, 1, None, opacity=1.0)
+            def squash(p):                                              # nearly closed: the painted opening is squashed shut
+                core = np.exp(-(((p[:, 0] - mcx) / ((mb[2] - mb[0]) * 0.6)) ** 2 + ((p[:, 1] - mcy) / ((mb[3] - mb[1]) * 0.75)) ** 2))
+                return np.stack([np.zeros(len(p)), (mcy - p[:, 1]) * 0.6 * core], 1)
+            part.key("mouthOpen", 0, squash).key("mouthOpen", 1, None)
+            add_param("mouthOpen")
+        else:
+            # expressions: the geometry (below) moves first; the painted version takes over near the end, quickly
+            part.key(param, 0, None, opacity=0.0).key(param, 0.55, None, opacity=0.0).key(param, 0.9, None, opacity=1.0)
+        parts.append(part)
+        add_param(param)
+        report["variants"][pid] = {"file": fname, "param": param, "globalShift": [round(al[1][0], 2), round(al[1][1], 2)],
+                                   "localShift": [round(sh[0], 2), round(sh[1], 2)], "gain": [round(float(x), 3) for x in gain]}
 
     # ---- shared deformation: every part gets identical warps so features stay attached ----
     def depth_w(p):
@@ -194,7 +252,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         w = np.clip(1 - d, 0, 1) ** 1.3
         w += 0.5 * np.exp(-np.sum((p - nose) ** 2, 1) / (2 * (hr * 0.18) ** 2))
         return w[:, None]
-    yaw_px, pitch_px, roll_deg = 0.055 * hr, 0.035 * hr, 3.0
+    yaw_px, pitch_px, roll_deg = 0.09 * hr, 0.06 * hr, 5.0
     def turn(dx, dy):
         return lambda p: depth_w(p) * np.array([dx, dy])
     def roll(sign):
@@ -206,21 +264,61 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
             return (r - q) * w
         return f
     def breath(p):
-        w = np.clip((p[:, 1] - sh_y + 0.3 * hr) / (0.8 * hr), 0, 1)
-        return np.stack([np.zeros(len(p)), -w * 0.012 * H], 1)
-    mb = boxes["mouth"]
+        # shoulders and upper chest rise most, the head rides along a little, the lower body barely moves
+        y = p[:, 1]
+        sh = np.exp(-((y - (sh_y + 0.15 * hr)) / (0.55 * hr)) ** 2) * 0.016 * H
+        above = np.where(y < sh_y, 0.007 * H, 0)
+        below = np.clip(1 - (y - sh_y) / (2.5 * hr), 0, 1) * 0.006 * H
+        return np.stack([np.zeros(len(p)), -np.maximum(np.maximum(sh, above), below)], 1)
     def jaw(p):   # chin and lower lip area drop a little; the painted open shapes carry the real opening
-        cx = (mb[0] + mb[2]) / 2; my = (mb[1] + mb[3]) / 2
-        below = np.clip((p[:, 1] - my) / max(1, (mb[3] - mb[1]) * 0.5), 0, 1) * np.clip((chin_y + 0.25 * hr - p[:, 1]) / (0.25 * hr), 0, 1)
-        side = np.exp(-((p[:, 0] - cx) ** 2) / (2 * (0.45 * hr) ** 2))
-        return np.stack([np.zeros(len(p)), below * side * 0.03 * hr], 1)
+        below = np.clip((p[:, 1] - mcy) / max(1, (mb[3] - mb[1]) * 0.5), 0, 1) * np.clip((chin_y + 0.25 * hr - p[:, 1]) / (0.25 * hr), 0, 1)
+        side = np.exp(-((p[:, 0] - mcx) ** 2) / (2 * (0.45 * hr) ** 2))
+        return np.stack([np.zeros(len(p)), below * side * 0.04 * hr], 1)
+    def g2(p, c, r):
+        return np.exp(-np.sum((p - np.array(c)) ** 2, 1) / (2 * r * r))
+    corners = [(mb[0] + 0.1 * (mb[2] - mb[0]), mcy), (mb[2] - 0.1 * (mb[2] - mb[0]), mcy)]
+    def smile(p):
+        wl = g2(p, corners[0], 0.11 * hr); wr = g2(p, corners[1], 0.11 * hr)
+        cheeks = sum(g2(p, ((boxes[k][0] + boxes[k][2]) / 2, boxes[k][3] + 0.12 * hr), 0.12 * hr) for k in eye_keys) if eye_keys else 0
+        return np.stack([(wr - wl) * 0.018 * hr, -(wl + wr) * 0.04 * hr - cheeks * 0.012 * hr], 1)
+    def brow(key, up, inner=0.0):
+        if key not in boxes:
+            return lambda p: np.zeros((len(p), 2))
+        b = boxes[key]; c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); r = 0.55 * (b[2] - b[0])
+        toward = np.sign(fc[0] - c[0])                                   # direction of the inner end
+        def f(p):
+            w = g2(p, c, r)
+            tilt = 1 + inner * toward * (p[:, 0] - c[0]) / max(1, (b[2] - b[0]) / 2)   # inner end moves more (worry)
+            return np.stack([np.zeros(len(p)), -w * up * hr * np.clip(tilt, 0, 2)], 1)
+        return f
+    def lids_wide(p):
+        out = np.zeros((len(p), 2))
+        for k in eye_keys:
+            b = boxes[k]; c = ((b[0] + b[2]) / 2, b[1] + 0.3 * (b[3] - b[1]))
+            out[:, 1] -= g2(p, c, 0.45 * (b[2] - b[0])) * 0.018 * hr
+        return out
+    face_local = lambda part: part.id == "face" or part.id.startswith(("eye.open", "mouth.", "concern", "surprise"))
+    bL, bR = "brows.L", "brows.R"
     for part in parts:
         part.key("headYaw", 1, turn(yaw_px, 0)).key("headYaw", -1, turn(-yaw_px, 0))
         part.key("headPitch", 1, turn(0, pitch_px)).key("headPitch", -1, turn(0, -pitch_px))
         part.key("headRoll", 1, roll(1)).key("headRoll", -1, roll(-1))
         part.key("breath", 1, breath)
-        if part.id == "base" or part.id.startswith("mouth."):
+        if part.id in ("base", "face") or part.id.startswith("mouth."):
             part.key("jawOpen", 1, jaw)
+        if face_local(part):
+            part.key("smile", 1, smile)
+            both = lambda p, u=1.0: brow(bL, 0.07 * u)(p) + brow(bR, 0.07 * u)(p)
+            part.key("browRaise", 1, both).key("browRaise", -1, lambda p: both(p, -0.5))
+            part.key("browRaiseL", 1, brow(bL, 0.07)).key("browRaiseL", -1, brow(bL, -0.035))
+            part.key("browRaiseR", 1, brow(bR, 0.07)).key("browRaiseR", -1, brow(bR, -0.035))
+            part.key("browConcern", 1, lambda p: brow(bL, 0.035, inner=0.9)(p) + brow(bR, 0.035, inner=0.9)(p))
+            part.key("surprise", 1, lambda p: both(p, 1.2) + lids_wide(p))
+            # puzzled: one brow up, the other slightly down, mouth pulled a little to one side
+            part.key("confusion", 1, lambda p: brow(bR, 0.08)(p) + brow(bL, -0.03)(p)
+                     + np.stack([g2(p, corners[1], 0.1 * hr) * 0.012 * hr, -g2(p, corners[1], 0.1 * hr) * 0.01 * hr], 1))
+    for name, lo in (("smile", 0), ("browRaise", -1), ("browRaiseL", -1), ("browRaiseR", -1), ("browConcern", 0), ("surprise", 0), ("confusion", 0)):
+        add_param(name, lo, 1, 0)
 
     prov = {"kind": "production-candidate", "shippable": False, "source": "owner art kit (see nova_provenance.txt)",
             "note": provenance_note or "Built by kit_build.py; shippable only after owner approval and licence review."}

@@ -122,9 +122,9 @@ public sealed class NaturalMotion
         var tt = t;
         float N(int i, double f) => (float)Math.Sin(tt * f + _noisePhase[i]);
         var drift = asleep ? 0.3f : 1f;
-        var noiseYaw = (0.55f * N(0, 0.41) + 0.3f * N(1, 0.83) + 0.15f * N(2, 1.37)) * 0.07f * drift;
-        var noisePitch = (0.6f * N(3, 0.53) + 0.4f * N(4, 1.11)) * 0.05f * drift;
-        var noiseRoll = (0.7f * N(5, 0.37) + 0.3f * N(0, 0.97)) * 0.05f * drift;
+        var noiseYaw = (0.55f * N(0, 0.41) + 0.3f * N(1, 0.83) + 0.15f * N(2, 1.37)) * 0.13f * drift;
+        var noisePitch = (0.6f * N(3, 0.53) + 0.4f * N(4, 1.11)) * 0.09f * drift;
+        var noiseRoll = (0.7f * N(5, 0.37) + 0.3f * N(0, 0.97)) * 0.09f * drift;
         // speech beats: a small nod on a stressed syllable (a jump in loudness above its running average)
         _voiceSlow += (voice - _voiceSlow) * (1 - MathF.Exp(-4 * dt));
         if (voice > 0.05f) _lastVoice = t;
@@ -132,7 +132,7 @@ public sealed class NaturalMotion
         { _beat.V += 3.0f; _lastBeat = t; }
         _beat.Step(0, dt, 9);
         _yaw.Step((GazeX * 0.35f + noiseYaw) * intensity, dt, 5);
-        _pitch.Step((GazeY * 0.25f + noisePitch + _beat.X * 0.8f) * intensity, dt, 5);
+        _pitch.Step((GazeY * 0.25f + noisePitch + _beat.X * 1.2f) * intensity, dt, 5);
         _roll.Step(noiseRoll * intensity, dt, 4);
         HeadYaw = _yaw.X; HeadPitch = _pitch.X; HeadRoll = _roll.X;
 

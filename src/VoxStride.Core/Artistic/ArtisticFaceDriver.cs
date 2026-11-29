@@ -1,4 +1,5 @@
 using System;
+using VoxStride.Contracts;
 using VoxStride.Core.Live;
 
 namespace VoxStride.Core.Artistic;
@@ -22,7 +23,7 @@ public sealed class ArtisticFaceDriver
     public static readonly string[] Channels =
     [
         "headYaw", "headPitch", "headRoll", "breath", "blink", "blinkL", "blinkR", "gazeX", "gazeY", "browRaise", "browConcern",
-        "smile", "surprise", "mouthOpen", "jawOpen", "mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen",
+        "browRaiseL", "browRaiseR", "confusion", "smile", "surprise", "mouthOpen", "jawOpen", "mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen",
         // body (for the body kit): arm angles in degrees exactly as CompanionMotion solves them for every gesture, hair sway
         // and body lean in degrees, body rise in drawing units, and one weight per painted hand shape
         "shoulderL", "elbowL", "shoulderR", "elbowR", "hairSway", "bodyLean", "bodyY",
@@ -36,19 +37,32 @@ public sealed class ArtisticFaceDriver
     public static readonly string[] VisemeChannels = ["mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen"];
 
     // smoothing rates (1/s): speech opens fast and closes a little slower so syllables don't flicker
-    public const float AttackRate = 32, ReleaseRate = 16, ShapeRate = 20, ExpressionRate = 5, HeadRate = 6;
+    public const float AttackRate = 32, ReleaseRate = 16, StopRate = 40, ShapeRate = 20, ExpressionRate = 5, HeadRate = 6;
     /// <summary>Below this level the voice counts as silence and the mouth closes.</summary>
     public const float SilenceGate = 0.035f;
 
     private readonly float[] _values = new float[Channels.Length];
     private readonly float[] _shape = new float[VisemeChannels.Length];
     private readonly float[] _weight = new float[VisemeChannels.Length];
-    private float _open;
+    private float _open, _yawT, _pitchT, _rollT;
     private Viseme _shapeTarget = Viseme.Rest;
+    private int _shown = -1, _previous = -1; private float _swap = 1; private bool _visible;
+    /// <summary>Painted shapes swap over this time (one opaque shape at a time, never a lingering blend).</summary>
+    public const float ShapeFade = 0.05f;
+    /// <summary>An open painted shape appears above this mouth opening and disappears below <see cref="HideOpen"/> (hysteresis).</summary>
+    public const float ShowOpen = 0.12f, HideOpen = 0.07f;
+
+    /// <summary>Which painted shape (index into <see cref="VisemeChannels"/>, −1 = the closed mouth of the base art) shows a viseme.</summary>
+    public static int PaintedShape(Viseme v, float smile) => v switch
+    {
+        Viseme.A => 0, Viseme.E => 1, Viseme.O or Viseme.Yawn => 2, Viseme.F => 3, Viseme.M => 4,
+        Viseme.Laugh => 5, Viseme.Big => smile > 0.6f ? 5 : 0,
+        _ => -1,
+    };
     private double _shapeSince = -10;
     /// <summary>Minimum time a mouth shape is held before another replaces it.</summary>
     public const double ShapeHold = 0.1;
-    private NaturalMotion.Spring _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise;
+    private NaturalMotion.Spring _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise, _browL, _browR, _confusion;
     private readonly NaturalMotion _natural;
 
     public ArtisticFaceDriver(int seed = 7) { _natural = new NaturalMotion(seed + 4); }
@@ -107,23 +121,34 @@ public sealed class ArtisticFaceDriver
         _natural.Update(t, dt, p.State, p.Mood, (float)p.MouthOpen, look.Item1 / 4f, look.Item2 / 4f, intensity);
 
         // deliberate head pose (tilt and nod from the state/gesture), springy, plus the natural layer
-        _yaw.Step(Math.Clamp((float)p.HeadTilt / 14f * 0.35f, -1, 1) * intensity, dt, 6);
-        _pitch.Step(Math.Clamp((float)p.HeadNod / 5f, -1, 1) * intensity, dt, 7);
-        _roll.Step(Math.Clamp((float)p.HeadTilt / 14f, -1, 1) * intensity, dt, 6);
+        // targets are eased first, then followed by springs: a state change never kicks the head (no sudden acceleration)
+        _yawT = Ease(_yawT, Math.Clamp((float)p.HeadTilt / 14f * 0.35f, -1, 1) * intensity, dt, 6);
+        _pitchT = Ease(_pitchT, Math.Clamp((float)p.HeadNod / 5f, -1, 1) * intensity, dt, 8);
+        _rollT = Ease(_rollT, Math.Clamp((float)p.HeadTilt / 14f, -1, 1) * intensity, dt, 6);
+        _yaw.Step(_yawT, dt, 6); _pitch.Step(_pitchT, dt, 7); _roll.Step(_rollT, dt, 6);
 
         // mouth: attack/release envelope on the playing voice level; closes on silence
         var openTarget = OpenTarget(p.Mouth, p.MouthOpen);
-        _open = Ease(_open, openTarget, dt, openTarget > _open ? AttackRate : ReleaseRate);
+        // between syllables the mouth relaxes; when the voice has stopped (interrupted, or the reply ended) it closes quickly
+        var release = p.State == CompanionState.Speaking ? ReleaseRate : StopRate;
+        _open = Ease(_open, openTarget, dt, openTarget > _open ? AttackRate : release);
         if (openTarget == 0 && _open < 0.01f) _open = 0;
         // coarticulation: a new mouth shape only replaces the current one after it has been held for ShapeHold (real mouths
         // blend through short sounds instead of snapping every 40 ms window); closing on silence is the envelope's job
         if (p.Mouth != _shapeTarget && (t - _shapeSince >= ShapeHold || _shapeTarget is Viseme.Rest or Viseme.Smile or Viseme.Sad))
         { _shapeTarget = p.Mouth; _shapeSince = t; }
-        Span<float> target = stackalloc float[VisemeChannels.Length];
-        ShapeTargets(_shapeTarget, target);
-        float sum = 0;
-        for (var i = 0; i < _shape.Length; i++) { _shape[i] = Ease(_shape[i], target[i], dt, ShapeRate); sum += _shape[i]; }
-        if (sum > 1) for (var i = 0; i < _shape.Length; i++) _shape[i] /= sum;
+        // painted mouth shapes are never shown half-transparent (that reads as a ghost of two mouths): exactly one shape is
+        // opaque at a time and swaps over ShapeFade; how far the mouth is open is shown by the shape's geometry (the rig
+        // squashes it with mouthOpen/jawOpen), and a shape only appears once the mouth is open enough to need it
+        var want = PaintedShape(_shapeTarget, (float)p.Smile);
+        if (want >= 0 && want != 4)
+        {
+            if (_open >= ShowOpen) _visible = true; else if (_open < HideOpen) _visible = false;
+            if (!_visible) want = -1;
+        }
+        if (want != _shown) { _previous = _shown; _shown = want; _swap = 0; }
+        _swap = Math.Min(1, _swap + dt / ShapeFade);
+        for (var i = 0; i < _shape.Length; i++) _shape[i] = i == _shown ? _swap : i == _previous ? 1 - _swap : 0;
 
         // expressions: critically damped springs, so changes of emotion start and settle smoothly
         var smileBoost = p.Mouth is Viseme.Smile or Viseme.Laugh ? 0.5f : 0f;
@@ -131,6 +156,9 @@ public sealed class ArtisticFaceDriver
         _brow.Step(Math.Clamp(-(float)(p.BrowL + p.BrowR) / 6f, -1, 1), dt, 9);
         _concern.Step(Math.Clamp((float)(p.BrowTiltL + p.BrowTiltR) / 12f + (p.Mood == Mood.Sad ? 0.5f : 0), 0, 1), dt, 5);
         _surprise.Step(p.Mood == Mood.Surprised ? 1 : 0, dt, 8);
+        _browL.Step(Math.Clamp(-(float)p.BrowL / 5f, -1, 1), dt, 9);       // per side: a single raised brow reads as puzzled
+        _browR.Step(Math.Clamp(-(float)p.BrowR / 5f, -1, 1), dt, 9);
+        _confusion.Step(p.Mood == Mood.Curious ? 1 : 0, dt, 6);
 
         var b = Math.Clamp(Math.Max(p.HappyEyes ? Math.Max(blink, 0.45f) : blink, _natural.Blink), 0, 1);
         Set("headYaw", Math.Clamp(_yaw.X + _natural.HeadYaw, -1, 1)); Set("headPitch", Math.Clamp(_pitch.X + _natural.HeadPitch, -1, 1));
@@ -139,10 +167,10 @@ public sealed class ArtisticFaceDriver
         Set("blink", b); Set("blinkL", b); Set("blinkR", b);
         Set("gazeX", _natural.GazeX); Set("gazeY", _natural.GazeY);
         Set("browRaise", Math.Clamp(_brow.X, -1, 1)); Set("browConcern", Math.Clamp(_concern.X, 0, 1)); Set("smile", Math.Clamp(_smile.X, 0, 1)); Set("surprise", Math.Clamp(_surprise.X, 0, 1));
+        Set("browRaiseL", Math.Clamp(_browL.X, -1, 1)); Set("browRaiseR", Math.Clamp(_browR.X, -1, 1)); Set("confusion", Math.Clamp(_confusion.X, 0, 1));
         Set("mouthOpen", _open); Set("jawOpen", _open);
         UpdateBody(p, t, dt, intensity);
-        // effective weight of each painted shape (an open shape only shows as far as the mouth is open; m/b/p is closed)
-        for (var i = 0; i < _shape.Length; i++) _weight[i] = i == 4 ? _shape[i] : _shape[i] * Math.Min(1, _open * 1.6f);
+        for (var i = 0; i < _shape.Length; i++) _weight[i] = _shape[i];
         // Painted shapes are drawn on top of each other in the order of VisemeChannels, each "over" the ones below.
         // Convert weights to stacking opacities so the visible mix is exactly the weights (no closed mouth showing
         // through a 50/50 blend): o_last = w_last, o_i = w_i / (1 − Σ_{j>i} w_j).

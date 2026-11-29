@@ -55,6 +55,12 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
+        if (e.Args.Contains("--companion-demo"))
+        {
+            var code = await RunCompanionDemoAsync(e.Args);
+            Shutdown(code);
+            return;
+        }
         if (e.Args.Contains("--smoke-test"))
         {
             var code = await SmokeTest.RunAsync(e.Args);

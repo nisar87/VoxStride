@@ -51,7 +51,7 @@ public class AnimationQualityTests
         var end = audio.Length / (double)Rate;
         var motion = new CompanionMotion(); var face = new ArtisticFaceDriver(); motion.OnState(CompanionState.Speaking, 0);
         double mouth = 0; var shown = new List<int>(); int silent = 0, silentOpen = 0, labelled = 0, right = 0; var openAt = new List<double>(); var soundAt = new List<double>();
-        var prevLevel = 0.0;
+        var prevLevel = 0.0; int partial = 0, frames = 0;
         for (double t = 0; t < end; t += Dt)
         {
             var i = Math.Min(level.Length - 1, (int)(t / SpeechShapes.WindowSeconds));
@@ -71,7 +71,14 @@ public class AnimationQualityTests
             if (la != default && t + Lead > la.From + 0.03 && t + Lead < la.To - 0.03) { labelled++; if (la.Shape == shape[j] || (la.Shape, shape[j]) is (VoiceShape.Open, VoiceShape.Mid) or (VoiceShape.Teeth, VoiceShape.Spread) or (VoiceShape.Closed, VoiceShape.Silence) or (VoiceShape.Soft, VoiceShape.Silence)) right++; }
             var bi = -1; float bw = 0.3f; for (var k = 0; k < 6; k++) if (face.ShapeWeight(k) > bw) { bw = face.ShapeWeight(k); bi = k; }
             shown.Add(bi);
+            // no ghosting: at most two painted mouths at once (only during a 50 ms swap), and rarely a half-visible one
+            var visible = Enumerable.Range(0, 6).Count(k => face.ShapeWeight(k) > 0.01f);
+            Assert.True(visible <= 2, $"{visible} mouths drawn over each other at {t:F2}s");
+            var total = Enumerable.Range(0, 6).Sum(k => face.ShapeWeight(k));
+            if (total > 0.02f && total < 0.98f) partial++;
+            frames++;
         }
+        Assert.True(partial <= frames * 0.12, $"{partial}/{frames} frames with a half-transparent mouth");
         Assert.True(silent > 10 && silentOpen == 0, $"{silentOpen}/{silent} pause frames with the mouth open");
         Assert.True(right >= labelled * 0.8, $"mouth class right in {right}/{labelled} frames");
         for (var k = 0; k < openAt.Count; k++) Assert.True(openAt[k] - soundAt[k] <= 0.07, $"mouth opened {1000 * (openAt[k] - soundAt[k]):F0} ms after the sound");

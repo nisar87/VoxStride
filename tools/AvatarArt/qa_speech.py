@@ -76,36 +76,52 @@ def sentence(voice, seed):
     return np.concatenate(out), labels
 
 
+def write_wav(path, x):
+    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(pcm.tobytes())
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("out"); ap.add_argument("--voice", default="female"); ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
-    parts, labels, t = [], [], 0.0
-    for k in range(3):                                   # three sentences
-        s, lab = sentence(a.voice, a.seed + k)
-        for l in lab: labels.append({"from": round(l["from"] + t, 3), "to": round(l["to"] + t, 3), "shape": l["shape"]})
-        parts.append(s); t += len(s) / RATE
-    x = np.concatenate(parts); pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
-    with wave.open(os.path.join(a.out, "speech.wav"), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(pcm.tobytes())
-    json.dump(labels, open(os.path.join(a.out, "labels.json"), "w"), indent=0)
-    start = 4.0; end = start + t
-    script = {"fps": 30, "duration": round(end + 12, 2),
-              "speech": {"wav": "speech.wav", "start": start, "labels": labels},
-              "events": [
-                  {"t": 0.5, "state": "Listening"},
-                  {"t": 2.0, "state": "Hearing"}, {"t": 2.0, "userText": "hi Nova, can you save my file?"},
-                  {"t": 3.2, "state": "Thinking"},
-                  {"t": start, "state": "Speaking"}, {"t": start, "assistantText": "Hello! Sure, I'll save it.", "turnStart": True},
-                  {"t": round(end, 2), "state": "Working"}, {"t": round(end, 2), "toolStarted": True},
-                  {"t": round(end + 1.5, 2), "state": "AwaitingYes"},
-                  {"t": round(end + 3.0, 2), "state": "Working"},
-                  {"t": round(end + 4.0, 2), "toolFinished": {"ok": True, "changed": True}}, {"t": round(end + 4.0, 2), "state": "Listening"},
-                  {"t": round(end + 6.5, 2), "poke": True},
-                  {"t": round(end + 8.5, 2), "state": "Error"},
-                  {"t": round(end + 10.0, 2), "state": "Listening"},
-              ]}
-    json.dump(script, open(os.path.join(a.out, "script.json"), "w"), indent=1)
-    print(f"{t:.1f} s of {a.voice} synthetic speech, {len(labels)} labelled segments -> {a.out}")
+    # four replies: two sentences, one (interrupted), one, one
+    clips = []
+    for k, n_sent in enumerate((2, 1, 1, 1)):
+        parts, labels, t = [], [], 0.0
+        for j in range(n_sent):
+            x, lab = sentence(a.voice, a.seed + 10 * k + j)
+            labels += [{"from": round(l["from"] + t, 3), "to": round(l["to"] + t, 3), "shape": l["shape"]} for l in lab]
+            parts.append(x); t += len(x) / RATE
+        name = f"speech{k + 1}.wav"; write_wav(os.path.join(a.out, name), np.concatenate(parts))
+        clips.append((name, t, labels))
+    c = [x[1] for x in clips]
+    T = {}
+    t = 0.5; ev = [{"t": t, "state": "Listening"}]                                               # connect: hello wave
+    t = 3.0; ev += [{"t": t, "state": "Hearing"}, {"t": t + 0.3, "userText": "Hi Nova, can you tidy my downloads folder?"}]   # attentive listening
+    t = 6.0; ev += [{"t": t, "state": "Thinking"}]                                                # thinking, looks away
+    s1 = 8.0; ev += [{"t": s1, "state": "Speaking"}, {"t": s1, "assistantText": "Sure, I can do that. I will sort the files by type.", "turnStart": True}]
+    t = s1 + c[0] + 0.3; ev += [{"t": t, "state": "Working"}, {"t": t, "toolStarted": True}]
+    t += 2.0; ev += [{"t": t, "state": "AwaitingYes"}]                                             # approval card
+    t += 2.5; ev += [{"t": t, "userText": "yes"}, {"t": t, "state": "Working"}]
+    t += 1.5; ev += [{"t": t, "toolFinished": {"ok": True, "changed": True}}, {"t": t, "state": "Listening"}]   # verified: celebrate
+    s2 = t + 2.5; ev += [{"t": s2, "state": "Speaking"}, {"t": s2, "assistantText": "Done, I've created the folders. Wow, that was a lot of files!", "turnStart": True}]
+    cut = s2 + min(2.2, c[1] * 0.6)
+    ev += [{"t": cut, "interrupt": True}, {"t": cut, "state": "Hearing"}, {"t": cut + 0.2, "userText": "wait, what about the photos"}]   # barge-in
+    t = cut + 2.0; ev += [{"t": t, "state": "Thinking"}]
+    s3 = t + 1.5; ev += [{"t": s3, "state": "Speaking"}, {"t": s3, "assistantText": "Hmm, which photos do you mean?", "turnStart": True}]   # confusion
+    t = s3 + c[2] + 0.3; ev += [{"t": t, "state": "Listening"}]
+    t += 1.5; ev += [{"t": t, "state": "Hearing"}, {"t": t + 0.2, "userText": "haha you're funny"}]   # laughing
+    t += 2.5; s4 = t; ev += [{"t": s4, "state": "Speaking"}, {"t": s4, "assistantText": "Sorry, I couldn't open the last file.", "turnStart": True}]   # concern
+    t = s4 + c[3] + 0.3; ev += [{"t": t, "state": "Error"}]
+    t += 2.5; ev += [{"t": t, "state": "Listening"}]
+    t += 2.0; ev += [{"t": t, "poke": True}]
+    t += 3.0; ev += [{"t": t, "state": "Off"}]
+    end = t + 4.0
+    speech = [{"wav": clips[0][0], "start": s1, "labels": clips[0][2]}, {"wav": clips[1][0], "start": s2, "labels": [l for l in clips[1][2] if l["to"] <= cut - s2]},
+              {"wav": clips[2][0], "start": s3, "labels": clips[2][2]}, {"wav": clips[3][0], "start": s4, "labels": clips[3][2]}]
+    json.dump({"fps": 30, "duration": round(end, 2), "speech": speech, "events": ev}, open(os.path.join(a.out, "script.json"), "w"), indent=1)
+    print(f"{sum(c):.1f} s of {a.voice} synthetic speech in 4 replies, scenario {end:.0f} s -> {a.out}")
 
 
 if __name__ == "__main__":

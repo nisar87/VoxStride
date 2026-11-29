@@ -44,7 +44,7 @@ public partial class CompanionWindow : Window
     public string? CinematicStatus { get; private set; }
     public RenderInfoSnapshot? CinematicInfo => _cine is null ? null : new RenderInfoSnapshot(_cine.Info.Adapter, _cine.Info.Software, _cine.Info.Msaa, _cine.LastFrameMs);
     private double _clockOffset; // self-test only: moves the animation clock forward to show a gesture mid-way
-    private double Now => (DateTime.UtcNow - _start).TotalSeconds + _clockOffset;
+    private double Now => DemoTime ?? (DateTime.UtcNow - _start).TotalSeconds + _clockOffset;
 
     public CompanionWindow(App app)
     {
@@ -552,14 +552,14 @@ public partial class CompanionWindow : Window
         if (_forcedMouth is not null) { _blinkUntil = -1; _nextBlink = Math.Max(_nextBlink, t + 5); } // eyes open in snapshots
 
         // lip sync with VoxStride's own voice
-        var level = _forcedMouth ?? (classicTalking ? 0.25 + 0.35 * Math.Abs(Math.Sin(t * 11) * Math.Sin(t * 4.3))
+        var level = _forcedMouth ?? (DemoVoice is { } dv ? dv.Level : classicTalking ? 0.25 + 0.35 * Math.Abs(Math.Sin(t * 11) * Math.Sin(t * 4.3))
             : _state == CompanionState.Speaking || _companion?.OutputLevel > 0.02 ? _companion?.OutputLevel ?? 0 : 0);
         _mouth = _forcedMouth ?? Ease(_mouth, level, level > _mouth ? 0.6 : 0.3, 0.02);
         var input = _companion is { IsOn: true, MicMuted: false } ? _companion.InputLevel : 0;
         _micLevel = Ease(_micLevel, input, 0.4, 0.01);
 
-        var brightness = _forcedMouth is not null || classicTalking ? 0.3 + 0.4 * Math.Abs(Math.Sin(t * 7.3)) : _companion?.OutputBrightness ?? 0;
-        var shape = _forcedMouth is not null || classicTalking ? VoiceShape.Unknown : _companion?.OutputShape ?? VoiceShape.Unknown;
+        var brightness = DemoVoice is { } dvb && _forcedMouth is null ? dvb.Bright : _forcedMouth is not null || classicTalking ? 0.3 + 0.4 * Math.Abs(Math.Sin(t * 7.3)) : _companion?.OutputBrightness ?? 0;
+        var shape = DemoVoice is { } dvs && _forcedMouth is null ? dvs.Shape : _forcedMouth is not null || classicTalking ? VoiceShape.Unknown : _companion?.OutputShape ?? VoiceShape.Unknown;
         var pose = _motion.Update(t, _mouth, _micLevel, brightness, shape);
         ApplyPose(pose, t);
 

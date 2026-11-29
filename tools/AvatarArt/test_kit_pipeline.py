@@ -66,7 +66,7 @@ def main():
     print(json.dumps(rep, indent=1))
     failures = []
     if rep["neutral"]["meanDiff"] > 0.5: failures.append(f"neutral differs from the master: {rep['neutral']}")
-    for pid in ("eye.closed.L", "eye.closed.R", "mouth.a", "mouth.e", "mouth.o", "mouth.f", "mouth.smile-open", "surprise", "concern"):
+    for pid in ("face", "eye.open.L", "eye.open.R", "mouth.a", "mouth.e", "mouth.o", "mouth.f", "mouth.smile-open", "surprise", "concern"):
         if pid not in rep["parts"]: failures.append(f"missing part {pid}")
     for pid, v in rep["variants"].items():
         g, l = v["globalShift"], v["localShift"]
@@ -76,13 +76,21 @@ def main():
     from preview2d import Renderer2D
     m, atlas = rigkit.load_package(out)
     r = Renderer2D(m, atlas, W, H)
-    got = np.asarray(r.render({"mouthA": 1}).convert("RGB")).astype(np.float32)
+    got = np.asarray(r.render({"mouthA": 1, "mouthOpen": 1}).convert("RGB")).astype(np.float32)
     want = np.asarray(Image.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, 255)), draw(mouth="A")).convert("RGB")).astype(np.float32)
     x0, y0, x1, y1 = 462, 542, 562, 610
     err = np.abs(got[y0:y1, x0:x1] - want[y0:y1, x0:x1]).mean()
     print("mouthA region error vs. ground truth:", round(float(err), 2))
     if err > 12: failures.append(f"mouthA region error {err:.1f}")
     Image.fromarray(np.concatenate([want[y0 - 60:y1 + 60, x0 - 80:x1 + 80], got[y0 - 60:y1 + 60, x0 - 80:x1 + 80]], 1).astype(np.uint8)).save(os.path.join(prev, "mouthA-truth-vs-rig.png"))
+    # eyes: open at rest, the closed-eye art (not a see-through mix) when the lids are down
+    for vals, truth, name in (({}, draw(), "open"), ({"blinkL": 1, "blinkR": 1}, draw(eyes="closed"), "closed")):
+        got = np.asarray(r.render(vals).convert("RGB")).astype(np.float32)
+        want = np.asarray(Image.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, 255)), truth).convert("RGB")).astype(np.float32)
+        ex0, ey0, ex1, ey1 = 400, 415, 624, 475
+        e = np.abs(got[ey0:ey1, ex0:ex1] - want[ey0:ey1, ex0:ex1]).mean()
+        print(f"eyes {name} error vs. ground truth:", round(float(e), 2))
+        if e > 8: failures.append(f"eyes {name} region error {e:.1f}")
     print("preview:", prev)
     print("FAILED:\n- " + "\n- ".join(failures) if failures else "PASSED")
     return 1 if failures else 0

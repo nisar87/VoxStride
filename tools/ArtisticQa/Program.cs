@@ -23,30 +23,36 @@ var fps = script["fps"]?.GetValue<double>() ?? 30;
 var duration = script["duration"]!.GetValue<double>();
 var baseDir = Path.GetDirectoryName(scriptPath)!;
 
-// ---- speech audio, analysed exactly like WaveOutStream does when it queues audio ----
-double speechStart = 0; byte[] pcm = []; int rate = 24000;
-if (script["speech"] is JsonObject sp)
+// ---- speech audio, analysed exactly like WaveOutStream does when it queues audio (one or more clips) ----
+var clips = new List<Clip>();
+var speechNodes = script["speech"] switch { JsonArray arr => arr.Select(x => x!.AsObject()).ToList(), JsonObject one => [one], _ => new List<JsonObject>() };
+var labels = new List<(double From, double To, VoiceShape Shape)>();
+foreach (var sp in speechNodes)
 {
-    speechStart = sp["start"]!.GetValue<double>();
-    (pcm, rate) = Wav.Read(Path.Combine(baseDir, sp["wav"]!.GetValue<string>()));
+    var start = sp["start"]!.GetValue<double>();
+    var (pcm, rate) = Wav.Read(Path.Combine(baseDir, sp["wav"]!.GetValue<string>()));
+    var (lv, br, sh) = SpeechShapes.Analyse(pcm, rate);
+    clips.Add(new Clip(start, start + pcm.Length / 2.0 / rate, lv, br, sh));
+    if (sp["labels"] is JsonArray la)
+        foreach (var l in la) labels.Add((start + l!["from"]!.GetValue<double>(), start + l["to"]!.GetValue<double>(), Enum.Parse<VoiceShape>(l["shape"]!.GetValue<string>())));
 }
-var (levels, bright, shapes) = pcm.Length > 0 ? SpeechShapes.Analyse(pcm, rate) : ([], [], []);
-var speechEnd = speechStart + pcm.Length / 2.0 / Math.Max(1, rate);
+var speechStart = clips.Count == 0 ? 0 : clips.Min(c => c.Start);
+var speechEnd = clips.Count == 0 ? 0 : clips.Max(c => c.End);
 const double Lead = 0.04; // WaveOutStream.LeadSeconds
 (double L, double B, VoiceShape S) Audio(double t)
 {
-    if (levels.Length == 0 || t < speechStart || t >= speechEnd) return (0, 0, VoiceShape.Unknown);
-    var i = Math.Min(levels.Length - 1, (int)((t - speechStart) / SpeechShapes.WindowSeconds));
-    var j = Math.Min(levels.Length - 1, (int)((t + Lead - speechStart) / SpeechShapes.WindowSeconds));
-    return (levels[i], bright[i], t + Lead < speechEnd ? shapes[j] : VoiceShape.Silence);
+    foreach (var c in clips)
+    {
+        if (t < c.Start || t >= Math.Min(c.End, c.CutAt)) continue;
+        var i = Math.Min(c.Level.Length - 1, (int)((t - c.Start) / SpeechShapes.WindowSeconds));
+        var j = Math.Min(c.Level.Length - 1, (int)((t + Lead - c.Start) / SpeechShapes.WindowSeconds));
+        return (c.Level[i], c.Bright[i], t + Lead < Math.Min(c.End, c.CutAt) ? c.Shape[j] : VoiceShape.Silence);
+    }
+    return (0, 0, VoiceShape.Unknown);
 }
 
-// ---- optional ground truth for the synthetic speech (segment labels) ----
-var labels = new List<(double From, double To, VoiceShape Shape)>();
-if (script["speech"]?["labels"] is JsonArray la)
-    foreach (var l in la) labels.Add((speechStart + l!["from"]!.GetValue<double>(), speechStart + l["to"]!.GetValue<double>(), Enum.Parse<VoiceShape>(l["shape"]!.GetValue<string>())));
-
 var events = (script["events"] as JsonArray ?? []).Select(e => e!.AsObject()).OrderBy(e => e["t"]!.GetValue<double>()).ToList();
+var interrupts = new List<double>();
 var motion = new CompanionMotion(7); var face = new ArtisticFaceDriver(7);
 ArtisticPose? pose = null; ArtisticRig? rig = null;
 if (package is not null) { rig = ArtisticRig.LoadPackage(File.ReadAllBytes(package)); pose = new ArtisticPose(rig); }
@@ -72,6 +78,7 @@ for (var f = 0; f < n; f++)
         if (e["toolFinished"] is JsonObject tf) motion.OnToolFinished(tf["ok"]!.GetValue<bool>(), tf["changed"]?.GetValue<bool>() ?? true, t);
         if (e["toolStarted"] is not null) motion.OnToolStarted(t);
         if (e["poke"] is not null) motion.OnPoke(t);
+        if (e["interrupt"] is not null) { foreach (var c in clips) if (t >= c.Start && t < c.End) c.CutAt = t; interrupts.Add(t); } // barge-in: the speaker queue is cleared
     }
     var (lv, br, sh) = Audio(t);
     // the window's mouth smoothing (CompanionWindow.Animate)
@@ -105,9 +112,10 @@ int silentFrames = 0, silentOpen = 0;
 for (var f = 0; f < n; f++)
 {
     var t = f * dt;
-    if (t < speechStart || t > speechEnd + 0.5) continue;           // pauses in and right after speech (laughs/yawns elsewhere are intended)
+    if (!clips.Any(c => t >= c.Start && t <= Math.Min(c.End, c.CutAt) + 0.5)) continue; // pauses in and right after speech (laughs/yawns elsewhere are intended)
+    var clipStart = clips.Where(c => t >= c.Start).Select(c => c.Start).DefaultIfEmpty(0).Max();
     var quietFor = 0.0; var k = f;
-    while (k >= 0 && levelTrace[k] < SpeechShapes.SilenceLevel) { quietFor += dt; k--; }
+    while (k >= 0 && k * dt >= clipStart && levelTrace[k] < SpeechShapes.SilenceLevel) { quietFor += dt; k--; }   // a pause in this reply
     var resumes = false; for (var a = f + 1; a < n && (a - f) * dt <= Lead + dt; a++) if (levelTrace[a] >= SpeechShapes.SilenceLevel) resumes = true;
     if (resumes) continue;                                            // the mouth anticipating the next sound (40 ms lead) is intended
     if (quietFor >= 0.25) { silentFrames++; if (openTrace[f] > 0.05) silentOpen++; }   // closed within 250 ms of silence
@@ -149,6 +157,15 @@ if (labels.Count > 0)
     m["speech"]!["confusion"] = new JsonObject(confusion.OrderByDescending(c => c.Value).Select(c => KeyValuePair.Create(c.Key, (JsonNode?)c.Value)));
     Check("shape-accuracy", right >= total * 0.8, $"{100.0 * right / Math.Max(1, total):F1} % of labelled frames in the right mouth class (≥ 80 %, synthetic labels)");
 }
+// interruptions: after the speaker is cleared the mouth must be closed within 250 ms
+var interruptJson = new JsonArray();
+foreach (var it in interrupts)
+{
+    var f0 = (int)Math.Ceiling(it / dt); var g = f0; while (g < n && openTrace[g] > 0.05) g++;
+    var ms = (g - f0) * dt * 1000; interruptJson.Add(Math.Round(ms));
+    Check("interruption", ms <= 250, $"mouth closed {ms:F0} ms after the speech was cut at {it:F2}s (≤ 250 ms)");
+}
+m["interruptions"] = interruptJson;
 // blinks
 var blinkStarts = new List<double>();
 for (var f = 1; f < n; f++) if (blinkTrace[f] > 0.5 && blinkTrace[f - 1] <= 0.5) blinkStarts.Add(f * dt);
@@ -159,10 +176,15 @@ if (duration >= 20) Check("blink-rate", perMin is >= 6 and <= 30, $"{perMin:F1} 
 var bad = gestureLog.Where(g => (g.State is "Error" && g.G is "Celebrate" or "ThumbsUp" or "Hop" or "Giggle") || (g.State is "AwaitingYes" && g.G is not ("None" or "Nod"))).ToList();
 m["gestures"] = new JsonArray(gestureLog.Select(g => (JsonNode)new JsonObject { ["t"] = Math.Round(g.T, 2), ["gesture"] = g.G, ["state"] = g.State }).ToArray());
 Check("gestures-fit-state", bad.Count == 0, bad.Count == 0 ? $"{gestureLog.Count(g => g.G != "None")} gestures, none against the state rules" : string.Join(", ", bad.Select(b => $"{b.G} in {b.State} at {b.T:F1}s")));
-// smoothness: no jumps in head motion
-double maxJump = 0; for (var f = 1; f < n; f++) for (var c = 0; c < 3; c++) maxJump = Math.Max(maxJump, Math.Abs(headTrace[f, c] - headTrace[f - 1, c]));
-m["smoothness"] = new JsonObject { ["maxHeadStepPerFrame"] = Math.Round(maxJump, 4) };
-Check("smooth-head", maxJump <= 0.06, $"largest head change in one frame {maxJump:F3} (≤ 0.06 rig units)");
+// smoothness: what looks robotic is a sudden change of speed (a jerk), not a quick but smooth movement
+double maxJump = 0, maxJerk = 0;
+for (var f = 2; f < n; f++) for (var c = 0; c < 3; c++)
+{
+    maxJump = Math.Max(maxJump, Math.Abs(headTrace[f, c] - headTrace[f - 1, c]));
+    maxJerk = Math.Max(maxJerk, Math.Abs(headTrace[f, c] - 2 * headTrace[f - 1, c] + headTrace[f - 2, c]));
+}
+m["smoothness"] = new JsonObject { ["maxHeadStepPerFrame"] = Math.Round(maxJump, 4), ["maxHeadSpeedChangePerFrame"] = Math.Round(maxJerk, 4) };
+Check("smooth-head", maxJerk <= 0.02, $"largest change of head speed in one frame {maxJerk:F3} (≤ 0.02); fastest movement {maxJump * 30:F2} units/s");
 if (pose is not null) m["frames"] = new JsonObject { ["drawn"] = gate.Drawn, ["skipped"] = gate.Skipped };
 m["checks"] = checks;
 m["passed"] = checks.All(c => c!["pass"]!.GetValue<bool>());
@@ -195,3 +217,5 @@ static class Wav
         throw new InvalidDataException("no audio data");
     }
 }
+
+record Clip(double Start, double End, double[] Level, double[] Bright, VoiceShape[] Shape) { public double CutAt { get; set; } = double.MaxValue; }
