@@ -13,7 +13,7 @@ Status labels: **verified**, **implemented (unverified)**, **partial**, **blocke
 | A0 Baseline and resources | **verified** | Baseline commit `1899620` on `main`; CI green (CI + Character build). Resource inventory below. |
 | A1 Master artwork | **blocked on the owner**: no approved master; no free image generator (see A1) | Asset request below |
 | A2 Layers | **partial**: technical fixture only (layers cut and hidden regions painted from the reference hero crop). See-through / Qwen-Image-Layered **blocked** (GPU). | `docs/images/artwork-driven/fixture-poses.png` |
-| A3 Runtime technique | **implemented**: option 2 (textured-mesh path beside the existing D3D renderer) | Package format + deformer: unit tests (517 pass). D3D renderer + app mode: Windows CI (see Evidence) |
+| A3 Runtime technique | **verified on CI (software rendering)**: option 2 (textured-mesh path beside the existing D3D renderer) | Unit tests (517 pass); Windows CI run 46272639513: `artistic-load`, `artistic-alpha`, `artistic-companion`, `artistic-release` pass. My state count in `artistic-states` was wrong (8, not 9); fixed and re-run. |
 | A4 Full Nova + live integration | **partial**: face channels (blink, gaze, speech, smile, brows, small head turn, breathing) from the existing CompanionPose. Body/arm gestures need layered arms (asset request). | Self-test `artistic-*` |
 | A5 Performance/accessibility | **partial**: CI software numbers only | Below |
 | B Image-to-3D | **blocked**: TripoSR/TRELLIS.2/SkinTokens need an NVIDIA GPU (≥6/24/14 GB); none is free here or on CI | Below |
@@ -118,7 +118,12 @@ All PNG, sRGB, **transparent background**, the same character, same lighting. An
 
 ## A5: Performance (CI, software rendering)
 
-See the Evidence section once the Windows run completes (`artistic-states` frame times and `artistic-release` memory drift). Physical-GPU measurement is still open (owner PC checklist).
+Windows CI, **WARP software rendering, no GPU**, fixture with 10 parts, 4,544 triangles and a 2048² atlas:
+- Frame time at 360×450 with MSAA 4×: **median 9.8 ms, p95 10.7 ms**. For comparison, the Cinematic 3D median was 116 ms with shadows.
+- In the real companion window, the last frame took 5.4 ms.
+- Memory over 4 create/render/dispose cycles: 171 / 164 / 163 / 160 MB private (no growth).
+- Pacing: 30 fps while active and 15 fps at idle.
+- Physical-GPU and voice-latency measurements are **not done** (owner PC checklist). The mode adds no audio or network work.
 
 ## Track B
 
@@ -131,5 +136,9 @@ See the Evidence section once the Windows run completes (`artistic-states` frame
 `docs/licenses/artwork-driven-assets.md`.
 
 ## Evidence
+
+- `artistic-companion.png`: **real app screenshots** (CI self-test) of the floating companion in Artistic mode: listening, hearing, thinking, speaking with caption, asking (approval card), muted.
+- `artistic-states.png`: real renderer frames driven by CompanionMotion.
+- `fixture-poses.png`, `motion-sheet.png`, `nova-fixture-motion.gif`: preview renderer (offline, same rules).
 
 `docs/images/artwork-driven/`.

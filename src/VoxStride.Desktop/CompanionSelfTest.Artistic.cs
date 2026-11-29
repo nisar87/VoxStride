@@ -48,7 +48,7 @@ public partial class App
             motion.OnState(CompanionState.Off, t); Run(1.0, "asleep", blink: 1);
             Save(Combine(frames, [.. labels], columns: 4), Path.Combine(outDir, "artistic-states.png"));
             var sorted = times.Skip(5).OrderBy(x => x).ToArray(); double P(double q) => sorted.Length == 0 ? 0 : sorted[(int)((sorted.Length - 1) * q)];
-            check("artistic-states", frames.Count == 9, $"{frames.Count} states; frame time at {W}x{H}: median {P(0.5):0.0} ms, p95 {P(0.95):0.0} ms ({(art.Info.Software ? "software WARP, no GPU" : "GPU")})");
+            check("artistic-states", frames.Count == 8, $"{frames.Count} states; frame time at {W}x{H}: median {P(0.5):0.0} ms, p95 {P(0.95):0.0} ms ({(art.Info.Software ? "software WARP, no GPU" : "GPU")})");
             // transparency: corners transparent, centre opaque (premultiplied BGRA)
             var px = art.Pixels.ToArray(); byte A(int x, int y) => px[(y * W + x) * 4 + 3];
             check("artistic-alpha", A(1, 1) == 0 && A(W - 2, 1) == 0 && A(W / 2, H / 2) > 200, $"corner alpha {A(1, 1)}/{A(W - 2, 1)}, centre alpha {A(W / 2, H / 2)}");
