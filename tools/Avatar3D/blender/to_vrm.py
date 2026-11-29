@@ -62,4 +62,7 @@ j.setdefault('extensions', {})['VRMC_vrm'] = {
 for m in j['materials']:
     n = m.get('name', '').lower()
     if any(k in n for k in ('hair', 'brow', 'lash')): m['alphaMode'] = 'MASK'; m['alphaCutoff'] = 0.4; m['doubleSided'] = True
+for m in j['materials']:
+    pbr = m.get('pbrMetallicRoughness', {})
+    print('material', m.get('name'), m.get('alphaMode'), pbr.get('baseColorFactor'), 'texture' if 'baseColorTexture' in pbr else 'no texture')
 size = e.save(dst); print(dst, size)

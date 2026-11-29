@@ -83,7 +83,13 @@ def simple_material(o, tint=None, rough=0.55, alpha=False):
     for slot in o.material_slots:
         m = slot.material
         if not m or not m.use_nodes: continue
-        imgs = [n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
+        def all_images(tree, depth=0):
+            out = []
+            for n in tree.nodes:
+                if n.type == 'TEX_IMAGE' and n.image: out.append(n.image)
+                elif n.type == 'GROUP' and n.node_tree and depth < 4: out += all_images(n.node_tree, depth + 1)
+            return out
+        imgs = all_images(m.node_tree)
         bad = ('normal', 'bump', '_ao', 'ambient', 'rough', 'spec', 'metal', 'displace', 'sss', 'opacity', 'mask', 'trans')
         img = next((i for i in imgs if 'diffuse' in i.name.lower() or 'albedo' in i.name.lower() or 'color' in i.name.lower()), None) \
             or next((i for i in imgs if not any(b in i.name.lower() for b in bad)), None)
@@ -99,10 +105,17 @@ def simple_material(o, tint=None, rough=0.55, alpha=False):
             else: nm.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color'])
             if alpha: nm.node_tree.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
         elif tint: b.inputs['Base Color'].default_value = (*tint, 1)
+        else: b.inputs['Base Color'].default_value = (*spec.get('skinTone', [0.93, 0.76, 0.68]), 1)
         slot.material = nm
 simple_material(h, rough=0.5)
 for kind, o in parts.items():
-    if kind == 'hair': simple_material(o, tint=tuple(spec.get('hairTint', [1, 1, 1])), rough=0.35, alpha=True)
+    if kind == 'hair':
+        simple_material(o, tint=tuple(spec.get('hairTint', [1, 1, 1])), rough=0.35, alpha=True)
+        for slot in o.material_slots:
+            for n in slot.material.node_tree.nodes:
+                if n.type == 'TEX_IMAGE' and n.image:
+                    a = n.image.pixels[3::4]
+                    log('hair texture', n.image.name, tuple(n.image.size), 'transparent share', round(sum(1 for v in a if v < 0.5) / max(1, len(a)), 3))
     elif kind in ('eyebrows', 'eyelashes'): simple_material(o, tint=tuple(spec.get('browTint', [1, 1, 1])), alpha=True)
     elif kind == 'eyes': simple_material(o, tint=tuple(spec.get('eyeTint', [1, 1, 1])), rough=0.1)
     else: simple_material(o, tint=tuple(spec.get('clothTint', [1, 1, 1])) if kind.startswith('clothes') else None)
