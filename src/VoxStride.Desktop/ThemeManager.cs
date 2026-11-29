@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using Microsoft.Win32;
-using VoxStride.Core;
+using VoxStride.Contracts;
 
 namespace VoxStride.Desktop;
 

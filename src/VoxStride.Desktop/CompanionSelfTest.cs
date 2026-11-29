@@ -140,12 +140,12 @@ public partial class App
             // The three themes: caption, a verified task card and the capsule bar, on the same character.
             var themeFrames = new List<BitmapSource>();
             var themeNames = new List<string>();
-            foreach (var (id, name, _) in ThemeManager.Themes.Where(t => t.Id != "system"))
+            foreach (var (id, themeName, _) in ThemeManager.Themes.Where(t => t.Id != "system"))
             {
                 ThemeManager.Apply(id);
                 window.ShowTask(new CompanionTaskResult("files_create_document", "France weather.xlsx", true, true, "Created Documents\\France weather.xlsx and opened it."));
                 themeFrames.Add(window.Snapshot(CompanionState.Speaking, 0.5, "Here's the forecast for Paris, Lyon and Nice. I've put it in an Excel sheet for you!", false));
-                themeNames.Add(name);
+                themeNames.Add(themeName);
             }
             window.ShowTask(new CompanionTaskResult("files_move_batch", "12 files", true, false, "Moved 12 files to Archive."));
             themeFrames.Add(window.Snapshot(CompanionState.Listening, 0, null, false));
