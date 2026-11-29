@@ -6,7 +6,7 @@
         Background="{DynamicResource Vx.WindowBackground}" Foreground="{DynamicResource Vx.Text}">
     <Window.Resources>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Vx.Card}" />
+            <Setter Property="Background" Value="{DynamicResource Vx.CardGloss}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Vx.Border}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
@@ -76,6 +76,41 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- design system: switches, sliders and text boxes share one treatment across every page -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource Vx.Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border x:Name="track" Width="40" Height="22" CornerRadius="11" VerticalAlignment="Top" Margin="0,1,10,0" Background="{DynamicResource Vx.Button}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+                                <Ellipse x:Name="thumb" Width="14" Height="14" HorizontalAlignment="Left" Margin="4,0,0,0" Fill="{DynamicResource Vx.SubtleText}" />
+                            </Border>
+                            <Border x:Name="focus" Width="46" Height="28" CornerRadius="14" VerticalAlignment="Top" Margin="-3,-2,7,0" BorderBrush="{DynamicResource Vx.Accent}" BorderThickness="2" Visibility="Collapsed" />
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="track" Property="Background" Value="{DynamicResource Vx.AccentButton}" />
+                                <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Vx.AccentButton}" />
+                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="thumb" Property="Margin" Value="0,0,4,0" />
+                                <Setter TargetName="thumb" Property="Fill" Value="{DynamicResource Vx.OnAccent}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Vx.Accent}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="focus" Property="Visibility" Value="Visible" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+            <Setter Property="Foreground" Value="{DynamicResource Vx.Accent}" />
+        </Style>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -99,6 +134,13 @@
                     <TextBlock Text="Ctrl+Alt+X  stop" Style="{StaticResource Caption}" />
                     <TextBlock Text="Ctrl+Alt+M  mute" Style="{StaticResource Caption}" />
                 </StackPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBox x:Name="SearchBox" Padding="28,6,8,6" AutomationProperties.Name="Search settings" TextChanged="Search_TextChanged" KeyDown="Search_KeyDown" />
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Vx.SubtleText}" />
+                    <TextBlock x:Name="SearchHint" Text="Search settings" Margin="30,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Vx.SubtleText}" />
+                </Grid>
+                <ListBox x:Name="SearchResults" DockPanel.Dock="Top" Visibility="Collapsed" BorderThickness="0" Background="Transparent" MaxHeight="320" AutomationProperties.Name="Search results"
+                         ItemContainerStyle="{StaticResource NavItem}" MouseUp="SearchResults_Pick" KeyDown="SearchResults_KeyDown" />
                 <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_SelectionChanged" AutomationProperties.Name="Sections" ItemContainerStyle="{StaticResource NavItem}">
                     <ListBoxItem AutomationProperties.Name="Overview"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Overview" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Companion Studio"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Companion Studio" VerticalAlignment="Center" /></StackPanel></ListBoxItem>

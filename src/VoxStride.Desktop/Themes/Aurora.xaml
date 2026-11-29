@@ -17,6 +17,9 @@
     <SolidColorBrush x:Key="Vx.Surface" Color="#D9171A30"/>
     <SolidColorBrush x:Key="Vx.SurfaceStrong" Color="#E61E2140"/>
     <SolidColorBrush x:Key="Vx.Card" Color="#CC23264A"/>
+    <!-- glossy card: a slightly lighter top and a fine highlight along the upper edge -->
+    <LinearGradientBrush x:Key="Vx.CardGloss" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#D9302C5E"/><GradientStop Offset="1" Color="#CC1F2245"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Vx.CardEdge" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#40FFFFFF"/><GradientStop Offset="0.35" Color="#00FFFFFF"/></LinearGradientBrush>
     <LinearGradientBrush x:Key="Vx.Border" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#998A6BFF"/><GradientStop Offset="0.5" Color="#22FFFFFF"/><GradientStop Offset="1" Color="#665BD8FF"/></LinearGradientBrush>
     <LinearGradientBrush x:Key="Vx.Sheen" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#26FFFFFF"/><GradientStop Offset="0.5" Color="#05FFFFFF"/><GradientStop Offset="1" Color="#00FFFFFF"/></LinearGradientBrush>
     <SolidColorBrush x:Key="Vx.Button" Color="#2EFFFFFF"/>
