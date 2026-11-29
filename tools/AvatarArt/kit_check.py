@@ -1,6 +1,7 @@
-"""Checks a delivered Nova art kit against the asset contract (docs/VoxStride_Nova_Asset_Contract.md, kit_spec.py).
+"""Checks a delivered character art kit against its profile (tools/AvatarArt/characters/<id>.json; Nova's human-readable
+contract is docs/VoxStride_Nova_Asset_Contract.md).
 
-    python3 -I tools/AvatarArt/kit_check.py <kit-folder> [--out <report-folder>] [--key-background]
+    python3 -I tools/AvatarArt/kit_check.py <kit-folder> [--profile nova] [--out <report-folder>] [--key-background]
 
 For the master: size, 2:3 aspect, real transparency (or, with --key-background, a flat background turned into alpha),
 empty margins, no haze/glow, silhouette inside the guides, plus composites on white/black/grey and the guide overlay.
@@ -13,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit_spec import ASPECT, GUIDES, KIT, MIN_SIZE  # noqa: E402
+from kit_spec import load_profile  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = 64_000_000
 
@@ -38,14 +39,15 @@ def key_flat_background(rgb, tol=18.0, feather=10.0):
     return Image.fromarray(out, "RGBA"), bg.tolist(), spread
 
 
-def check_master(im, report, out):
+def check_master(im, report, out, prof):
+    ASPECT, GUIDES, MIN_SIZE = prof.aspect, prof.guides, prof.min_size
     issues = []
     w, h = im.size
     report["size"] = [w, h]
     if w < MIN_SIZE[0] or h < MIN_SIZE[1]:
         issues.append(f"too small: {w}x{h}, minimum {MIN_SIZE[0]}x{MIN_SIZE[1]}")
     if abs(w / h - ASPECT) > 0.01:
-        issues.append(f"aspect {w}:{h} is not 2:3 (portrait)")
+        issues.append(f"aspect {w}:{h} does not match the profile's {prof.data['canvas']['aspect'][0]}:{prof.data['canvas']['aspect'][1]}")
     if im.mode != "RGBA":
         issues.append(f"no transparency channel (mode {im.mode})")
         return issues
@@ -84,7 +86,10 @@ def check_master(im, report, out):
         bg = Image.new("RGBA", im.size, col + (255,))
         bg.alpha_composite(im)
         bg.convert("RGB").save(os.path.join(out, f"master-on-{name}.png"))
-    guide = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nova_guide_1024x1536.png")
+    guide = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{prof.id}_guide_{prof.min_size[0]}x{prof.min_size[1]}.png")
+    if not os.path.exists(guide):
+        import make_guide
+        make_guide.make(prof, guide)
     if os.path.exists(guide):
         g = load(guide).convert("RGBA").resize(im.size, Image.BILINEAR)
         bg = Image.new("RGBA", im.size, (70, 70, 80, 255))
@@ -153,29 +158,31 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("kit")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--profile", default="nova", help="character profile id or path to a profile .json")
     ap.add_argument("--key-background", action="store_true", help="turn a flat single-colour background into alpha")
     args = ap.parse_args()
     out = args.out or os.path.join(args.kit, "_check")
     os.makedirs(out, exist_ok=True)
     result = {"files": {}}
-    master_path = os.path.join(args.kit, "nova_master_neutral.png")
+    prof = load_profile(args.profile)
+    master_path = os.path.join(args.kit, prof.master)
     if not os.path.exists(master_path):
-        print("nova_master_neutral.png is missing; nothing else can be checked yet.")
+        print(f"{prof.master} is missing; nothing else can be checked yet.")
         return 2
     master = load(master_path)
     if master.mode != "RGBA" and args.key_background:
         master, bg, spread = key_flat_background(master)
         result["keyedBackground"] = {"colour": [round(c) for c in bg], "cornerSpread": round(spread, 1)}
-        master.save(os.path.join(out, "nova_master_neutral.keyed.png"))
-    for name, stage, region, what in KIT:
+        master.save(os.path.join(out, prof.master[:-4] + ".keyed.png"))
+    for name, stage, region, what in prof.kit:
         p = os.path.join(args.kit, name)
         entry = {"stage": stage, "what": what, "present": os.path.exists(p)}
         result["files"][name] = entry
         if not entry["present"]:
             continue
         stem = name[:-4]
-        if name == "nova_master_neutral.png":
-            entry["issues"] = check_master(master, entry, out)
+        if name == prof.master:
+            entry["issues"] = check_master(master, entry, out, prof)
         else:
             im = load(p)
             if im.mode != "RGBA" and args.key_background:
@@ -184,7 +191,7 @@ def main():
         entry["status"] = "ok" if not entry["issues"] else "check"
     with open(os.path.join(out, "report.json"), "w") as f:
         json.dump(result, f, indent=2)
-    lines = ["# Nova art kit check", ""]
+    lines = [f"# {prof.data.get('displayName', prof.id)} art kit check", ""]
     for name, e in result["files"].items():
         mark = "missing" if not e["present"] else ("OK" if e.get("status") == "ok" else "CHECK")
         lines.append(f"- **{name}** ({e['stage']}, {e['what']}): {mark}")

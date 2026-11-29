@@ -1,6 +1,6 @@
-"""Builds a Nova .vxart from the delivered art kit (docs/VoxStride_Nova_Asset_Contract.md).
+"""Builds a character .vxart from its delivered art kit and profile (tools/AvatarArt/characters/<id>.json).
 
-    python3 -I tools/AvatarArt/kit_build.py <kit-folder> <landmarks.json> <out.vxart> [--height 1536] [--preview <dir>]
+    python3 -I tools/AvatarArt/kit_build.py <kit-folder> <landmarks.json> <out.vxart> [--profile nova] [--height 1536] [--preview <dir>]
 
 The master stays untouched; every face-kit edit is aligned to it (global, then per feature), colour-matched on a ring
 around the feature so no seam shows, cut with a soft mask and stored as a variant part that the runtime fades in with
@@ -24,18 +24,6 @@ import rigkit  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = 64_000_000
 
-# file -> (part id, parameter, feature box key(s), draw order). Mouth order = ArtisticFaceDriver.VisemeChannels.
-VARIANTS = [
-    ("nova_concerned.png", "concern", "browConcern", ["brows.L", "brows.R"], 5),
-    ("nova_eyes_wide.png", "surprise", "surprise", ["eyes.L", "eyes.R", "brows.L", "brows.R"], 6),
-    ("nova_eyes_closed.png", "eye.closed.L", "blinkL", ["eyes.L"], 10),
-    ("nova_eyes_closed.png", "eye.closed.R", "blinkR", ["eyes.R"], 10),
-    ("nova_mouth_A.png", "mouth.a", "mouthA", ["mouth"], 20),
-    ("nova_mouth_E.png", "mouth.e", "mouthE", ["mouth"], 21),
-    ("nova_mouth_O.png", "mouth.o", "mouthO", ["mouth"], 22),
-    ("nova_mouth_FV.png", "mouth.f", "mouthF", ["mouth"], 23),
-    ("nova_mouth_smile_open.png", "mouth.smile-open", "mouthSmileOpen", ["mouth"], 25),
-]
 BASE_PARAMS = [("headYaw", -1, 1, 0), ("headPitch", -1, 1, 0), ("headRoll", -1, 1, 0), ("breath", 0, 1, 0), ("jawOpen", 0, 1, 0)]
 
 
@@ -126,8 +114,11 @@ def soft_box_mask(shape, box, feather):
     return cv2.GaussianBlur(m, (k, k), feather / 2)
 
 
-def build(kit, landmarks, out, height=1536, preview=None, provenance_note=None):
-    master_path = os.path.join(kit, "nova_master_neutral.png")
+def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, profile="nova"):
+    from kit_spec import load_profile
+    prof = load_profile(profile) if isinstance(profile, str) else profile
+    height = height or prof.runtime_height
+    master_path = os.path.join(kit, prof.master)
     m = key_grey(rgba(master_path))
     H0, W0 = m.shape[:2]
     s = min(1.0, height / H0)
@@ -149,7 +140,7 @@ def build(kit, landmarks, out, height=1536, preview=None, provenance_note=None):
     parts.append(rigkit.Part("base", m, 0, step=max(16, W // 48)))
 
     edits = {}
-    for fname, pid, param, keys, order in VARIANTS:
+    for fname, pid, param, keys, order in prof.variants:
         p = os.path.join(kit, fname)
         if not os.path.exists(p):
             continue
@@ -233,8 +224,8 @@ def build(kit, landmarks, out, height=1536, preview=None, provenance_note=None):
 
     prov = {"kind": "production-candidate", "shippable": False, "source": "owner art kit (see nova_provenance.txt)",
             "note": provenance_note or "Built by kit_build.py; shippable only after owner approval and licence review."}
-    lic = {"assets": [{"name": "nova-kit", "source": "owner-generated art kit", "license": "see nova_provenance.txt", "ship": False}]}
-    manifest, atlas = rigkit.write_package(out, "nova", (W, H), params, parts, prov, lic)
+    lic = {"assets": [{"name": f"{prof.id}-kit", "source": "owner-generated art kit", "license": "see nova_provenance.txt", "ship": False}]}
+    manifest, atlas = rigkit.write_package(out, prof.id, (W, H), params, parts, prov, lic)
     report["parts"] = [p.id for p in parts]
     report["triangles"] = int(sum(len(p["indices"]) // 3 for p in manifest["parts"]))
     report["atlas"] = list(atlas.shape[:2])
@@ -273,12 +264,13 @@ def render_checks(pkg, master, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("kit"); ap.add_argument("landmarks"); ap.add_argument("out")
-    ap.add_argument("--height", type=int, default=1536)
+    ap.add_argument("--height", type=int, default=None)
+    ap.add_argument("--profile", default="nova")
     ap.add_argument("--preview", default=None)
     a = ap.parse_args()
     with open(a.landmarks) as f:
         lm = json.load(f)
-    rep = build(a.kit, lm, a.out, a.height, a.preview)
+    rep = build(a.kit, lm, a.out, a.height, a.preview, profile=a.profile)
     print(json.dumps(rep, indent=2))
 
 

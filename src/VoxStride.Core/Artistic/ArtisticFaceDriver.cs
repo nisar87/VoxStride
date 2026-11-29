@@ -44,6 +44,10 @@ public sealed class ArtisticFaceDriver
     private readonly float[] _shape = new float[VisemeChannels.Length];
     private readonly float[] _weight = new float[VisemeChannels.Length];
     private float _open;
+    private Viseme _shapeTarget = Viseme.Rest;
+    private double _shapeSince = -10;
+    /// <summary>Minimum time a mouth shape is held before another replaces it.</summary>
+    public const double ShapeHold = 0.1;
     private NaturalMotion.Spring _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise;
     private readonly NaturalMotion _natural;
 
@@ -111,8 +115,12 @@ public sealed class ArtisticFaceDriver
         var openTarget = OpenTarget(p.Mouth, p.MouthOpen);
         _open = Ease(_open, openTarget, dt, openTarget > _open ? AttackRate : ReleaseRate);
         if (openTarget == 0 && _open < 0.01f) _open = 0;
+        // coarticulation: a new mouth shape only replaces the current one after it has been held for ShapeHold (real mouths
+        // blend through short sounds instead of snapping every 40 ms window); closing on silence is the envelope's job
+        if (p.Mouth != _shapeTarget && (t - _shapeSince >= ShapeHold || _shapeTarget is Viseme.Rest or Viseme.Smile or Viseme.Sad))
+        { _shapeTarget = p.Mouth; _shapeSince = t; }
         Span<float> target = stackalloc float[VisemeChannels.Length];
-        ShapeTargets(p.Mouth, target);
+        ShapeTargets(_shapeTarget, target);
         float sum = 0;
         for (var i = 0; i < _shape.Length; i++) { _shape[i] = Ease(_shape[i], target[i], dt, ShapeRate); sum += _shape[i]; }
         if (sum > 1) for (var i = 0; i < _shape.Length; i++) _shape[i] /= sum;
@@ -141,7 +149,7 @@ public sealed class ArtisticFaceDriver
         float above = 0;
         for (var i = _shape.Length - 1; i >= 0; i--)
         {
-            var o = above >= 0.999f ? 0 : Math.Clamp(_weight[i] / (1 - above), 0, 1);
+            var o = 1 - above <= 1e-6f ? 0 : Math.Clamp(_weight[i] / (1 - above), 0, 1);
             Set(VisemeChannels[i], o);
             above += _weight[i];
         }
