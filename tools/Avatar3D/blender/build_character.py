@@ -126,8 +126,10 @@ for mod in list(h.modifiers):
         bpy.context.view_layer.objects.active = h
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT')
         bpy.ops.object.vertex_group_set_active(group=mod.vertex_group); bpy.ops.object.vertex_group_select()
-        if mod.invert_vertex_group: bpy.ops.mesh.select_all(action='INVERT')
+        # MASK keeps the group's vertices (or hides them when inverted): delete what the mask hides
+        if not mod.invert_vertex_group: bpy.ops.mesh.select_all(action='INVERT')
         bpy.ops.mesh.delete(type='VERT'); bpy.ops.object.mode_set(mode='OBJECT')
+        log('applied mask', mod.name, mod.vertex_group, 'inverted' if mod.invert_vertex_group else 'keep', 'verts left', len(h.data.vertices))
         h.modifiers.remove(mod)
 for o in [h, *parts.values()]:
     for mod in list(o.modifiers):
