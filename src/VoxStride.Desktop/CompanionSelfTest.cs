@@ -179,6 +179,37 @@ public partial class App
             Save(Combine(looks, lookNames.ToArray()), Path.Combine(outDir, "companion-characters.png"));
             Check("characters", looks.Count == CompanionCharacters.All.Count + 1 && CompanionCharacters.All.Select(c => c.Voice).Distinct().Count() == CompanionCharacters.All.Count, $"{CompanionCharacters.All.Count} characters with distinct voices + picture avatar");
 
+            // The Control Center: every section, then the Studio and Overview in each theme.
+            var main = new MainWindow(this, _vm) { Width = 1100, Height = 760, Left = -3000, Top = 0, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+            main.Show();
+            await Task.Delay(300);
+            var pageShots = new List<BitmapSource>();
+            var pageNames = new[] { "Overview", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics" };
+            for (var i = 0; i < pageNames.Length; i++)
+            {
+                main.ShowPage(i);
+                await Task.Delay(i == Pages.Studio ? 1500 : 250); // let the Studio's stage wave hello
+                pageShots.Add(Render(main));
+            }
+            Save(Combine(pageShots, pageNames, columns: 2), Path.Combine(outDir, "control-center.png"));
+            var themeShots = new List<BitmapSource>();
+            var themeLabels = new List<string>();
+            foreach (var (id, themeName, _) in ThemeManager.Themes.Where(t => t.Id != "system"))
+            {
+                ThemeManager.Apply(id);
+                foreach (var pg in new[] { Pages.Studio, Pages.Overview })
+                {
+                    main.ShowPage(pg);
+                    await Task.Delay(400);
+                    themeShots.Add(Render(main));
+                    themeLabels.Add($"{themeName} · {pageNames[pg]}");
+                }
+            }
+            ThemeManager.Apply("aurora");
+            Save(Combine(themeShots, themeLabels.ToArray(), columns: 2), Path.Combine(outDir, "control-center-themes.png"));
+            Check("control-center", pageShots.Count == 10 && themeShots.Count == 6, "10 sections and 3 themes rendered");
+            main.Hide();
+
             // 2) A scripted conversation through the real app.
             var transport = new ScriptedLiveTransport();
             var mic = new SilentMic();
@@ -350,6 +381,21 @@ public partial class App
     }
 
     /// <summary>All states side by side on a neutral desktop-like background, labelled.</summary>
+    private static BitmapSource Render(Window w)
+    {
+        w.UpdateLayout();
+        var content = (FrameworkElement)w.Content;
+        var bmp = new RenderTargetBitmap((int)Math.Max(1, content.ActualWidth), (int)Math.Max(1, content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(w.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+            dc.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+        }
+        bmp.Render(dv);
+        return bmp;
+    }
+
     private static BitmapSource Combine(IReadOnlyList<BitmapSource> frames, string[] labels, int columns = 0)
     {
         if (columns <= 0) columns = frames.Count;
