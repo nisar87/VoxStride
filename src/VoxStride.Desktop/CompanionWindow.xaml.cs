@@ -202,9 +202,7 @@ public partial class CompanionWindow : Window
         {
             var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
             var size = _app.Settings.CompanionScale * scale * _quality.Resolution;
-            // the 2.5D face blinks by itself (natural-motion layer); the window only passes deliberate closures (sleep)
-            _art.NaturalBlinks = _forcedMouth is null;
-            var blink = (float)Math.Clamp((1 - pose.Lid) / 0.88, 0, 1);
+            var blink = (float)Math.Clamp((1 - lid) / 0.88, 0, 1);
             _cine.Yaw = (float)(-_lookX * 2.5);                     // the body turns a little toward the mouse
             _cine.Render(pose, t, blink, dt, (int)Math.Round(240 * size), (int)Math.Round(300 * size), (float)_app.Settings.AnimationIntensity);
             if (_cine.DeviceLost) throw new InvalidOperationException("the graphics device was reset");
