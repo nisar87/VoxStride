@@ -150,7 +150,8 @@ for kind, o in parts.items():
 # remove body parts hidden under clothes (MPFB hides them with a mask modifier)
 for mod in list(h.modifiers):
     if mod.type == 'MASK' and mod.vertex_group:
-        bpy.context.view_layer.objects.active = h
+        # only the body may be in edit mode: Blender edits every selected mesh at once
+        bpy.ops.object.select_all(action='DESELECT'); h.select_set(True); bpy.context.view_layer.objects.active = h
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT')
         bpy.ops.object.vertex_group_set_active(group=mod.vertex_group); bpy.ops.object.vertex_group_select()
         # MASK keeps the group's vertices (or hides them when inverted): delete what the mask hides
