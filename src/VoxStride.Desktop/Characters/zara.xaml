@@ -27,7 +27,7 @@
     <Path Data="M100,36 A20,20 0 1 1 140,36 A20,20 0 1 1 100,36 Z" Fill="{StaticResource hair}"/>
     <Path Data="M106,30 C112,22 128,22 134,30" Stroke="{StaticResource shine}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
     <Path Data="M102,46 C110,52 130,52 138,46" Stroke="#FFFFE38A" StrokeThickness="3"/>
-    <Path Data="M64,116 C60,68 88,42 122,42 C158,42 184,68 178,116 C180,140 176,160 168,174 L74,174 C66,160 62,140 64,116 Z" Fill="{StaticResource hairDeep}"/>
+    <Path Data="M64,116 C60,68 88,42 122,42 C158,42 184,68 178,116 C180,140 174,160 164,172 C150,182 92,182 78,172 C66,160 62,140 64,116 Z" Fill="{StaticResource hairDeep}"/>
   </Canvas>
   <Canvas x:Name="body" CacheMode="{StaticResource Cache}">
     <Canvas.RenderTransform><TransformGroup><ScaleTransform x:Name="body_s" CenterX="120" CenterY="150"/><RotateTransform x:Name="body_r" CenterX="120" CenterY="150"/><TranslateTransform x:Name="body_t"/></TransformGroup></Canvas.RenderTransform>

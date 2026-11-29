@@ -248,3 +248,44 @@ public sealed class LipSyncTests
         Assert.Equal(0, p.HairSway);
     }
 }
+
+public sealed class MotionStyleTests
+{
+    [Fact]
+    public void CelebrationsVaryAndFollowTheCharacter()
+    {
+        var m = new CompanionMotion { Style = new MotionStyle(Celebrates: Celebration.Hop) };
+        var seen = new List<Gesture>();
+        for (var i = 0; i < 3; i++)
+        {
+            var t = i * 5.0;
+            m.OnToolFinished(true, true, t);
+            seen.Add(m.Update(t + 0.1, 0, 0).Gesture);
+        }
+        Assert.Equal(Gesture.Hop, seen[0]);
+        Assert.Equal(Gesture.Nod, seen[1]);
+        Assert.Equal(Gesture.ThumbsUp, seen[2]);
+    }
+
+    [Fact]
+    public void AnUnverifiedChangeIsNotCelebrated()
+    {
+        var m = new CompanionMotion();
+        m.OnToolFinished(false, true, 0);                      // LiveCompanion reports unverified changes as not ok
+        Assert.Equal(Gesture.Shrug, m.Update(0.1, 0, 0).Gesture);
+    }
+
+    [Fact]
+    public void EnergyMakesGesturesBigger()
+    {
+        double Peak(double energy)
+        {
+            var m = new CompanionMotion { Style = new MotionStyle(Energy: energy) };
+            m.OnPoke(0);
+            var max = 0.0;
+            for (var t = 0.0; t < 1; t += 0.02) max = Math.Max(max, Math.Abs(m.Update(t, 0, 0).BodyLean));
+            return max;
+        }
+        Assert.True(Peak(1.3) > Peak(0.7));
+    }
+}

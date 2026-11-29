@@ -211,7 +211,7 @@ def hair_back(L):
     elif st == 'long':
         d = 'M60,118 C54,64 86,36 122,36 C160,36 190,64 182,120 C190,170 192,230 184,262 C170,250 156,236 150,214 L92,214 C84,236 70,250 56,262 C48,230 52,170 60,118 Z'
     elif st == 'bun':
-        d = 'M64,116 C60,68 88,42 122,42 C158,42 184,68 178,116 C180,140 176,160 168,174 L74,174 C66,160 62,140 64,116 Z'
+        d = 'M64,116 C60,68 88,42 122,42 C158,42 184,68 178,116 C180,140 174,160 164,172 C150,182 92,182 78,172 C66,160 62,140 64,116 Z'
     elif st == 'spiky':
         d = 'M66,112 C62,70 88,46 120,46 C154,46 178,70 174,112 C174,130 170,146 164,156 L76,156 C70,146 66,130 66,112 Z'
     else:  # short / crop / wavy
@@ -273,7 +273,8 @@ def headphones(L):
     if st == 'none':
         return ''
     if st == 'earpiece':
-        return (f'<g id="phones" data-cache="1"><path d="M166,104 C176,104 178,124 168,128" stroke="url(#metal)" stroke-width="5" fill="none" stroke-linecap="round"/></g>'
+        return (f'<g id="phones" data-cache="1"><path d="M166,104 C176,104 178,124 168,128" stroke="#2A2F48" stroke-width="7" fill="none" stroke-linecap="round"/>'
+                f'<path d="M166,104 C176,104 178,124 168,128" stroke="url(#metal)" stroke-width="3.4" fill="none" stroke-linecap="round"/></g>'
                 f'<g id="ledR"><circle cx="172" cy="116" r="2.4" fill="{a1}"/><circle cx="172" cy="116" r="7" fill="url(#glow)" opacity="0.6"/></g>'
                 f'<g id="ledL"></g>')
     band = (f'<path d="M66,112 C60,48 180,48 174,112" stroke="#0B0D1A" stroke-width="10" fill="none" stroke-linecap="round"/>'

@@ -14,6 +14,19 @@ public enum Mood { Neutral, Happy, Laugh, Sad, Curious, Surprised, Love }
 /// <summary>Finger poses (the art has one hand layer per shape).</summary>
 public enum HandShape { Relaxed, Open, Thumb, Point, Fist }
 
+/// <summary>How a character celebrates a verified result.</summary>
+public enum Celebration { Satisfied, ThumbsUp, Fists, Hop }
+
+/// <summary>
+/// A character's body language: how big and how fast it moves, how much it talks with its hands, how it celebrates,
+/// and what it does when idle. The same events then look different on each character.
+/// </summary>
+public sealed record MotionStyle(double Energy = 1.0, double Tempo = 1.0, double TalkHands = 1.0, double HeadTilt = 0,
+    Celebration Celebrates = Celebration.Fists, Gesture IdleHabit = Gesture.Glance, double Smile = 0.35)
+{
+    public static readonly MotionStyle Default = new();
+}
+
 /// <summary>Short body animations played on top of the current state.</summary>
 public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands }
 
@@ -84,6 +97,10 @@ public sealed class CompanionMotion
 
     public CompanionMotion(int seed = 7) => _rng = new Random(seed);
 
+    /// <summary>The current character's body language (set when the character changes).</summary>
+    public MotionStyle Style { get; set; } = MotionStyle.Default;
+    private int _celebrations;
+
     public Gesture CurrentGesture(double t) => t < _gestureEnd ? _gesture : Gesture.None;
     public Mood CurrentMood(double t) => t < _moodUntil ? _mood : Mood.Neutral;
 
@@ -129,7 +146,7 @@ public sealed class CompanionMotion
         if (turnStart && !_greetedThisTurn && Greeting(text) && CurrentGesture(t) is Gesture.None or Gesture.Nod) { _greetedThisTurn = true; Play(Gesture.Wave, t, 1.6); }
         else if (mood == Mood.Laugh && CurrentGesture(t) == Gesture.None) Play(Gesture.Giggle, t, 1.2);
         else if (mood == Mood.Love) Effect("hearts", t, 2.2);
-        else if (Celebration(text) && CurrentGesture(t) == Gesture.None) { Play(Gesture.ThumbsUp, t, 1.4); Effect("sparkles", t, 1.4); }
+        else if (IsCelebration(text) && CurrentGesture(t) == Gesture.None) { Play(Gesture.ThumbsUp, t, 1.4); Effect("sparkles", t, 1.4); }
         else if (mood == Mood.Sad && Apology(text) && CurrentGesture(t) == Gesture.None) Play(Gesture.Shrug, t, 1.3);
     }
 
@@ -140,6 +157,17 @@ public sealed class CompanionMotion
     {
         _typingUntil = -1;
         if (ok && !changedSomething) { Play(Gesture.Nod, t, 0.7); return; }
+        if (ok)
+        {
+            // vary it: mostly the character's own way, sometimes a quieter satisfied smile, never the same twice in a row
+            var kind = (_celebrations++ % 3) switch { 0 => Style.Celebrates, 1 => Celebration.Satisfied, _ => Style.Celebrates == Celebration.ThumbsUp ? Celebration.Fists : Celebration.ThumbsUp };
+            switch (kind)
+            {
+                case Celebration.Satisfied: Play(Gesture.Nod, t, 0.8); SetMood(Mood.Happy, t, 3); return;
+                case Celebration.ThumbsUp: Play(Gesture.ThumbsUp, t, 1.4); Effect("sparkles", t, 1.2); SetMood(Mood.Happy, t, 3); return;
+                case Celebration.Hop: Play(Gesture.Hop, t, 0.8); Effect("sparkles", t, 1.2); SetMood(Mood.Happy, t, 3); return;
+            }
+        }
         if (ok) { Play(Gesture.Celebrate, t, 1.4); Effect("sparkles", t, 1.4); SetMood(Mood.Happy, t, 3); }
         else { Play(Gesture.Shrug, t, 1.3); SetMood(Mood.Sad, t, 2.5); }
     }
@@ -178,6 +206,7 @@ public sealed class CompanionMotion
             var quiet = t - _lastUserActivity;
             var pick = _rng.NextDouble();
             if (quiet > 90 && pick < 0.35) Play(Gesture.Yawn, t, 2.2);
+            else if (pick < 0.4) Play(Style.IdleHabit, t, Style.IdleHabit == Gesture.Stretch ? 1.8 : 1.6); // the character's own habit
             else if (pick < 0.55) Play(Gesture.Glance, t, 1.6);
             else if (pick < 0.75) Play(Gesture.Stretch, t, 1.8);
             else Play(Gesture.Nod, t, 0.6);
@@ -185,7 +214,7 @@ public sealed class CompanionMotion
             g = CurrentGesture(t); gp = 0;
         }
 
-        double bodyY = 0, lean = 0, squash = 1, tilt = 0, nod = 0, browL = 0, browR = 0, lid = 1, smile = 0.35, blush = 0;
+        double bodyY = 0, lean = 0, squash = 1, tilt = Style.HeadTilt, nod = 0, browL = 0, browR = 0, lid = 1, smile = Style.Smile, blush = 0;
         Pt? look = null;
         var happyEyes = false; var thumb = false;
         HandShape shapeL = HandShape.Relaxed, shapeR = HandShape.Relaxed;
@@ -216,7 +245,7 @@ public sealed class CompanionMotion
                 nod = voice * 2.2;                      // small head bob on the voice
                 smile = 0.45;
                 // talking hands: a slow, natural sweep that grows with the voice
-                var a = 0.35 + Math.Min(1, voice * 2.2);
+                var a = (0.35 + Math.Min(1, voice * 2.2)) * Style.TalkHands;
                 targetR = new Pt(184 + 12 * a * Smooth(t * 0.9, 1), 246 + 14 * a * Smooth(t * 1.1, 2));
                 if (Smooth(t * 0.35, 5) > 0.2) targetL = new Pt(58 - 10 * a * Smooth(t * 0.8, 3), 250 + 12 * a * Smooth(t * 1.2, 4));
                 if (a > 0.7) shapeR = HandShape.Open;                // an open, explaining hand on emphasis
@@ -244,7 +273,8 @@ public sealed class CompanionMotion
         }
 
         // ---- gestures on top ----
-        var env = Math.Sin(Math.PI * gp); // 0 → 1 → 0 over the gesture
+        var env = Math.Sin(Math.PI * gp) * Math.Clamp(Style.Energy, 0.5, 1.4); // 0 → 1 → 0 over the gesture, sized by the character's energy
+        env = Math.Min(env, 1.2);
         switch (g)
         {
             case Gesture.Wave:
@@ -350,7 +380,7 @@ public sealed class CompanionMotion
 
     // ---------------- helpers ----------------
 
-    private void Play(Gesture g, double t, double seconds) { _gesture = g; _gestureStart = t; _gestureEnd = t + seconds; }
+    private void Play(Gesture g, double t, double seconds) { _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6); }
     private void SetMood(Mood m, double t, double seconds) { _mood = m; _moodUntil = t + seconds; }
     private void Effect(string fx, double t, double seconds) { _fx = fx; _fxStart = t; _fxEnd = t + seconds; }
 
@@ -434,7 +464,7 @@ public sealed class CompanionMotion
         return hello.Any(h => s.StartsWith(h, StringComparison.Ordinal)) || s == "hi";
     }
 
-    private static bool Celebration(string text)
+    private static bool IsCelebration(string text)
     {
         var s = text.ToLowerInvariant();
         string[] done = ["done", "all set", "i've created", "i created", "i have created", "i've made", "here you go", "finished", "it's ready", "is ready", "saved", "i've moved", "i moved", "opened"];

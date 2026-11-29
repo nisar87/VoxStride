@@ -224,7 +224,8 @@
     </Canvas>
     <Canvas x:Name="phones" CacheMode="{StaticResource Cache}">
       <Canvas.RenderTransform><TransformGroup><ScaleTransform x:Name="phones_s" CenterX="120" CenterY="150"/><RotateTransform x:Name="phones_r" CenterX="120" CenterY="150"/><TranslateTransform x:Name="phones_t"/></TransformGroup></Canvas.RenderTransform>
-      <Path Data="M166,104 C176,104 178,124 168,128" Stroke="{StaticResource metal}" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M166,104 C176,104 178,124 168,128" Stroke="#FF2A2F48" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M166,104 C176,104 178,124 168,128" Stroke="{StaticResource metal}" StrokeThickness="3.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
     </Canvas>
     <Canvas x:Name="ledR">
       <Canvas.RenderTransform><TransformGroup><ScaleTransform x:Name="ledR_s" CenterX="120" CenterY="150"/><RotateTransform x:Name="ledR_r" CenterX="120" CenterY="150"/><TranslateTransform x:Name="ledR_t"/></TransformGroup></Canvas.RenderTransform>

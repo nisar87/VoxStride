@@ -72,6 +72,7 @@ public partial class CompanionWindow : Window
         if (picture is not null) { PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
+        _motion.Style = c.Style;
         if (_rig?.Id != c.Id)
         {
             _rig?.Detach();
