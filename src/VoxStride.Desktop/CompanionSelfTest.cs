@@ -182,7 +182,7 @@ public partial class App
             // Caption lifecycle in the real window: answered questions, finished replies and recovered errors don't linger
             {
                 window.ApplyState(CompanionState.AwaitingYes); window.ShowQuestion("Move 12 files? Say yes or no.");
-                var asked = window.BubbleShown;
+                var capAsked = window.BubbleShown;
                 window.ApplyState(CompanionState.Working);
                 var questionGone = !window.BubbleShown;
                 window.ApplyState(CompanionState.Speaking); window.DemoCaption(CaptionSpeaker.Assistant, "Here is the answer.", false);
@@ -195,8 +195,8 @@ public partial class App
                 var errorGone = !window.BubbleShown;
                 window.ApplyState(CompanionState.Speaking); window.DemoCaption(CaptionSpeaker.Assistant, "Bye.", true); window.ApplyState(CompanionState.Off);
                 var offClears = !window.BubbleShown;
-                Check("caption-lifecycle", asked && questionGone && replyStays && replyGoneOnNewTurn && errorGone && offClears,
-                    $"question shown {asked}, gone when answered {questionGone}; reply kept after speaking {replyStays}, gone on the user's turn {replyGoneOnNewTurn}; error gone on recovery {errorGone}; off clears {offClears}");
+                Check("caption-lifecycle", capAsked && questionGone && replyStays && replyGoneOnNewTurn && errorGone && offClears,
+                    $"question shown {capAsked}, gone when answered {questionGone}; reply kept after speaking {replyStays}, gone on the user's turn {replyGoneOnNewTurn}; error gone on recovery {errorGone}; off clears {offClears}");
                 window.ApplyState(CompanionState.Listening);
             }
 
