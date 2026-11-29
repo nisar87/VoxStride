@@ -80,6 +80,30 @@ try {
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
 
+  # Per character mode: the companion visible and idling (breathing, blinking) for 30 s after a 20 s settle.
+  # Measured separately so Classic numbers are never presented as Cinematic ones. CI has no GPU: Cinematic runs on WARP (software).
+  $settingsFile = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
+  $modes = @{}
+  foreach ($mode in @('classic', 'premium', 'cinematic')) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null
+    @{ FirstRunCompleted = $true; CompanionVisible = $true; CharacterMode = $mode; CinematicQuality = 'auto'; WakeWordEnabled = $false } | ConvertTo-Json | Set-Content -Path $settingsFile -Encoding utf8
+    $m = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
+    Start-Sleep -Seconds 20
+    $q0 = Get-Process -Id $m.Id -ErrorAction SilentlyContinue; $c0 = $q0.TotalProcessorTime.TotalSeconds
+    Start-Sleep -Seconds 30
+    $q1 = Get-Process -Id $m.Id -ErrorAction SilentlyContinue
+    if ($null -ne $q0 -and $null -ne $q1) {
+      $cpu = [math]::Round((($q1.TotalProcessorTime.TotalSeconds - $c0) / 30.0) / [Environment]::ProcessorCount * 100, 2)
+      $modes[$mode] = @{ cpuPercentAvg = $cpu; workingSetMb = [math]::Round($q1.WorkingSet64 / 1MB, 1); privateMb = [math]::Round($q1.PrivateMemorySize64 / 1MB, 1); seconds = 30 }
+      Write-Host "MODE-RESOURCES $mode cpu=$cpu% ws=$([math]::Round($q1.WorkingSet64 / 1MB, 1))MB private=$([math]::Round($q1.PrivateMemorySize64 / 1MB, 1))MB"
+    }
+    Step "mode-$mode-runs" ($null -ne $q1) "pid $($m.Id)"
+    Stop-Process -Id $m.Id -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+  }
+  $result.modes = @{ samples = $modes; note = 'companion visible and idle; CI runner without GPU (Cinematic = WARP software rendering) and without microphone' }
+  Remove-Item $settingsFile -ErrorAction SilentlyContinue
+
   $uninstaller = Join-Path $appDir 'unins000.exe'
   $p = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
   Start-Sleep -Seconds 3

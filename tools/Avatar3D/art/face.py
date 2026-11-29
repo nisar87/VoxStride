@@ -26,6 +26,14 @@ def run(ch, spec_path):
     spec = json.load(open(spec_path))
     fe = FaceEdit(ch)
     for rel, w in spec.get('targets', {}).items(): fe.apply_target(rel, w)
+    # bake a little of some expressions into the neutral face (e.g. a warm resting smile)
+    keys = ch.body.data.shape_keys.key_blocks if ch.body.data.shape_keys else {}
+    for name, w in spec.get('bakeShapes', {}).items():
+        kb = keys.get(name) if keys else None
+        if kb is None: log('no shape', name); continue
+        basis = keys[0]
+        for i in range(fe.n): fe.delta[i] += (kb.data[i].co - basis.data[i].co) * w
+        log('baked shape', name, w)
     L = landmarks(ch)
     for mv in spec.get('sculpt', []):
         for side in (1, -1):
