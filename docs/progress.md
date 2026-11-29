@@ -9,6 +9,14 @@ Some items **can't be verified by automation**: they need the owner's physical P
 
 This is **not** a claim that everything has been verified on a physical PC.
 
+## Unreleased on `main`: Living Intelligence (29 November 2026)
+Not released: the owner has not yet authorized a release. Full record with evidence: [VoxStride_Living_Intelligence_Transformation.md](VoxStride_Living_Intelligence_Transformation.md).
+- New layered vector art for all six characters (BAML-compiled), a renderer-independent rig with visemes from the real audio, finger poses, springs and per-character body language. Celebrations only after verified changes.
+- Glass capsule bar with live waveform, glass captions, verified task cards; Aurora Glass, Pearl Intelligence and Obsidian Luxe themes (AA contrast checked by the self-test).
+- Control Center in ten sections with an Overview and a Companion Studio whose previews never run anything.
+- Fix: cancelling while the AI was stalled now stops at once and drops any late tool call.
+- CI (installed app, idle 60 s): CPU 0.91%, working set 176.4 MB (gate 180 MB, **little headroom**). GPU, high-DPI and real audio need the owner's PC.
+
 ## 0.9.2: livelier companion (29 November 2026)
 - `CompanionMotion` (Core) drives gestures, moods, active-listening nods, talking hands, idle life and sleep, with two-joint arms solved from hand targets. 21 unit tests cover it (`CompanionMotionTests`), and the CI self-test renders a gesture sheet (`docs/images/companion-gestures.png`, check `gestures`). Idle CPU on CI: 0.9%.
 - Fix from the owner's first real test log: Gemini Live closes a session after about 2 quiet minutes. Five such closes used to end the conversation ("Couldn't connect"). They now resume quietly (`IdleClosesByTheServiceNeverWearOutTheReconnects`).

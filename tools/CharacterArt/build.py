@@ -40,7 +40,7 @@ def pose_svg(svg, pose):
     by = {el.get('id'): el for el in root.iter() if el.get('id')}
     p = dict(pose)
     rot = dict(p.get('rot', {}))
-    p.setdefault('handL', (70, 286)); p.setdefault('handR', (170, 286))   # CompanionMotion's resting hands
+    p.setdefault('handL', (79, 287)); p.setdefault('handR', (161, 287))   # CompanionMotion's resting hands
     for side, sx, out in (('L', SH_L, -1), ('R', SH_R, 1)):
         if 'hand' + side in p:
             s, e = solve(sx, SH_Y, *p['hand' + side], out)

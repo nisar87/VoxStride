@@ -4,19 +4,23 @@
 
 **Your AI companion on the Windows desktop.** A friendly character lives on your screen. You talk to it like a person, it talks back in real time, and it does things on your PC for you: opening apps, working with your files, searching the web, building Excel sheets and looking at your screen when you ask.
 
-<p align="center"><img src="docs/images/companion-characters.png" alt="VoxStride's characters: Nova, Ayaan, Zara, Kai, Sage, Rehan and your own picture"></p>
+<p align="center"><img src="docs/images/living/companion-characters.png" alt="VoxStride's characters: Nova, Ayaan, Zara, Kai, Sage, Rehan and your own picture"></p>
 
 - **Talk like a person.** Real-time voice through Gemini Live: it answers in about a second, you can interrupt it, and there's no "proceed".
 - **It does things.** "Check the weather in France and put it in an Excel sheet" searches the web, creates the sheet and opens it.
 - **It sees your screen when you want it to.** "What does this error mean?", "translate this page". You choose: ask each time, whenever it needs to, or never.
-- **A character that feels alive.** It waves, nods while you talk, thinks with a hand on its chin, types while it works, cheers when a job is done, shrugs when something fails, laughs at your jokes and falls asleep when you leave it alone.
+- **A character that feels alive.** Hand-drawn vector characters with lip sync from the real voice, fingers for a proper thumbs-up, and hair that moves. It waves, nods while you talk, thinks with a hand on its chin, types while it works, cheers when a job is done, shrugs when something fails, laughs at your jokes and falls asleep when you leave it alone.
 - **Six characters, or your own picture.** Each character has its own look, voice and personality. There are 30 natural voices, and you can give it any personality you like.
 - **It remembers you**, and the memories stay on your PC. You can see and delete them any time.
 - **Twitch co-host.** It reads your stream chat, thanks subs and raids, and reacts to viewers out loud. Viewers can never make it do anything on your PC.
 - **Safe by design.** Every action goes through a typed, audited tool layer: no shell, no scripts, no admin rights. Anything that can't be undone (deleting, sending, paying, submitting) waits for your spoken "yes" or a click.
 - **Offline option.** With Ollama and a strong graphics card, VoxStride can use a local AI model instead of the cloud.
 
-<p align="center"><img src="docs/images/companion-gestures.png" width="760" alt="The character waving, thinking, typing, cheering, giving a thumbs-up, showing hearts, giggling, shrugging, asking and asleep"></p>
+<p align="center"><img src="docs/images/living/companion-gestures.png" width="760" alt="The character waving, thinking, typing, cheering, giving a thumbs-up, showing hearts, giggling, shrugging, asking and asleep"></p>
+
+- **Companion Studio and a new Control Center** _(on `main`, not released yet)_. Try every character and expression without running anything, choose the voice, size and personality, and pick a theme: Aurora Glass, Pearl Intelligence, Obsidian Luxe or follow Windows.
+
+<p align="center"><img src="docs/images/living/control-center-themes.png" width="760" alt="Companion Studio and Overview in the Aurora Glass, Pearl Intelligence and Obsidian Luxe themes"></p>
 
 [![CI](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml/badge.svg)](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml)
 

@@ -75,28 +75,87 @@ Three directions were drawn as real layered artwork (SVG, rendered with `rsvg-co
 **Chosen: A, cinematic stylized**, taking C's luminous accents (light trims, glows) for the effects. The prototype for the renderer is the app itself: the WPF vector pipeline renders this art through the companion self-test on CI. The other technologies were ruled out in Phase 1 (airspace, paid licence, or authoring tools that aren't available here), so no throwaway prototype was built for them.
 
 ## Phase 3: flagship Nova
-_Not started._
+**Done.** Commits bc217c0, d20c577.
+
+- Nova is drawn as layered vector art (`tools/CharacterArt`): an SVG per character, built from a shared rig (240 x 300 drawing, head pivot, two-bone arms, named layers) and converted to XAML by `svgxaml.py`. The XAML is compiled into the app as BAML, so nothing is parsed at run time.
+- Face: separate open, happy (curved) and closed eyes with lids and irises; tiltable brows; blush; 11 mouth shapes (rest, smile, big, sad, A, E, O, M, F, laugh, yawn). Hands: relaxed, open, thumbs-up, pointing and fist, so a thumbs-up has a real thumb.
+- Hair, fringe and side locks are separate layers that sway on a spring; headphones carry LEDs that pulse with the state colour.
+- Previews: `python3 tools/CharacterArt/build.py --preview` renders every character and expression locally (rsvg-convert). **CI** renders the real app in every state (`companion-states.png`, `companion-gestures.png`).
 
 ## Phase 4: renderer integration and animation layers
-_Not started._
+**Done.** Commits bc217c0, d20c577, 9c07989.
+
+- `CharacterRig` (Desktop) loads a character and applies a `CompanionPose`. The pose is renderer-independent: it is computed in Core by `CompanionMotion` and unit-tested without WPF.
+- Layers: base state pose, gestures on top (greeting wave, thinking hand-to-chin, thumbs-up, clap, shrug, laugh, bow, sorry), mood from the words being spoken, active-listening nods while the user talks, breathing, blinking and gaze. Arms use two-bone IK; hands and hair use critically-damped springs, sub-stepped so a slow frame can't make them fly.
+- Lip sync comes from the real audio: `LipSync.Analyse` measures loudness and brightness per 40 ms of the voice being played, `WaveOutStream` reports the window playing now, and `LipSync.Choose` picks the mouth shape. When the user interrupts, the audio stops and the mouth closes with it (self-test `barge-in-stops-voice`).
+- Celebrations happen only after a change that was independently verified (`ToolFinished(ok && verified)`); failures get a sorry, unverified results a neutral nod. They vary (cheer, clap, thumbs-up, little dance, sparkle) and never repeat back to back.
+- **Unit:** `CompanionMotionTests`, `LipSyncTests`, `MotionStyleTests`. **CI:** gesture sheet in the real app.
+- Memory: runtime XAML parsing cost 173.6 MB idle; compiled BAML brought it to 169.5 MB (**CI**).
 
 ## Phase 5: other characters and picture mode
-_Not started._
+**Done.** Commit 9c07989.
+
+- Ayaan, Zara, Kai, Sage and Rehan are redrawn with their own faces, hair (crop, bun, spiky, long, wavy), clothes (cardigan, blouse, hoodie, coat, kurta), accessories (glasses, earpiece, classic or studio headphones), stubble, beard and freckles. Ids, voices and personalities are unchanged.
+- Each has its own body language (`MotionStyle`): energy, tempo, how much they talk with their hands, head tilt, their own celebration, idle habit and smile.
+- "Your own picture" mode is kept and still animates (breathing, bob, squash while talking).
+- **CI:** `companion-characters.png` shows all six plus the picture avatar; self-test `characters` checks six distinct voices.
 
 ## Phase 6: floating bar, captions and task cards
-_Not started._
+**Done.** Commits dded9c7, 43f0d31, 2e71b2d.
+
+- Glass capsule bar: a mic orb with vector icons (mic, muted, send, more), a ring that follows the user's voice, a live waveform from the real audio levels, the text box and a sheen. The bar fades slightly when idle.
+- Captions: glass bubble with the speaker's name and dot, sliding in; approval questions keep their two buttons ("Yes, go ahead" / "No").
+- Task cards: icon, title, status and details from the tool's real result. A card says "Done" only for verified changes, "Done, not verified" otherwise, and shows the failure message on errors. There is no fake progress bar.
+- **CI:** `companion-themes.png` includes the unverified and failed cards. Every approval self-test still passes (spoken yes, careful mode, context-only turns).
 
 ## Phase 7: Control Center
-_Not started._
+**Done.** Commits f890e4e, b567de9, fa568db, 2d43875, 03962ce.
+
+- Ten sections with icons: Overview, Companion Studio, AI models and providers, Voice and conversation, Activity and history, Memory and personality, Integrations, Privacy and security, Appearance and performance, System and diagnostics. All existing settings and controls were kept (same names and handlers) and moved into the matching section.
+- Overview: a portrait of the chosen character, what it is doing, which AI does tasks, which microphone is in use, and Start talking / Show the companion / Companion Studio buttons, above the existing command box and activity.
+- The Control Center is now built the first time it is opened, so a companion-only session doesn't carry it in memory. The Overview portrait is a still bitmap, not a live vector tree.
+- **CI:** `control-center.png` renders every section; self-test `control-center`.
 
 ## Phase 8: Companion Studio and settings
-_Not started._
+**Done.** Same commits as phase 7.
+
+- A large animated stage, a gallery of all six characters (hover wakes them up), and demo buttons: greeting, speaking, listening, thinking, working, celebrate, laugh, thank you, sleep and "hear the voice". **Demos only animate; nothing runs on the PC.** The stage drives a private `CompanionMotion` with a synthetic voice level; no microphone, AI or tool is touched.
+- The stage timer runs only while the Studio is open and visible; leaving the page or hiding the window stops it and frees the preview art.
+- Voice, personality, size and idle opacity are set here. Saving re-applies the look to the floating companion at once.
 
 ## Phase 9: themes, accessibility and motion
-_Not started._
+**Done.** Commits dded9c7, 2e71b2d, fa568db.
+
+- Aurora Glass (default), Pearl Intelligence (light), Obsidian Luxe (dark gold) and Follow Windows. The theme is chosen on Appearance with live swatches and applies immediately to the companion and the Control Center. The Windows theme is only read, never changed.
+- Contrast: buttons use a solid accent chosen for at least 4.5:1 with their text. **CI** self-test `contrast`: Aurora button 5.2 / text 8.8, Pearl 5.3 / 6.3, Obsidian 9.4 / 7.8.
+- Accessibility: gallery and theme cards have screen-reader names; keyboard navigation is the standard WPF one. Reduced motion turns off idle gestures and floating effects; an intensity slider scales all motion.
 
 ## Phase 10: optimization and regression
-_Not started._
+**In progress.** Measured on **CI** (installed app, idle 60 s, Control Center visible):
+
+| Commit | Idle CPU | Idle working set |
+|---|---|---|
+| 822274e (baseline) | 0.51% | 163 MB |
+| d20c577 (BAML art) | n/a | 169.5 MB |
+| 2e71b2d (themes, single theme load) | 1.02% | 168.3 MB |
+| b567de9 (Control Center + Studio) | 1.09% | 175.6 MB |
+| 2d43875 | 1.07% | 176.5 MB |
+| 03962ce (lazy Control Center, still Overview portrait) | 0.91% | 176.4 MB |
+
+The working set is under the gate but with only about 3.5 MB of headroom. Most of the growth since the baseline is the art and the larger Control Center; further savings would mean dropping effects or pages, which I left for the owner to weigh.
+
+Fixes along the way: a sleeping effect counted as "animating" (idle CPU 3.6% before the fix); a double Fluent theme load (179.8 MB before the fix); an unstable hair spring at slow frames.
+
+Regression found and fixed: cancelling a run while the AI was stalled kept the wait loop spinning and publishing until the AI answered, and a late tool call could still run. A cancel now stops waiting at once (commit ffaaafe, test `L03_SlowProviderShowsWaitingStatusAndCancelPreventsLateActions`).
+
+**Needs the owner's PC:** GPU use, integrated graphics, high-DPI sharpness, real microphone and speakers with lip sync, and a long session's memory.
 
 ## Phase 11: documentation and screenshots
-_Not started._
+**Done.** Screenshots in `docs/images/living/` come from the installed app on CI (`scripts/Test-Installer.ps1` prints them): `companion-states.png`, `companion-gestures.png`, `companion-characters.png`, `companion-themes.png`, `control-center.png` (every section) and `control-center-themes.png`. README and `progress.md` point here.
+
+Also adjusted from the screenshots: resting arms now hang almost straight (bent elbows read as hands on hips).
+
+### What still needs the owner's PC
+- How it looks and feels at your screen's scaling, on your graphics card, with your microphone and speakers (lip sync timing, waveform).
+- GPU and memory over a long session.
+- Whether the three themes, the Studio and the new layout feel right. Nothing is released until you say so.

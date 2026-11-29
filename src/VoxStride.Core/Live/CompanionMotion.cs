@@ -73,7 +73,7 @@ public sealed class CompanionMotion
     // drawing geometry (see CompanionWindow.xaml)
     public static readonly Pt ShoulderLeft = new(74, 222), ShoulderRight = new(166, 222);
     public const double UpperArm = 34, Forearm = 32;
-    private static readonly Pt RestL = new(70, 286), RestR = new(170, 286); // arms hang, slightly bent
+    private static readonly Pt RestL = new(79, 287), RestR = new(161, 287); // arms hang almost straight, hands just in front of the body (an outward elbow read as hands on hips)
 
     private readonly Random _rng;
     private CompanionState _state = CompanionState.Off;
