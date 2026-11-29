@@ -22,7 +22,17 @@ public partial class App
     /// </summary>
     private async Task CinematicSelfTestAsync(string outDir, Action<string, bool, string> check)
     {
-        var wsBefore = Process.GetCurrentProcess().WorkingSet64;
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        var before = Process.GetCurrentProcess(); var wsBefore = before.WorkingSet64; var privBefore = before.PrivateMemorySize64;
+        await CinematicChecksAsync(outDir, check);
+        for (var i = 0; i < 3; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(200); }
+        var after = Process.GetCurrentProcess();
+        var grew = (after.PrivateMemorySize64 - privBefore) / 1048576;
+        check("cinematic-release", grew < 60, $"after loading, rendering ~400 frames and disposing: working set {wsBefore / 1048576} -> {after.WorkingSet64 / 1048576} MB, private {privBefore / 1048576} -> {after.PrivateMemorySize64 / 1048576} MB (+{grew} MB kept)");
+    }
+
+    private async Task CinematicChecksAsync(string outDir, Action<string, bool, string> check)
+    {
         var cine = CinematicCharacter.TryCreate("nova", out var error);
         check("cinematic-load", cine is not null, cine is null ? error ?? "?" : $"{cine.Model.TriangleCount:N0} tris, {cine.Model.Nodes.Length} nodes, {cine.Model.Expressions.Count} expressions, {cine.Model.Springs.Length} spring chains; adapter={cine.Info.Adapter}; software={cine.Info.Software}; {cine.Info.FeatureLevel}; MSAA {cine.Info.Msaa}x");
         if (cine is null) return;
@@ -103,15 +113,12 @@ public partial class App
             var differs = Hash(shots[0]) != Hash(shots[1]);
             check("cinematic-desktop", shots.All(s => s.PixelWidth > 100) && differs, "the 3D character composited over real windows (screen capture, light and dark)");
         }
-        finally
-        {
-            cine.Dispose();
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
-            await Task.Delay(300);
-            var wsAfter = Process.GetCurrentProcess().WorkingSet64;
-            check("cinematic-release", true, $"working set before {wsBefore / 1048576} MB, after dispose {wsAfter / 1048576} MB");
-        }
+        finally { cine.Dispose(); }
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
 
     private static int Hash(BitmapSource b)
     {
@@ -135,7 +142,12 @@ public partial class App
     {
         using var bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using (var g = System.Drawing.Graphics.FromImage(bmp))
-            g.CopyFromScreen(x, y, 0, 0, new System.Drawing.Size(w, h), System.Drawing.CopyPixelOperation.SourceCopy | System.Drawing.CopyPixelOperation.CaptureBlt);
+        {
+            // BitBlt with CAPTUREBLT includes layered (per-pixel transparent) windows, as the user sees them
+            var dst = g.GetHdc(); var screen = GetDC(IntPtr.Zero);
+            try { BitBlt(dst, 0, 0, w, h, screen, x, y, 0x00CC0020 | 0x40000000); }
+            finally { ReleaseDC(IntPtr.Zero, screen); g.ReleaseHdc(dst); }
+        }
         using var ms = new MemoryStream();
         bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
         ms.Position = 0;

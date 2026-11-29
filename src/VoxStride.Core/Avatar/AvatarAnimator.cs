@@ -75,13 +75,19 @@ public sealed class AvatarAnimator
         var target = a.Shoulder + new Vector3(dx, -dy, z);
         if (target.X * a.Out < 0.03f) target.X = 0.03f * a.Out;           // hands meet in the middle; they never cross
         var restOut = Math.Abs(a.Shoulder.X) + 0.075f;                      // a hanging hand stays clear of the hips and clothes
-        if (dy > (a.Upper + a.Lower) * 0.6f && Math.Abs(target.X) < restOut && inward <= 0) target.X = restOut * a.Out;
+        if (dy > (a.Upper + a.Lower) * 0.6f && inward < 0.06f)
+        {
+            if (Math.Abs(target.X) < restOut) target.X = restOut * a.Out;
+            // hanging hands rest relaxed just in front of the clothes (bent a little), never behind or inside them
+            target.Z = Math.Max(target.Z, a.Shoulder.Z + 0.11f);
+            target.Y = Math.Max(target.Y, a.Shoulder.Y - (a.Upper + a.Lower) * 0.9f);
+        }
         var reach = a.Upper + a.Lower - 0.002f;
         var d = target - a.Shoulder; var len = d.Length();
         if (len > reach) { target = a.Shoulder + d / len * reach; len = reach; }
         len = Math.Max(len, Math.Abs(a.Upper - a.Lower) + 0.01f);
         var dir = Vector3.Normalize(target - a.Shoulder);
-        var pole = new Vector3(a.Out * 0.35f, -1f, -0.45f);                 // elbows point down, back and a little out
+        var pole = new Vector3(a.Out * 0.45f, -1f, -0.25f);                 // elbows point down, out and a little back
         var perp = pole - dir * Vector3.Dot(pole, dir);
         perp = perp.LengthSquared() < 1e-8f ? new Vector3(0, -1, 0) : Vector3.Normalize(perp);
         var cosA = Math.Clamp((a.Upper * a.Upper + len * len - a.Lower * a.Lower) / (2 * a.Upper * len), -1, 1);
