@@ -84,7 +84,7 @@ try {
   # Measured separately so Classic numbers are never presented as Cinematic ones. CI has no GPU: Cinematic runs on WARP (software).
   $settingsFile = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
   $modes = @{}
-  foreach ($mode in @('classic', 'premium', 'cinematic')) {
+  foreach ($mode in @('classic', 'premium', 'cinematic', 'artistic')) {
     New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null
     @{ FirstRunCompleted = $true; CompanionVisible = $true; CharacterMode = $mode; CinematicQuality = 'auto'; WakeWordEnabled = $false } | ConvertTo-Json | Set-Content -Path $settingsFile -Encoding utf8
     $m = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
