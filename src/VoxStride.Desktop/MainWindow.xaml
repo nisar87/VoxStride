@@ -221,7 +221,7 @@
                         <!-- the stage: the selected character, animated -->
                         <Border Style="{StaticResource Card}" Padding="10" Margin="0,0,14,0">
                             <StackPanel>
-                                <Border x:Name="StudioStageBox" CornerRadius="14" Height="330" ClipToBounds="True" Background="Transparent"
+                                <Border x:Name="StudioStageBox" CornerRadius="14" Height="330" ClipToBounds="True"
                                         MouseLeftButtonDown="StudioStage_MouseDown" MouseMove="StudioStage_MouseMove" MouseLeftButtonUp="StudioStage_MouseUp" MouseWheel="StudioStage_Wheel"
                                         AutomationProperties.Name="Character preview. In 3D view, drag to turn and use the mouse wheel to zoom.">
                                     <Border.Background>
