@@ -150,7 +150,7 @@ public sealed class RunCoordinatorTests : IDisposable
     {
         _h.Desktop.File("a.pdf");
         var p = new ScriptedProvider(_ => [new ToolCallCompletedEvent("c1", "desktop_preview_organization", "{\"folder\":\"desktop\"}"), new CompletedEvent("tool_use")])
-        { Delay = TimeSpan.FromSeconds(3) };
+        { Delay = TimeSpan.FromSeconds(30) }; // long enough that a slow CI runner can never finish it before the cancel
         var rc = Make(new CountingSelector(p), new RunOptions { SpeakResults = false, WaitingNoticeInterval = TimeSpan.FromMilliseconds(200) });
         var run = rc.RunAsync(Cmd("make my desktop tidy somehow"), CancellationToken.None);
         await Task.Delay(700);
