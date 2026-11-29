@@ -423,6 +423,12 @@ public sealed class RunCoordinator(
             }, ct);
             while (!streamTask.IsCompleted)
             {
+                if (ct.IsCancellationRequested)
+                {
+                    // Stop waiting at once, even if the provider's stream ignores cancellation; its late output is discarded.
+                    _ = streamTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                    ct.ThrowIfCancellationRequested();
+                }
                 var tick = waitTimer.WaitForNextTickAsync(ct).AsTask();
                 await Task.WhenAny(streamTask, tick).ConfigureAwait(false);
                 if (!streamTask.IsCompleted && !sawDelta)
