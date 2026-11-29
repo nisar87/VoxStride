@@ -392,7 +392,11 @@ public partial class CompanionWindow : Window
         }
         if (muted) { SetMic(off: true, muted: true); StatusText.Text = "Mic muted — click the mic to talk"; StatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)); }
         if (ask && bubble is not null) ShowQuestion(bubble);
-        else if (bubble is not null) { AskButtons.Visibility = Visibility.Collapsed; BubbleText.Text = bubble; Bubble.Visibility = Visibility.Visible; }
+        else if (bubble is not null)
+        {
+            AskButtons.Visibility = Visibility.Collapsed; BubbleText.Text = bubble; Bubble.Visibility = Visibility.Visible;
+            BubbleSpeaker.Text = _speakerName; BubbleDot.SetResourceReference(Shape.FillProperty, "Vx.Accent2");
+        }
         else Bubble.Visibility = Visibility.Collapsed;
         if (gesture is null) for (var i = 0; i < 40; i++) Animate(null, EventArgs.Empty); // settle the eased animations
         else for (var i = 0; i < 6; i++) Animate(null, EventArgs.Empty);

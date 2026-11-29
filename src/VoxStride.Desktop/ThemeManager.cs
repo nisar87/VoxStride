@@ -51,7 +51,9 @@ public static class ThemeManager
         var old = merged.FirstOrDefault(d => d.Contains("Vx.ThemeName"));
         if (old is not null) merged[merged.IndexOf(old)] = dict; else merged.Add(dict);
 #pragma warning disable WPF0001 // ThemeMode is the supported way to switch the Fluent controls between light and dark
-        app.ThemeMode = dict["Vx.ThemeMode"] as string == "Light" ? ThemeMode.Light : ThemeMode.Dark;
+        // set once at startup (App.xaml sets none), so only one set of control styles is ever loaded
+        var mode = dict["Vx.ThemeMode"] as string == "Light" ? ThemeMode.Light : ThemeMode.Dark;
+        if (app.ThemeMode != mode) app.ThemeMode = mode;
 #pragma warning restore WPF0001
         Current = resolved;
         Log.Info("ui", $"theme {resolved} (setting {id ?? "default"})");
