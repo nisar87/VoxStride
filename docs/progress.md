@@ -9,6 +9,12 @@ Some items **can't be verified by automation**: they need the owner's physical P
 
 This is **not** a claim that everything has been verified on a physical PC.
 
+## In progress on `feature/cinematic` → `main`: Cinematic Intelligence (not released)
+Report: [VoxStride_Cinematic_Intelligence_Edition.md](VoxStride_Cinematic_Intelligence_Edition.md).
+- A real-time 3D character core (validated VRM 1.0 loader, IK, constraints, spring bones, expressions, visemes) and a Direct3D 11 renderer. The 3D character is verified on CI (WARP) in every state, in rotation, with real alpha over desktop windows, and in the floating companion.
+- Cinematic 3D is an **opt-in preview** (Appearance). Classic stays the default. The prototype Nova is a recoloured licensed VRM sample: **the production art gate is blocked** until a professional artist delivers or the owner approves a licensed base.
+- Renderer prototypes: A (selected), B (DirectComposition: works, needs click-through hit-testing), C (Helix: opaque in transparent windows, no VRM support: rejected).
+
 ## 0.10.0: Living Intelligence (29 November 2026)
 Full record with evidence: [VoxStride_Living_Intelligence_Transformation.md](VoxStride_Living_Intelligence_Transformation.md).
 - New layered vector art for all six characters (BAML-compiled), a renderer-independent rig with visemes from the real audio, finger poses, springs and per-character body language. Celebrations only after verified changes.

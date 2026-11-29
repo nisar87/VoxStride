@@ -12,10 +12,10 @@ Living implementation and verification report for the owner's brief of 29 Novemb
 
 | Gate (brief §16) | Status | Evidence |
 |---|---|---|
-| True 3D (geometry, rig, face controls, rotation, runtime animation, materials, transparent desktop) | **Implemented; CI verification in progress. GPU verification pending on the owner's PC** | Phase 2 below; `cinematic-*.png` from CI |
+| True 3D (geometry, rig, face controls, rotation, runtime animation, materials, transparent desktop) | **Implemented and verified on CI (software WARP). GPU verification pending on the owner's PC** | CI run 46219826348: `cinematic-load`, `-states`, `-rotation`, `-alpha`, `-desktop`, `-companion`, `-release`, `classic-restored` all pass; images in `docs/images/cinematic/` |
 | Art (professional Nova comparable to the references) | **Blocked: needs a professional character artist or an approved licensed base.** The prototype Nova is a recoloured licensed VRoid sample. | Phase 5 |
 | Animation (blending, gestures, idle, audio lip sync, interruption) | **Partially implemented.** The shared CompanionMotion drives the 3D rig: arm IK, fingers, head, breathing, gaze, expressions and visemes from the played audio. Recorded frame sequences are still to do. | Phase 6 |
-| Floating experience (3D in the transparent window) | **Prototype only** (self-test composite). Not yet the default companion mode. | Phase 9 |
+| Floating experience (3D in the transparent window) | **Implemented as an opt-in preview.** Appearance offers Classic, Cinematic 3D (preview) and Automatic (3D only on a real GPU); Classic stays the default. Any failure or device loss falls back to Classic and says why. | `cinematic-companion.png` (bar, captions and approval card around the 3D character) | Phase 9 |
 | UI (design system, shell) | Not started in this edition. The 0.10.0 Control Center is the baseline. | Phases 10 to 12 |
 | Personalisation (photo, model import) | **Partially implemented.** A validated VRM 1.0 importer exists in the core; the Studio UI is not built yet. Photo-to-3D: not implemented. | Phase 8 |
 | Reliability (tests, safety) | All existing tests pass, plus 14 new avatar tests | Phase 14 |
@@ -56,9 +56,9 @@ Living implementation and verification report for the owner's brief of 29 Novemb
 ### Prototypes
 | | Approach | What was built | Result |
 |---|---|---|---|
-| **A** (selected for integration) | Direct3D 11 (Vortice) off-screen with MSAA, read back as premultiplied BGRA into a `WriteableBitmap` in the existing transparent WPF window | `src/VoxStride.Render3D` (GPU skinning with up to 256 joints, CPU face shapes, MToon-style toon shading with rim light and outlines, emissive maps, 4× MSAA, WARP fallback, device-loss detection) plus `CinematicCharacter` (Desktop) | CI self-test: `cinematic-load`, `-states`, `-rotation`, `-alpha`, `-desktop`, `-release` (results below once green) |
-| **B** | Direct3D 11 into a DirectComposition swap chain in its own `WS_EX_NOREDIRECTIONBITMAP` window | Same renderer, different output. To do next: the prototype window and a screen capture | Pending |
-| **C** | HelixToolkit.Wpf.SharpDX 3.1.2 with Assimp import of the same model | To do: a probe that loads the same asset, poses it and reports morph/skin/material support and alpha behaviour | Pending |
+| **A** (selected and integrated) | Direct3D 11 (Vortice) off-screen with 4× MSAA, read back as premultiplied BGRA into a `WriteableBitmap` in the existing transparent WPF companion window | `src/VoxStride.Render3D` (GPU skinning with up to 256 joints, CPU face shapes, MToon-style toon shading with rim light and outlines, emissive maps, WARP fallback, device-loss detection) plus `CinematicCharacter` | **Passes on CI.** 38,538 triangles, 172 nodes, 18 expressions, 22 spring chains. WARP (no GPU) at 360×450: median 34.9 ms, p95 46.8 ms per frame including read-back. Alpha: 53% transparent, 1,161 soft-edge pixels, 0 premultiplication errors. Composited over light and dark windows (screen capture). Release: +3 MB drift over 4 create/render/dispose cycles, 0 device references left. |
+| **B** | Direct3D 11 into a DirectComposition swap chain (`CreateSwapChainForComposition`, premultiplied) in a native `WS_EX_NOREDIRECTIONBITMAP` window | `tools/Avatar3D/RendererProbe` (CI job `renderer-probes`) | **Works.** True per-pixel transparency from the GPU with no read-back (`probe-b-dcomp.png`). **Limitation:** transparent pixels still capture clicks (`WindowFromPoint` returns the window), so click-through needs our own `WM_NCHITTEST` with an alpha mask. It also needs a second window kept in sync with the WPF bar and captions. Kept as the path for high-resolution or 60 fps on strong GPUs. |
+| **C** | HelixToolkit.Wpf.SharpDX 3.1.2 + Assimp, same model | Same probe | **Rejected for this use.** It loads mesh, skin and morph data (16 meshes, 13 skinned, 7 with morph targets) in 283 ms, but in a transparent WPF window the viewport background is **opaque** (`probe-c-helix-desktop.png`). Assimp ignores VRM, so the model stays in a T-pose with no humanoid, expressions, spring bones, constraints or MToon (`probe-c-helix-offscreen.png`). It is built on SharpDX 4.2, which upstream archived. |
 | Reference | OpenGL preview (Python, moderngl on Mesa llvmpipe) of the same C# poses | `tools/Avatar3D` (`PoseDump` runs the real C# core; `sheet.py` renders it) | Works locally. Used for fast art and animation iteration. **It is not shipped and is not evidence of Windows behaviour.** |
 
 **Why A first:** it needs no new window composition. The character stays inside the already-working transparent companion window with its bar, captions and approvals, so there are no airspace or z-order problems and nothing is lost if the 3D renderer fails. The cost is a GPU-to-CPU copy per frame, about 0.6 MB at 360×450, which the measurements must show is acceptable. B avoids that copy, but needs window synchronisation and its own hit-testing, so it stays a candidate for high-resolution modes.
@@ -86,6 +86,15 @@ Living implementation and verification report for the owner's brief of 29 Novemb
   - expressions (happy, sad, surprised, relaxed, blink);
   - visemes (A→aa, E→ee/ih, O→oh, F→ih, M→closed, Laugh/Big→aa+happy, Yawn→oh) scaled by the real audio level.
 - Tests (`AvatarTests.cs`, synthetic VRM files built in code, with no third-party art): 14 tests covering the loader, rejections, limits, skinning identity, normalised rotations, expressions and overrides, springs, every companion state and viseme.
+
+## Phase 3: renderer architecture (decision)
+- **Selected: A**, inside the existing transparent companion window. **Evidence:** it is the only candidate that passed the transparency, desktop-composite and release checks without extra window management, and every existing control, caption and approval stays in one WPF window. B is proven to work and is the documented upgrade path.
+- **Logical state stays renderer-independent.** `CompanionMotion` (Core) produces `CompanionPose`. Classic applies it with `CharacterRig` (WPF vector). Cinematic maps it with `AvatarAnimator` to a 3D rig pose, then `AvatarPoser` evaluates it and `D3DAvatarRenderer` draws it. 3D coordinates never use the 2D drawing coordinates directly: hand targets are converted with the measured arm lengths and shoulder widths of each model.
+- **Modes.** Classic (default), Cinematic 3D (preview) and Automatic (3D only when the adapter is not a software rasteriser).
+  - Switching releases the renderer.
+  - Failure, device loss or a missing model falls back to Classic with a visible reason (Appearance page).
+  - The companion keeps its identity and conversation.
+- **Frame pacing.** Every timer tick (25 fps) while something is happening, about 7 fps at rest, and nothing while hidden. The Classic idle gates are unchanged (CI: 0.87% CPU, 177.9 MB with Classic, the default). **To do:** measure Cinematic idle CPU on a real GPU. On WARP a frame costs about 23 to 35 ms, so Automatic never picks 3D without a GPU.
 
 ## Phase 5: flagship Nova (artistic gate)
 **Not passed.** The prototype Nova (`Assets/Characters3D/nova.vrm`, built reproducibly by `tools/Avatar3D/make_nova.py` from the licensed pixiv sample) has:
@@ -127,8 +136,16 @@ I can't produce professional character art in this environment. Per brief §5, t
 | 02_Male_Character_Direction | Distinct male direction | n/a | Not started: needs production art |
 | 11_Premium_Illustrated_Style_Detail | Premium illustrated (2.5D) mode | n/a | Not started |
 | 04_Expressions_Gestures_and_Key_Poses, 12, 13, 14 | Facial acting, articulated hands, state poses | `AvatarAnimator`, `cinematic-states.png` | Implemented on the shared motion engine; quality limited by the prototype face |
-| 15_Voice_Interaction_Bar_Detail, 16, 17 | Glass capsule, cards, transparent desktop | 0.10.0 capsule; `cinematic-desktop.png` | Transparent 3D composite (prototype); capsule redesign not started |
+| 15_Voice_Interaction_Bar_Detail, 16, 17 | Glass capsule, cards, transparent desktop | 0.10.0 capsule; `cinematic-desktop.png`, `cinematic-companion.png` | 3D character on the real desktop and in the real companion with bar, caption and approval card (CI). Capsule redesign not started. |
 | 08, 18, 19, 20, 05, 06, 07, 09, 10 | Control Center, Studio, design system, themes | 0.10.0 baseline | Not started in this edition |
 
 ## Licence and provenance manifest
 See `docs/licenses/cinematic-assets.md` and `THIRD-PARTY-NOTICES.md` (Vortice: MIT; VRM sample: VRM Public License 1.0, modified redistribution allowed). The reference pack is stored as down-sized JPEGs in `docs/design-references/cinematic/` (concept art, not runtime evidence).
+
+## Physical-PC checklist (Cinematic preview)
+1. Appearance → Character style → **Cinematic 3D (preview)** → Save. Nova should appear in 3D in the floating companion. The Appearance page then shows the graphics adapter and the frame time.
+2. Talk to her: the mouth should follow the voice, and stop at once when you interrupt. Wave and thumbs-up should look natural. A celebration should only follow a checked result.
+3. Drag her over light and dark windows. Look at the edges, and check whether clicking a transparent area reaches the window behind.
+4. Watch Task Manager for VoxStride's CPU, memory and GPU at rest and while talking, for at least 10 minutes. Note your graphics card.
+5. Sleep and wake the PC, lock and unlock it, and change display scaling: she should come back or fall back to Classic with a reason, never freeze.
+6. Switch back to Classic: memory should drop back within about 100 MB.
