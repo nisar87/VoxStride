@@ -265,5 +265,25 @@
    "drawOrder": 25
   }
  ],
- "notes": "Viewer's left/right. Edits must keep the master's canvas and framing; see docs/VoxStride_Nova_Asset_Contract.md."
+ "notes": "Viewer's left/right. Edits must keep the master's canvas and framing; see docs/VoxStride_Nova_Asset_Contract.md.",
+ "bodyPoses": [
+  {
+   "suffix": "wave",
+   "gesture": "Wave",
+   "side": "R",
+   "hand": "open"
+  },
+  {
+   "suffix": "thumbs_up",
+   "gesture": "ThumbsUp",
+   "side": "R",
+   "hand": "thumb"
+  },
+  {
+   "suffix": "talk_hand",
+   "gesture": null,
+   "side": "R",
+   "hand": "open"
+  }
+ ]
 }

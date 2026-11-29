@@ -13,6 +13,7 @@ class Part:
     def __init__(self, pid, rgba, draw, mask=None, step=24, opacity=1.0):
         """rgba: HxWx4 uint8 on the full canvas (straight alpha)."""
         self.id, self.rgba, self.draw, self.mask, self.step, self.opacity = pid, rgba, draw, mask, step, opacity
+        self.bone = None   # optional skeleton bone this part is attached to
         a = rgba[..., 3]
         ys, xs = np.nonzero(a > 0)
         if len(xs) == 0: raise ValueError(f'part {pid} is empty')
@@ -73,13 +74,15 @@ def pack_atlas(parts, pad=4, max_size=4096):
     raise ValueError('layers do not fit in a 4096 atlas')
 
 
-def write_package(path, character_id, canvas, params, parts, provenance, licenses):
+def write_package(path, character_id, canvas, params, parts, provenance, licenses, bones=None, extra=None):
+    """bones: optional [{'id','parent','pivot':[x,y],'param','rest','scale'}], parents first (see ArtisticBone)."""
+    parts = sorted(parts, key=lambda p: p.draw)        # back to front, as the runtime draws them (stable)
     atlas, size = pack_atlas(parts)
     jparts = []
     for p in parts:
         ax, ay = p.atlas_xy
         uv = np.stack([(p.verts[:, 0] - p.x0 + ax) / size, (p.verts[:, 1] - p.y0 + ay) / size], 1)
-        jparts.append({'id': p.id, 'drawOrder': p.draw, **({'mask': p.mask} if p.mask else {}), 'opacity': p.opacity,
+        jparts.append({'id': p.id, 'drawOrder': p.draw, **({'mask': p.mask} if p.mask else {}), **({'bone': p.bone} if p.bone else {}), 'opacity': p.opacity,
                        'vertices': [round(float(c), 2) for c in p.verts.reshape(-1)],
                        'uvs': [round(float(c), 6) for c in np.clip(uv, 0, 1).reshape(-1)],
                        'indices': [int(i) for i in p.tris.reshape(-1)],
@@ -88,7 +91,7 @@ def write_package(path, character_id, canvas, params, parts, provenance, license
     manifest = {'schemaVersion': 1, 'characterId': character_id, 'styleId': 'artistic-2.5d', 'canvas': {'width': canvas[0], 'height': canvas[1]},
                 'atlas': 'atlas.png', 'alphaMode': 'straight-premultiply-at-upload',
                 'parameters': [{'name': n, 'min': a, 'max': b, 'default': d} for n, a, b, d in params],
-                'parts': jparts, 'provenance': provenance}
+                'parts': jparts, 'provenance': provenance, **({'bones': bones} if bones else {}), **(extra or {})}
     buf = io.BytesIO(); Image.fromarray(atlas, 'RGBA').save(buf, 'PNG', optimize=True)
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json', json.dumps(manifest, separators=(',', ':')))
@@ -125,4 +128,17 @@ def evaluate(manifest, values):
                 if 'offsets' in kk and w: pos += np.array(kk['offsets'], np.float32).reshape(-1, 2) * w
             op *= a.get('opacity', 1) * (1 - t) + b.get('opacity', 1) * t
         out.append((part, pos, float(np.clip(op, 0, 1))))
+    # skeleton (mirror of ArtisticPose): world transforms parents first, then rigid per-part transforms
+    world = {}
+    for b in manifest.get('bones', []):
+        d = params[b['param']]; v = min(max(values.get(b['param'], d['default']), d['min']), d['max'])
+        a = math.radians((v - b.get('rest', 0)) * b.get('scale', 1)); c, s_ = math.cos(a), math.sin(a)
+        px, py = b['pivot']
+        L = np.array([[c, -s_, px - c * px + s_ * py], [s_, c, py - s_ * px - c * py], [0, 0, 1]])
+        world[b['id']] = world[b['parent']] @ L if b.get('parent') else L
+    if world:
+        for i, (part, pos, op) in enumerate(out):
+            if part.get('bone'):
+                M = world[part['bone']]
+                out[i] = (part, (pos @ M[:2, :2].T + M[:2, 2]).astype(np.float32), op)
     return out

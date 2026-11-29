@@ -122,4 +122,25 @@ public class GestureIntelligenceTests
         Assert.False(q.Allow(Gesture.Stretch, Gesture.None, CompanionState.Listening, 100)); // never the same idle habit twice running
         Assert.True(q.Allow(Gesture.Glance, Gesture.None, CompanionState.Listening, 100));
     }
+
+    [Fact]
+    public void Calibrated_arms_rest_as_drawn_and_reach_the_drawn_gesture_pose()
+    {
+        var d = new ArtisticFaceDriver
+        {
+            Arms = new ArtisticArmCalibration(
+                new System.Collections.Generic.Dictionary<string, float> { ["shoulderL"] = -25, ["elbowL"] = 70, ["shoulderR"] = 25, ["elbowR"] = -70 },   // hands resting in front of the waist
+                new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IReadOnlyDictionary<string, float>>
+                { ["Wave"] = new System.Collections.Generic.Dictionary<string, float> { ["shoulderR"] = 150, ["elbowR"] = 20 } }),
+        };
+        var m = new CompanionMotion();
+        float Run(double from, double to, string ch) { float v = 0; for (var t = from; t < to; t += 1 / 30.0) { d.Update(m.Update(t, 0, 0), t, 1 / 30f, 0, 0, 0, 1); v = d[ch]; } return v; }
+        Assert.InRange(Run(0, 1, "shoulderR"), 24f, 26f);                       // the art's own rest pose
+        Assert.InRange(d["elbowR"], -71f, -69f);
+        m.OnState(CompanionState.Listening, 1);                                // hello wave
+        float peak = 0; for (var t = 1.0; t < 2.4; t += 1 / 30.0) { d.Update(m.Update(t, 0, 0), t, 1 / 30f, 0, 0, 0, 1); peak = Math.Max(peak, d["shoulderR"]); }
+        Assert.True(peak > 140, $"drawn wave pose reached: {peak}");
+        Assert.InRange(Run(2.4, 5, "shoulderR"), 20f, 30f);                    // back to rest afterwards
+        Assert.InRange(d["shoulderL"], -27f, -23f);                             // the other arm stayed put
+    }
 }

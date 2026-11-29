@@ -55,7 +55,7 @@ var events = (script["events"] as JsonArray ?? []).Select(e => e!.AsObject()).Or
 var interrupts = new List<double>();
 var motion = new CompanionMotion(7); var face = new ArtisticFaceDriver(7);
 ArtisticPose? pose = null; ArtisticRig? rig = null;
-if (package is not null) { rig = ArtisticRig.LoadPackage(File.ReadAllBytes(package)); pose = new ArtisticPose(rig); }
+if (package is not null) { rig = ArtisticRig.LoadPackage(File.ReadAllBytes(package)); pose = new ArtisticPose(rig); face.Arms = rig.Arms; }
 var gate = new ArtisticFrameGate();
 
 var frames = new StreamWriter(Path.Combine(outDir, "frames.jsonl"));

@@ -23,7 +23,21 @@ public sealed record ArtisticParameter(string Name, float Min, float Max, float 
 
 public sealed record ArtisticKey(string Param, float Value, float[]? Offsets, float Opacity);
 
-public sealed record ArtisticPart(string Id, int DrawOrder, string? Mask, float Opacity, float[] Vertices, float[] Uvs, int[] Indices, ArtisticKey[] Keys)
+/// <summary>
+/// A bone of the optional 2D skeleton: a rotation about <see cref="PivotX"/>,<see cref="PivotY"/> (rest canvas px) by
+/// (value of <see cref="Param"/> − <see cref="Rest"/>) × <see cref="Scale"/> degrees, applied after the parent's
+/// transform (so a forearm turns about an elbow that the upper arm has already moved). Angles use the companion's arm
+/// convention: 0° points down, positive turns toward the viewer's left (CompanionMotion.HandAt).
+/// </summary>
+public sealed record ArtisticBone(string Id, string? Parent, float PivotX, float PivotY, string Param, float Rest, float Scale);
+
+/// <summary>
+/// Arm calibration measured from the art (kit_build): the art's own resting shoulder/elbow angles (companion convention)
+/// and, per gesture, the arm angles of the delivered pose drawing (e.g. the wave), so gestures look as drawn.
+/// </summary>
+public sealed record ArtisticArmCalibration(IReadOnlyDictionary<string, float> Rest, IReadOnlyDictionary<string, IReadOnlyDictionary<string, float>> Poses);
+
+public sealed record ArtisticPart(string Id, int DrawOrder, string? Mask, float Opacity, float[] Vertices, float[] Uvs, int[] Indices, ArtisticKey[] Keys, string? Bone = null)
 {
     public int VertexCount => Vertices.Length / 2;
 }
@@ -35,6 +49,7 @@ public sealed record ArtisticLimits
     public int MaxEntries { get; init; } = 8;
     public int MaxParts { get; init; } = 256;
     public int MaxParameters { get; init; } = 64;
+    public int MaxBones { get; init; } = 64;
     public int MaxVerticesTotal { get; init; } = 200_000;
     public int MaxIndicesTotal { get; init; } = 900_000;
     public int MaxKeysTotal { get; init; } = 4096;
@@ -55,6 +70,10 @@ public sealed class ArtisticRig
     public required ArtisticParameter[] Parameters { get; init; }
     /// <summary>Parts sorted by draw order (back to front).</summary>
     public required ArtisticPart[] Parts { get; init; }
+    /// <summary>Optional arm calibration (null when the rig has no measured arms).</summary>
+    public ArtisticArmCalibration? Arms { get; init; }
+    /// <summary>Optional skeleton, parents before children (empty for rigs without bones).</summary>
+    public ArtisticBone[] Bones { get; init; } = [];
     /// <summary>The atlas image bytes (PNG), decoded by the host.</summary>
     public required byte[] Atlas { get; init; }
     public required int AtlasWidth { get; init; }
@@ -153,7 +172,7 @@ public sealed class ArtisticRig
             }).OrderBy(k => k.Param, StringComparer.Ordinal).ThenBy(k => k.Value).ToArray();
             ktotal += keys.Length;
             var baseOp = Num(jp["opacity"], 1); if (baseOp < 0 || baseOp > 1) throw new ArtisticFormatException($"Part {id}: opacity outside 0..1.");
-            parts.Add(new ArtisticPart(id, Int(jp["drawOrder"]), Str(jp["mask"]), baseOp, verts, uvs, idx, keys));
+            parts.Add(new ArtisticPart(id, Int(jp["drawOrder"]), Str(jp["mask"]), baseOp, verts, uvs, idx, keys, Str(jp["bone"])));
         }
         if (vtotal > limits.MaxVerticesTotal || itotal > limits.MaxIndicesTotal || ktotal > limits.MaxKeysTotal) throw new ArtisticFormatException("The character is too complex.");
         var ids = parts.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
@@ -162,8 +181,47 @@ public sealed class ArtisticRig
             if (p.Mask is not null && (!ids.Contains(p.Mask) || p.Mask == p.Id || parts.First(q => q.Id == p.Mask).Mask is not null))
                 throw new ArtisticFormatException($"Part {p.Id}: invalid mask (must name another part that has no mask itself).");
 
+        // optional skeleton: safe ids, known parameters, parents declared first (no cycles), finite pivots inside the canvas
+        var bones = new List<ArtisticBone>();
+        if (j["bones"] is JsonArray jb)
+        {
+            if (jb.Count > limits.MaxBones) throw new ArtisticFormatException("Too many bones.");
+            foreach (var b in jb)
+            {
+                var bid = Str(b?["id"]) ?? ""; if (!SafeId.IsMatch(bid)) throw new ArtisticFormatException($"Invalid bone id '{bid}'.");
+                if (bones.Any(x => x.Id == bid)) throw new ArtisticFormatException($"Duplicate bone {bid}.");
+                var parent = Str(b!["parent"]);
+                if (parent is not null && !bones.Any(x => x.Id == parent)) throw new ArtisticFormatException($"Bone {bid}: its parent must be declared before it.");
+                var param = Str(b["param"]) ?? ""; if (!pars.Any(x => x.Name == param)) throw new ArtisticFormatException($"Bone {bid}: unknown parameter '{param}'.");
+                var piv = Floats(b["pivot"]); if (piv.Length != 2 || piv[0] < -w || piv[0] > 2 * w || piv[1] < -h || piv[1] > 2 * h) throw new ArtisticFormatException($"Bone {bid}: invalid pivot.");
+                var scale = Num(b["scale"], 1); if (MathF.Abs(scale) > 10) throw new ArtisticFormatException($"Bone {bid}: invalid scale.");
+                bones.Add(new ArtisticBone(bid, parent, piv[0], piv[1], param, Num(b["rest"], 0), scale));
+            }
+        }
+        foreach (var p in parts)
+            if (p.Bone is not null && !bones.Any(b => b.Id == p.Bone)) throw new ArtisticFormatException($"Part {p.Id}: unknown bone '{p.Bone}'.");
+
+        ArtisticArmCalibration? arms = null;
+        if (j["armRig"] is JsonObject ar)
+        {
+            string[] angles = ["shoulderL", "elbowL", "shoulderR", "elbowR"];
+            Dictionary<string, float> Angles(JsonObject o) => o.Where(kv => angles.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv =>
+            { var v = Num(kv.Value); return v is >= -360 and <= 360 ? v : throw new ArtisticFormatException("Arm angle out of range."); });
+            var rest = ar["rest"] is JsonObject ro ? Angles(ro) : [];
+            var poses = new Dictionary<string, IReadOnlyDictionary<string, float>>();
+            if (ar["poses"] is JsonObject po)
+                foreach (var kv in po)
+                {
+                    if (!SafeId.IsMatch(kv.Key) || poses.Count >= 32) throw new ArtisticFormatException("Invalid arm pose.");
+                    poses[kv.Key] = Angles(kv.Value as JsonObject ?? throw new ArtisticFormatException("Invalid arm pose."));
+                }
+            arms = new ArtisticArmCalibration(rest, poses);
+        }
+
         return new ArtisticRig
         {
+            Arms = arms,
+            Bones = [.. bones],
             CharacterId = Str(j["characterId"]) is { } cid && SafeId.IsMatch(cid) ? cid : throw new ArtisticFormatException("Invalid character id."),
             StyleId = Str(j["styleId"]) ?? "artistic-2.5d",
             Width = w, Height = h, Parameters = pars,
@@ -198,9 +256,16 @@ public sealed class ArtisticPose
     public float[][] Positions { get; }
     public float[] Opacity { get; }
 
+    private readonly int[] _boneParam, _boneParent, _partBone;
+    private readonly float[] _boneM;   // per bone: a, b, c, d, tx, ty (x' = a x + b y + tx, y' = c x + d y + ty)
+
     public ArtisticPose(ArtisticRig rig)
     {
         _rig = rig;
+        _boneParam = rig.Bones.Select(b => Array.FindIndex(rig.Parameters, p => p.Name == b.Param)).ToArray();
+        _boneParent = rig.Bones.Select(b => b.Parent is null ? -1 : Array.FindIndex(rig.Bones, x => x.Id == b.Parent)).ToArray();
+        _partBone = rig.Parts.Select(p => p.Bone is null ? -1 : Array.FindIndex(rig.Bones, b => b.Id == p.Bone)).ToArray();
+        _boneM = new float[rig.Bones.Length * 6];
         Positions = rig.Parts.Select(p => (float[])p.Vertices.Clone()).ToArray();
         Opacity = rig.Parts.Select(p => p.Opacity).ToArray();
         _values = rig.Parameters.Select(p => p.Default).ToArray();
@@ -246,6 +311,28 @@ public sealed class ArtisticPose
                 op *= a.Opacity * (1 - t) + b.Opacity * t;
             }
             Opacity[pi] = Math.Clamp(op, 0, 1);
+        }
+        if (_rig.Bones.Length == 0) return;
+        // skeleton: world transforms, parents first (declared order), then rigid per-part transforms
+        for (var bi = 0; bi < _rig.Bones.Length; bi++)
+        {
+            var bone = _rig.Bones[bi];
+            var ang = (_values[_boneParam[bi]] - bone.Rest) * bone.Scale * MathF.PI / 180f;
+            float c = MathF.Cos(ang), s = MathF.Sin(ang);
+            // local: rotate about the rest pivot
+            float la = c, lb = -s, lc = s, ld = c, ltx = bone.PivotX - c * bone.PivotX + s * bone.PivotY, lty = bone.PivotY - s * bone.PivotX - c * bone.PivotY;
+            var o = bi * 6; var pp = _boneParent[bi];
+            if (pp < 0) { _boneM[o] = la; _boneM[o + 1] = lb; _boneM[o + 2] = lc; _boneM[o + 3] = ld; _boneM[o + 4] = ltx; _boneM[o + 5] = lty; continue; }
+            var q = pp * 6; float pa = _boneM[q], pb = _boneM[q + 1], pc = _boneM[q + 2], pd = _boneM[q + 3], ptx = _boneM[q + 4], pty = _boneM[q + 5];
+            _boneM[o] = pa * la + pb * lc; _boneM[o + 1] = pa * lb + pb * ld; _boneM[o + 2] = pc * la + pd * lc; _boneM[o + 3] = pc * lb + pd * ld;
+            _boneM[o + 4] = pa * ltx + pb * lty + ptx; _boneM[o + 5] = pc * ltx + pd * lty + pty;
+        }
+        for (var pi = 0; pi < _rig.Parts.Length; pi++)
+        {
+            var bi = _partBone[pi]; if (bi < 0) continue;
+            var o = bi * 6; float a = _boneM[o], b = _boneM[o + 1], c = _boneM[o + 2], d = _boneM[o + 3], tx = _boneM[o + 4], ty = _boneM[o + 5];
+            var pos = Positions[pi];
+            for (var i = 0; i < pos.Length; i += 2) { float x = pos[i], y = pos[i + 1]; pos[i] = a * x + b * y + tx; pos[i + 1] = c * x + d * y + ty; }
         }
     }
 }

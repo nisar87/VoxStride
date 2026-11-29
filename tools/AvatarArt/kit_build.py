@@ -252,6 +252,16 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         report["variants"][pid] = {"file": fname, "param": param, "globalShift": [round(al[1][0], 2), round(al[1][1], 2)],
                                    "localShift": [round(sh[0], 2), round(sh[1], 2)], "gain": [round(float(x), 3) for x in gain]}
 
+    # ---- body: independent torso, arms and hands on bones, back hair, pendant (stage N3; skipped without the body kit) ----
+    import body_build
+    body = None
+    if "body" in L:
+        body = {k: (S(v) if isinstance(v, (list, int, float)) else v) for k, v in L["body"].items() if k != "poses"}
+        body["poses"] = {n: {k: S(v) for k, v in q.items()} for n, q in L["body"].get("poses", {}).items()}
+        if "pendant" in L["body"]: body["pendant"] = S(L["body"]["pendant"])
+    bones, arm_rig = body_build.build_body({"rigkit": rigkit, "prof": prof, "m": m, "W": W, "H": H, "body": body,
+                                            "aligned": lambda f: aligned(f), "parts": parts, "add_param": add_param, "report": report})
+
     # ---- shared deformation: every part gets identical warps so features stay attached ----
     def depth_w(p):
         d = np.linalg.norm(p - fc, axis=1) / (hr * 1.6)
@@ -312,10 +322,22 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         return out
     face_local = lambda part: part.id == "face" or part.id.startswith(("eye.open", "mouth.", "concern", "surprise"))
     bL, bR = "brows.L", "brows.R"
+    scalp = np.array([fc[0], fc[1] - hr])
+    def hair_sway(deg):
+        def f(p):   # bends from the scalp: tips move most
+            d = np.clip((p[:, 1] - scalp[1]) / (2.5 * hr), 0, 1) ** 1.3
+            return np.stack([np.radians(deg) * (p[:, 1] - scalp[1]) * d, np.zeros(len(p))], 1)
+        return f
     for part in parts:
-        part.key("headYaw", 1, turn(yaw_px, 0)).key("headYaw", -1, turn(-yaw_px, 0))
-        part.key("headPitch", 1, turn(0, pitch_px)).key("headPitch", -1, turn(0, -pitch_px))
-        part.key("headRoll", 1, roll(1)).key("headRoll", -1, roll(-1))
+        limb = part.id.startswith(("arm.", "hand.", "accessory."))
+        k = getattr(part, "secondary", 1.0)
+        if not limb:                                                      # limbs follow their bones, not the head
+            part.key("headYaw", 1, lambda p, k=k: turn(yaw_px, 0)(p) * k).key("headYaw", -1, lambda p, k=k: turn(-yaw_px, 0)(p) * k)
+            part.key("headPitch", 1, lambda p, k=k: turn(0, pitch_px)(p) * k).key("headPitch", -1, lambda p, k=k: turn(0, -pitch_px)(p) * k)
+            part.key("headRoll", 1, lambda p, k=k: roll(1)(p) * k).key("headRoll", -1, lambda p, k=k: roll(-1)(p) * k)
+        if part.id == "hair.back":
+            part.key("hairSway", 30, hair_sway(30)).key("hairSway", -30, hair_sway(-30))
+            add_param("hairSway", -30, 30, 0)
         part.key("breath", 1, breath)
         part.key("shoulderLift", 1, lambda p: shoulders(p, 1.0)).key("shoulderLift", -1, lambda p: shoulders(p, -0.7))
         if part.id in ("base", "face") or part.id.startswith("mouth."):
@@ -337,7 +359,8 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
     prov = {"kind": "production-candidate", "shippable": False, "source": "owner art kit (see nova_provenance.txt)",
             "note": provenance_note or "Built by kit_build.py; shippable only after owner approval and licence review."}
     lic = {"assets": [{"name": f"{prof.id}-kit", "source": "owner-generated art kit", "license": "see nova_provenance.txt", "ship": False}]}
-    manifest, atlas = rigkit.write_package(out, prof.id, (W, H), params, parts, prov, lic)
+    manifest, atlas = rigkit.write_package(out, prof.id, (W, H), params, parts, prov, lic, bones=bones,
+                                           extra={"armRig": arm_rig} if arm_rig else None)
     report["parts"] = [p.id for p in parts]
     report["triangles"] = int(sum(len(p["indices"]) // 3 for p in manifest["parts"]))
     report["atlas"] = list(atlas.shape[:2])

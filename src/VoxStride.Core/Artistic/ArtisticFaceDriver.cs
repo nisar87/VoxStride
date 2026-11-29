@@ -201,9 +201,44 @@ public sealed class ArtisticFaceDriver
         }
     }
 
+    /// <summary>The rig's arm calibration (set by the host from <see cref="ArtisticRig.Arms"/>); null = drive the
+    /// companion's own solved angles directly.</summary>
+    public ArtisticArmCalibration? Arms { get; set; }
+    private NaturalMotion.Spring _poseBlend;
+    private Gesture _poseGesture;
+    private static readonly (string Name, float At)[] CompanionRest = RestAngles();
+    private static (string, float)[] RestAngles()
+    {
+        var (sl, el) = CompanionMotion.SolveArm(CompanionMotion.ShoulderLeft, new Pt(79, 287), -1);
+        var (sr, er) = CompanionMotion.SolveArm(CompanionMotion.ShoulderRight, new Pt(161, 287), +1);
+        return [("shoulderL", (float)sl), ("elbowL", (float)el), ("shoulderR", (float)sr), ("elbowR", (float)er)];
+    }
+
     private void UpdateBody(in CompanionPose p, double t, float dt, float intensity)
     {
-        Set("shoulderL", (float)p.ShoulderL); Set("elbowL", (float)p.ElbowL); Set("shoulderR", (float)p.ShoulderR); Set("elbowR", (float)p.ElbowR);
+        float[] solved = [(float)p.ShoulderL, (float)p.ElbowL, (float)p.ShoulderR, (float)p.ElbowR];
+        if (Arms is { } arms)
+        {
+            // the art's own rest pose + the companion's movement relative to its rest; during a gesture that has a drawn
+            // pose, blend into the drawn arm (in 0.25 s, out 0.3 s) so the gesture looks as authored
+            var g = p.Gesture.ToString();
+            var hasPose = p.Gesture != Gesture.None && arms.Poses.ContainsKey(g);
+            if (hasPose) _poseGesture = p.Gesture;
+            _poseBlend.Step(hasPose ? 1 : 0, dt, hasPose ? 12 : 10);
+            arms.Poses.TryGetValue(_poseGesture.ToString(), out var drawn);
+            for (var i = 0; i < 4; i++)
+            {
+                var (name, crest) = CompanionRest[i];
+                var art = (arms.Rest.TryGetValue(name, out var r) ? r : crest) + (solved[i] - crest);
+                if (drawn is not null && drawn.TryGetValue(name, out var target))
+                {
+                    var wobble = p.Gesture == Gesture.Wave && name == "elbowR" ? 14f * MathF.Sin((float)t * 13) : 0f;   // the wave's hand swing
+                    art += (target + wobble - art) * Math.Clamp(_poseBlend.X, 0, 1);
+                }
+                solved[i] = art;
+            }
+        }
+        Set("shoulderL", solved[0]); Set("elbowL", solved[1]); Set("shoulderR", solved[2]); Set("elbowR", solved[3]);
         Set("hairSway", (float)p.HairSway * intensity); Set("bodyLean", (float)p.BodyLean * intensity + _expr.Current.Lean * 4f); Set("bodyY", (float)p.BodyY * intensity);
         _handL.Update(p.HandL, t, dt); _handR.Update(p.HandR, t, dt);
         for (var i = 0; i < HandShapes.Length; i++)

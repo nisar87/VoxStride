@@ -45,7 +45,7 @@ public sealed class ArtisticCharacter : IDisposable
 
     private ArtisticCharacter(string id, ArtisticRig rig, D3DArtisticRenderer renderer)
     {
-        Id = id; Rig = rig; _renderer = renderer; _pose = new ArtisticPose(rig);
+        Id = id; Rig = rig; _renderer = renderer; _pose = new ArtisticPose(rig); _face.Arms = rig.Arms;
         RenderOptions.SetBitmapScalingMode(View, BitmapScalingMode.HighQuality);
     }
 
