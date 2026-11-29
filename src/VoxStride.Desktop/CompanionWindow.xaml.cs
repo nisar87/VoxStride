@@ -35,6 +35,9 @@ public partial class CompanionWindow : Window
     private double _lastTyping = -10, _lookX, _lookY;
     private CharacterRig? _rig;
     private CinematicCharacter? _cine;
+    private ArtisticCharacter? _art;
+    private double _artLastFrame = -1;
+    public RenderInfoSnapshot? ArtisticInfo => _art is null ? null : new RenderInfoSnapshot(_art.Info.Adapter, _art.Info.Software, _art.Info.Msaa, _art.LastFrameMs);
     private double _cineLastFrame = -1;
     private CinematicCharacter.Quality _quality = CinematicCharacter.QualityFor("auto", false);
     /// <summary>Why the 3D character isn't showing (null when it is, or when Classic was chosen). Shown in the Studio.</summary>
@@ -78,13 +81,23 @@ public partial class CompanionWindow : Window
         var picture = LoadPicture(s.CompanionImagePath);
         PictureAvatar.Visibility = picture is null ? Visibility.Collapsed : Visibility.Visible;
         Character.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
-        if (picture is not null) { DropCinematic(); PictureImage.Source = picture; return; }
+        if (picture is not null) { DropCinematic(); DropArtistic(); PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
         var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.ReducedMotion ? 0.6 : 1);
         _motion.Style = c.Style with { Energy = c.Style.Energy * intensity };
         _motion.ReducedMotion = s.ReducedMotion;
         _speakerName = c.Name;
+        if (s.CharacterMode == "artistic")
+        {
+            DropCinematic();
+            if (_art?.Id == c.Id) return;
+            DropArtistic();
+            _art = ArtisticCharacter.TryCreate(c.Id, out var aerr, Environment.GetEnvironmentVariable("VOXSTRIDE_FORCE_WARP") == "1");
+            CinematicStatus = aerr ?? (_art!.IsFixture ? "Artistic 2.5D preview: a technical test made from the reference art (not the final Nova artwork)." : null);
+            if (_art is not null) { _rig?.Detach(); _rig = null; CharacterHost.Content = _art.View; _artLastFrame = -1; return; }
+        }
+        else DropArtistic();
         var modelPath = CinematicCharacter.ResolveModel(s, c.Id);
         if (WantCinematic(s.CharacterMode, c.Id, modelPath) is { } why) { CinematicStatus = why.Length == 0 ? null : why; DropCinematic(); }
         else if (_cine?.Id != modelPath)
@@ -133,7 +146,40 @@ public partial class CompanionWindow : Window
         _ => "",
     };
 
-    public void RestartCinematic() { DropCinematic(); ApplyLook(); }
+    public void RestartCinematic() { DropCinematic(); DropArtistic(); ApplyLook(); }
+
+    private void DropArtistic()
+    {
+        if (_art is null) return;
+        if (CharacterHost.Content == _art.View) CharacterHost.Content = null;
+        _art.Dispose(); _art = null;
+    }
+
+    /// <summary>Draws the artistic character; on any failure it falls back to Classic and says why.</summary>
+    private void RenderArtistic(CompanionPose pose, double t, double lid, bool busy)
+    {
+        if (_art is null) return;
+        if (t - _artLastFrame < (busy ? 1 / 30.0 : 1 / 15.0) - 0.004) return;     // 30 fps active, 15 fps idle
+        var dt = (float)Math.Clamp(_artLastFrame < 0 ? 1 / 30.0 : t - _artLastFrame, 1 / 120.0, 0.25);
+        _artLastFrame = t;
+        try
+        {
+            var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+            var size = _app.Settings.CompanionScale * scale;
+            var blink = (float)Math.Clamp((1 - lid) / 0.88, 0, 1);
+            _art.Apply(pose, t, blink, dt, (float)_lookX, (float)_lookY, (float)_app.Settings.AnimationIntensity);
+            _art.Render((int)Math.Round(240 * size), (int)Math.Round(300 * size));
+            if (_art.DeviceLost) throw new InvalidOperationException("the graphics device was reset");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("artistic", "artistic rendering failed; switching to Classic", ex);
+            CinematicStatus = $"Artistic mode stopped ({ex.Message}); showing the Classic character.";
+            DropArtistic();
+            var c = CompanionCharacters.Get(_app.Settings.CompanionCharacter);
+            try { _rig = CharacterRig.Load(c.Id, false); CharacterHost.Content = _rig.Visual; _rig.Tint(_ledColour); } catch (Exception inner) { Log.Error("ui", "classic fallback failed", inner); }
+        }
+    }
 
     /// <summary>Frees the 3D renderer (switching to Classic, another character, or on failure).</summary>
     private void DropCinematic()
@@ -562,6 +608,7 @@ public partial class CompanionWindow : Window
         ledPulse = Math.Round(ledPulse, 2);
         _rig?.Apply(pose, lid, new Pt(_lookX, _lookY), ledPulse);
         RenderCinematic(pose, t, lid, busy);
+        RenderArtistic(pose, t, lid, busy);
         var aura = _state switch { CompanionState.Off => 0.25, CompanionState.Hearing or CompanionState.Speaking => Math.Round(0.55 + _micLevel + _mouth * 0.3, 2), _ => 0.55 };
         if (Aura.Opacity != aura) Aura.Opacity = Math.Min(1, aura);
 
@@ -584,7 +631,7 @@ public partial class CompanionWindow : Window
     /// <summary>Puts the motion engine's pose on the drawing (and on the user's picture, when one is used).</summary>
     private void ApplyPose(CompanionPose p, double t)
     {
-        if (_cine is not null) { Breath.Y = 0; BodyLean.Angle = 0; BodySquash.ScaleY = 1; BodySquash.ScaleX = 1; } // the 3D rig moves its own body
+        if (_cine is not null || _art is not null) { Breath.Y = 0; BodyLean.Angle = 0; BodySquash.ScaleY = 1; BodySquash.ScaleX = 1; } // the 3D rig moves its own body
         else
         {
             Breath.Y = Ease(Breath.Y, p.BodyY, 0.5, 0.1);

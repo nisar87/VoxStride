@@ -181,12 +181,19 @@ public partial class App
 
             // Cinematic mode: the real 3D character (renderer prototype A: Direct3D 11 off-screen -> transparent WPF window).
             await CinematicSelfTestAsync(outDir, Check);
+            await ArtisticSelfTestAsync(outDir, Check);
             // ... and in the real floating companion (bar, captions and approvals around the 3D character)
             Settings.CharacterMode = "cinematic"; window.ApplyLook();
             var cineShots = states.Select(st => window.Snapshot(st.State, st.Mouth, st.Bubble, st.Ask, st.Muted)).ToList();
             window.ClearQuestion();
             Save(Combine(cineShots, [.. states.Select(st => st.Name)]), Path.Combine(outDir, "cinematic-companion.png"));
             Check("cinematic-companion", window.CinematicInfo is not null, window.CinematicInfo is { } ci ? $"3D in the companion window on {ci.Adapter}, last frame {ci.LastFrameMs:0.0} ms" : window.CinematicStatus ?? "not running");
+            // Artistic 2.5D in the real floating companion (bar, captions and approvals around the artwork)
+            Settings.CharacterMode = "artistic"; window.ApplyLook();
+            var artShots = states.Select(st => window.Snapshot(st.State, st.Mouth, st.Bubble, st.Ask, st.Muted)).ToList();
+            window.ClearQuestion();
+            Save(Combine(artShots, [.. states.Select(st => st.Name)]), Path.Combine(outDir, "artistic-companion.png"));
+            Check("artistic-companion", window.ArtisticInfo is not null, window.ArtisticInfo is { } ai ? $"artistic 2.5D in the companion window on {ai.Adapter}, last frame {ai.LastFrameMs:0.0} ms" : window.CinematicStatus ?? "not running");
             // Premium illustrated mode: every character in the companion, same rig and motion
             Settings.CharacterMode = "premium";
             var premiumShots = new List<BitmapSource>();
@@ -196,7 +203,7 @@ public partial class App
             Save(Combine(premiumShots, [.. CompanionCharacters.All.Select(c => c.Name), "Nova speaking"]), Path.Combine(outDir, "premium-characters.png"));
             Check("premium-characters", premiumShots.Count == CompanionCharacters.All.Count + 1, "all six characters in Premium style in the real companion");
             Settings.CharacterMode = "classic"; window.ApplyLook();
-            Check("classic-restored", window.CinematicInfo is null, "switched back to Classic and released the 3D renderer");
+            Check("classic-restored", window.CinematicInfo is null && window.ArtisticInfo is null, "switched back to Classic and released the 3D and artistic renderers");
 
             // The Control Center: every section, then the Studio and Overview in each theme.
             var main = new MainWindow(this, _vm) { Width = 1100, Height = 760, Left = -3000, Top = 0, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };

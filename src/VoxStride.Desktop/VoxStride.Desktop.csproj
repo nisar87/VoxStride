@@ -19,6 +19,7 @@
          CharacterRig loads it with Application.LoadComponent (much lighter than parsing XAML text at runtime). -->
     <Content Include="Assets\voxstride.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Characters3D\*.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Characters2D\*.vxart" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VoxStride.Core\VoxStride.Core.csproj" />

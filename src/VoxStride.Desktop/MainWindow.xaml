@@ -644,6 +644,7 @@
                             <RadioButton x:Name="ModeClassic" GroupName="CharMode" Content="Classic: drawn 2D characters (lightest, all six characters)" Margin="0,2" />
                             <RadioButton x:Name="ModePremium" GroupName="CharMode" Content="Premium illustrated (preview): richer painted 2D art for all six characters" Margin="0,2" />
                             <RadioButton x:Name="ModeCinematic" GroupName="CharMode" Content="Cinematic 3D (preview): a real-time 3D character; Nova only for now, needs a graphics card" Margin="0,2" />
+                            <RadioButton x:Name="ModeArtistic" GroupName="CharMode" Content="Artistic 2.5D (preview): painted artwork that blinks, looks around, smiles and talks; small head turns only (Nova only, test art for now)" Margin="0,2" />
                             <RadioButton x:Name="ModeAuto" GroupName="CharMode" Content="Automatic: 3D on a capable graphics card, otherwise Classic" Margin="0,2" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <TextBlock Text="3D quality" Width="90" VerticalAlignment="Center" />

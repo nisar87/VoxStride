@@ -262,7 +262,7 @@ public partial class MainWindow
         s.ReducedMotion = ReducedMotionBox.IsChecked == true;
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
-        s.CharacterMode = ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
+        s.CharacterMode = ModeArtistic.IsChecked == true ? "artistic" : ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
         ModeStatus.Text = _app.CinematicStatusText();
@@ -277,7 +277,8 @@ public partial class MainWindow
         StudioOpacitySlider.Value = s.CompanionOpacity;
         IntensitySlider.Value = s.AnimationIntensity;
         ReducedMotionBox.IsChecked = s.ReducedMotion;
-        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium");
+        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium" or "artistic");
+        ModeArtistic.IsChecked = s.CharacterMode == "artistic";
         ModePremium.IsChecked = s.CharacterMode == "premium";
         QualityBox.SelectedItem = QualityBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CinematicQuality) ?? QualityBox.Items[0];
         _lastQuality = s.CinematicQuality;
