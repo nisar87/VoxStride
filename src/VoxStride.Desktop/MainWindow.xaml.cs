@@ -31,7 +31,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = vm;
         _pages = [HomePage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
-        IsVisibleChanged += (_, _) => { if (!IsVisible) HideStudio(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) { HideStudio(); return; }
+            if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
+            if (Nav.SelectedIndex == Pages.Studio) ShowStudio();
+        };
         Nav.SelectedIndex = 0;
         WelcomePanel.Visibility = Visibility.Collapsed; // first run uses the setup wizard
         Loaded += (_, _) => { LoadSettingsIntoUi(); CommandBox.Focus(); };

@@ -9,7 +9,9 @@
     <SolidColorBrush x:Key="Vx.Accent" Color="#D9B56E"/>
     <SolidColorBrush x:Key="Vx.Accent2" Color="#8FD9E8"/>
     <LinearGradientBrush x:Key="Vx.AccentGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#D9B56E"/><GradientStop Offset="1" Color="#8FD9E8"/></LinearGradientBrush>
-    <SolidColorBrush x:Key="Vx.OnAccent" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="Vx.OnAccent" Color="#FF1A1408"/>
+    <!-- solid accent for buttons with text: at least 4.5:1 against Vx.OnAccent -->
+    <SolidColorBrush x:Key="Vx.AccentButton" Color="#D9B56E"/>
     <SolidColorBrush x:Key="Vx.Text" Color="#F2EFE8"/>
     <SolidColorBrush x:Key="Vx.SubtleText" Color="#ABA59A"/>
     <SolidColorBrush x:Key="Vx.Surface" Color="#E0121316"/>

@@ -36,10 +36,12 @@
             <Setter Property="Padding" Value="10,5" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Foreground" Value="{DynamicResource Vx.Text}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Vx.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" CornerRadius="13" Padding="{TemplateBinding Padding}" Background="{DynamicResource Vx.Button}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+                        <Border x:Name="b" CornerRadius="13" Padding="{TemplateBinding Padding}" Background="{DynamicResource Vx.Button}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>

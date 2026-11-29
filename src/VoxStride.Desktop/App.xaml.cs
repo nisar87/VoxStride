@@ -19,6 +19,7 @@ public partial class App : Application
     private HwndSource? _hotkeySink;
     private OverlayWindow? _overlay;
     private MainWindow? _main;
+    private MainWindow Main => _main ??= new MainWindow(this, _vm);
     private readonly AssistantViewModel _vm = new();
     private DispatcherTimer? _elapsedTimer;
     private bool _muted;
@@ -91,7 +92,7 @@ public partial class App : Application
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         _overlay = new OverlayWindow(this, _vm);
-        _main = new MainWindow(this, _vm);
+        // The Control Center is built the first time it is opened, so a companion-only session never pays for it.
         RefreshProviderLabel();
         if (!Settings.MicrophoneConsent) { _muted = true; Host.Conversation.SetMuted(true); }
         await Host.StartAsync(CancellationToken.None);
@@ -102,7 +103,7 @@ public partial class App : Application
 
         var background = e.Args.Contains("--background") && Settings.FirstRunCompleted;
         var companionIsTheUi = Settings.LiveMode && Host.CanTalkLive && Settings.FirstRunCompleted && Settings.CompanionVisible;
-        if (!background && !companionIsTheUi) _main.Show();
+        if (!background && !companionIsTheUi) Main.Show();
         if (!Settings.FirstRunCompleted) _ = Dispatcher.BeginInvoke(ShowSetup); // after startup finishes, never blocking it
         if (e.Args.Contains("--updated")) _vm.AddActivity($"VoxStride was updated to version {UpdateService.CurrentVersion.ToString(3)}.", "✔");
         if (Settings.ActiveProvider is not null && !Settings.CloudSpeechConsent && Settings.MicrophoneConsent)
@@ -372,11 +373,11 @@ public partial class App : Application
 
     public void ShowMain(int page = 0)
     {
-        if (_main is null) return;
-        _main.Show();
-        if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
-        _main.Activate();
-        _main.ShowPage(page);
+        var main = Main;
+        main.Show();
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        main.Activate();
+        main.ShowPage(page);
     }
 
     // ---------- Tray ----------

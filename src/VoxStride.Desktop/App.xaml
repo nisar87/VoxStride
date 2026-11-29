@@ -27,8 +27,8 @@
                 <Setter Property="Margin" Value="0,0,0,8" />
             </Style>
             <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Background" Value="{DynamicResource Vx.AccentButton}" />
+                <Setter Property="Foreground" Value="{DynamicResource Vx.OnAccent}" />
                 <Setter Property="Padding" Value="16,6" />
                 <Setter Property="MinHeight" Value="32" />
             </Style>

@@ -121,7 +121,7 @@
                                FontFamily="{StaticResource UiFont}" TextTrimming="CharacterEllipsis" MaxHeight="124"/>
                     <StackPanel x:Name="AskButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0" Visibility="Collapsed">
                         <Button x:Name="NoButton" Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="No_Click" AutomationProperties.Name="No, don't do it">No</Button>
-                        <Button x:Name="YesButton" Style="{StaticResource PillButton}" Background="{DynamicResource Vx.AccentGradient}" Foreground="White"
+                        <Button x:Name="YesButton" Style="{StaticResource PillButton}" Background="{DynamicResource Vx.AccentButton}" Foreground="{DynamicResource Vx.OnAccent}"
                                 Click="Yes_Click" AutomationProperties.Name="Yes, go ahead">Yes, go ahead</Button>
                     </StackPanel>
                 </StackPanel>

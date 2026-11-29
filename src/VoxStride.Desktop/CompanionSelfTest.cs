@@ -207,6 +207,16 @@ public partial class App
             }
             ThemeManager.Apply("aurora");
             Save(Combine(themeShots, themeLabels.ToArray(), columns: 2), Path.Combine(outDir, "control-center-themes.png"));
+            // Readable text in every theme (WCAG AA 4.5:1): button text on its button, and secondary text on the panels.
+            var contrast = new List<string>();
+            foreach (var file in new[] { "Aurora", "Pearl", "Obsidian" })
+            {
+                var d = new ResourceDictionary { Source = new Uri($"/VoxStride;component/Themes/{file}.xaml", UriKind.Relative) };
+                Color C(string key) => ((SolidColorBrush)d[key]).Color;
+                contrast.Add($"{file} button {Contrast(C("Vx.OnAccent"), C("Vx.AccentButton")):0.0}");
+                contrast.Add($"{file} text {Contrast(C("Vx.SubtleText"), C("Vx.Surface")):0.0}");
+            }
+            Check("contrast", contrast.All(c => double.Parse(c.Split(' ')[^1], System.Globalization.CultureInfo.InvariantCulture) >= 4.5), string.Join(", ", contrast));
             Check("control-center", pageShots.Count == 10 && themeShots.Count == 6, "10 sections and 3 themes rendered");
             main.Hide();
 
@@ -381,6 +391,24 @@ public partial class App
     }
 
     /// <summary>All states side by side on a neutral desktop-like background, labelled.</summary>
+    /// <summary>WCAG contrast ratio; a translucent background is judged as drawn over the darkest/lightest likely backdrop of its theme.</summary>
+    private static double Contrast(Color fg, Color bg)
+    {
+        static double Lum(Color c)
+        {
+            static double Ch(byte v) { var x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Ch(c.R) + 0.7152 * Ch(c.G) + 0.0722 * Ch(c.B);
+        }
+        if (bg.A < 255)
+        {
+            var light = Lum(bg) > 0.4;
+            byte Mix(byte v) => (byte)(v * bg.A / 255.0 + (light ? 255 : 0) * (1 - bg.A / 255.0));
+            bg = Color.FromRgb(Mix(bg.R), Mix(bg.G), Mix(bg.B));
+        }
+        double a = Lum(fg), b = Lum(bg);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
     private static BitmapSource Render(Window w)
     {
         w.UpdateLayout();
