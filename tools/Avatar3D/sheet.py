@@ -8,7 +8,8 @@ model_path, dump, out = sys.argv[1], sys.argv[2], sys.argv[3]
 cols = int(sys.argv[4]) if len(sys.argv) > 4 else 6
 m = Model(Glb(model_path)); d = json.load(open(dump))
 r = Renderer(m, 300, 380)
-cam = dict(eye=(0, 1.22, 1.55), at=(0, 1.2, 0), fov=34)
+hy = float(m.world()[m.bones['head']][1, 3])
+cam = dict(eye=(0, hy - 0.16, 1.55), at=(0, hy - 0.18, 0), fov=34)
 tiles = []
 for f, lab in zip(d['frames'], d['labels']):
     img = over(r.render(pose_from_dump(m, f['w'], f['m']), **cam), (92, 104, 150, 255))

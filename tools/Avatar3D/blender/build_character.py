@@ -83,7 +83,11 @@ def simple_material(o, tint=None, rough=0.55, alpha=False):
     for slot in o.material_slots:
         m = slot.material
         if not m or not m.use_nodes: continue
-        img = next((n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'normal' not in n.image.name.lower() and 'bump' not in n.image.name.lower()), None)
+        imgs = [n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
+        bad = ('normal', 'bump', '_ao', 'ambient', 'rough', 'spec', 'metal', 'displace', 'sss', 'opacity', 'mask', 'trans')
+        img = next((i for i in imgs if 'diffuse' in i.name.lower() or 'albedo' in i.name.lower() or 'color' in i.name.lower()), None) \
+            or next((i for i in imgs if not any(b in i.name.lower() for b in bad)), None)
+        log('material', m.name, 'images', [i.name for i in imgs], '->', img.name if img else None)
         nm = bpy.data.materials.new(m.name + '_x'); nm.use_nodes = True
         b = nm.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = rough
         if img:
@@ -117,7 +121,9 @@ for o in [h, *parts.values()]:
         if mod.type == 'SUBSURF': o.modifiers.remove(mod)
 
 # ---------- preview renders (Cycles) ----------
-top = max((h.matrix_world @ v.co).z for v in h.data.vertices)
+head_bone = rig.pose.bones.get('head')
+top = (rig.matrix_world @ head_bone.head).z + 0.17 if head_bone else max((h.matrix_world @ v.co).z for v in h.data.vertices)
+log('head top', top)
 def render(name, yaw=0.0, expr=None):
     for kb in keys[1:]: kb.value = 0
     for o in parts.values():

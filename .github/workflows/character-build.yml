@@ -46,6 +46,11 @@ jobs:
           global-json-file: global.json
       - name: Validate with VoxStride's loader and animate every state
         run: dotnet run --project tools/Avatar3D/PoseDump -c Release -- out/nova-mh.vrm out/states.json states
+      - name: Runtime-style previews (same pose data and toon shading as the app, OpenGL on Mesa)
+        run: |
+          sudo apt-get install -y -q libegl1 libgl1-mesa-dri > /dev/null
+          pip install -q moderngl
+          python tools/Avatar3D/sheet.py out/nova-mh.vrm out/states.json out/runtime-states.png 6
       - name: Print previews
         run: |
           for f in out/*.png; do n=$(basename $f); echo "BEGIN-PNG $n"; base64 -w 4000 $f | sed 's/^/PNG:/'; echo "END-PNG $n"; done
