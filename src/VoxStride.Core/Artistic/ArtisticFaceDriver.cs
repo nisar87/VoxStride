@@ -13,8 +13,9 @@ namespace VoxStride.Core.Artistic;
 ///
 /// Channels (a rig uses the ones it defines; unknown names are ignored by <see cref="ArtisticPose.Set"/>):
 /// headYaw, headPitch, headRoll, breath, blink, blinkL, blinkR, gazeX, gazeY, browRaise, browConcern, smile, surprise,
-/// mouthOpen, jawOpen and the viseme weights mouthA, mouthE, mouthO, mouthF, mouthM, mouthSmileOpen (each 0..1,
-/// together at most 1; an open shape's weight is scaled by how open the mouth is).
+/// mouthOpen, jawOpen and the painted mouth shapes mouthA, mouthE, mouthO, mouthF, mouthM, mouthSmileOpen. Those six are
+/// stacking opacities for parts drawn in that order (see <see cref="StackContributions"/>): drawn one over another they
+/// show each shape at its weight (<see cref="ShapeWeight"/>, together at most 1; open shapes scaled by how open the mouth is).
 /// </summary>
 public sealed class ArtisticFaceDriver
 {
@@ -33,6 +34,7 @@ public sealed class ArtisticFaceDriver
     private readonly Random _rng;
     private readonly float[] _values = new float[Channels.Length];
     private readonly float[] _shape = new float[VisemeChannels.Length];
+    private readonly float[] _weight = new float[VisemeChannels.Length];
     private float _open, _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise;
     private float _saccadeX, _saccadeY; private double _nextSaccade;
 
@@ -119,8 +121,28 @@ public sealed class ArtisticFaceDriver
         Set("gazeY", Math.Clamp(look.Item2 / 4f + (b < 0.3f ? _saccadeY : 0), -1, 1));
         Set("browRaise", _brow); Set("browConcern", _concern); Set("smile", _smile); Set("surprise", _surprise);
         Set("mouthOpen", _open); Set("jawOpen", _open);
-        for (var i = 0; i < _shape.Length; i++)
-            Set(VisemeChannels[i], i == 4 ? _shape[i] : _shape[i] * Math.Min(1, _open * 1.6f)); // closed m/b/p needs no opening
+        // effective weight of each painted shape (an open shape only shows as far as the mouth is open; m/b/p is closed)
+        for (var i = 0; i < _shape.Length; i++) _weight[i] = i == 4 ? _shape[i] : _shape[i] * Math.Min(1, _open * 1.6f);
+        // Painted shapes are drawn on top of each other in the order of VisemeChannels, each "over" the ones below.
+        // Convert weights to stacking opacities so the visible mix is exactly the weights (no closed mouth showing
+        // through a 50/50 blend): o_last = w_last, o_i = w_i / (1 − Σ_{j>i} w_j).
+        float above = 0;
+        for (var i = _shape.Length - 1; i >= 0; i--)
+        {
+            var o = above >= 0.999f ? 0 : Math.Clamp(_weight[i] / (1 - above), 0, 1);
+            Set(VisemeChannels[i], o);
+            above += _weight[i];
+        }
+    }
+
+    /// <summary>Visible share (0..1) of each painted mouth shape, in <see cref="VisemeChannels"/> order; sums to at most 1.</summary>
+    public float ShapeWeight(int i) => _weight[i];
+
+    /// <summary>What a stack of shapes drawn with the given opacities shows of each (used by tests and the art tools).</summary>
+    public static void StackContributions(ReadOnlySpan<float> opacities, Span<float> contribution)
+    {
+        float through = 1;
+        for (var i = opacities.Length - 1; i >= 0; i--) { contribution[i] = opacities[i] * through; through *= 1 - opacities[i]; }
     }
 
     /// <summary>Writes every channel into a pose (names the rig doesn't define are ignored).</summary>

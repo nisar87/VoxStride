@@ -48,8 +48,11 @@ public class ArtisticFaceDriverTests
         {
             var v = seq[i * 7 % seq.Length];
             d.Update(new CompanionPose { Mouth = v, MouthOpen = (i % 5) / 4.0 }, t, Dt, 0, 0, 0, 1); t += Dt;
-            float sum = 0; foreach (var c in ArtisticFaceDriver.VisemeChannels) { Assert.InRange(d[c], 0f, 1f); sum += d[c]; }
+            var op = new float[6]; var contrib = new float[6]; float sum = 0;
+            for (var k = 0; k < 6; k++) { op[k] = d[ArtisticFaceDriver.VisemeChannels[k]]; Assert.InRange(op[k], 0f, 1f); sum += d.ShapeWeight(k); }
             Assert.True(sum <= 1.0001f, $"weights {sum}");
+            ArtisticFaceDriver.StackContributions(op, contrib);
+            for (var k = 0; k < 6; k++) Assert.True(Math.Abs(contrib[k] - d.ShapeWeight(k)) < 1e-4f, $"shape {k}: shows {contrib[k]}, weight {d.ShapeWeight(k)}");
             Assert.InRange(d["mouthOpen"], 0f, 1f);
         }
         Assert.Equal(0f, ArtisticFaceDriver.OpenTarget(Viseme.M, 1));
@@ -117,5 +120,28 @@ public class ArtisticFaceDriverTests
         for (var i = 0; i < 10; i++) { d.Update(new CompanionPose { Mouth = Viseme.A, MouthOpen = 1 }, t, Dt, 0, 0, 0, 1); t += Dt; }
         d.ApplyTo(pose); pose.Evaluate();
         Assert.True(pose.Opacity[0] > 0.8f, $"variant opacity {pose.Opacity[0]}");
+    }
+
+    /// <summary>A package built by tools/AvatarArt/kit_build.py from a synthetic kit (flat shapes, not art) must load in the
+    /// runtime, be identical to the master at rest (every variant invisible) and show each painted shape on its channel.</summary>
+    [Fact]
+    public void Kit_builder_package_loads_and_its_variants_follow_the_driver()
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "VoxStride.sln"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var rig = ArtisticRig.LoadPackage(System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir!.FullName, "tests", "fixtures", "artistic", "kit-synthetic.vxart")));
+        foreach (var c in new[] { "blinkL", "blinkR", "mouthA", "mouthE", "mouthO", "mouthF", "mouthSmileOpen", "surprise", "browConcern", "headYaw", "headRoll", "jawOpen" })
+            Assert.Contains(rig.Parameters, p => p.Name == c);
+        var pose = new ArtisticPose(rig); pose.Evaluate();
+        for (var i = 0; i < rig.Parts.Length; i++)
+            Assert.Equal(rig.Parts[i].Id == "base" ? 1f : 0f, pose.Opacity[i]);
+        var d = new ArtisticFaceDriver(); double t = 0;
+        for (var i = 0; i < 15; i++) { d.Update(new CompanionPose { Mouth = Viseme.O, MouthOpen = 0.9 }, t, Dt, 1, 0, 0, 1); t += Dt; }
+        d.ApplyTo(pose); pose.Evaluate();
+        float Op(string id) => pose.Opacity[Array.FindIndex(rig.Parts, p => p.Id == id)];
+        Assert.True(Op("mouth.o") > 0.8f, $"mouth.o {Op("mouth.o")}");
+        Assert.True(Op("mouth.a") < 0.05f, $"mouth.a {Op("mouth.a")}");
+        Assert.True(Op("eye.closed.L") > 0.95f && Op("eye.closed.R") > 0.95f, "blink shows the closed-lid art");
     }
 }
