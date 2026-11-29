@@ -144,7 +144,19 @@ for kind, o in parts.items():
                     import numpy as _np; _px = _np.empty(len(n.image.pixels), dtype=_np.float32); n.image.pixels.foreach_get(_px); a = _px[3::4]
                     log('hair texture', n.image.name, tuple(n.image.size), 'transparent share', round(float((a < 0.5).mean()) if len(a) else 0.0, 3))
     elif kind in ('eyebrows', 'eyelashes'): simple_material(o, tint=tuple(spec.get('browTint', [1, 1, 1])), alpha=True)
-    elif kind == 'eyes': simple_material(o, tint=tuple(spec.get('eyeTint', [1, 1, 1])), rough=0.1)
+    elif kind == 'eyes':
+        simple_material(o, tint=tuple(spec.get('eyeTint', [1, 1, 1])), rough=0.1)
+        # optional iris texture from the CC0 eye materials (e.g. 'purple', 'lightblue')
+        pngs = sorted(p for r in AS.get_asset_roots('eyes') for p in glob.glob(os.path.join(r, '**', '*.png'), recursive=True))
+        log('eye textures', sorted({os.path.basename(p) for p in pngs})[:40])
+        want = spec.get('eyeTexture')
+        pick = next((p for p in pngs if want and want.lower() in os.path.basename(p).lower() and 'normal' not in p.lower()), None)
+        if pick:
+            img = bpy.data.images.load(pick)
+            for slot in o.material_slots:
+                for n in slot.material.node_tree.nodes:
+                    if n.type == 'TEX_IMAGE': n.image = img
+            log('eye texture', pick)
     else: simple_material(o, tint=tuple(spec.get('clothTint', [1, 1, 1])) if kind.startswith('clothes') else None)
 
 # remove body parts hidden under clothes (MPFB hides them with a mask modifier)
