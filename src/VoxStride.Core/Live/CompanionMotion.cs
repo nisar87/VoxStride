@@ -83,6 +83,7 @@ public sealed class CompanionMotion
     private CompanionState _state = CompanionState.Off;
     private double _stateSince;
     private Gesture _gesture = Gesture.None;
+    private double _gestureSize = 1;
     private double _gestureStart, _gestureEnd;
     private Mood _mood = Mood.Neutral;
     private double _moodUntil;
@@ -287,7 +288,7 @@ public sealed class CompanionMotion
         }
 
         // ---- gestures on top ----
-        var env = Math.Sin(Math.PI * gp) * Math.Clamp(Style.Energy, 0.5, 1.4); // 0 → 1 → 0 over the gesture, sized by the character's energy
+        var env = Math.Sin(Math.PI * gp) * Math.Clamp(Style.Energy, 0.5, 1.4) * _gestureSize; // 0 → 1 → 0 over the gesture, sized by the character's energy (and varied per play)
         env = Math.Min(env, 1.2);
         switch (g)
         {
@@ -400,7 +401,10 @@ public sealed class CompanionMotion
     {
         if (!Policy.Allow(g, CurrentGesture(t), _state, t, force)) return;
         Policy.Started(g, t);
-        _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6);
+        // never the same twice: each play is a little faster or slower and bigger or smaller (±15 %)
+        _gestureSize = 0.85 + 0.3 * _rng.NextDouble();
+        var speed = 0.87 + 0.26 * _rng.NextDouble();
+        _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6) / speed;
     }
 
     /// <summary>Gesture priorities, cooldowns and state rules (see <see cref="GesturePolicy"/>).</summary>

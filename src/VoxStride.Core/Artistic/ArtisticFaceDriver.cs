@@ -23,7 +23,7 @@ public sealed class ArtisticFaceDriver
     public static readonly string[] Channels =
     [
         "headYaw", "headPitch", "headRoll", "breath", "blink", "blinkL", "blinkR", "gazeX", "gazeY", "browRaise", "browConcern",
-        "browRaiseL", "browRaiseR", "confusion", "smile", "surprise", "mouthOpen", "jawOpen", "mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen",
+        "browRaiseL", "browRaiseR", "confusion", "smile", "surprise", "eyeSquint", "shoulderLift", "mouthOpen", "jawOpen", "mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen",
         // body (for the body kit): arm angles in degrees exactly as CompanionMotion solves them for every gesture, hair sway
         // and body lean in degrees, body rise in drawing units, and one weight per painted hand shape
         "shoulderL", "elbowL", "shoulderR", "elbowR", "hairSway", "bodyLean", "bodyY",
@@ -64,6 +64,8 @@ public sealed class ArtisticFaceDriver
     public const double ShapeHold = 0.1;
     private NaturalMotion.Spring _yaw, _pitch, _roll, _smile, _brow, _concern, _surprise, _browL, _browR, _confusion;
     private readonly NaturalMotion _natural;
+    private readonly ExpressionComposer _expr = new();
+    public ExpressionComposer.Targets Expression => _expr.Current;
 
     public ArtisticFaceDriver(int seed = 7) { _natural = new NaturalMotion(seed + 4); }
 
@@ -160,14 +162,16 @@ public sealed class ArtisticFaceDriver
         _browR.Step(Math.Clamp(-(float)p.BrowR / 5f, -1, 1), dt, 9);
         _confusion.Step(p.Mood == Mood.Curious ? 1 : 0, dt, 6);
 
+        var x = _expr.Update(p.Mood, p.State, t, dt, intensity);   // whole-body expression (eyes, brows, mouth, head, shoulders)
         var b = Math.Clamp(Math.Max(p.HappyEyes ? Math.Max(blink, 0.45f) : blink, _natural.Blink), 0, 1);
-        Set("headYaw", Math.Clamp(_yaw.X + _natural.HeadYaw, -1, 1)); Set("headPitch", Math.Clamp(_pitch.X + _natural.HeadPitch, -1, 1));
-        Set("headRoll", Math.Clamp(_roll.X + _natural.HeadRoll, -1, 1));
+        Set("headYaw", Math.Clamp(_yaw.X + _natural.HeadYaw, -1, 1)); Set("headPitch", Math.Clamp(_pitch.X + _natural.HeadPitch + x.HeadPitch, -1, 1));
+        Set("headRoll", Math.Clamp(_roll.X + _natural.HeadRoll + x.HeadRoll, -1, 1));
+        Set("eyeSquint", Math.Clamp(x.Squint, 0, 1)); Set("shoulderLift", Math.Clamp(x.Shoulders, -1, 1));
         Set("breath", _natural.Breath);
         Set("blink", b); Set("blinkL", b); Set("blinkR", b);
-        Set("gazeX", _natural.GazeX); Set("gazeY", _natural.GazeY);
-        Set("browRaise", Math.Clamp(_brow.X, -1, 1)); Set("browConcern", Math.Clamp(_concern.X, 0, 1)); Set("smile", Math.Clamp(_smile.X, 0, 1)); Set("surprise", Math.Clamp(_surprise.X, 0, 1));
-        Set("browRaiseL", Math.Clamp(_browL.X, -1, 1)); Set("browRaiseR", Math.Clamp(_browR.X, -1, 1)); Set("confusion", Math.Clamp(_confusion.X, 0, 1));
+        Set("gazeX", Math.Clamp(_natural.GazeX + x.GazeX, -1, 1)); Set("gazeY", Math.Clamp(_natural.GazeY + x.GazeY, -1, 1));
+        Set("browRaise", Math.Clamp(_brow.X + x.BrowRaise, -1, 1)); Set("browConcern", Math.Clamp(_concern.X + x.Concern, 0, 1)); Set("smile", Math.Clamp(_smile.X + x.Smile, 0, 1)); Set("surprise", Math.Clamp(_surprise.X, 0, 1));
+        Set("browRaiseL", Math.Clamp(_browL.X, -1, 1)); Set("browRaiseR", Math.Clamp(_browR.X + x.BrowR, -1, 1)); Set("confusion", Math.Clamp(_confusion.X, 0, 1));
         Set("mouthOpen", _open); Set("jawOpen", _open);
         UpdateBody(p, t, dt, intensity);
         for (var i = 0; i < _shape.Length; i++) _weight[i] = _shape[i];
@@ -200,7 +204,7 @@ public sealed class ArtisticFaceDriver
     private void UpdateBody(in CompanionPose p, double t, float dt, float intensity)
     {
         Set("shoulderL", (float)p.ShoulderL); Set("elbowL", (float)p.ElbowL); Set("shoulderR", (float)p.ShoulderR); Set("elbowR", (float)p.ElbowR);
-        Set("hairSway", (float)p.HairSway * intensity); Set("bodyLean", (float)p.BodyLean * intensity); Set("bodyY", (float)p.BodyY * intensity);
+        Set("hairSway", (float)p.HairSway * intensity); Set("bodyLean", (float)p.BodyLean * intensity + _expr.Current.Lean * 4f); Set("bodyY", (float)p.BodyY * intensity);
         _handL.Update(p.HandL, t, dt); _handR.Update(p.HandR, t, dt);
         for (var i = 0; i < HandShapes.Length; i++)
         {

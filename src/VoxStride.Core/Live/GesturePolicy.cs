@@ -28,6 +28,13 @@ public sealed class GesturePolicy
     };
 
     private readonly Dictionary<Gesture, double> _lastStart = [];
+    private readonly Queue<double> _expressive = new();
+    private Gesture _lastIdle = Gesture.None;
+    /// <summary>At most this many expressive gestures (not results, not nods) in any <see cref="BudgetWindow"/> seconds.</summary>
+    public const int Budget = 3;
+    public const double BudgetWindow = 20;
+
+    private static bool CountsTowardBudget(Gesture g) => Priority(g) is 0 or 2;
 
     /// <summary>May <paramref name="next"/> start now, given what is playing?</summary>
     public bool Allow(Gesture next, Gesture playing, CompanionState state, double t, bool force = false)
@@ -36,10 +43,21 @@ public sealed class GesturePolicy
         if (!force && _lastStart.TryGetValue(next, out var last) && t - last < Cooldown(next)) return false;
         if (playing != Gesture.None && Priority(next) < Priority(playing)) return false;
         if (!FitsState(next, state)) return false;
+        if (!force && CountsTowardBudget(next))
+        {
+            while (_expressive.Count > 0 && t - _expressive.Peek() >= BudgetWindow) _expressive.Dequeue();
+            if (_expressive.Count >= Budget) return false;                                     // calm down: no excessive movement
+        }
+        if (!force && Priority(next) == 0 && next == _lastIdle) return false;                     // idle habits: never the same twice running
         return true;
     }
 
-    public void Started(Gesture g, double t) => _lastStart[g] = t;
+    public void Started(Gesture g, double t)
+    {
+        _lastStart[g] = t;
+        if (CountsTowardBudget(g)) _expressive.Enqueue(t);
+        if (Priority(g) == 0) _lastIdle = g;
+    }
 
     /// <summary>Should a gesture that is playing stop when the companion enters <paramref name="s"/>? (Turning off stops everything;
     /// gestures can still be previewed while off, e.g. in Companion Studio.)</summary>

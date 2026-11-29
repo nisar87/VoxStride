@@ -214,6 +214,12 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
             dy = np.where(above, (y_low - p[:, 1]) * 0.97, (y_low - p[:, 1]) * 0.25)   # upper lid comes down, lower lid rises a little
             return np.stack([np.zeros(len(p)), dy * wx], 1)
         part.key(f"blink{side}", 0.85, lambda p, f=close: f(p) * 0.85, opacity=1.0).key(f"blink{side}", 1, close, opacity=0.0)
+        def squint(p, b=b, cx=cx, hw=hw, y_low=y_low):              # happy narrowing: upper lid a little down, lower lid up
+            wx = np.clip((hw - np.abs(p[:, 0] - cx)) / (0.3 * hw), 0, 1)
+            above = p[:, 1] < y_low
+            dy = np.where(above, (y_low - p[:, 1]) * 0.22, -(p[:, 1] - y_low) * 0.45)
+            return np.stack([np.zeros(len(p)), dy * wx], 1)
+        part.key("eyeSquint", 1, squint)
         add_param(f"blink{side}")
         parts.append(part)
 
@@ -270,6 +276,13 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         above = np.where(y < sh_y, 0.007 * H, 0)
         below = np.clip(1 - (y - sh_y) / (2.5 * hr), 0, 1) * 0.006 * H
         return np.stack([np.zeros(len(p)), -np.maximum(np.maximum(sh, above), below)], 1)
+    def shoulders(p, amount):
+        # shrug/slump: the shoulder line moves most, the head rides along partly, the lower body stays
+        y = p[:, 1]
+        band = np.exp(-((y - sh_y) / (0.6 * hr)) ** 2)
+        head = np.where(y < sh_y - 0.3 * hr, 0.45, 0)
+        w = np.maximum(band, head) * np.clip(1 - (y - sh_y) / (2.0 * hr), 0, 1)
+        return np.stack([np.zeros(len(p)), -w * 0.022 * H * amount], 1)
     def jaw(p):   # chin and lower lip area drop a little; the painted open shapes carry the real opening
         below = np.clip((p[:, 1] - mcy) / max(1, (mb[3] - mb[1]) * 0.5), 0, 1) * np.clip((chin_y + 0.25 * hr - p[:, 1]) / (0.25 * hr), 0, 1)
         side = np.exp(-((p[:, 0] - mcx) ** 2) / (2 * (0.45 * hr) ** 2))
@@ -304,6 +317,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         part.key("headPitch", 1, turn(0, pitch_px)).key("headPitch", -1, turn(0, -pitch_px))
         part.key("headRoll", 1, roll(1)).key("headRoll", -1, roll(-1))
         part.key("breath", 1, breath)
+        part.key("shoulderLift", 1, lambda p: shoulders(p, 1.0)).key("shoulderLift", -1, lambda p: shoulders(p, -0.7))
         if part.id in ("base", "face") or part.id.startswith("mouth."):
             part.key("jawOpen", 1, jaw)
         if face_local(part):
@@ -317,7 +331,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
             # puzzled: one brow up, the other slightly down, mouth pulled a little to one side
             part.key("confusion", 1, lambda p: brow(bR, 0.08)(p) + brow(bL, -0.03)(p)
                      + np.stack([g2(p, corners[1], 0.1 * hr) * 0.012 * hr, -g2(p, corners[1], 0.1 * hr) * 0.01 * hr], 1))
-    for name, lo in (("smile", 0), ("browRaise", -1), ("browRaiseL", -1), ("browRaiseR", -1), ("browConcern", 0), ("surprise", 0), ("confusion", 0)):
+    for name, lo in (("eyeSquint", 0), ("shoulderLift", -1), ("smile", 0), ("browRaise", -1), ("browRaiseL", -1), ("browRaiseR", -1), ("browConcern", 0), ("surprise", 0), ("confusion", 0)):
         add_param(name, lo, 1, 0)
 
     prov = {"kind": "production-candidate", "shippable": False, "source": "owner art kit (see nova_provenance.txt)",
