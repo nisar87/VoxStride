@@ -6,7 +6,35 @@ Brief: `VoxStride_Artwork_Driven_Character_Production.md` (owner, 29 Nov 2026). 
 
 Status labels: **verified**, **implemented (unverified)**, **partial**, **blocked**, **not started**. No release has been made.
 
-## Status
+## Production plan (N gates): current status
+
+Brief: `VoxStride_Nova_Production_Rescue_Plan.md` (owner, 29 Nov 2026). Architecture is frozen; the work is now production art, the facial rig and upper-body motion. The A-phase table below is kept as history.
+
+| Gate | Status | Evidence |
+|---|---|---|
+| N0 Baseline | **implemented** (CI pending for this commit) | The fixture moved to `tests/fixtures/artistic/nova-fixture.vxart` and is **not in the installer**. The app loads bundled (approved) packages, else development packages from `%LOCALAPPDATA%\VoxStride\Characters2D`. The installer test copies the fixture there for the self-test and checks that it was not installed. |
+| N1 Master | **blocked on the owner** | Exact request: `docs/VoxStride_Nova_Asset_Contract.md` (canvas 2:3, landmarks, prompts), guide `tools/AvatarArt/nova_guide_1024x1536.png` |
+| N2 Face kit | **tooling ready, art blocked** | `tools/AvatarArt/kit_check.py` (size, transparency, margins, haze, alignment, drift outside the edit area, composites on white/black/grey, guide overlay), verified on a synthetic kit: a clean edit passes, a drifted edit is flagged |
+| N3 Face rig | **partial**: runtime driver implemented and unit-tested; needs N2 art | `ArtisticFaceDriver` (Core): mouth attack/release with silence gate, viseme weights `mouthA/E/O/F/M/SmileOpen` (sum ≤ 1), `jawOpen`, `blinkL/R`, held micro-saccades, `headRoll`, `browConcern`, `surprise`; 7 tests. Painted variants cross-fade through the existing v1 format (an explicit opacity-0 key at the default), so **no format change** was needed. |
+| N4 Body | **not started**: needs N3 art (arms, back hair). Hierarchy/per-part transforms are only added when that art shows they are needed. | — |
+| N5 Desktop/Studio | **not started** (needs a production rig) | — |
+| N6 Performance | **partial**: CI idle measurements per mode (below); no physical-PC or voice measurement yet | CI run 46274848968 |
+| N7 Acceptance | **not started** | — |
+
+Speech honesty: the mouth follows the audio that is actually playing (loudness and brightness classes). This is synchronised amplitude-driven movement with shape hints, **not phoneme-accurate lip sync**. It never reads the microphone and never delays audio.
+
+### Idle resources per mode (Windows CI, WARP, no GPU, 60 s idle, companion visible, technical fixture)
+
+| Mode | CPU | Working set | Private |
+|---|---|---|---|
+| Classic | 0.16 % | 130.2 MB | 47.1 MB |
+| Premium | 0.23 % | 135.6 MB | 53.6 MB |
+| Artistic 2.5D (fixture) | 2.5 % | 192.7 MB | 106.3 MB |
+| Cinematic 3D | 5.52 % | 234.9 MB | 146.4 MB |
+
+These are CI software-rendering numbers, not owner-PC results.
+
+## Status (A phases, history)
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -48,32 +76,9 @@ Status labels: **verified**, **implemented (unverified)**, **partial**, **blocke
 - **Image generation available to me:** the connected Figma tool can generate images, but each call spends Figma AI credits on the owner's plan (a paid service). **Not used without explicit owner permission.** No free generator is available in this environment.
 - **Reference target:** `01_Character_Design/01_Nova_Cinematic_Hero.png`, the left hero portrait: adult, warm smile, violet wavy hair, silver/violet headphones with V, pearl/silver jacket with violet panels and V shoulder emblem, crystal pendant. This was used **only** to make a labelled technical fixture.
 
-### Exact assets requested from the owner (Track A)
+### Assets requested from the owner
 
-All PNG, sRGB, **transparent background**, the same character, same lighting. Any free generator or artist tool the owner already uses is fine; please note which one (for licence records).
-
-1. **`nova_master_neutral.png`** (2048×2048 or larger):
-   - Nova from the waist up, facing the viewer or a slight 3/4 turn (≤15°);
-   - eyes open looking at the viewer, mouth closed with a gentle smile;
-   - arms relaxed at her sides with both hands inside the canvas;
-   - no text, UI or background;
-   - hair must not cover the eyes or mouth.
-2. **Layers of that exact image** (ideal: a PSD, or separate PNGs on the same 2048 canvas, each in place). The hidden areas behind them must be painted complete:
-   - **back hair** (everything behind the head and shoulders);
-   - **body + jacket + pendant**, with the neck complete under the hair;
-   - **left arm, right arm** (upper arm + forearm + hand each), with the jacket complete under the arms;
-   - **face base**, with skin painted *under* the eyes, brows and mouth: **no eyes, no brows, no lips on this layer**;
-   - **left and right eye whites; left and right irises** (whole circles, including the parts normally hidden by the lids);
-   - **left and right upper eyelid + lashes; left and right lower lid line;**
-   - **left and right eyebrows;**
-   - **mouth: closed lips; plus a mouth interior** (teeth, tongue, dark inside) that is visible when the lips part;
-   - **front hair / fringe / side locks**;
-   - **headphones** (cups and band, separately from the hair).
-3. **`nova_mouth_reference.png`:** the same mouth as closed, slightly open, open "A", round "O", wide "E", and smile, all at the same scale.
-4. **`nova_gesture_reference.png`:** the right hand as an open palm (wave), thumbs-up and relaxed; the left hand relaxed. Same scale as the master.
-5. **`nova_expression_reference.png`** (optional; it helps the rig): neutral, smile, laugh, surprise, blink, sleep.
-
-**Quickest route if the owner has a GPU PC or an HF account:** run See-through (free demo or local) on `nova_master_neutral.png` and send the PSD. I'll check every layer and repair what's missing.
+Superseded by the staged contract `docs/VoxStride_Nova_Asset_Contract.md` (N1 master → N2 face kit → N3 body kit), with exact sizes, positions, transparency and prompts.
 
 ## A3: Runtime (implemented)
 
@@ -101,7 +106,7 @@ All PNG, sRGB, **transparent background**, the same character, same lighting. An
 
 ## A2: Technical fixture (not production art)
 
-`tools/AvatarArt/nova_fixture.py` builds `Assets/Characters2D/nova.vxart` from a crop of the hero image:
+`tools/AvatarArt/nova_fixture.py` builds the technical fixture (now kept test-only at `tests/fixtures/artistic/nova-fixture.vxart`) from a crop of the hero image:
 - **Measured landmarks:** eyes, irises, brows and lips.
 - **Hidden regions painted locally:** sclera colour sampled from her own eye whites, skin under the brows by inpainting, and a painted mouth interior.
 - **Upper-lid bands:** original pixels from the crease to the lash line, so they're identical at rest and stretch down to the lower lid for a blink.

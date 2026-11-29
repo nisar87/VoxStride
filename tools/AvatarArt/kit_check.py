@@ -1,0 +1,200 @@
+"""Checks a delivered Nova art kit against the asset contract (docs/VoxStride_Nova_Asset_Contract.md, kit_spec.py).
+
+    python3 -I tools/AvatarArt/kit_check.py <kit-folder> [--out <report-folder>] [--key-background]
+
+For the master: size, 2:3 aspect, real transparency (or, with --key-background, a flat background turned into alpha),
+empty margins, no haze/glow, silhouette inside the guides, plus composites on white/black/grey and the guide overlay.
+For each edit (eyes closed, mouth shapes, poses): same canvas, global alignment to the master, how much changed
+outside the area that was supposed to change (identity/texture drift), and that the intended area really changed.
+Read-only on the inputs; writes report.json, report.md and preview PNGs. Never uploads anything.
+"""
+import argparse, json, os, sys
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit_spec import ASPECT, GUIDES, KIT, MIN_SIZE  # noqa: E402
+
+Image.MAX_IMAGE_PIXELS = 64_000_000
+
+
+def load(path):
+    im = Image.open(path)
+    im.load()
+    return im
+
+
+def key_flat_background(rgb, tol=18.0, feather=10.0):
+    """Turns a flat, single-colour background (sampled from the four corners) into alpha. Soft edge, no spill fix."""
+    a = np.asarray(rgb.convert("RGB"), np.float32)
+    h, w, _ = a.shape
+    k = max(4, min(h, w) // 64)
+    corners = np.concatenate([a[:k, :k].reshape(-1, 3), a[:k, -k:].reshape(-1, 3), a[-k:, :k].reshape(-1, 3), a[-k:, -k:].reshape(-1, 3)])
+    bg = np.median(corners, 0)
+    spread = float(np.abs(corners - bg).max())
+    d = np.sqrt(((a - bg) ** 2).sum(-1))
+    alpha = np.clip((d - tol) / feather, 0, 1)
+    out = np.dstack([a, alpha * 255]).astype(np.uint8)
+    return Image.fromarray(out, "RGBA"), bg.tolist(), spread
+
+
+def check_master(im, report, out):
+    issues = []
+    w, h = im.size
+    report["size"] = [w, h]
+    if w < MIN_SIZE[0] or h < MIN_SIZE[1]:
+        issues.append(f"too small: {w}x{h}, minimum {MIN_SIZE[0]}x{MIN_SIZE[1]}")
+    if abs(w / h - ASPECT) > 0.01:
+        issues.append(f"aspect {w}:{h} is not 2:3 (portrait)")
+    if im.mode != "RGBA":
+        issues.append(f"no transparency channel (mode {im.mode})")
+        return issues
+    a = np.asarray(im, np.uint8)[..., 3].astype(np.float32) / 255
+    transparent = float((a < 0.02).mean())
+    report["transparentFraction"] = round(transparent, 3)
+    if transparent < 0.2:
+        issues.append(f"only {transparent:.0%} of the canvas is transparent: background probably not removed")
+    corners = [a[0, 0], a[0, -1], a[-1, 0]]
+    if max(corners) > 0.02:
+        issues.append("top/side corners are not transparent")
+    # haze: faint pixels far from the silhouette (glow, smoke, background remnants)
+    solid = a > 0.9
+    from scipy import ndimage  # local CPU only
+    dist = ndimage.distance_transform_edt(~solid)
+    haze = (a > 0.03) & (a < 0.9) & (dist > max(6, w / 170))
+    report["hazePixels"] = int(haze.sum())
+    if haze.sum() > w * h * 0.002:
+        issues.append(f"{int(haze.sum())} faint pixels away from the silhouette (glow, haze or background remnants)")
+    ys, xs = np.nonzero(a > 0.1)
+    if len(xs):
+        top = ys.min() / h
+        report["silhouetteTop"] = round(float(top), 3)
+        if top < GUIDES["head_top_min_y"]:
+            issues.append(f"hair reaches {top:.1%} from the top; keep the top {GUIDES['head_top_min_y']:.0%} empty")
+        m = GUIDES["side_margin_x"]
+        side = a[:, : int(m * w)].sum() + a[:, int((1 - m) * w):].sum()
+        frac = float(side / max(1, a.sum()))
+        report["sideMarginFraction"] = round(frac, 4)
+        if frac > 0.02:
+            issues.append(f"{frac:.1%} of the character is in the outer {m:.0%} side margins (needed for gestures)")
+        bottom = a[-3:].mean()
+        report["bodyMeetsBottom"] = bool(bottom > 0.05)
+    # composites
+    for name, col in (("white", (255, 255, 255)), ("black", (0, 0, 0)), ("grey", (128, 128, 128))):
+        bg = Image.new("RGBA", im.size, col + (255,))
+        bg.alpha_composite(im)
+        bg.convert("RGB").save(os.path.join(out, f"master-on-{name}.png"))
+    guide = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nova_guide_1024x1536.png")
+    if os.path.exists(guide):
+        g = load(guide).convert("RGBA").resize(im.size, Image.BILINEAR)
+        bg = Image.new("RGBA", im.size, (70, 70, 80, 255))
+        bg.alpha_composite(im)
+        bg.alpha_composite(g)
+        bg.convert("RGB").save(os.path.join(out, "master-with-guides.png"))
+    return issues
+
+
+def align(master, edit):
+    """Global translation of edit relative to master (phase correlation on luminance)."""
+    import cv2
+    a = cv2.cvtColor(master[..., :3], cv2.COLOR_RGB2GRAY).astype(np.float32)
+    b = cv2.cvtColor(edit[..., :3], cv2.COLOR_RGB2GRAY).astype(np.float32)
+    (dx, dy), resp = cv2.phaseCorrelate(a, b)
+    return dx, dy, resp
+
+
+def check_edit(master_im, im, region, report, out, stem):
+    import cv2
+    issues = []
+    if im.size != master_im.size:
+        issues.append(f"size {im.size[0]}x{im.size[1]} differs from the master {master_im.size[0]}x{master_im.size[1]}")
+        return issues
+    m = np.asarray(master_im.convert("RGBA"), np.uint8)
+    e = np.asarray(im.convert("RGBA"), np.uint8)
+    dx, dy, resp = align(m, e)
+    report["shift"] = [round(dx, 2), round(dy, 2)]
+    if abs(dx) > 2 or abs(dy) > 2:
+        issues.append(f"shifted by ({dx:.1f}, {dy:.1f}) px: will be re-aligned, but please keep framing identical")
+    M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+    e = cv2.warpAffine(e, M, (e.shape[1], e.shape[0]), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    h, w = m.shape[:2]
+    mask = np.zeros((h, w), bool)
+    if region:
+        x0, y0, x1, y1 = region
+        mask[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)] = True
+    am = m[..., 3:4].astype(np.float32) / 255
+    ae = e[..., 3:4].astype(np.float32) / 255
+    diff = np.abs(m[..., :3].astype(np.float32) * am - e[..., :3].astype(np.float32) * ae).max(-1) + np.abs(am - ae)[..., 0] * 255
+    outside = diff[~mask & ((am[..., 0] > 0.1) | (ae[..., 0] > 0.1))]
+    inside = diff[mask]
+    if region and outside.size:
+        report["outsideMeanDiff"] = round(float(outside.mean()), 2)
+        report["outsideP99Diff"] = round(float(np.percentile(outside, 99)), 1)
+        changed = float((outside > 20).mean())
+        report["outsideChangedFraction"] = round(changed, 4)
+        if changed > 0.03:
+            issues.append(f"{changed:.0%} of the character outside the edit area changed noticeably: identity, colour, hair or texture drift")
+        elif outside.mean() > 6:
+            issues.append(f"the rest of the image changed (mean difference {outside.mean():.1f}/255 outside the edit area): identity, hair or texture drift")
+    if region and inside.size:
+        report["insideMeanDiff"] = round(float(inside.mean()), 2)
+        if inside.mean() < 2:
+            issues.append("the edit area barely changed: the requested change may be missing")
+    heat = np.clip(diff * 4, 0, 255).astype(np.uint8)
+    heat = cv2.applyColorMap(heat, cv2.COLORMAP_INFERNO)
+    if region:
+        x0, y0, x1, y1 = region
+        cv2.rectangle(heat, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h)), (0, 255, 0), 2)
+    Image.fromarray(heat[..., ::-1]).save(os.path.join(out, f"{stem}-diff.png"))
+    return issues
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("kit")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--key-background", action="store_true", help="turn a flat single-colour background into alpha")
+    args = ap.parse_args()
+    out = args.out or os.path.join(args.kit, "_check")
+    os.makedirs(out, exist_ok=True)
+    result = {"files": {}}
+    master_path = os.path.join(args.kit, "nova_master_neutral.png")
+    if not os.path.exists(master_path):
+        print("nova_master_neutral.png is missing; nothing else can be checked yet.")
+        return 2
+    master = load(master_path)
+    if master.mode != "RGBA" and args.key_background:
+        master, bg, spread = key_flat_background(master)
+        result["keyedBackground"] = {"colour": [round(c) for c in bg], "cornerSpread": round(spread, 1)}
+        master.save(os.path.join(out, "nova_master_neutral.keyed.png"))
+    for name, stage, region, what in KIT:
+        p = os.path.join(args.kit, name)
+        entry = {"stage": stage, "what": what, "present": os.path.exists(p)}
+        result["files"][name] = entry
+        if not entry["present"]:
+            continue
+        stem = name[:-4]
+        if name == "nova_master_neutral.png":
+            entry["issues"] = check_master(master, entry, out)
+        else:
+            im = load(p)
+            if im.mode != "RGBA" and args.key_background:
+                im, _, _ = key_flat_background(im)
+            entry["issues"] = check_edit(master, im, region, entry, out, stem)
+        entry["status"] = "ok" if not entry["issues"] else "check"
+    with open(os.path.join(out, "report.json"), "w") as f:
+        json.dump(result, f, indent=2)
+    lines = ["# Nova art kit check", ""]
+    for name, e in result["files"].items():
+        mark = "missing" if not e["present"] else ("OK" if e.get("status") == "ok" else "CHECK")
+        lines.append(f"- **{name}** ({e['stage']}, {e['what']}): {mark}")
+        for i in e.get("issues", []):
+            lines.append(f"  - {i}")
+    with open(os.path.join(out, "report.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

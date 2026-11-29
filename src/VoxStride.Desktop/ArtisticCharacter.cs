@@ -25,7 +25,7 @@ public sealed class ArtisticCharacter : IDisposable
     private readonly ArtisticPose _pose;
     private WriteableBitmap? _bitmap;
     private byte[] _buffer = [];
-    private float _mouth, _smile, _yaw, _pitch;      // smoothed channels
+    private readonly ArtisticFaceDriver _face = new();
     public ArtisticRig Rig { get; }
     public Image View { get; } = new() { Stretch = Stretch.Fill, SnapsToDevicePixels = true };
     public RendererInfo Info => _renderer.Info;
@@ -40,7 +40,11 @@ public sealed class ArtisticCharacter : IDisposable
         RenderOptions.SetBitmapScalingMode(View, BitmapScalingMode.HighQuality);
     }
 
-    public static string PackagePath(string id) => Path.Combine(AppContext.BaseDirectory, "Assets", "Characters2D", id + ".vxart");
+    /// <summary>Owner-approved characters ship next to the app; development and test packages (for example the
+    /// technical fixture, or a layer kit being reviewed) go in %LOCALAPPDATA%\VoxStride\Characters2D and are never installed.</summary>
+    public static string BundledPath(string id) => Path.Combine(AppContext.BaseDirectory, "Assets", "Characters2D", id + ".vxart");
+    public static string UserPath(string id) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "Characters2D", id + ".vxart");
+    public static string PackagePath(string id) => File.Exists(BundledPath(id)) ? BundledPath(id) : UserPath(id);
     public static bool Available(string id) => File.Exists(PackagePath(id));
 
     public static ArtisticCharacter? TryCreate(string id, out string? error, bool forceSoftware = false)
@@ -66,30 +70,11 @@ public sealed class ArtisticCharacter : IDisposable
         }
     }
 
-    /// <summary>Maps the shared companion pose onto the rig's parameters (smoothed so nothing pops).</summary>
+    /// <summary>Maps the shared companion pose onto the rig's channels (see <see cref="ArtisticFaceDriver"/>).</summary>
     public void Apply(CompanionPose p, double t, float blink, float dt, float lookX, float lookY, float intensity)
     {
-        static float Ease(float cur, float target, float dt, float rate) => cur + (target - cur) * (1 - MathF.Exp(-rate * dt));
-        var look = p.Look is { } l ? new Vector2((float)l.X, (float)l.Y) : new Vector2(lookX, lookY);
-        _yaw = Ease(_yaw, Math.Clamp(look.X / 4f * 0.55f + (float)p.HeadTilt / 14f * 0.35f, -1, 1) * intensity, dt, 6);
-        _pitch = Ease(_pitch, Math.Clamp((float)p.HeadNod / 5f + look.Y / 4f * 0.3f, -1, 1) * intensity, dt, 6);
-        // audio-driven lip sync: VoxStride's visemes are energy classes, not phonemes; closed shapes stay closed
-        var open = p.Mouth switch
-        {
-            Viseme.M or Viseme.Rest or Viseme.Smile or Viseme.Sad => 0f,
-            Viseme.F => 0.25f * (float)Math.Clamp(p.MouthOpen, 0, 1),
-            Viseme.Laugh or Viseme.Big or Viseme.Yawn => Math.Max(0.6f, (float)Math.Clamp(p.MouthOpen, 0, 1)),
-            _ => (float)Math.Clamp(p.MouthOpen, 0, 1),
-        };
-        var smileBoost = p.Mouth is Viseme.Smile or Viseme.Laugh ? 0.5f : 0f;
-        _mouth = Ease(_mouth, open, dt, 22);                                   // fast: speech
-        _smile = Ease(_smile, Math.Clamp((float)p.Smile / 1.2f + smileBoost, 0, 1), dt, 5);
-        _pose.Set("headYaw", _yaw); _pose.Set("headPitch", _pitch);
-        _pose.Set("blink", p.HappyEyes ? Math.Max(blink, 0.45f) : blink);
-        _pose.Set("gazeX", Math.Clamp(look.X / 4f, -1, 1)); _pose.Set("gazeY", Math.Clamp(look.Y / 4f, -1, 1));
-        _pose.Set("mouthOpen", _mouth); _pose.Set("smile", _smile);
-        _pose.Set("browRaise", Math.Clamp(-(float)(p.BrowL + p.BrowR) / 6f, -1, 1));
-        _pose.Set("breath", 0.5f + 0.5f * MathF.Sin((float)t * 1.7f) * intensity);
+        _face.Update(p, t, dt, blink, lookX, lookY, intensity);
+        _face.ApplyTo(_pose);
         _pose.Evaluate();
     }
 

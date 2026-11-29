@@ -43,6 +43,12 @@ try {
   Step 'smoke-test' ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
 
   # Companion self-test: renders the character in every state and drives a scripted conversation through the real tools.
+  # The 2.5D technical fixture is test-only (not shippable art), so it is never in the installer: copy it into the user's
+  # development-character folder for the self-test and mode measurements. Uninstall removes that folder.
+  $devChars = Join-Path $env:LOCALAPPDATA 'VoxStride\Characters2D'
+  New-Item -ItemType Directory -Force -Path $devChars | Out-Null
+  Copy-Item (Join-Path $PSScriptRoot '..\tests\fixtures\artistic\nova-fixture.vxart') (Join-Path $devChars 'nova.vxart') -Force
+  Step 'artistic-fixture-not-installed' (-not (Test-Path (Join-Path $appDir 'Assets\Characters2D\nova.vxart'))) 'technical fixture kept out of the installer'
   $selfDir = Join-Path $env:TEMP 'voxstride-companion'
   $p = Start-Process -FilePath $exe -ArgumentList '--companion-selftest', '--out', $selfDir -Wait -PassThru
   $selfJson = Join-Path $selfDir 'companion-selftest.json'
