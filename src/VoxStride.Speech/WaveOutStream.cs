@@ -29,7 +29,7 @@ public sealed class WaveOutStream : ILiveAudioOut
     [DllImport("winmm.dll")] private static extern int waveOutClose(nint h);
     [DllImport("winmm.dll")] private static extern int waveOutGetPosition(nint h, ref MMTIME t, int size);
 
-    private sealed record Chunk(nint Header, nint Data, long StartSample, long Samples, double[] Levels);
+    private sealed record Chunk(nint Header, nint Data, long StartSample, long Samples, double[] Levels, double[] Bright);
     private const int LevelWindow = 960; // 40 ms at 24 kHz: smooth mouth movement
 
     private readonly Lock _gate = new();
@@ -43,19 +43,25 @@ public sealed class WaveOutStream : ILiveAudioOut
         get { lock (_gate) { Reap(); return _queue.Count > 0; } }
     }
 
-    public double Level
+    public double Level => Now().Level;
+    public double Brightness => Now().Bright;
+
+    /// <summary>Loudness and brightness of the 40 ms window that the speakers are playing right now.</summary>
+    private (double Level, double Bright) Now()
     {
-        get
+        lock (_gate)
         {
-            lock (_gate)
-            {
-                if (_h == 0 || _queue.Count == 0) return 0;
-                var t = new MMTIME { wType = 2 /* TIME_SAMPLES */ };
-                if (waveOutGetPosition(_h, ref t, Marshal.SizeOf<MMTIME>()) != 0) return 0;
-                var pos = (long)t.u;
-                foreach (var c in _queue) if (pos >= c.StartSample && pos < c.StartSample + c.Samples) return c.Levels[Math.Min(c.Levels.Length - 1, (int)((pos - c.StartSample) / LevelWindow))];
-                return 0;
-            }
+            if (_h == 0 || _queue.Count == 0) return (0, 0);
+            var t = new MMTIME { wType = 2 /* TIME_SAMPLES */ };
+            if (waveOutGetPosition(_h, ref t, Marshal.SizeOf<MMTIME>()) != 0) return (0, 0);
+            var pos = (long)t.u;
+            foreach (var c in _queue)
+                if (pos >= c.StartSample && pos < c.StartSample + c.Samples)
+                {
+                    var i = Math.Min(c.Levels.Length - 1, (int)((pos - c.StartSample) / LevelWindow));
+                    return (c.Levels[i], c.Bright[i]);
+                }
+            return (0, 0);
         }
     }
 
@@ -80,7 +86,8 @@ public sealed class WaveOutStream : ILiveAudioOut
                 return;
             }
             var samples = pcm.Length / 2;
-            _queue.Add(new Chunk(hdr, data, _queuedSamples, samples, Loudness(pcm)));
+            var (levels, bright) = VoxStride.Core.Live.LipSync.Analyse(pcm);
+            _queue.Add(new Chunk(hdr, data, _queuedSamples, samples, levels, bright));
             _queuedSamples += samples;
         }
     }
@@ -134,19 +141,6 @@ public sealed class WaveOutStream : ILiveAudioOut
         waveOutUnprepareHeader(_h, c.Header, Marshal.SizeOf<WAVEHDR>());
         Marshal.FreeHGlobal(c.Header);
         Marshal.FreeHGlobal(c.Data);
-    }
-
-    private static double[] Loudness(byte[] pcm)
-    {
-        var n = pcm.Length / 2;
-        var levels = new double[Math.Max(1, (n + LevelWindow - 1) / LevelWindow)];
-        for (var w = 0; w < levels.Length; w++)
-        {
-            double sum = 0; var count = 0;
-            for (var i = w * LevelWindow; i < Math.Min(n, (w + 1) * LevelWindow); i++) { var s = (short)(pcm[2 * i] | (pcm[2 * i + 1] << 8)); sum += (double)s * s; count++; }
-            levels[w] = Math.Min(1, Math.Sqrt(sum / Math.Max(1, count)) / 7000);
-        }
-        return levels;
     }
 
     public void Dispose() { lock (_gate) CloseDevice(); }

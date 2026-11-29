@@ -11,6 +11,9 @@ public readonly record struct Pt(double X, double Y)
 /// <summary>Feelings the character can show. Set from what is said, then fade back to neutral.</summary>
 public enum Mood { Neutral, Happy, Laugh, Sad, Curious, Surprised, Love }
 
+/// <summary>Finger poses (the art has one hand layer per shape).</summary>
+public enum HandShape { Relaxed, Open, Thumb, Point, Fist }
+
 /// <summary>Short body animations played on top of the current state.</summary>
 public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands }
 
@@ -33,7 +36,14 @@ public readonly record struct CompanionPose
     public double ElbowL { get; init; }
     public double ShoulderR { get; init; }
     public double ElbowR { get; init; }
-    public bool ThumbR { get; init; }         // thumb up on the right hand
+    public HandShape HandL { get; init; }
+    public HandShape HandR { get; init; }
+    public bool ThumbR => HandR == HandShape.Thumb; // thumb up on the right hand
+    public Viseme Mouth { get; init; }        // mouth shape
+    public double MouthOpen { get; init; }    // 0..1, how far an open shape opens (from the real voice level)
+    public double HairSway { get; init; }     // degrees: hair follows head movement with a little lag
+    public double BrowTiltL { get; init; }    // degrees: positive lifts the inner end (worried, sad)
+    public double BrowTiltR { get; init; }
     public string? Fx { get; init; }          // "hearts", "sparkles", "zzz", "question" or null
     public double FxProgress { get; init; }   // 0..1 for rising effects
     public Gesture Gesture { get; init; }
@@ -66,6 +76,9 @@ public sealed class CompanionMotion
     private double _heardSince = -1, _lastLoud = -1, _lastNod = -10;
     private double _typingUntil = -1;
     private Pt _handL = RestL, _handR = RestR;
+    private Pt _velL, _velR;                              // hand springs: a little overshoot, then settle (follow-through)
+    private double _sway, _swayVel, _lastTilt;            // hair spring
+    private double _prevVoice;
     private double _last = -1;
     private bool _greetedThisTurn;
 
@@ -77,7 +90,7 @@ public sealed class CompanionMotion
     /// <summary>True while something moves, so the window draws smoothly; false when the character is at rest.</summary>
     public bool IsAnimating(double t) => t < _gestureEnd || (t < _fxEnd && _fx != "zzz") || t < _typingUntil || t < _moodUntil
         || _state is CompanionState.Hearing or CompanionState.Speaking or CompanionState.Thinking or CompanionState.Working or CompanionState.AwaitingYes
-        || Distance(_handL, RestL) > 0.5 || Distance(_handR, RestR) > 0.5;
+        || Distance(_handL, RestL) > 0.5 || Distance(_handR, RestR) > 0.5 || Math.Abs(_sway) > 0.05;
 
     // ---------------- events ----------------
 
@@ -139,7 +152,10 @@ public sealed class CompanionMotion
     // ---------------- frame ----------------
 
     /// <summary>The pose for time <paramref name="t"/> (seconds). <paramref name="voice"/>: the companion's own voice level; <paramref name="mic"/>: the user's.</summary>
-    public CompanionPose Update(double t, double voice, double mic)
+    public CompanionPose Update(double t, double voice, double mic) => Update(t, voice, mic, 0.3);
+
+    /// <param name="brightness">Brightness of the voice playing right now (see <see cref="LipSync"/>): chooses the mouth shape.</param>
+    public CompanionPose Update(double t, double voice, double mic, double brightness)
     {
         var dt = _last < 0 ? 0.04 : Math.Clamp(t - _last, 0, 0.25);
         _last = t;
@@ -172,6 +188,8 @@ public sealed class CompanionMotion
         double bodyY = 0, lean = 0, squash = 1, tilt = 0, nod = 0, browL = 0, browR = 0, lid = 1, smile = 0.35, blush = 0;
         Pt? look = null;
         var happyEyes = false; var thumb = false;
+        HandShape shapeL = HandShape.Relaxed, shapeR = HandShape.Relaxed;
+        double browTiltL = 0, browTiltR = 0;
         var targetL = RestL; var targetR = RestR;
 
         // ---- the state sets the base posture ----
@@ -182,7 +200,7 @@ public sealed class CompanionMotion
                 break;
             case CompanionState.Thinking:
                 tilt = 5; browR = -4; look = new Pt(2, -3.5); smile = 0.1;
-                targetR = new Pt(140, 194); // hand under the chin
+                targetR = new Pt(176, 194); shapeR = HandShape.Point; // a raised finger: "let me think"
                 break;
             case CompanionState.Working:
                 tilt = 3; look = new Pt(0, 3.5); smile = 0.2;
@@ -201,6 +219,8 @@ public sealed class CompanionMotion
                 var a = 0.35 + Math.Min(1, voice * 2.2);
                 targetR = new Pt(184 + 12 * a * Smooth(t * 0.9, 1), 246 + 14 * a * Smooth(t * 1.1, 2));
                 if (Smooth(t * 0.35, 5) > 0.2) targetL = new Pt(58 - 10 * a * Smooth(t * 0.8, 3), 250 + 12 * a * Smooth(t * 1.2, 4));
+                if (a > 0.7) shapeR = HandShape.Open;                // an open, explaining hand on emphasis
+                browL += -voice * 2.5; browR += -voice * 2.5;       // brows lift on emphasis
                 break;
             case CompanionState.Error:
                 smile = -0.5; browL = browR = 2;
@@ -218,7 +238,7 @@ public sealed class CompanionMotion
             case Mood.Happy: smile = Math.Max(smile, 1.0); blush = 0.4; break;
             case Mood.Laugh: smile = 1.4; happyEyes = true; blush = 0.6; break;
             case Mood.Love: smile = 1.2; happyEyes = true; blush = 1.0; break;
-            case Mood.Sad: smile = -0.6; browL = 2.5; browR = 2.5; tilt -= 3; break;
+            case Mood.Sad: smile = -0.6; browL = 1.5; browR = 1.5; browTiltL = 9; browTiltR = 9; tilt -= 3; break;
             case Mood.Curious: tilt = -9; browR = -5; break;
             case Mood.Surprised: browL = browR = -6; lid = 1.15; smile = 0.1; break;
         }
@@ -230,7 +250,7 @@ public sealed class CompanionMotion
             case Gesture.Wave:
                 targetR = new Pt(192 + 7 * Math.Sin(t * 13), 166);
                 targetR = Pt.Lerp(targetR, RestR, 1 - Math.Min(1, env * 2.2));
-                smile = Math.Max(smile, 1.0); browL = browR = -2; tilt = -4;
+                smile = Math.Max(smile, 1.0); browL = browR = -2; tilt = -4; shapeR = HandShape.Open;
                 break;
             case Gesture.Nod:
                 nod = Math.Max(nod, 4.5 * Math.Sin(Math.PI * Math.Min(1, gp * 2)) * (gp < 0.5 ? 1 : 0.5));
@@ -240,14 +260,17 @@ public sealed class CompanionMotion
                 break;
             case Gesture.Shrug:
                 targetL = Pt.Lerp(RestL, new Pt(42, 232), env); targetR = Pt.Lerp(RestR, new Pt(198, 232), env);
-                browL = browR = -4 * env; tilt = 6 * env; smile = Math.Min(smile, 0.1);
+                browL = browR = -4 * env; tilt = 6 * env; smile = Math.Min(smile, 0.1); shapeL = shapeR = HandShape.Open;
+                browTiltL = browTiltR = 6 * env;
                 break;
             case Gesture.Celebrate:
                 targetL = Pt.Lerp(RestL, new Pt(48, 166), env); targetR = Pt.Lerp(RestR, new Pt(192, 166), env);
                 bodyY = -10 * Math.Abs(Math.Sin(Math.PI * gp * 2)); smile = 1.4; happyEyes = env > 0.4;
+                shapeL = shapeR = env > 0.3 ? HandShape.Fist : HandShape.Relaxed; // little victory fists
                 break;
             case Gesture.ThumbsUp:
                 targetR = Pt.Lerp(RestR, new Pt(190, 204), env); thumb = env > 0.5; targetL = RestL; smile = Math.Max(smile, 1.1);
+                if (thumb) shapeR = HandShape.Thumb;
                 break;
             case Gesture.Giggle:
                 lean = 4 * Math.Sin(t * 22) * env; bodyY = -2 * env; happyEyes = true; smile = 1.4; blush = Math.Max(blush, 0.7);
@@ -255,13 +278,15 @@ public sealed class CompanionMotion
                 break;
             case Gesture.HeartHands:
                 targetL = Pt.Lerp(RestL, new Pt(110, 232), env); targetR = Pt.Lerp(RestR, new Pt(130, 232), env); happyEyes = true; smile = 1.3;
+                shapeL = shapeR = HandShape.Open;
                 break;
             case Gesture.Yawn:
                 lid = 1 - 0.8 * env; smile = -0.2; tilt = -6 * env;
-                targetR = Pt.Lerp(RestR, new Pt(128, 174), env); // hand to the mouth
+                targetR = Pt.Lerp(RestR, new Pt(128, 174), env); shapeR = HandShape.Open; // hand to the mouth
                 break;
             case Gesture.Stretch:
                 targetL = Pt.Lerp(RestL, new Pt(62, 160), env); targetR = Pt.Lerp(RestR, new Pt(178, 160), env); bodyY = -4 * env; lid = 1 - 0.5 * env;
+                shapeL = shapeR = HandShape.Fist;
                 break;
             case Gesture.Glance:
                 look = new Pt((gp < 0.5 ? -3.5 : 3.5) * env * 1.6, -1);
@@ -272,10 +297,30 @@ public sealed class CompanionMotion
         // gentle breathing (only while something is happening, so the CPU rests when the character does)
         if (IsAnimating(t)) bodyY += Math.Sin(t * 2 * Math.PI / 3.6) * 1.8;
 
-        // hands move smoothly towards their targets
-        var rate = 1 - Math.Pow(0.0005, dt); // about 15 % per 40 ms frame
-        _handL = Approach(_handL, targetL, rate);
-        _handR = Approach(_handR, targetR, rate);
+        // hands move on springs: they lead, overshoot a touch and settle (follow-through), never snap
+        (_handL, _velL) = Spring(_handL, _velL, targetL, dt);
+        (_handR, _velR) = Spring(_handR, _velR, targetR, dt);
+
+        // hair follows the head with a little lag and bounce (secondary motion)
+        var tiltSpeed = dt > 0 ? (tilt - _lastTilt) / dt : 0;
+        _lastTilt = tilt;
+        var swayTarget = Math.Clamp(-tiltSpeed * 0.12 - lean * 0.6, -7, 7);
+        _swayVel += ((swayTarget - _sway) * 90 - _swayVel * 9) * dt;
+        _sway += _swayVel * dt;
+        if (Math.Abs(_sway) < 0.05 && Math.Abs(_swayVel) < 0.05) { _sway = 0; _swayVel = 0; }
+
+        // the mouth: the real voice picks the shape while talking, the mood when not
+        Viseme mouth;
+        var talking = voice > 0.02 || _state == CompanionState.Speaking && voice > 0;
+        if (g == Gesture.Yawn && lid < 0.6) mouth = Viseme.Yawn;
+        else if (talking) mouth = mood == Mood.Laugh && voice > 0.15 ? Viseme.Laugh : LipSync.Choose(voice, brightness, _prevVoice, smile);
+        else if (happyEyes && smile >= 1.3) mouth = Viseme.Laugh;
+        else if (mood == Mood.Surprised) mouth = Viseme.O;
+        else if (smile < -0.2) mouth = Viseme.Sad;
+        else if (smile >= 1.25) mouth = Viseme.Big;
+        else if (smile >= 0.8) mouth = Viseme.Smile;
+        else mouth = Viseme.Rest;
+        _prevVoice = voice;
         var (sl, el) = SolveArm(ShoulderLeft, _handL, elbowOut: -1);
         var (sr, er) = SolveArm(ShoulderRight, _handR, elbowOut: +1);
 
@@ -291,7 +336,9 @@ public sealed class CompanionMotion
         {
             BodyY = Round(bodyY), BodyLean = Round(lean), Squash = Math.Round(squash, 3), HeadTilt = Round(tilt), HeadNod = Round(nod),
             BrowL = Round(browL), BrowR = Round(browR), Look = look, Lid = Math.Round(lid, 2), HappyEyes = happyEyes, Smile = Math.Round(smile, 2),
-            Blush = Math.Round(blush, 2), ShoulderL = Round(sl), ElbowL = Round(el), ShoulderR = Round(sr), ElbowR = Round(er), ThumbR = thumb,
+            Blush = Math.Round(blush, 2), ShoulderL = Round(sl), ElbowL = Round(el), ShoulderR = Round(sr), ElbowR = Round(er),
+            HandL = shapeL, HandR = shapeR, Mouth = mouth, MouthOpen = Math.Round(Math.Clamp(voice * 1.7, 0, 1), 2),
+            HairSway = Round(_sway), BrowTiltL = Round(browTiltL), BrowTiltR = Round(browTiltR),
             Fx = fx, FxProgress = Math.Round(fxp, 3), Gesture = g, Mood = mood,
         };
     }
@@ -304,7 +351,20 @@ public sealed class CompanionMotion
 
     private static double Round(double v) => Math.Round(v, 1);
     private static double Distance(Pt a, Pt b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-    private static Pt Approach(Pt from, Pt to, double k) => Distance(from, to) < 0.3 ? to : Pt.Lerp(from, to, k);
+    /// <summary>A slightly under-damped spring (about 10 % overshoot), settling in roughly half a second.</summary>
+    private static (Pt Pos, Pt Vel) Spring(Pt pos, Pt vel, Pt target, double dt)
+    {
+        const double k = 160, c = 18;
+        if (Distance(pos, target) < 0.3 && Math.Abs(vel.X) + Math.Abs(vel.Y) < 0.5) return (target, default);
+        var steps = Math.Max(1, (int)Math.Ceiling(dt / 0.02)); // small steps keep the spring stable on slow frames
+        var h = dt / steps;
+        for (var i = 0; i < steps; i++)
+        {
+            vel = new Pt(vel.X + ((target.X - pos.X) * k - vel.X * c) * h, vel.Y + ((target.Y - pos.Y) * k - vel.Y * c) * h);
+            pos = new Pt(pos.X + vel.X * h, pos.Y + vel.Y * h);
+        }
+        return (pos, vel);
+    }
 
     /// <summary>A smooth wobble between −1 and 1 (two sines, so it doesn't look mechanical).</summary>
     private static double Smooth(double x, int seed) => 0.6 * Math.Sin(x * 2.1 + seed * 1.7) + 0.4 * Math.Sin(x * 3.3 + seed * 0.9);

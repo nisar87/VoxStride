@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,7 +31,8 @@ public partial class CompanionWindow : Window
     private double _nextBlink = 2, _blinkUntil = -1, _mouth, _micLevel;
     private readonly CompanionMotion _motion = new(Environment.TickCount);
     private string _assistantSoFar = "", _userSoFar = "";
-    private double _smileDrawn = double.NaN, _lastTyping = -10;
+    private double _lastTyping = -10, _lookX, _lookY;
+    private CharacterRig? _rig;
     private double _clockOffset; // self-test only: moves the animation clock forward to show a gesture mid-way
     private double Now => (DateTime.UtcNow - _start).TotalSeconds + _clockOffset;
 
@@ -72,23 +72,19 @@ public partial class CompanionWindow : Window
         if (picture is not null) { PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
-        Resources["Skin"] = new SolidColorBrush(c.Skin);
-        Resources["SkinShade"] = new SolidColorBrush(c.SkinShade);
-        Resources["Iris"] = new SolidColorBrush(c.Iris);
-        Resources["Hair"] = new LinearGradientBrush(c.HairTop, c.HairBottom, 90);
-        Resources["Hoodie"] = new LinearGradientBrush(c.HoodieA, c.HoodieB, 45);
-        void Show(UIElement e, bool on) => e.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        Show(BackHairShort, c.Hair is HairStyle.Bangs or HairStyle.SideSwept or HairStyle.Spiky);
-        Show(BackHairLong, c.Hair is HairStyle.Long or HairStyle.LongWithBun);
-        Show(BackHairCrop, c.Hair is HairStyle.Crop);
-        Show(HairBun, c.Hair is HairStyle.LongWithBun);
-        Show(FringeBangs, c.Hair is HairStyle.Bangs or HairStyle.Long or HairStyle.LongWithBun);
-        Show(FringeSide, c.Hair is HairStyle.SideSwept);
-        Show(FringeSpiky, c.Hair is HairStyle.Spiky);
-        Show(FringeCrop, c.Hair is HairStyle.Crop);
-        Show(Glasses, c.Glasses);
-        Show(Beard, c.Beard);
-        Show(Freckles, c.Freckles);
+        if (_rig?.Id != c.Id)
+        {
+            _rig?.Detach();
+            try { _rig = CharacterRig.Load(c.Id); }
+            catch (Exception ex) when (ex is System.Windows.Markup.XamlParseException or System.Xaml.XamlException or InvalidOperationException or System.IO.IOException)
+            {
+                Log.Error("ui", "the character art couldn't be loaded", ex);
+                _rig = null;
+                return;
+            }
+            CharacterHost.Content = _rig.Visual;
+            _rig.Tint(_ledColour);
+        }
     }
 
     private static System.Windows.Media.Imaging.BitmapImage? LoadPicture(string? path)
@@ -271,10 +267,11 @@ public partial class CompanionWindow : Window
         if (s != CompanionState.AwaitingYes && AskButtons.Visibility == Visibility.Visible) ClearQuestion();
     }
 
+    private Color _ledColour = Color.FromRgb(0x9A, 0xF6, 0xFF);
     private void SetLeds(Color c)
     {
-        var b = new SolidColorBrush(c);
-        LedL.Fill = b; LedR.Fill = b;
+        _ledColour = c;
+        _rig?.Tint(c);
     }
 
     /// <summary>Self-test: show a state with a given mouth opening and bubble, then render the window to a bitmap.</summary>
@@ -329,42 +326,14 @@ public partial class CompanionWindow : Window
         var input = _companion is { IsOn: true, MicMuted: false } ? _companion.InputLevel : 0;
         _micLevel = Ease(_micLevel, input, 0.4, 0.01);
 
-        var pose = _motion.Update(t, _mouth, _micLevel);
+        var brightness = _forcedMouth is not null || classicTalking ? 0.3 + 0.4 * Math.Abs(Math.Sin(t * 7.3)) : _companion?.OutputBrightness ?? 0;
+        var pose = _motion.Update(t, _mouth, _micLevel, brightness);
         ApplyPose(pose, t);
 
-        if (_mouth > 0.04)
-        {
-            Smile.Visibility = Visibility.Collapsed;
-            MouthOpen.Visibility = Visibility.Visible;
-            MouthOpen.Height = Math.Round(3 + _mouth * 17, 1);
-            MouthOpen.Width = Math.Round(15 + _mouth * 7 + Math.Max(0, pose.Smile) * 4, 1); // a happy voice talks wider
-            Canvas.SetLeft(MouthOpen, 120 - MouthOpen.Width / 2);
-            Canvas.SetTop(MouthOpen, Math.Round(149 - _mouth * 3, 1));
-        }
-        else
-        {
-            MouthOpen.Visibility = pose.Gesture == Gesture.Yawn && pose.Lid < 0.6 ? Visibility.Visible : Visibility.Collapsed; // a yawn opens wide
-            if (MouthOpen.Visibility == Visibility.Visible) { MouthOpen.Width = 18; MouthOpen.Height = 18; Canvas.SetLeft(MouthOpen, 111); Canvas.SetTop(MouthOpen, 145); }
-            Smile.Visibility = MouthOpen.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-            var smile = Math.Round(pose.Smile * 20) / 20;
-            if (smile != _smileDrawn)
-            {
-                // the curve's middle goes down for a smile, up for a frown; a big smile is a little wider too
-                var w = 12 + Math.Max(0, smile) * 3;
-                Smile.Data = Geometry.Parse(string.Create(CultureInfo.InvariantCulture, $"M {120 - w:0.#},152 Q 120,{152 + smile * 11:0.#} {120 + w:0.#},152"));
-                _smileDrawn = smile;
-            }
-        }
-
-        // blinking (on top of the pose's own eyelids)
-        if (t >= _nextBlink) { _blinkUntil = t + 0.15; _nextBlink = t + 2.5 + _rng.NextDouble() * 3.5; if (_rng.NextDouble() < 0.15) _nextBlink = t + 0.35; }
+        // blinking: natural, irregular intervals with the occasional double blink
+        if (t >= _nextBlink) { _blinkUntil = t + 0.13 + _rng.NextDouble() * 0.05; _nextBlink = t + 2.2 + _rng.NextDouble() * 4.3; if (_rng.NextDouble() < 0.15) _nextBlink = t + 0.32; }
         var lid = Math.Round(Math.Min(pose.Lid, t < _blinkUntil ? 0.12 : 1.2), 2);
         if (lid < 0.05) lid = 0.05;
-        BlinkL.ScaleY = lid; BlinkR.ScaleY = lid;
-        var closed = !pose.HappyEyes && lid <= 0.15;
-        HappyEyes.Visibility = pose.HappyEyes ? Visibility.Visible : Visibility.Collapsed;
-        ClosedEyes.Visibility = closed ? Visibility.Visible : Visibility.Collapsed;
-        EyeL.Visibility = EyeR.Visibility = pose.HappyEyes || closed ? Visibility.Hidden : Visibility.Visible;
 
         // eyes: where the pose wants, the input bar while the user types, otherwise follow the mouse a little
         double lx = 0, ly = 0;
@@ -381,8 +350,7 @@ public partial class CompanionWindow : Window
             }
             catch (InvalidOperationException) { }
         }
-        LookL.X = Ease(LookL.X, lx, 0.35, 0.1); LookL.Y = Ease(LookL.Y, ly, 0.35, 0.1);
-        LookR.X = LookL.X; LookR.Y = LookL.Y;
+        _lookX = Ease(_lookX, lx, 0.35, 0.1); _lookY = Ease(_lookY, ly, 0.35, 0.1);
 
         // the mic ring and headset lights pulse with the user's voice
         MicRing.Opacity = Math.Round(0.25 + Math.Min(0.75, _micLevel * 3), 2);
@@ -392,10 +360,13 @@ public partial class CompanionWindow : Window
             CompanionState.Hearing => 0.6 + Math.Min(0.4, _micLevel * 4),
             CompanionState.Thinking or CompanionState.Working or CompanionState.Connecting or CompanionState.Reconnecting or CompanionState.AwaitingYes => 0.55 + 0.45 * Math.Abs(Math.Sin(t * 3)),
             CompanionState.Speaking => 0.6 + _mouth * 0.4,
+            CompanionState.Off => 0.35,
             _ => 0.9,
         };
         ledPulse = Math.Round(ledPulse, 2);
-        LedL.Opacity = ledPulse; LedR.Opacity = ledPulse;
+        _rig?.Apply(pose, lid, new Pt(_lookX, _lookY), ledPulse);
+        var aura = _state switch { CompanionState.Off => 0.25, CompanionState.Hearing or CompanionState.Speaking => Math.Round(0.55 + _micLevel + _mouth * 0.3, 2), _ => 0.55 };
+        if (Aura.Opacity != aura) Aura.Opacity = Math.Min(1, aura);
 
         if (PictureAvatar.Visibility == Visibility.Visible)
         {
@@ -419,19 +390,10 @@ public partial class CompanionWindow : Window
         Breath.Y = Ease(Breath.Y, p.BodyY, 0.5, 0.1);
         BodyLean.Angle = Ease(BodyLean.Angle, p.BodyLean, 0.5, 0.1);
         BodySquash.ScaleY = p.Squash; BodySquash.ScaleX = Math.Round(2 - p.Squash, 3);
-        HeadTilt.Angle = Ease(HeadTilt.Angle, p.HeadTilt, 0.25, 0.1);
-        HeadDrop.Y = Ease(HeadDrop.Y, p.HeadNod, 0.5, 0.1);
-        BrowLUp.Y = Ease(BrowLUp.Y, p.BrowL, 0.3, 0.1);
-        BrowRUp.Y = Ease(BrowRUp.Y, p.BrowR, 0.3, 0.1);
-        ShoulderL.Angle = p.ShoulderL; ElbowL.Angle = p.ElbowL;
-        ShoulderR.Angle = p.ShoulderR; ElbowR.Angle = p.ElbowR;
-        ThumbR.Visibility = p.ThumbR ? Visibility.Visible : Visibility.Collapsed;
-        var cheek = Math.Round(0.33 + 0.55 * p.Blush, 2);
-        CheekL.Opacity = cheek; CheekR.Opacity = cheek;
         if (PictureAvatar.Visibility == Visibility.Visible)
         {
-            PictureBreath.Y = Breath.Y + HeadDrop.Y * 0.5;
-            PictureLean.Angle = Math.Round(BodyLean.Angle + HeadTilt.Angle * 0.4, 1);
+            PictureBreath.Y = Math.Round(Breath.Y + p.HeadNod * 0.5, 1);
+            PictureLean.Angle = Math.Round(BodyLean.Angle + p.HeadTilt * 0.4, 1);
         }
         ShowFx(p.Fx, p.FxProgress, t);
     }

@@ -156,3 +156,95 @@ public sealed class CompanionMotionTests
         Assert.True(p.HappyEyes);
     }
 }
+
+public sealed class LipSyncTests
+{
+    private static byte[] Tone(double hz, double amp, int ms = 40, int rate = 24000)
+    {
+        var n = rate * ms / 1000; var b = new byte[n * 2];
+        for (var i = 0; i < n; i++) { var v = (short)(amp * 32767 * Math.Sin(2 * Math.PI * hz * i / rate)); b[2 * i] = (byte)v; b[2 * i + 1] = (byte)(v >> 8); }
+        return b;
+    }
+
+    [Fact]
+    public void LowVoicedSoundsAreDarkAndHissIsBright()
+    {
+        var (lv, dark) = LipSync.Analyse(Tone(180, 0.4));
+        var (_, bright) = LipSync.Analyse(Tone(3800, 0.4));
+        Assert.True(lv[0] > 0.3);
+        Assert.True(dark[0] < 0.1, $"dark {dark[0]}");
+        Assert.True(bright[0] > 0.55, $"bright {bright[0]}");
+        Assert.Equal(0, LipSync.Analyse(new byte[1920]).Level[0]);
+    }
+
+    [Theory]
+    [InlineData(0.0, 0.3, 0.0, 0.3, Viseme.Rest)]
+    [InlineData(0.0, 0.3, 0.4, 0.3, Viseme.M)]      // a quick close between syllables
+    [InlineData(0.5, 0.3, 0.4, 0.3, Viseme.A)]
+    [InlineData(0.5, 0.8, 0.4, 0.3, Viseme.E)]
+    [InlineData(0.15, 0.8, 0.4, 0.3, Viseme.F)]
+    [InlineData(0.5, 0.05, 0.4, 0.3, Viseme.O)]
+    [InlineData(0.5, 0.3, 0.4, 1.4, Viseme.Big)]   // smiling while talking
+    public void MouthShapeFollowsTheVoice(double level, double brightness, double prev, double smile, Viseme v) =>
+        Assert.Equal(v, LipSync.Choose(level, brightness, prev, smile));
+
+    [Fact]
+    public void TalkingCyclesThroughShapesAndStopsAtOnceWhenTheVoiceStops()
+    {
+        var m = new CompanionMotion();
+        m.OnState(CompanionState.Speaking, 0);
+        var shapes = new HashSet<Viseme>();
+        var levels = new[] { 0.5, 0.6, 0.1, 0.0, 0.45, 0.5 };
+        var bright = new[] { 0.3, 0.8, 0.8, 0.3, 0.05, 0.3 };
+        for (var i = 0; i < levels.Length; i++) shapes.Add(m.Update(i * 0.04, levels[i], 0, bright[i]).Mouth);
+        Assert.True(shapes.Count >= 4, string.Join(",", shapes));
+        m.OnState(CompanionState.Listening, 1);            // interrupted: playback cleared, level is 0
+        var p = m.Update(1.04, 0, 0, 0);
+        Assert.Equal(0, p.MouthOpen);
+        Assert.True(p.Mouth is Viseme.Rest or Viseme.Smile or Viseme.M or Viseme.Big, p.Mouth.ToString());
+    }
+
+    [Fact]
+    public void GesturesUseTheRightFingers()
+    {
+        var m = new CompanionMotion();
+        m.OnState(CompanionState.Connecting, 0); m.OnState(CompanionState.Listening, 0.01);
+        CompanionPose p = default;
+        for (var t = 0.0; t < 0.6; t += 0.04) p = m.Update(t, 0, 0);
+        Assert.Equal(HandShape.Open, p.HandR);              // waving with an open hand
+        m.OnState(CompanionState.Thinking, 5);
+        for (var t = 5.0; t < 6; t += 0.04) p = m.Update(t, 0, 0);
+        Assert.Equal(HandShape.Point, p.HandR);
+    }
+
+    [Fact]
+    public void HandsOvershootALittleThenSettle()
+    {
+        var m = new CompanionMotion();
+        m.OnState(CompanionState.Listening, 0); m.OnToolStarted(0);
+        m.OnToolFinished(true, true, 0.01);                // celebrate: hands go up (to y 166), then back down
+        var ys = new List<double>();
+        for (var t = 0.02; t < 4; t += 0.02)
+        {
+            var p = m.Update(t, 0, 0);
+            ys.Add(CompanionMotion.HandAt(CompanionMotion.ShoulderRight, p.ShoulderR, p.ElbowR).Y);
+        }
+        Assert.True(ys.Min() < 185, $"highest {ys.Min()}");  // it got up there
+        Assert.InRange(ys[^1], 280, 290);                  // back at rest
+        Assert.True(ys.Max() > ys[^1] + 0.3, "a little overshoot on the way down");
+    }
+
+    [Fact]
+    public void HairSwaysWhenTheHeadMovesAndComesToRest()
+    {
+        var m = new CompanionMotion();
+        m.OnState(CompanionState.Listening, 0);
+        m.OnPoke(0.1);                                    // giggle: body wiggles
+        var max = 0.0;
+        for (var t = 0.1; t < 1.0; t += 0.04) max = Math.Max(max, Math.Abs(m.Update(t, 0, 0).HairSway));
+        Assert.True(max > 0.5, $"sway {max}");
+        CompanionPose p = default;
+        for (var t = 1.0; t < 6; t += 0.04) p = m.Update(t, 0, 0);
+        Assert.Equal(0, p.HairSway);
+    }
+}

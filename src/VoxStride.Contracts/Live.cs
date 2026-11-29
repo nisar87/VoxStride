@@ -62,6 +62,8 @@ public interface ILiveAudioOut : IDisposable
     bool IsPlaying { get; }
     /// <summary>Loudness (0..1) of the audio playing right now, for lip sync.</summary>
     double Level { get; }
+    /// <summary>Brightness (0..1, zero-crossing rate) of the audio playing right now: high for s/f/ee, low for o/oo. Chooses the mouth shape.</summary>
+    double Brightness => 0;
 }
 
 public enum CompanionState { Off, Connecting, Listening, Hearing, Thinking, Speaking, Working, AwaitingYes, Reconnecting, Error }

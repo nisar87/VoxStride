@@ -120,6 +120,8 @@ public sealed class LiveCompanion : IAsyncDisposable
     /// <summary>Loudness of the user's voice right now (0..1), for the "I'm listening" animation.</summary>
     public double InputLevel { get; private set; }
     public double OutputLevel => _speaker.Level;
+    /// <summary>Brightness of the voice playing right now (chooses the mouth shape).</summary>
+    public double OutputBrightness => _speaker.Brightness;
     /// <summary>A tool finished: (name, worked, changed something). Drives the character's reaction.</summary>
     public event Action<string, bool, bool>? ToolFinished;
 
