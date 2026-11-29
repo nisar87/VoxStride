@@ -54,7 +54,16 @@ for kind, subdir, asset_type in [('eyes', 'eyes', 'Eyes'), ('eyebrows', 'eyebrow
     try: parts[kind] = HS.add_mhclo_asset(find(subdir, pattern), h, asset_type=asset_type, subdiv_levels=0)
     except SystemExit as e: log('skip', kind, e)
 for kind, o in parts.items():
-    log('rigged', kind, o.name, 'parent', o.parent.name if o.parent else None, 'groups', len(o.vertex_groups), 'armature', any(m.type == 'ARMATURE' for m in o.modifiers))
+    log('rigged', kind, o.name, 'parent', o.parent.name if o.parent else None, 'groups', len(o.vertex_groups), 'verts', len(o.data.vertices),
+        'mods', [(m.type, getattr(m, 'vertex_group', ''), getattr(m, 'invert_vertex_group', None), getattr(m, 'object', None) and m.object.name) for m in o.modifiers],
+        'hide_render', o.hide_render, 'bbox', [tuple(round(c, 2) for c in (o.matrix_world @ Vector(b))) for b in (o.bound_box[0], o.bound_box[6])])
+    # a proxy's own mask hides what another proxy covers: an empty or unknown group would hide the whole proxy
+    for m in list(o.modifiers):
+        if m.type == 'MASK':
+            g = o.vertex_groups.get(m.vertex_group)
+            n = sum(1 for v in o.data.vertices for e in v.groups if g and e.group == g.index)
+            log('proxy mask', kind, m.vertex_group, 'members', n, 'inverted', m.invert_vertex_group)
+            if n == 0 or not m.invert_vertex_group: o.modifiers.remove(m)
 
 # ---------- face: ARKit face units + visemes (CC0 packs) ----------
 FS.load_targets(h, load_microsoft_visemes=False, load_meta_visemes=True, load_arkit_faceunits=True)
