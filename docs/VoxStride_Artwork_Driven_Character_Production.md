@@ -52,6 +52,26 @@ Each item is implemented and unit-tested. Live voice behaviour on the owner PC i
 
 **Real-window recording:** `VoxStride.exe --companion-demo --script s.json --out dir` drives the real companion window on a fixed clock, using the same handlers and audio analysis as live (no provider, mic, speaker or saved settings). CI records the full scenario from the *installed* app with the test fixture: 1,373 frames, 55 s. `tools/AvatarArt/demo_encode.py` produces the desktop video with soundtrack, which CI prints into its log because artifact storage is not reachable from the review environment.
 
+### Pre-art engine round (30 Nov 2026, second review): measured vs. subjective
+
+**Measured.** These are automated and repeatable; they run in CI unless marked.
+
+| Item | Result |
+|---|---|
+| Lip-sync method comparison on labelled synthetic speech, % of 40 ms windows in the right mouth class (`LipSyncComparisonTests`) | Normal, female: old 60, **new 90** <br>Normal, male: old 59, **new 93** <br>Rapid ×1.8, female: old 63, **new 87** <br>Rapid ×1.8, male: old 63, **new 91** <br>Laughter: old 43, **new 86** <br>Long pauses: old 80, **new 94** <br>5-vowel set, high pitch: old 56, **new 86** <br>"Old" is loudness plus zero-crossing brightness; "new" is speech-sound classification. A fix found here: breathy "h" in laughter was read as a sibilant; sibilants now need a rising spectral tilt (measured: h ≈ 12 dB, s ≈ 22 dB; threshold 17 dB). |
+| Audio-visual sync in all 7 conditions (`AudioVisualSyncTests`) | The mouth opens ≤ 70 ms after each sound begins. It is open in at most 1 % of pause frames. It is half-visible in ≤ 15 % of speech frames, and never more than 2 mouths overlap. There is ≤ 1 shape flash per second. |
+| Interruption mid-word | The mouth is closed ≤ 250 ms after the cut (CI). The QA scenario measures **67 ms**, previously 167 ms: speech shapes now close at once on barge-in or error, instead of following the smoothed level. |
+| Full QA scenario, female and male voices (`tools/ArtisticQa`, not in CI) | All 8 checks pass. Shape accuracy is 88.0 % (female) and 97.1 % (male). The largest change of head speed is within limits: two kinks were found and fixed, from expression targets switching abruptly and from a hard clamp where layers add up. |
+| Captions (`CaptionPolicy` plus a real-window self-test check) | Answered questions disappear at once. A reply stays while spoken, then for a read time (3–10 s by length), and goes when the user starts talking. Error notices go on recovery. Off clears everything. |
+| Coordinated expressions (`ExpressionComposer`) | Every emotion moves ≥ 3 of eyes / brows / mouth / head / body. Every pair of emotions differs by ≥ 0.2 somewhere. Switching emotions is smooth, and reduced motion keeps the face but calms the body. |
+| Gestures | Each play varies speed and size by ±15 %. At most 3 expressive gestures in 20 s; verified results and nods are exempt. The same idle habit never plays twice running. |
+| Independent body parts | The 2D skeleton reproduces CompanionMotion's solved hand position exactly (≤ 0.05 px) for wave, talk, type, ask and rest. Synthetic body kit: rest = master; wave overlap with its drawing 0.87, thumbs-up 0.91. The C# runtime raises the right hand > 400 px on the hello wave while the left arm stays still. |
+
+**Not measured yet: needs real recordings or the production art**
+- *Multiple languages.* The synthetic conditions vary vowel inventory, pitch, tempo, laughter and pauses, but synthetic speech is not a language. Validation needs short recordings of the app's own voice in each language (for example English and Urdu), replayed locally through `tools/ArtisticQa` and kept private. Without labels, that run measures onset, pause closure, flicker and interruption, but not shape accuracy.
+- *Whether it looks natural.* This is a subjective review of the rendered videos with the production art.
+- *Real hair, shoulders, arms and hands.* The engine and pipeline support them (bones, calibration, back-hair layer, pendant); quality depends on the body kit.
+
 ### Idle resources per mode (Windows CI, WARP, no GPU, 60 s idle, companion visible, technical fixture)
 
 | Mode | CPU | Working set | Private |

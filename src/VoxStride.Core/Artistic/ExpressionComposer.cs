@@ -25,7 +25,7 @@ public sealed class ExpressionComposer
             Mood.Love => new Targets(Smile: 0.45f, Squint: 0.5f, BrowRaise: 0.3f, HeadRoll: 0.3f, Shoulders: 0.15f),
             Mood.Sad => new Targets(Concern: 0.5f, HeadPitch: 0.25f, GazeY: 0.25f, Shoulders: -0.3f, Lean: 0.1f),
             Mood.Surprised => new Targets(BrowRaise: 0.3f, HeadPitch: -0.2f, Shoulders: 0.3f),
-            Mood.Curious => new Targets(BrowR: 0.5f, HeadRoll: -0.45f, GazeX: 0.25f, GazeY: -0.15f),
+            Mood.Curious => new Targets(BrowR: 0.5f, HeadRoll: -0.2f, GazeX: 0.25f, GazeY: -0.15f),   // the pose already tilts the head
             _ => default,
         };
         // the conversation state adds its own posture (moods win where they overlap)
@@ -45,10 +45,18 @@ public sealed class ExpressionComposer
 
     private NaturalMotion.Spring _smile, _squint, _brow, _concern, _browR, _pitch, _roll, _gx, _gy, _sh, _lean;
     public Targets Current { get; private set; }
+    private Targets _eased;
 
     public Targets Update(Mood mood, CompanionState state, double t, float dt, float intensity)
     {
-        var g = For(mood, state);
+        var raw = For(mood, state);
+        // targets are eased first, then followed by springs: a change of mood never kicks the head or shoulders
+        var k = 1 - MathF.Exp(-6 * dt);
+        _eased = new Targets(Lerp(_eased.Smile, raw.Smile), Lerp(_eased.Squint, raw.Squint), Lerp(_eased.BrowRaise, raw.BrowRaise), Lerp(_eased.Concern, raw.Concern),
+            Lerp(_eased.BrowR, raw.BrowR), Lerp(_eased.HeadPitch, raw.HeadPitch), Lerp(_eased.HeadRoll, raw.HeadRoll), Lerp(_eased.GazeX, raw.GazeX),
+            Lerp(_eased.GazeY, raw.GazeY), Lerp(_eased.Shoulders, raw.Shoulders), Lerp(_eased.Lean, raw.Lean));
+        float Lerp(float a, float b) => a + (b - a) * k;
+        var g = _eased;
         const float w = 5;
         _smile.Step(g.Smile, dt, w); _squint.Step(g.Squint, dt, w + 2); _brow.Step(g.BrowRaise, dt, w + 2); _concern.Step(g.Concern, dt, w);
         _browR.Step(g.BrowR, dt, w + 2); _pitch.Step(g.HeadPitch * intensity, dt, w - 1); _roll.Step(g.HeadRoll * intensity, dt, w - 1);

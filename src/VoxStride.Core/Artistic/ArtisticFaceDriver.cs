@@ -130,9 +130,12 @@ public sealed class ArtisticFaceDriver
         _yaw.Step(_yawT, dt, 6); _pitch.Step(_pitchT, dt, 7); _roll.Step(_rollT, dt, 6);
 
         // mouth: attack/release envelope on the playing voice level; closes on silence
-        var openTarget = OpenTarget(p.Mouth, p.MouthOpen);
-        // between syllables the mouth relaxes; when the voice has stopped (interrupted, or the reply ended) it closes quickly
-        var release = p.State == CompanionState.Speaking ? ReleaseRate : StopRate;
+        // the user took the turn (barge-in) or the session failed: the companion's speech is cut, so speech shapes close at
+        // once instead of following the smoothed level down (speech also plays while Working or asking, and Studio previews
+        // play speech while Off, so those keep the normal behaviour)
+        var cut = p.State is CompanionState.Hearing or CompanionState.Error && p.Mouth is Viseme.A or Viseme.E or Viseme.O or Viseme.F or Viseme.M or Viseme.Big;
+        var openTarget = cut ? 0f : OpenTarget(p.Mouth, p.MouthOpen);
+        var release = cut || p.State is CompanionState.Listening or CompanionState.Thinking ? StopRate : ReleaseRate;
         _open = Ease(_open, openTarget, dt, openTarget > _open ? AttackRate : release);
         if (openTarget == 0 && _open < 0.01f) _open = 0;
         // coarticulation: a new mouth shape only replaces the current one after it has been held for ShapeHold (real mouths
@@ -164,8 +167,9 @@ public sealed class ArtisticFaceDriver
 
         var x = _expr.Update(p.Mood, p.State, t, dt, intensity);   // whole-body expression (eyes, brows, mouth, head, shoulders)
         var b = Math.Clamp(Math.Max(p.HappyEyes ? Math.Max(blink, 0.45f) : blink, _natural.Blink), 0, 1);
-        Set("headYaw", Math.Clamp(_yaw.X + _natural.HeadYaw, -1, 1)); Set("headPitch", Math.Clamp(_pitch.X + _natural.HeadPitch + x.HeadPitch, -1, 1));
-        Set("headRoll", Math.Clamp(_roll.X + _natural.HeadRoll + x.HeadRoll, -1, 1));
+        // layers add up; a soft limit (not a hard clamp) keeps the head inside its range without a kink at the edge
+        Set("headYaw", SoftLimit(_yaw.X + _natural.HeadYaw)); Set("headPitch", SoftLimit(_pitch.X + _natural.HeadPitch + x.HeadPitch));
+        Set("headRoll", SoftLimit(_roll.X + _natural.HeadRoll + x.HeadRoll));
         Set("eyeSquint", Math.Clamp(x.Squint, 0, 1)); Set("shoulderLift", Math.Clamp(x.Shoulders, -1, 1));
         Set("breath", _natural.Breath);
         Set("blink", b); Set("blinkL", b); Set("blinkR", b);
@@ -263,6 +267,13 @@ public sealed class ArtisticFaceDriver
     public void ApplyTo(ArtisticPose pose)
     {
         for (var i = 0; i < Channels.Length; i++) pose.Set(Channels[i], _values[i]);
+    }
+
+    /// <summary>Identity up to ±0.7, then eases smoothly towards ±1 (continuous slope: no visible kink).</summary>
+    public static float SoftLimit(float v)
+    {
+        var a = MathF.Abs(v);
+        return a <= 0.7f ? v : MathF.Sign(v) * (0.7f + 0.3f * MathF.Tanh((a - 0.7f) / 0.3f));
     }
 
     private void Set(string name, float v) => _values[Array.IndexOf(Channels, name)] = v;
