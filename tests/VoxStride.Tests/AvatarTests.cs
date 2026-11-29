@@ -142,6 +142,24 @@ public sealed class AvatarModelTests
     }
 
     [Fact]
+    public void ReadsPbrMaterialValuesForTheStylisedPbrPath()
+    {
+        var plain = AvatarModel.Load(SyntheticVrm.Build()).Materials[0];
+        Assert.True(plain.HasPbr);
+        Assert.Equal(1f, plain.Metallic, 3);       // glTF default when the factor is absent
+        Assert.Equal(1f, plain.Roughness, 3);
+        var glossy = AvatarModel.Load(SyntheticVrm.Build(j =>
+        {
+            var pbr = j["materials"]![0]!["pbrMetallicRoughness"]!.AsObject();
+            pbr["metallicFactor"] = 0.25; pbr["roughnessFactor"] = 0.0;
+        })).Materials[0];
+        Assert.Equal(0.25f, glossy.Metallic, 3);
+        Assert.Equal(0.03f, glossy.Roughness, 3);  // clamped so highlights stay finite
+        var toon = AvatarModel.Load(SyntheticVrm.Build(j => j["materials"]![0]!["extensions"] = new JsonObject { ["VRMC_materials_mtoon"] = new JsonObject { ["specVersion"] = "1.0" } })).Materials[0];
+        Assert.False(toon.HasPbr);                  // MToon (VRoid) models keep their toon look
+    }
+
+    [Fact]
     public void RejectsVrm0WithAHelpfulMessage() => Assert.Contains("VRM 0.x", Assert.Throws<AvatarFormatException>(() => AvatarModel.Load(SyntheticVrm.Build(vrm0: true))).Message);
 
     [Fact]

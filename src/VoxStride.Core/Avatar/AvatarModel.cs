@@ -35,7 +35,15 @@ public sealed record AvatarMaterial(
     string Name, int BaseTexture, Vector4 BaseColor, AlphaMode Alpha, float AlphaCutoff, bool DoubleSided,
     Vector3 ShadeColor, int ShadeTexture, float ShadingShift, float ShadingToony,
     float OutlineWidth, Vector3 OutlineColor, Vector3 RimColor, float RimPower, Vector3 Emissive, int EmissiveTexture, int NormalTexture,
-    bool IsMToon, int RenderQueueOffset, bool Unlit);
+    bool IsMToon, int RenderQueueOffset, bool Unlit)
+{
+    /// <summary>glTF metallic factor (spec default 1 when the material declares PBR values).</summary>
+    public float Metallic { get; init; }
+    /// <summary>glTF roughness factor.</summary>
+    public float Roughness { get; init; } = 1;
+    /// <summary>True for plain glTF PBR materials (not MToon, not unlit): drawn with the stylised PBR-lite path.</summary>
+    public bool HasPbr { get; init; }
+}
 
 public sealed record MorphBind(int Node, int Index, float Weight);
 
@@ -228,7 +236,12 @@ public sealed class AvatarModel
             return new AvatarMaterial(m["name"]?.GetValue<string>() ?? "", Tex(pbr?["baseColorTexture"]), new(bc[0], bc[1], bc[2], bc[3]), alpha, Glb.Float(m["alphaCutoff"], 0.5f), m["doubleSided"]?.GetValue<bool>() == true,
                 new(sc[0], sc[1], sc[2]), Tex(mt?["shadeMultiplyTexture"]), Glb.Float(mt?["shadingShiftFactor"], 0), Glb.Float(mt?["shadingToonyFactor"], 0.9f),
                 ow, new(oc[0], oc[1], oc[2]), new(rc[0], rc[1], rc[2]), Glb.Float(mt?["parametricRimFresnelPowerFactor"], 5), new Vector3(em[0], em[1], em[2]) * emStrength, Tex(m["emissiveTexture"]), Tex(m["normalTexture"]),
-                mt is not null, Glb.Int(mt?["renderQueueOffsetNumber"], 0), unlit && mt is null);
+                mt is not null, Glb.Int(mt?["renderQueueOffsetNumber"], 0), unlit && mt is null)
+            {
+                Metallic = Math.Clamp(Glb.Float(pbr?["metallicFactor"], 1), 0, 1),
+                Roughness = Math.Clamp(Glb.Float(pbr?["roughnessFactor"], 1), 0.03f, 1),
+                HasPbr = pbr is not null && mt is null && !unlit,
+            };
         }).ToArray();
 
         // ---- humanoid ----

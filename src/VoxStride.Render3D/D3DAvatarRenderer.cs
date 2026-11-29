@@ -72,7 +72,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private struct FrameData { public Matrix4x4 ViewProj; public Vector3 LightDir; public float OutlineScale; public Vector3 Eye; public float Exposure; public Vector3 LightColor; public float RimStrength; public Vector3 Ambient; public float Pad0; public Vector3 RimLight; public float Pad1; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MaterialData { public Vector4 BaseColor; public Vector3 Shade; public float ShadingShift; public float Toony, AlphaCutoff, OutlineWidth, IsOutline; public Vector3 OutlineColor; public float RimPower; public Vector3 Rim; public float Unlit; public Vector3 Emissive; public float AlphaMode; }
+    private struct MaterialData { public Vector4 BaseColor; public Vector3 Shade; public float ShadingShift; public float Toony, AlphaCutoff, OutlineWidth, IsOutline; public Vector3 OutlineColor; public float RimPower; public Vector3 Rim; public float Unlit; public Vector3 Emissive; public float AlphaMode; public float Metallic, Roughness, Pbr, HairCard; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Stream1Vertex { public Vector2 UV; public uint Joints; public Vector4 Weights; }
@@ -303,10 +303,17 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
         ? new MaterialData { BaseColor = Vector4.One, Shade = new Vector3(0.8f), Toony = 0.9f, AlphaCutoff = 0.5f, RimPower = 5 }
         : new MaterialData
         {
-            BaseColor = m.BaseColor * new Vector4(tint, 1), Shade = m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
+            // glTF colour factors are linear; this renderer shades in display (sRGB-like) space, so PBR materials convert them
+            BaseColor = (m.HasPbr ? ToDisplay(m.BaseColor) : m.BaseColor) * new Vector4(tint, 1), Shade = m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
             OutlineWidth = m.OutlineWidth, IsOutline = outline ? 1 : 0, OutlineColor = m.OutlineColor, RimPower = Math.Max(1, m.RimPower), Rim = m.RimColor,
-            Unlit = m.Unlit ? 1 : 0, Emissive = m.Emissive, AlphaMode = (float)(int)m.Alpha,
+            Unlit = m.Unlit ? 1 : 0, Emissive = m.HasPbr ? ToDisplay(m.Emissive) : m.Emissive, AlphaMode = (float)(int)m.Alpha,
+            Metallic = m.Metallic, Roughness = m.Roughness, Pbr = m.HasPbr && !outline ? 1 : 0,
+            HairCard = m.HasPbr && m.Alpha == AlphaMode.Mask && m.DoubleSided ? 1 : 0,
         };
+
+    /// <summary>Linear → display (gamma 2.2) for colour factors.</summary>
+    internal static Vector4 ToDisplay(Vector4 c) => new(MathF.Pow(Math.Max(c.X, 0), 1 / 2.2f), MathF.Pow(Math.Max(c.Y, 0), 1 / 2.2f), MathF.Pow(Math.Max(c.Z, 0), 1 / 2.2f), c.W);
+    internal static Vector3 ToDisplay(Vector3 c) => new(MathF.Pow(Math.Max(c.X, 0), 1 / 2.2f), MathF.Pow(Math.Max(c.Y, 0), 1 / 2.2f), MathF.Pow(Math.Max(c.Z, 0), 1 / 2.2f));
 
     private void WriteJoints(ReadOnlySpan<Matrix4x4> joints)
     {

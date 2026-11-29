@@ -14,7 +14,20 @@ void main(){ vec3 p = pos + nrm*outline; vN=nrm; vUV=uv; vP=pos; gl_Position = m
 FS = '''#version 330
 uniform sampler2D tex; uniform sampler2D etex; uniform vec3 shade; uniform float shift; uniform float toony; uniform vec3 L; uniform vec3 eye;
 uniform vec4 baseColor; uniform int isOutline; uniform vec3 outlineColor; uniform vec3 rim; uniform float rimPower; uniform vec3 tint; uniform vec3 emissive;
+uniform float metallic; uniform float roughness; uniform int pbr; uniform int hairCard;
 in vec3 vN; in vec2 vUV; in vec3 vP; out vec4 o;
+// mirror of VoxStride.Render3D's Studio()/PbrLite()/Kajiya-Kay (keep in sync)
+vec3 studio(vec3 R){ float y=R.y; vec3 c=mix(vec3(0.10,0.08,0.16),vec3(0.75,0.70,0.95),smoothstep(-0.3,0.7,y));
+  c+=vec3(1.0,0.97,1.0)*1.6*exp(-pow((y-0.25)/0.10,2.0))*smoothstep(0.0,0.6,abs(R.x)+0.2);
+  c+=vec3(0.8,0.6,1.0)*0.8*exp(-pow((R.x+0.7)/0.25,2.0)-pow((y-0.1)/0.4,2.0)); return c; }
+vec3 pbrLite(vec3 base, vec3 diffuse, vec3 N, vec3 V, vec3 Ld){ vec3 H=normalize(Ld+V);
+  float nl=clamp(dot(N,Ld),0.0,1.0), nh=clamp(dot(N,H),0.0,1.0), nv=max(dot(N,V),1e-3), vh=clamp(dot(V,H),0.0,1.0);
+  float a=max(roughness*roughness,0.002), a2=a*a, d=nh*nh*(a2-1.0)+1.0; float D=a2/(3.14159*d*d);
+  vec3 F0=mix(vec3(0.04),base,metallic); vec3 F=F0+(1.0-F0)*pow(1.0-vh,5.0);
+  vec3 spec=min(D*F*nl*0.25,vec3(4.0)); vec3 Fe=F0+(max(vec3(1.0-roughness),F0)-F0)*pow(1.0-nv,5.0);
+  vec3 env=mix(studio(reflect(-V,N)),vec3(0.45,0.42,0.55),roughness*roughness);
+  float gloss=(1.0-roughness)*(1.0-roughness);
+  return diffuse*(1.0-metallic)+spec+env*Fe*(metallic>0.5?1.0:0.5*gloss); }
 void main(){
   vec4 b = texture(tex, vUV)*baseColor; if (b.a < 0.5) discard; b.rgb *= tint;
   if (isOutline==1){ o = vec4(outlineColor*mix(vec3(1.0),b.rgb,0.5),1.0); return; }
@@ -24,6 +37,10 @@ void main(){
   s = clamp((s - (-1.0+toony)) / max((1.0-toony) - (-1.0+toony), 1e-3), 0.0, 1.0);
   vec3 c = mix(b.rgb*shade, b.rgb, s);
   c *= vec3(1.0, 0.98, 1.02);
+  if (pbr==1) c = pbrLite(b.rgb, c, N, V, normalize(L));
+  if (hairCard==1){ vec3 T = dFdx(vP)*dFdy(vUV.y) - dFdy(vP)*dFdx(vUV.y);
+    if (dot(T,T) > 1e-12){ T=normalize(T); vec3 H=normalize(normalize(L)+V); float th=dot(T,H); float sTH=sqrt(clamp(1.0-th*th,0.0,1.0));
+      c += pow(sTH,70.0)*0.30*mix(vec3(1.0),b.rgb,0.3) + pow(sTH,12.0)*0.08*b.rgb; } }
   float f = pow(1.0 - clamp(dot(N,V),0.0,1.0), rimPower);
   c += rim * f;
   c += emissive * texture(etex, vUV).rgb;
@@ -74,12 +91,20 @@ class Renderer:
             tex = p.get('texture') or self.tex.get(p['material']) or self.white
             tex.use(0); P['tex'].value = 0
             (self.etex.get(p['material']) or self.white).use(1); P['etex'].value = 1
-            P['baseColor'].value = tuple(mat['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1]))
+            pbrj = mat.get('pbrMetallicRoughness'); ispbr = pbrj is not None and not mt and 'KHR_materials_unlit' not in mat.get('extensions', {})
+            bcf = list(pbrj.get('baseColorFactor', [1, 1, 1, 1]) if pbrj else [1, 1, 1, 1])
+            if ispbr: bcf = [max(c, 0) ** (1 / 2.2) for c in bcf[:3]] + [bcf[3]]
+            P['baseColor'].value = tuple(bcf)
+            P['pbr'].value = 1 if ispbr else 0; P['metallic'].value = float(min(max(pbrj.get('metallicFactor', 1), 0), 1)) if ispbr else 0.0
+            P['roughness'].value = float(min(max(pbrj.get('roughnessFactor', 1), 0.03), 1)) if ispbr else 1.0
+            P['hairCard'].value = 1 if ispbr and mat.get('alphaMode') == 'MASK' and mat.get('doubleSided') else 0
             o = self.overrides.get(('mat', mat.get('name')), {})
             P['shade'].value = tuple(o.get('shade', mt.get('shadeColorFactor', [1, 1, 1])))
             P['shift'].value = o.get('shift', mt.get('shadingShiftFactor', 0)); P['toony'].value = o.get('toony', mt.get('shadingToonyFactor', 0.9))
             P['rim'].value = tuple(o.get('rim', [a + b for a, b in zip(mt.get('parametricRimColorFactor', [0, 0, 0]), (0.06, 0.05, 0.1))])); P['rimPower'].value = o.get('rimPower', 3.0)
-            P['tint'].value = tuple(o.get('tint', (1, 1, 1))); P['emissive'].value = tuple(o.get('emissive', mat.get('emissiveFactor', [0, 0, 0])))
+            em = mat.get('emissiveFactor', [0, 0, 0]); ems = mat.get('extensions', {}).get('KHR_materials_emissive_strength', {}).get('emissiveStrength', 1)
+            em = [(max(c, 0) ** (1 / 2.2) if ispbr else c) * (ems if ispbr else 1) for c in em]
+            P['tint'].value = tuple(o.get('tint', (1, 1, 1))); P['emissive'].value = tuple(o.get('emissive', em))
             ctx.disable(moderngl.CULL_FACE)
             P['isOutline'].value = 0; P['outline'].value = 0.0; vao.render()
             ow = o.get('outline', mt.get('outlineWidthFactor')) if mt.get('outlineWidthMode') == 'worldCoordinates' or 'outline' in o else None
