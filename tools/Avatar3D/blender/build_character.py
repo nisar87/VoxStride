@@ -42,6 +42,10 @@ if h.data.shape_keys:
     for i, v in enumerate(h.data.vertices): v.co = keys['bake'].data[i].co
     for kb in list(keys): h.shape_key_remove(kb)
 
+# ---------- rig (before the proxies, so MPFB weights hair, clothes, eyes and teeth to it) ----------
+rig = HS.add_builtin_rig(h, 'game_engine')
+log('rig bones', len(rig.data.bones))
+
 # ---------- skin, proxies ----------
 HS.set_character_skin(find('skins', spec['skin'], 'mhmat'), h)
 parts = {}
@@ -49,10 +53,8 @@ for kind, subdir, asset_type in [('eyes', 'eyes', 'Eyes'), ('eyebrows', 'eyebrow
     pattern = spec['clothes'][int(kind[7:])] if kind.startswith('clothes') else spec[kind]
     try: parts[kind] = HS.add_mhclo_asset(find(subdir, pattern), h, asset_type=asset_type, subdiv_levels=0)
     except SystemExit as e: log('skip', kind, e)
-
-# ---------- rig ----------
-rig = HS.add_builtin_rig(h, 'game_engine')
-log('rig bones', len(rig.data.bones))
+for kind, o in parts.items():
+    log('rigged', kind, o.name, 'parent', o.parent.name if o.parent else None, 'groups', len(o.vertex_groups), 'armature', any(m.type == 'ARMATURE' for m in o.modifiers))
 
 # ---------- face: ARKit face units + visemes (CC0 packs) ----------
 FS.load_targets(h, load_microsoft_visemes=False, load_meta_visemes=True, load_arkit_faceunits=True)
