@@ -57,6 +57,19 @@ for kind, o in parts.items():
     log('rigged', kind, o.name, 'parent', o.parent.name if o.parent else None, 'groups', len(o.vertex_groups), 'verts', len(o.data.vertices),
         'mods', [(m.type, getattr(m, 'vertex_group', ''), getattr(m, 'invert_vertex_group', None), getattr(m, 'object', None) and m.object.name) for m in o.modifiers],
         'hide_render', o.hide_render, 'bbox', [tuple(round(c, 2) for c in (o.matrix_world @ Vector(b))) for b in (o.bound_box[0], o.bound_box[6])])
+    # keep only groups that are rig bones, then normalise and limit to 4 influences (glTF skinning)
+    bones = set(rig.data.bones.keys())
+    for g in list(o.vertex_groups):
+        if g.name not in bones: o.vertex_groups.remove(g)
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    if o.vertex_groups:
+        bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
+        bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
+    bpy.context.view_layer.update()
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    zs = [(o.matrix_world @ v.co).z for v in ev.vertices]
+    log('normalised', kind, 'groups', len(o.vertex_groups), 'deformed z range', round(min(zs), 2), round(max(zs), 2))
+    o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
     # a proxy's own mask hides what another proxy covers: an empty or unknown group would hide the whole proxy
     for m in list(o.modifiers):
         if m.type == 'MASK':
