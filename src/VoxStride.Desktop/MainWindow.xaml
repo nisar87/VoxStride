@@ -567,6 +567,15 @@
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <TextBlock Text="Character style" Style="{StaticResource CardTitle}" />
+                            <RadioButton x:Name="ModeClassic" GroupName="CharMode" Content="Classic: drawn 2D characters (lightest, all six characters)" Margin="0,2" />
+                            <RadioButton x:Name="ModeCinematic" GroupName="CharMode" Content="Cinematic 3D (preview): a real-time 3D character; Nova only for now, needs a graphics card" Margin="0,2" />
+                            <RadioButton x:Name="ModeAuto" GroupName="CharMode" Content="Automatic: 3D on a capable graphics card, otherwise Classic" Margin="0,2" />
+                            <TextBlock x:Name="ModeStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
                             <TextBlock Text="Motion" Style="{StaticResource CardTitle}" />
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <TextBlock Text="Animation" Width="120" VerticalAlignment="Center" />

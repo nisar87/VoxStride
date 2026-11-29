@@ -253,8 +253,10 @@ public partial class MainWindow
         var s = _app.Settings;
         s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
         s.ReducedMotion = ReducedMotionBox.IsChecked == true;
+        s.CharacterMode = ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
+        ModeStatus.Text = _app.CinematicStatusText();
         _vm.AddActivity("Appearance saved.");
     }
 
@@ -266,5 +268,9 @@ public partial class MainWindow
         StudioOpacitySlider.Value = s.CompanionOpacity;
         IntensitySlider.Value = s.AnimationIntensity;
         ReducedMotionBox.IsChecked = s.ReducedMotion;
+        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto");
+        ModeCinematic.IsChecked = s.CharacterMode == "cinematic";
+        ModeAuto.IsChecked = s.CharacterMode == "auto";
+        ModeStatus.Text = _app.CinematicStatusText();
     }
 }

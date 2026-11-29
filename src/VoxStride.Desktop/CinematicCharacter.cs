@@ -122,3 +122,6 @@ public sealed class CinematicCharacter : IDisposable
         _renderer.Dispose();
     }
 }
+
+/// <summary>What the Studio shows about the running 3D renderer.</summary>
+public sealed record RenderInfoSnapshot(string Adapter, bool Software, int Msaa, double LastFrameMs);

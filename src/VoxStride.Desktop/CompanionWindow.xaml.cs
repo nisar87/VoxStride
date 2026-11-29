@@ -34,6 +34,11 @@ public partial class CompanionWindow : Window
     private string _assistantSoFar = "", _userSoFar = "";
     private double _lastTyping = -10, _lookX, _lookY;
     private CharacterRig? _rig;
+    private CinematicCharacter? _cine;
+    private double _cineLastFrame = -1;
+    /// <summary>Why the 3D character isn't showing (null when it is, or when Classic was chosen). Shown in the Studio.</summary>
+    public string? CinematicStatus { get; private set; }
+    public RenderInfoSnapshot? CinematicInfo => _cine is null ? null : new RenderInfoSnapshot(_cine.Info.Adapter, _cine.Info.Software, _cine.Info.Msaa, _cine.LastFrameMs);
     private double _clockOffset; // self-test only: moves the animation clock forward to show a gesture mid-way
     private double Now => (DateTime.UtcNow - _start).TotalSeconds + _clockOffset;
 
@@ -72,14 +77,34 @@ public partial class CompanionWindow : Window
         var picture = LoadPicture(s.CompanionImagePath);
         PictureAvatar.Visibility = picture is null ? Visibility.Collapsed : Visibility.Visible;
         Character.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
-        if (picture is not null) { PictureImage.Source = picture; return; }
+        if (picture is not null) { DropCinematic(); PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
         var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.ReducedMotion ? 0.6 : 1);
         _motion.Style = c.Style with { Energy = c.Style.Energy * intensity };
         _motion.ReducedMotion = s.ReducedMotion;
         _speakerName = c.Name;
-        if (_rig?.Id != c.Id)
+        if (WantCinematic(s.CharacterMode, c.Id) is { } why) { CinematicStatus = why.Length == 0 ? null : why; DropCinematic(); }
+        else if (_cine?.Id != c.Id)
+        {
+            DropCinematic();
+            var forceSoftware = Environment.GetEnvironmentVariable("VOXSTRIDE_FORCE_WARP") == "1";
+            _cine = CinematicCharacter.TryCreate(c.Id, out var error, forceSoftware);
+            if (_cine is not null && s.CharacterMode == "auto" && _cine.Info.Software)
+            {
+                _cine.Dispose(); _cine = null; error = "Automatic chose Classic: this PC has no usable graphics card for 3D (software rendering only).";
+            }
+            CinematicStatus = error;
+            if (_cine is not null)
+            {
+                _rig?.Detach(); _rig = null;
+                CharacterHost.Content = _cine.View;
+                _cineLastFrame = -1;
+                return;
+            }
+        }
+        else return; // the same 3D character is already showing
+        if (_rig?.Id != c.Id || CharacterHost.Content != _rig?.Visual)
         {
             _rig?.Detach();
             try { _rig = CharacterRig.Load(c.Id); CharacterRig.Trim(c.Id); }
@@ -91,6 +116,49 @@ public partial class CompanionWindow : Window
             }
             CharacterHost.Content = _rig.Visual;
             _rig.Tint(_ledColour);
+        }
+    }
+
+    /// <summary>Null when the 3D character should be used, otherwise the reason it isn't.</summary>
+    private static string? WantCinematic(string? mode, string id) => mode switch
+    {
+        "cinematic" or "auto" when CinematicCharacter.Available(id) => null,
+        "cinematic" or "auto" => $"No 3D model for {CompanionCharacters.Get(id).Name} yet; showing the Classic character.",
+        _ => "",
+    };
+
+    /// <summary>Frees the 3D renderer (switching to Classic, another character, or on failure).</summary>
+    private void DropCinematic()
+    {
+        if (_cine is null) return;
+        if (CharacterHost.Content == _cine.View) CharacterHost.Content = null;
+        _cine.Dispose(); _cine = null;
+    }
+
+    /// <summary>Draws the 3D character for this frame; on a lost or failing graphics device it falls back to Classic and says why.</summary>
+    private void RenderCinematic(CompanionPose pose, double t, double lid, bool busy)
+    {
+        if (_cine is null) return;
+        if (!busy && t - _cineLastFrame < 0.14) return;     // ~7 fps at rest, every tick while something happens
+        var dt = (float)Math.Clamp(_cineLastFrame < 0 ? 1 / 30.0 : t - _cineLastFrame, 1 / 120.0, 0.25);
+        _cineLastFrame = t;
+        try
+        {
+            var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+            var size = _app.Settings.CompanionScale * scale;
+            var blink = (float)Math.Clamp((1 - lid) / 0.88, 0, 1);
+            _cine.Yaw = (float)(-_lookX * 2.5);                     // the body turns a little toward the mouse
+            _cine.Render(pose, t, blink, dt, (int)Math.Round(240 * size), (int)Math.Round(300 * size), (float)_app.Settings.AnimationIntensity);
+            if (_cine.DeviceLost) throw new InvalidOperationException("the graphics device was reset");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("cinematic", "3D rendering failed; switching to Classic", ex);
+            CinematicStatus = $"3D stopped ({ex.Message}); showing the Classic character. Choose Cinematic again in Appearance to retry.";
+            DropCinematic();
+            _rig = null;
+            var c = CompanionCharacters.Get(_app.Settings.CompanionCharacter);
+            try { _rig = CharacterRig.Load(c.Id); CharacterHost.Content = _rig.Visual; _rig.Tint(_ledColour); } catch (Exception inner) { Log.Error("ui", "classic fallback failed", inner); }
         }
     }
 
@@ -485,6 +553,7 @@ public partial class CompanionWindow : Window
         };
         ledPulse = Math.Round(ledPulse, 2);
         _rig?.Apply(pose, lid, new Pt(_lookX, _lookY), ledPulse);
+        RenderCinematic(pose, t, lid, busy);
         var aura = _state switch { CompanionState.Off => 0.25, CompanionState.Hearing or CompanionState.Speaking => Math.Round(0.55 + _micLevel + _mouth * 0.3, 2), _ => 0.55 };
         if (Aura.Opacity != aura) Aura.Opacity = Math.Min(1, aura);
 
@@ -507,9 +576,13 @@ public partial class CompanionWindow : Window
     /// <summary>Puts the motion engine's pose on the drawing (and on the user's picture, when one is used).</summary>
     private void ApplyPose(CompanionPose p, double t)
     {
-        Breath.Y = Ease(Breath.Y, p.BodyY, 0.5, 0.1);
-        BodyLean.Angle = Ease(BodyLean.Angle, p.BodyLean, 0.5, 0.1);
-        BodySquash.ScaleY = p.Squash; BodySquash.ScaleX = Math.Round(2 - p.Squash, 3);
+        if (_cine is not null) { Breath.Y = 0; BodyLean.Angle = 0; BodySquash.ScaleY = 1; BodySquash.ScaleX = 1; } // the 3D rig moves its own body
+        else
+        {
+            Breath.Y = Ease(Breath.Y, p.BodyY, 0.5, 0.1);
+            BodyLean.Angle = Ease(BodyLean.Angle, p.BodyLean, 0.5, 0.1);
+            BodySquash.ScaleY = p.Squash; BodySquash.ScaleX = Math.Round(2 - p.Squash, 3);
+        }
         if (PictureAvatar.Visibility == Visibility.Visible)
         {
             PictureBreath.Y = Math.Round(Breath.Y + p.HeadNod * 0.5, 1);

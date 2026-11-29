@@ -115,6 +115,9 @@ public sealed class AppSettings
     public bool ReducedMotion { get; set; }
     /// <summary>How much the character moves (0.5 calm … 1.3 lively).</summary>
     public double AnimationIntensity { get; set; } = 1.0;
+    /// <summary>Character rendering: "classic" (2D vector, lightest), "cinematic" (real-time 3D where the character has a 3D model)
+    /// or "auto" (3D only on a real GPU, otherwise classic). Classic stays the default until 3D is verified on real PCs.</summary>
+    public string CharacterMode { get; set; } = "classic";
     /// <summary>Companion transparency when idle (0.6 … 1).</summary>
     public double CompanionOpacity { get; set; } = 1.0;
 
