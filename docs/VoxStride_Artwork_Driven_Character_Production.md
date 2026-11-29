@@ -12,7 +12,7 @@ Brief: `VoxStride_Nova_Production_Rescue_Plan.md` (owner, 29 Nov 2026). Architec
 
 | Gate | Status | Evidence |
 |---|---|---|
-| N0 Baseline | **implemented** (CI pending for this commit) | The fixture moved to `tests/fixtures/artistic/nova-fixture.vxart` and is **not in the installer**. The app loads bundled (approved) packages, else development packages from `%LOCALAPPDATA%\VoxStride\Characters2D`. The installer test copies the fixture there for the self-test and checks that it was not installed. |
+| N0 Baseline | **verified** (CI run 46292394216: all artistic self-tests pass, `artistic-fixture-not-installed` passes) | The fixture moved to `tests/fixtures/artistic/nova-fixture.vxart` and is **not in the installer**. The app loads bundled (approved) packages, else development packages from `%LOCALAPPDATA%\VoxStride\Characters2D`. The installer test copies the fixture there for the self-test and checks that it was not installed. |
 | N1 Master | **blocked on the owner** | Exact request: `docs/VoxStride_Nova_Asset_Contract.md` (canvas 2:3, landmarks, prompts), guide `tools/AvatarArt/nova_guide_1024x1536.png` |
 | N2 Face kit | **tooling ready, art blocked** | `tools/AvatarArt/kit_check.py` (size, transparency, margins, haze, alignment, drift outside the edit area, composites on white/black/grey, guide overlay), verified on a synthetic kit: a clean edit passes, a drifted edit is flagged |
 | N3 Face rig | **partial**: runtime driver implemented and unit-tested; needs N2 art | `ArtisticFaceDriver` (Core): mouth attack/release with silence gate, viseme weights `mouthA/E/O/F/M/SmileOpen` (sum ≤ 1), `jawOpen`, `blinkL/R`, held micro-saccades, `headRoll`, `browConcern`, `surprise`; 7 tests. Painted variants cross-fade through the existing v1 format (an explicit opacity-0 key at the default), so **no format change** was needed. |
@@ -32,7 +32,7 @@ Speech honesty: the mouth follows the audio that is actually playing (loudness a
 | Artistic 2.5D (fixture) | 2.5 % | 192.7 MB | 106.3 MB |
 | Cinematic 3D | 5.52 % | 234.9 MB | 146.4 MB |
 
-These are CI software-rendering numbers, not owner-PC results.
+These are CI software-rendering numbers, not owner-PC results. They vary between runs: the next run (46292394216) measured Classic 0.34 %, Premium 0.59 %, Artistic 4.18 % and Cinematic 10.73 %. The order is stable, but single CI samples are noisy; repeated paired trials on the owner PC are part of N6.
 
 ## Status (A phases, history)
 
