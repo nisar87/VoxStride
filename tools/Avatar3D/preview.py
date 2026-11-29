@@ -70,7 +70,7 @@ class Renderer:
             data = np.concatenate([pos, nrm, p['uv']], 1).astype(np.float32)
             vbo = ctx.buffer(data.tobytes()); ibo = ctx.buffer(p['idx'].astype(np.uint32).tobytes())
             vao = ctx.vertex_array(P, [(vbo, '3f 3f 2f', 'pos', 'nrm', 'uv')], ibo)
-            tex = p.get('texture') or self.tex.get(p['material'])
+            tex = p.get('texture') or self.tex.get(p['material']) or self.white
             tex.use(0); P['tex'].value = 0
             (self.etex.get(p['material']) or self.white).use(1); P['etex'].value = 1
             P['baseColor'].value = tuple(mat['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1]))

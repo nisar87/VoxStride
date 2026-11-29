@@ -105,7 +105,7 @@ public partial class CompanionWindow : Window
                 return;
             }
         }
-        else { _cine.ApplyTints(s); return; } // the same 3D character is already showing (colours may have changed)
+        else { _cine!.ApplyTints(s); return; } // the same 3D character is already showing (colours may have changed)
         var premium = s.CharacterMode == "premium";
         var key = CharacterRig.Key(c.Id, premium);
         if (_rig?.Id != key || CharacterHost.Content != _rig?.Visual)
