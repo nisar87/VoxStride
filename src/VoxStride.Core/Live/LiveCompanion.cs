@@ -796,6 +796,12 @@ public sealed class LiveCompanion : IAsyncDisposable
         "pc_open_settings_page" => "Opening Settings",
         var t when t.StartsWith("pc_", StringComparison.Ordinal) => "Checking your PC",
         var t when t.StartsWith("cleanup_", StringComparison.Ordinal) => "Cleaning up",
+        "code_apply_patch" or "code_undo_patch" => "Changing your project files",
+        "code_build_check" => "Building your project in a sandbox",
+        var t when t.StartsWith("code_", StringComparison.Ordinal) => "Looking at your project",
+        "create_diagram" => "Drawing the diagram",
+        "create_image_composition" => "Making the image",
+        var t when t.StartsWith("create_", StringComparison.Ordinal) => "Creating the file",
         _ => "Working on it",
     };
 

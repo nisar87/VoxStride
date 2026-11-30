@@ -53,7 +53,8 @@ public sealed class TaskRunner : IAsyncDisposable
             return ("task_unknown", "This step doesn't belong to a running task.");
         if (NeverInTasks(tool) || (UsesElementIds(tool) && !_elementsIsolated)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
         var paths = mutates ? writePaths(tool, args).ToList() : [];
-        if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)))
+        if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)
+                                         || tool.StartsWith("code_", StringComparison.Ordinal) || tool.StartsWith("create_", StringComparison.Ordinal)))
             return ("task_grant_unknown_target", "I couldn't tell which files this would change, so a background task won't do it.");
         var d = _tasks.CheckWrite(taskId, tool, paths);
         if (d == GrantDecision.ToolNotGranted && !mutates) return null;           // a read outside the grant's tool list changes nothing (careful mode applies after it)
@@ -105,7 +106,8 @@ public sealed class TaskRunner : IAsyncDisposable
         // filling and submitting in tasks has not been enabled or tested. Research reads (web_research, web_extract,
         // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
         || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
-        || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page"; // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
+        || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page" // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
+        || tool is "code_build_check"; // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still

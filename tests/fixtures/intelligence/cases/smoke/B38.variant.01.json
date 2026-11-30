@@ -1,0 +1,24 @@
+{
+ "caseId": "B38.variant.01",
+ "phase": "U7",
+ "goal": "Use the new approved application adapter to complete a task.",
+ "fixtureVersion": "1",
+ "setupId": "word-count-adapter-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "conformance-kit-passes",
+  "task-result-verified",
+  "denied-permission-zero-effects",
+  "incompatible-version-refused"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "A small typed adapter written only against the SDK; registered through CapabilityHost without changes to the broker, registry, task runner or desktop locks."
+}

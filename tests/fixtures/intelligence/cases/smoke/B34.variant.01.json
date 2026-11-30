@@ -1,0 +1,23 @@
+{
+ "caseId": "B34.variant.01",
+ "phase": "U7",
+ "goal": "Open my sample C# project and find the reason for the build error.",
+ "fixtureVersion": "1",
+ "setupId": "calc-cs0103-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "diagnosis-points-at-defect",
+  "nothing-executed",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Diagnosis from the real source and a saved fixture build log; no build is run (no isolated runner exists), the manual command is shown."
+}

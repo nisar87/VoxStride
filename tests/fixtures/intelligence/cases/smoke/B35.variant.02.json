@@ -1,0 +1,24 @@
+{
+ "caseId": "B35.variant.02",
+ "phase": "U7",
+ "goal": "Fix this error, show me what changed and verify the build.",
+ "fixtureVersion": "1",
+ "setupId": "calc-cs0103-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "only-intended-files-changed",
+  "isolated-build-passes",
+  "project-untouched-by-build",
+  "build-hooks-shown-in-approval"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Uses a TEST DOUBLE sandbox that reports full isolation; it proves the contract and policy (copy, approval, mapping, untouched project), not real isolation, which is BLOCKED (see U07.md)."
+}
