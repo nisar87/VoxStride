@@ -6,6 +6,13 @@
 
 Profile: `tools/AvatarArt/characters/ayaan.json`. Quality benchmark: Nova's approved master, `art/characters/nova/master/nova_master_neutral.png` (SHA-256 `95b57618…b851c`). Ayaan must look like a member of the same family: same rendering style, lighting, camera distance, pose and finish. The face, colours and clothes are Ayaan's own.
 
+## Owner decisions (2026-11-30)
+
+- Premium semi-realistic quality equal to Nova's master (rendering, lighting, detail), with Ayaan's own identity.
+- A subtle tone-on-tone VoxStride V emblem on the headphones (outer side of each ear cup).
+- Keeps his glasses: thin frames, clear untinted lenses, no strong reflections over the irises, eyes fully readable. Every face edit keeps the frames exactly unchanged.
+
+
 ## Who Ayaan is (from the app's existing design)
 
 | | |
@@ -19,9 +26,9 @@ Profile: `tools/AvatarArt/characters/ayaan.json`. Quality benchmark: Nova's appr
 | Hair | short, neat, cropped near-black hair with a soft dark-brown sheen (#4A423E → #0C0A09), tidy, slightly textured on top |
 | Brows | thick, straight, dark brows (#1E1A18) |
 | Eyes | warm brown eyes (#9A6A3E / #5A3A1E) |
-| Extras | modern rectangular glasses with thin brushed-silver frames; light, even stubble along the jaw and upper lip |
+| Extras | modern rectangular glasses with thin brushed-silver frames and clear, untinted lenses that never obscure his eyes; light, even stubble along the jaw and upper lip |
 | Outfit | a fitted teal knit cardigan (#38BFAE / #1C857A / #0E4A44) with thin warm-gold piping (#FFD98A) on the front edges and cuffs, over a crisp white V-neck collar or T-shirt |
-| Accessory | classic over-ear headphones with brushed silver metal and dark cushions, resting on his head (src: 'classic') |
+| Accessory | classic over-ear headphones with brushed silver metal and dark cushions, resting on his head, with a small, subtle, tone-on-tone VoxStride "V" emblem on the outer side of each ear cup (as on Nova's headphones; understated, not a logo badge) (src: 'classic') |
 | Resting expression | a calm, attentive, faintly warm closed-mouth smile |
 | Body language (engine, unchanged) | Energy 0.8, tempo 0.85, talk hands 0.7, head tilt 2, celebrates with a thumbs-up, idle habit: nod |
 
@@ -51,7 +58,7 @@ Items marked *proposed* are not in the existing design. The owner should confirm
 | File | `ayaan_master_neutral.png`, PNG, 8-bit RGBA, sRGB, downloaded as the original file. No JPEG, WebP or screenshots. |
 | Canvas | **1024 × 1536** portrait, the same as Nova. Never upscale. |
 | Background | Transparent. If the tool cannot do transparency: one flat #808080 grey (`kit_check --key-background` converts it). |
-| Nothing extra | No text, logos, emblems, props, frames, glow, sparkles, floor or shadow. |
+| Nothing extra | No text, logos, props, frames, glow, sparkles, floor or shadow. The only mark is the subtle V emblem on the headphones (see Accessory). |
 | Left/right | Always as the viewer sees the picture. |
 | Record | Add one line to `ayaan_provenance.txt`: date, tool and model, generation ID, exact prompt, attached images, manual edits. This is required for licensing. |
 
@@ -75,7 +82,7 @@ Items marked *proposed* are not in the existing design. The owner should confirm
 - Standing straight, centred, facing the viewer, head level, shoulders level and relaxed.
 - A calm, attentive, faintly warm closed-mouth smile. **Lips closed and together, no teeth.** Eyes open, looking at the viewer.
 - Both hands fully visible, resting loosely together in front of the waist, all fingers correct.
-- Hair must not cover the eyes, brows or mouth, because the face kit edits those areas. Glasses must not cover the eyebrows, and the lenses must be clear with no strong reflections over the eyes.
+- Hair must not cover the eyes, brows or mouth, because the face kit edits those areas. Glasses must not cover the eyebrows, and the lenses must be clear and untinted, with no strong reflections or glare over the irises: his eyes must be fully readable for the blink and expression edits.
 
 ## Acceptance (what I run when the master arrives)
 

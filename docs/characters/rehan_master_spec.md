@@ -6,6 +6,12 @@
 
 Profile: `tools/AvatarArt/characters/rehan.json`. Quality benchmark: Nova's approved master, `art/characters/nova/master/nova_master_neutral.png` (SHA-256 `95b57618…b851c`). Rehan must look like a member of the same family: same rendering style, lighting, camera distance, pose and finish. The face, colours and clothes are Rehan's own.
 
+## Owner decisions (2026-11-30)
+
+- Premium semi-realistic quality equal to Nova's master (rendering, lighting, detail), with Rehan's own identity.
+- A subtle tone-on-tone VoxStride V emblem on the headphones (outer side of each ear cup).
+
+
 ## Who Rehan is (from the app's existing design)
 
 | | |
@@ -21,7 +27,7 @@ Profile: `tools/AvatarArt/characters/rehan.json`. Quality benchmark: Nova's appr
 | Eyes | deep brown eyes (#7A4E2A / #4A2C14) |
 | Extras | a short, full, neatly groomed dark beard connected to a trimmed moustache |
 | Outfit | a tailored burgundy kurta (#B04458 / #7E2638 / #46121E) with a cream band collar, thin warm-gold trim (#F4C86E) down the placket and on the cuffs, and small gold buttons |
-| Accessory | classic over-ear headphones with champagne-gold metal (#CDB48C) and dark cushions, on his head (src: 'classic') |
+| Accessory | classic over-ear headphones with champagne-gold metal (#CDB48C) and dark cushions, on his head, with a small, subtle, tone-on-tone VoxStride "V" emblem on the outer side of each ear cup (as on Nova's headphones; understated, not a logo badge) (src: 'classic') |
 | Resting expression | a composed, confident, faint closed-mouth smile |
 | Body language (engine, unchanged) | Energy 0.8, tempo 0.9, talk hands 0.8, celebrates with a thumbs-up, idle habit: nod |
 
@@ -51,7 +57,7 @@ Items marked *proposed* are not in the existing design. The owner should confirm
 | File | `rehan_master_neutral.png`, PNG, 8-bit RGBA, sRGB, downloaded as the original file. No JPEG, WebP or screenshots. |
 | Canvas | **1024 × 1536** portrait, the same as Nova. Never upscale. |
 | Background | Transparent. If the tool cannot do transparency: one flat #808080 grey (`kit_check --key-background` converts it). |
-| Nothing extra | No text, logos, emblems, props, frames, glow, sparkles, floor or shadow. |
+| Nothing extra | No text, logos, props, frames, glow, sparkles, floor or shadow. The only mark is the subtle V emblem on the headphones (see Accessory). |
 | Left/right | Always as the viewer sees the picture. |
 | Record | Add one line to `rehan_provenance.txt`: date, tool and model, generation ID, exact prompt, attached images, manual edits. This is required for licensing. |
 

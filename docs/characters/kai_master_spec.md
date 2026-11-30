@@ -6,6 +6,12 @@
 
 Profile: `tools/AvatarArt/characters/kai.json`. Quality benchmark: Nova's approved master, `art/characters/nova/master/nova_master_neutral.png` (SHA-256 `95b57618…b851c`). Kai must look like a member of the same family: same rendering style, lighting, camera distance, pose and finish. The face, colours and clothes are Kai's own.
 
+## Owner decisions (2026-11-30)
+
+- Premium semi-realistic quality equal to Nova's master (rendering, lighting, detail), with Kai's own identity.
+- A subtle tone-on-tone VoxStride V emblem on the headphones (outer side of each ear cup).
+
+
 ## Who Kai is (from the app's existing design)
 
 | | |
@@ -21,7 +27,7 @@ Profile: `tools/AvatarArt/characters/kai.json`. Quality benchmark: Nova's approv
 | Eyes | clear blue eyes (#4F8FE8 / #1E4FA8) |
 | Extras | none |
 | Outfit | a fitted green hoodie (#46D886 / #21A05C / #0F5A34) with lime drawstrings (#C4FF5C) and thin lime trim on the hood edge and cuffs |
-| Accessory | mint-and-teal gaming studio headphones (#9FC8B4 metal) with a subtle teal glow ring (#2DE2C4) on each ear cup (src: 'studio') |
+| Accessory | mint-and-teal gaming studio headphones (#9FC8B4 metal) with a subtle teal glow ring (#2DE2C4) on each ear cup, with a small, subtle, tone-on-tone VoxStride "V" emblem on the outer side of each ear cup (as on Nova's headphones; understated, not a logo badge) (src: 'studio') |
 | Resting expression | an eager, cheerful closed-mouth grin-like smile (lips closed) |
 | Body language (engine, unchanged) | Energy 1.35, tempo 1.3, talk hands 1.2, celebrates with fists, idle habit: stretch |
 
@@ -51,7 +57,7 @@ Items marked *proposed* are not in the existing design. The owner should confirm
 | File | `kai_master_neutral.png`, PNG, 8-bit RGBA, sRGB, downloaded as the original file. No JPEG, WebP or screenshots. |
 | Canvas | **1024 × 1536** portrait, the same as Nova. Never upscale. |
 | Background | Transparent. If the tool cannot do transparency: one flat #808080 grey (`kit_check --key-background` converts it). |
-| Nothing extra | No text, logos, emblems, props, frames, glow, sparkles, floor or shadow. |
+| Nothing extra | No text, logos, props, frames, glow, sparkles, floor or shadow. The only mark is the subtle V emblem on the headphones (see Accessory). |
 | Left/right | Always as the viewer sees the picture. |
 | Record | Add one line to `kai_provenance.txt`: date, tool and model, generation ID, exact prompt, attached images, manual edits. This is required for licensing. |
 

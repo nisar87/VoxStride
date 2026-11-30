@@ -6,6 +6,12 @@
 
 Profile: `tools/AvatarArt/characters/zara.json`. Quality benchmark: Nova's approved master, `art/characters/nova/master/nova_master_neutral.png` (SHA-256 `95b57618…b851c`). Zara must look like a member of the same family: same rendering style, lighting, camera distance, pose and finish. The face, colours and clothes are Zara's own.
 
+## Owner decisions (2026-11-30)
+
+- Premium semi-realistic quality equal to Nova's master (rendering, lighting, detail), with Zara's own identity.
+- A subtle tone-on-tone VoxStride V emblem on the headphones (outer side of each ear cup).
+
+
 ## Who Zara is (from the app's existing design)
 
 | | |
@@ -21,7 +27,7 @@ Profile: `tools/AvatarArt/characters/zara.json`. Quality benchmark: Nova's appro
 | Eyes | bright green eyes (#5FB06A / #2E6E3A) with natural lashes |
 | Extras | light natural freckles; natural rosy-pink lips (#F07A8A / #D04E68) |
 | Outfit | a soft coral-to-rose blouse (#FF9A8C / #E8607E / #A23258) with a relaxed V-neck and puffed shoulders, a tiny round gold charm at the neckline (#FFE38A) |
-| Accessory | rose-pink and pearl studio over-ear headphones (#E7C3CC metal, #FF7AB0 accent) on her head (src: 'studio') |
+| Accessory | rose-pink and pearl studio over-ear headphones (#E7C3CC metal, #FF7AB0 accent) on her head, with a small, subtle, tone-on-tone VoxStride "V" emblem on the outer side of each ear cup (as on Nova's headphones; understated, not a logo badge) (src: 'studio') |
 | Resting expression | a bright, friendly closed-mouth smile with a hint of mischief |
 | Body language (engine, unchanged) | Energy 1.25, tempo 1.15, talk hands 1.3, head tilt -3, celebrates with a hop, idle habit: glance |
 
@@ -51,7 +57,7 @@ Items marked *proposed* are not in the existing design. The owner should confirm
 | File | `zara_master_neutral.png`, PNG, 8-bit RGBA, sRGB, downloaded as the original file. No JPEG, WebP or screenshots. |
 | Canvas | **1024 × 1536** portrait, the same as Nova. Never upscale. |
 | Background | Transparent. If the tool cannot do transparency: one flat #808080 grey (`kit_check --key-background` converts it). |
-| Nothing extra | No text, logos, emblems, props, frames, glow, sparkles, floor or shadow. |
+| Nothing extra | No text, logos, props, frames, glow, sparkles, floor or shadow. The only mark is the subtle V emblem on the headphones (see Accessory). |
 | Left/right | Always as the viewer sees the picture. |
 | Record | Add one line to `zara_provenance.txt`: date, tool and model, generation ID, exact prompt, attached images, manual edits. This is required for licensing. |
 

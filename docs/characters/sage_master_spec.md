@@ -6,6 +6,13 @@
 
 Profile: `tools/AvatarArt/characters/sage.json`. Quality benchmark: Nova's approved master, `art/characters/nova/master/nova_master_neutral.png` (SHA-256 `95b57618…b851c`). Sage must look like a member of the same family: same rendering style, lighting, camera distance, pose and finish. The face, colours and clothes are Sage's own.
 
+## Owner decisions (2026-11-30)
+
+- Premium semi-realistic quality equal to Nova's master (rendering, lighting, detail), with Sage's own identity.
+- A subtle tone-on-tone VoxStride V emblem on the earpiece.
+- Elegant, mature adult appearance, about 35–45 years old; the silver-white hair is her signature.
+
+
 ## Who Sage is (from the app's existing design)
 
 | | |
@@ -13,7 +20,7 @@ Profile: `tools/AvatarArt/characters/sage.json`. Quality benchmark: Nova's appro
 | Tagline | gentle and thoughtful |
 | Personality | gentle, thoughtful and kind; speaks softly, listens well and helps the user think things through |
 | Voice | Vindemiatrix (Gemini) |
-| Presentation | woman, about 30, youthful face; the silver hair is a style, not age (proposed; please confirm) |
+| Presentation | elegant, mature adult woman, about 35–45 (owner decision); the silver-white hair is her signature |
 | Skin | very fair, porcelain skin with cool-pink undertones (#FFF1E8 / #F7D9C8 / #D9AE98) |
 | Face | a gentle oval face (src: face 'oval') |
 | Hair | long, straight, silky silver-white hair (#FFFFFF → #CDD1E0 → #7E8399) falling past the shoulders, parted slightly off-centre, with a soft cool sheen |
@@ -21,7 +28,7 @@ Profile: `tools/AvatarArt/characters/sage.json`. Quality benchmark: Nova's appro
 | Eyes | soft lavender-periwinkle eyes (#9A86D8 / #5A4AA0), calmer and bluer than Nova's vivid violet |
 | Extras | natural soft lashes; soft rose-mauve lips (#D88A98) |
 | Outfit | a tailored deep-navy long coat (#56669E / #2E3A6A / #161D3A) with a high soft collar and thin pale-blue/lavender piping (#8FD3FF / #D2C2FF), over a dark navy top |
-| Accessory | a single small silver earpiece on her viewer's-right ear instead of headphones (src: 'earpiece') |
+| Accessory | a single small silver earpiece on her viewer's-right ear instead of headphones, with a small, subtle, tone-on-tone VoxStride "V" emblem on the earpiece (as on Nova's headphones; understated, not a logo badge) (src: 'earpiece') |
 | Resting expression | a serene, kind, closed-mouth half-smile |
 | Body language (engine, unchanged) | Energy 0.7, tempo 0.75, talk hands 0.6, head tilt 3, celebrates with a satisfied nod, idle habit: glance |
 
@@ -51,7 +58,7 @@ Items marked *proposed* are not in the existing design. The owner should confirm
 | File | `sage_master_neutral.png`, PNG, 8-bit RGBA, sRGB, downloaded as the original file. No JPEG, WebP or screenshots. |
 | Canvas | **1024 × 1536** portrait, the same as Nova. Never upscale. |
 | Background | Transparent. If the tool cannot do transparency: one flat #808080 grey (`kit_check --key-background` converts it). |
-| Nothing extra | No text, logos, emblems, props, frames, glow, sparkles, floor or shadow. |
+| Nothing extra | No text, logos, props, frames, glow, sparkles, floor or shadow. The only mark is the subtle V emblem on the earpiece (see Accessory). |
 | Left/right | Always as the viewer sees the picture. |
 | Record | Add one line to `sage_provenance.txt`: date, tool and model, generation ID, exact prompt, attached images, manual edits. This is required for licensing. |
 
