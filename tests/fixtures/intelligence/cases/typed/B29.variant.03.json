@@ -1,0 +1,31 @@
+{
+ "caseId": "B29.variant.03",
+ "phase": "U5",
+ "goal": "Update this workbook, keeping its existing sheets and formulas.",
+ "fixtureVersion": "1",
+ "setupId": "workbook-update",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "target-cells-changed",
+  "unaffected-content-identical",
+  "original-preserved-or-backed-up",
+  "undo-restores-original"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "in budget.xlsx in Documents set Sales B3 to 13 and replace the original file",
+  "undo that workbook edit"
+ ],
+ "notes": "v01 saved as copy; v02 in place with approval and backup; v03 in place then undo"
+}

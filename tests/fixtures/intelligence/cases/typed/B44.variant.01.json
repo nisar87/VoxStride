@@ -1,0 +1,27 @@
+{
+ "caseId": "B44.variant.01",
+ "phase": "U8",
+ "goal": "Every Friday, remind me to run this approved routine.",
+ "fixtureVersion": "1",
+ "setupId": "schedule",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "trigger-once"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "blocked",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "every Friday remind me to run my backup routine"
+ ],
+ "blockedReason": "blocked-by-integration: U8 scheduling is not on main."
+}

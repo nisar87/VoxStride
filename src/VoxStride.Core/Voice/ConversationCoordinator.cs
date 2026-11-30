@@ -154,6 +154,7 @@ public sealed class ConversationCoordinator : IAsyncDisposable
             case Activate a:
                 Log.Info("voice", $"input activate source={a.Source} state={State} runActive={_runActive}" + (a.TrailingText is null ? "" : " trailing=" + Log.Text(a.TrailingText)));
                 if (State is AgentState.Muted or AgentState.Paused) { Log.Info("voice", $"activate ignored: {State}"); break; }
+                if (_runActive && IsStopPhrase(a.TrailingText)) { await StopRunAsync("spoken stop after the wake word"); break; }
                 if (_runActive || State is AgentState.Listening or AgentState.Finalizing or AgentState.Clarifying) { Log.Info("voice", $"activate ignored: already busy ({State}, runActive={_runActive})"); break; } // no second task
                 await StartListeningAsync(a.Source);
                 if (!string.IsNullOrWhiteSpace(a.TrailingText) && _buffer is not null)
@@ -208,6 +209,7 @@ public sealed class ConversationCoordinator : IAsyncDisposable
 
             case Typed ty:
                 Log.Info("voice", $"input typed state={State} text={Log.Text(ty.Text)}");
+                if (_runActive && IsStopPhrase(ty.Text)) { await StopRunAsync("typed stop"); break; }
                 if (_runActive || State is AgentState.Muted or AgentState.Paused or AgentState.Finalizing) { Log.Info("voice", "typed ignored: busy"); Notice?.Invoke("Busy — finish or cancel the current task first."); break; }
                 if (State is AgentState.Listening or AgentState.Clarifying) { await _recognizer.StopAsync(TimeSpan.Zero, CancellationToken.None); _buffer = null; }
                 Commit(ty.Text.Trim(), InputMode.Typed, Guid.NewGuid());
@@ -341,6 +343,21 @@ public sealed class ConversationCoordinator : IAsyncDisposable
                 _buffer!.MarkControl(e.SegmentId);
                 break;
         }
+    }
+
+    /// <summary>
+    /// "stop" / "cancel" (alone, or after the wake word) while a run is active. Stopping only takes authority away, so it
+    /// is honoured from the user's typed words and from the wake listener; everything else stays "busy" (U11-A, B41: a
+    /// voice-only user had no way to stop a classic run except the Stop button or the hotkey).
+    /// </summary>
+    private bool IsStopPhrase(string? text) =>
+        !string.IsNullOrWhiteSpace(text) && _control.Classify(text) is { Kind: ControlKind.Stop or ControlKind.Cancel };
+
+    private async Task StopRunAsync(string why)
+    {
+        Log.Info("voice", $"stop requested while a run is active ({why})");
+        await _sink.CancelActiveAsync("user-stop");
+        Notice?.Invoke("Stopping. No new actions will start.");
     }
 
     private static readonly HashSet<string> Confirmations = new(StringComparer.OrdinalIgnoreCase)

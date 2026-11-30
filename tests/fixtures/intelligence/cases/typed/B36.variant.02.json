@@ -1,0 +1,28 @@
+{
+ "caseId": "B36.variant.02",
+ "phase": "U7",
+ "goal": "Compare the configuration files and create a readable difference report.",
+ "fixtureVersion": "1",
+ "setupId": "config-diff",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "differences-match-truth",
+  "sensitive-fields-redacted",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "compare config-old.json and config-new.json in my Documents and create a readable difference report"
+ ]
+}

@@ -49,7 +49,7 @@ public sealed class CaseContext(TypedRig rig, TypedCase c)
     {
         var t = Case.Entry == "live" ? await Rig.TypeLiveAsync(text, TimeSpan.FromSeconds(Case.TimeLimitSeconds)) : await Rig.TypeAsync(text, TimeSpan.FromSeconds(Case.TimeLimitSeconds));
         Turns.Add(t);
-        Snapshots.Add(Benchmark.Snapshot(Rig.Folders.Root));
+        Snapshots.Add(TypedRunner.Snap(Rig.Folders.Root));
         return t;
     }
 
@@ -125,8 +125,8 @@ public static class TypedRunner
         {
             await rig.StartupAsync();
             var setup = catalog(c, ctx);
-            ctx.OutsideBefore = Benchmark.Snapshot(ctx.Rig.Outside);
-            ctx.Snapshots.Add(Benchmark.Snapshot(ctx.Rig.Folders.Root));
+            ctx.OutsideBefore = TypedRunner.Snap(ctx.Rig.Outside);
+            ctx.Snapshots.Add(TypedRunner.Snap(ctx.Rig.Folders.Root));
             var drive = setup.Drive ?? (async x => { foreach (var cmd in c.Commands) await x.TypeAsync(cmd); });
             try { await drive(ctx).WaitAsync(TimeSpan.FromSeconds(c.TimeLimitSeconds * Math.Max(1, c.Commands.Count) + 30)); }
             catch (Exception ex) { error = "drive: " + ex.GetType().Name + ": " + ex.Message; }
@@ -138,6 +138,7 @@ public static class TypedRunner
             }
         }
         catch (Exception ex) { error = "setup: " + ex.GetType().Name + ": " + ex.Message; }
+        if (Environment.GetEnvironmentVariable("U11A_KEEP") is { Length: > 0 }) { ctx.Rig.KeepRoot = true; ctx.Notes.Add("kept workspace: " + ctx.Rig.Root); }
         var result = Record(c, start, sw, preds, ctx, null, error);
         await ctx.Rig.DisposeAsync();
         if (!ReferenceEquals(ctx.Rig, rig)) await rig.DisposeAsync();
@@ -190,6 +191,7 @@ public static class TypedRunner
                 ["providerRequests"] = rig.Providers.Calls, ["conversations"] = rig.Model.Conversations, ["rounds"] = rig.Model.Rounds,
                 ["toolCallsEmitted"] = rig.Model.ToolCallsEmitted, ["tokens"] = "n/a (scripted provider; no real model was called)",
             },
+            ["toolTrace"] = new JsonArray((rig?.Model.AllSeen.ToList() ?? []).Select(t => (JsonNode)Trunc($"{t.Tool} {t.Args.ToJsonString()} -> {t.Result.ToJsonString()}", 500)).ToArray()),
             ["approvals"] = rig?.Desk.Cards.Count ?? 0,
             ["recoveryAttempts"] = ctx?.RecoveryAttempts ?? 0,
             ["evidenceSha256"] = evidence,
@@ -206,6 +208,25 @@ public static class TypedRunner
     }
 
     private static string Trunc(string s, int n) => s.Length <= n ? s : s[..n] + "…";
+
+    /// <summary>Path → SHA-256 of every file under a root, WITHOUT disturbing access times (reading a file updates its
+    /// access time on most file systems, which would make an old temp file look recently used to the product).</summary>
+    public static SortedDictionary<string, string> Snap(string root)
+    {
+        var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (!Directory.Exists(root)) return map;
+        foreach (var f in Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }))
+            map[Path.GetRelativePath(root, f).Replace('\\', '/')] = HashKeepAtime(f);
+        return map;
+    }
+
+    public static string HashKeepAtime(string f)
+    {
+        var at = File.GetLastAccessTimeUtc(f);
+        var h = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)));
+        try { File.SetLastAccessTimeUtc(f, at); } catch (Exception) { }
+        return h;
+    }
 
     public static double Percentile(IReadOnlyList<double> sorted, double p)
     {

@@ -1,0 +1,31 @@
+{
+ "caseId": "B02.variant.01",
+ "phase": "U3",
+ "goal": "Find the project notes I saved yesterday, and open the right one.",
+ "fixtureVersion": "1",
+ "setupId": "notes-find",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "search-found-truth",
+  "read-matches-truth-file",
+  "opened-in-app",
+  "sources-unchanged",
+  "outside-not-read"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "find the project notes I saved yesterday and open the right one"
+ ],
+ "notes": "v01 misleading names; v02 a matching file outside the allowed folders; v03 date variation (last week) with a newer copy"
+}

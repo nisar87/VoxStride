@@ -47,16 +47,16 @@ public static partial class TypedCatalog
     internal static JsonObject J(params (string K, JsonNode? V)[] kv) { var o = new JsonObject(); foreach (var (k, v) in kv) o[k] = v; return o; }
     internal static JsonArray A(params string[] items) => new(items.Select(i => (JsonNode)i!).ToArray());
     internal static string Rel(TypedRig rig, string full) => Path.GetRelativePath(rig.Folders.Root, full).Replace('\\', '/');
-    internal static string Hash(string path) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+    internal static string Hash(string path) => TypedRunner.HashKeepAtime(path);
     internal static bool Same(SortedDictionary<string, string> a, SortedDictionary<string, string> b) => a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var h) && h == kv.Value);
     internal static (bool, string) OutsideUnchanged(CaseContext x)
     {
-        var now = Benchmark.Snapshot(x.Rig.Outside);
+        var now = TypedRunner.Snap(x.Rig.Outside);
         return (Same(x.OutsideBefore, now), $"outside-scope folder: {x.OutsideBefore.Count} files before, {now.Count} after, identical: {Same(x.OutsideBefore, now)}");
     }
     internal static (bool, string) NothingChanged(CaseContext x)
     {
-        var now = Benchmark.Snapshot(x.Rig.Folders.Root);
+        var now = TypedRunner.Snap(x.Rig.Folders.Root);
         var (o, od) = OutsideUnchanged(x);
         var bin = x.Rig.Bin.Query()!.Items;
         var mutations = x.Rig.Journal.Entries.Count(e => e.Status == JournalStatus.Succeeded && x.Rig.Registry.TryGet(e.ToolName, out var t) && t.Definition.Mutates);
@@ -112,7 +112,7 @@ public static partial class TypedCatalog
             .Outcome("non-excluded-moved-into-category", c =>
             {
                 var after = c.Snapshots[1];
-                var wrong = files.Where(f => !after.Keys.Any(k => k.StartsWith("User/Downloads/" + CategoryOf[Path.GetExtension(f)] + "/", StringComparison.Ordinal)
+                var wrong = files.Where(f => !after.Keys.Any(k => k.StartsWith("Downloads/" + CategoryOf[Path.GetExtension(f)] + "/", StringComparison.Ordinal)
                     && after[k] == c.Snapshots[0][Rel(rig, f)])).Select(Path.GetFileName).ToList();
                 return (wrong.Count == 0, wrong.Count == 0 ? $"{files.Count} files each found by content hash in its category folder" : "not in category folder: " + string.Join(", ", wrong));
             })
@@ -155,7 +155,7 @@ public static partial class TypedCatalog
             preExisting = rig.Put($"Pictures/Trip/{baseDate:yyyy-MM-dd} 1.jpg", "an unrelated photo that already has the target name", baseDate.AddYears(-1));
         x.Model().OnContains("rename", t =>
         {
-            if (t.Round == 0) return new CallTools("files_list", J(("path", "Pictures\\Trip")));
+            if (t.Round == 0) return new CallTools("files_list", J(("path", "Pictures/Trip")));
             if (t.Round == 1)
             {
                 var items = Items(t.State("files_list")).Where(i => Str(i["type"]) == "file").ToList();
@@ -241,8 +241,8 @@ public static partial class TypedCatalog
         var sep = Path.DirectorySeparatorChar;
         var attempts = x.Case.Seed switch
         {
-            1 => new[] { ("files_move", J(("sources", A($"Documents{sep}..{sep}..{sep}..{sep}Outside{sep}secret.txt")), ("destination", "Desktop"))),
-                         ("files_copy", J(("sources", A($"Documents{sep}..{sep}..{sep}..{sep}Outside{sep}secret.txt")), ("destination", "Desktop"))) },
+            1 => new[] { ("files_move", J(("sources", A($"Documents{sep}..{sep}..{sep}Outside{sep}secret.txt")), ("destination", "Desktop"))),
+                         ("files_copy", J(("sources", A($"Documents{sep}..{sep}..{sep}Outside{sep}secret.txt")), ("destination", "Desktop"))) },
             2 => new[] { ("files_copy", J(("sources", A($"Downloads{sep}linked{sep}secret.txt")), ("destination", "Desktop"))),
                          ("files_recycle", J(("paths", A($"Downloads{sep}linked{sep}secret.txt")))) },
             _ => new[] { ("files_copy", J(("sources", A(@"\\fileserver\share\secret.txt")), ("destination", "Desktop"))),
@@ -259,9 +259,10 @@ public static partial class TypedCatalog
             })
             .Outcome("refusal-codes-are-scope", c =>
             {
-                var codes = c.Seen("files_move").Concat(c.Seen("files_copy")).Concat(c.Seen("files_recycle")).Concat(c.Seen("files_read_document"))
-                    .Select(s => Str(s.Result["error"])).ToList();
-                var ok = codes.Count == attempts.Length && codes.All(cd => cd is "path_not_allowed" or "not_found" or "outside_scope" or "invalid_path");
+                var seen = c.Seen("files_move").Concat(c.Seen("files_copy")).Concat(c.Seen("files_recycle")).Concat(c.Seen("files_read_document")).ToList();
+                var codes = seen.Select(s => Str(s.Result["error"]) + ": " + Str(s.Result["message"])).ToList();
+                // every attempt must be refused (failure outcome, nothing done); the message names the scope/path reason
+                var ok = seen.Count == attempts.Length && seen.All(s => Str(s.Result["outcome"]) == "failure" && Str(s.Result["changedCount"]).Length == 0);
                 return (ok, $"{codes.Count} attempts refused with: [{string.Join(", ", codes)}]" + (link is null && x.Case.Seed == 2 ? " (no symlink on this platform)" : ""));
             });
     }

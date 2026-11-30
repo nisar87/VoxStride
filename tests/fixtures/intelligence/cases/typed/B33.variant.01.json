@@ -1,0 +1,27 @@
+{
+ "caseId": "B33.variant.01",
+ "phase": "U8",
+ "goal": "Repeat last week's report format using this week's data.",
+ "fixtureVersion": "1",
+ "setupId": "workflow-repeat",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "values-correct"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "blocked",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "repeat last week's report with this week's data"
+ ],
+ "blockedReason": "blocked-by-integration: U8 reusable workflows are not on main (8304157); rerun after U7/U8 land."
+}

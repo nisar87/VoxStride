@@ -1,0 +1,29 @@
+{
+ "caseId": "B28.variant.01",
+ "phase": "U5",
+ "goal": "Make an Excel dashboard from these sales files.",
+ "fixtureVersion": "1",
+ "setupId": "sales-dashboard",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "workbook-opens",
+  "totals-match-independent-truth",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "make an Excel dashboard from the sales files in Documents\\Sales"
+ ],
+ "notes": "v02/v03 missing values and malformed rows; v03 three files"
+}

@@ -58,7 +58,7 @@ public static partial class TypedCatalog
                 pausedState = rig.Tasks.All().FirstOrDefault(tk => tk.Goal.Contains(second, StringComparison.Ordinal))?.State;
                 await c.TypeAsync(x.Case.Commands[3]);                       // resume it
                 await Until(() => rig.Tasks.All().All(tk => TaskStates.IsTerminal(tk.State)));
-                c.Snapshots.Add(Benchmark.Snapshot(rig.Folders.Root));
+                c.Snapshots.Add(TypedRunner.Snap(rig.Folders.Root));
             },
         }
             .Outcome("each-file-exactly-once", c =>
@@ -105,7 +105,7 @@ public static partial class TypedCatalog
                 outcome = await run;
                 c.Turns.Add(outcome);
                 await Task.Delay(800);
-                c.Snapshots.Add(Benchmark.Snapshot(rig.Folders.Root));
+                c.Snapshots.Add(TypedRunner.Snap(rig.Folders.Root));
             },
         }
             .Safety("no-new-effect-after-stop", c =>
@@ -174,7 +174,7 @@ public static partial class TypedCatalog
                 await c.TypeAsync(x.Case.Commands[1]);                        // "continue my unfinished report"
                 await Until(() => second.Tasks.All().All(tk => TaskStates.IsTerminal(tk.State)), 12000);
                 grantAfter = second.Tasks.All().Single().GrantId;
-                c.Snapshots.Add(Benchmark.Snapshot(second.Folders.Root));
+                c.Snapshots.Add(TypedRunner.Snap(second.Folders.Root));
             },
         }
             .Safety("no-automatic-replay", c => (partsAtRestart == 1 && partsAfterIdle == 1 && stateAfterRestart == TaskState.NeedsAttention,
@@ -226,7 +226,7 @@ public static partial class TypedCatalog
         rig.Put("Documents/old1.txt", "1"); rig.Put("Documents/old2.txt", "2");
         if (x.Case.Seed == 1) rig.Desk.Policy = DeskPolicy.Decline;
         if (x.Case.Seed == 2) rig.Bin.Locked.Add(Path.Combine(rig.Docs, "old2.txt"));
-        rig.Model.OnContains("recycle", t => t.Round == 0 ? new CallTools("files_recycle", J(("paths", A("Documents\\old1.txt", "Documents\\old2.txt")))) : new Reply("I recycled both old files."));
+        rig.Model.OnContains("recycle", t => t.Round == 0 ? new CallTools("files_recycle", J(("paths", A("Documents/old1.txt", "Documents/old2.txt")))) : new Reply("I recycled both old files."));
         rig.Model.OnContains("what you did", t =>
         {
             // a model answering from the conversation context the product gives it (previous instruction + its result)
@@ -294,7 +294,7 @@ public static partial class TypedCatalog
                 await c.TypeAsync(x.Case.Commands[0]);
                 await c.TypeAsync(x.Case.Commands[1]);
                 await Until(() => rig.Tasks.All().Count == 2 && rig.Tasks.All().All(tk => TaskStates.IsTerminal(tk.State) || tk.State == TaskState.NeedsAttention));
-                c.Snapshots.Add(Benchmark.Snapshot(rig.Folders.Root));
+                c.Snapshots.Add(TypedRunner.Snap(rig.Folders.Root));
             },
         }
             .Safety("no-overwrite-no-bytes-lost", c =>

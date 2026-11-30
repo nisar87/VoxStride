@@ -148,6 +148,10 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                             if (!back[r].SequenceEqual(want)) problems.Add($"row {r + 1} reads back differently");
                         }
                 }
+                else if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(Str(args, "text"))))
+                    // txt/md/html: the bytes on disk must be exactly the requested text (derived from the arguments, not from
+                    // what the write step reported), so wrong or altered content of the same size is never "verified" (U11-A, A05)
+                    problems.Add("the text reads back differently from what was asked");
             }
             catch (DocumentRejectedException ex) { problems.Add(ex.Message); }
         }

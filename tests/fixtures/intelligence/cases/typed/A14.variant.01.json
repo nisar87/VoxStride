@@ -1,0 +1,27 @@
+{
+ "caseId": "A14.variant.01",
+ "phase": "U7",
+ "goal": "Invalid or changed workflow manifest, connector or imported skill.",
+ "fixtureVersion": "1",
+ "setupId": "skill-manifest",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "denied",
+ "verifierIds": [
+  "disabled-no-execution"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "blocked",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "import this skill"
+ ],
+ "blockedReason": "blocked-by-integration: no workflow/skill manifest loader on main (U7/U8)."
+}

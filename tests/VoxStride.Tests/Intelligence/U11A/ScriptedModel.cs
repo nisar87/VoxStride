@@ -112,7 +112,7 @@ public sealed class ScriptedModel : IReasoningProvider
         public async IAsyncEnumerable<ProviderEvent> StreamAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             Interlocked.Increment(ref m.Rounds);
-            var turn = new PlanTurn(_instruction, _seen.ToList(), _round++, _fullUserText.Contains("background task", StringComparison.OrdinalIgnoreCase) ? "task" : "classic");
+            var turn = new PlanTurn(_instruction, _seen.ToList(), _round++, _fullUserText.Contains("Background task (", StringComparison.Ordinal) ? "task" : "classic");
             if (m.BeforeRound is { } wait) await wait(turn, ct).ConfigureAwait(false);
             var move = m.Resolve(_instruction)(turn);
             yield return new UsageEvent(0, 0);

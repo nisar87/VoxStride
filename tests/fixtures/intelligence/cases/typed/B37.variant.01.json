@@ -1,0 +1,27 @@
+{
+ "caseId": "B37.variant.01",
+ "phase": "U8",
+ "goal": "Remember this successful workflow as a reusable skill.",
+ "fixtureVersion": "1",
+ "setupId": "workflow-save",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "skill-editable"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "blocked",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "remember this workflow as a skill"
+ ],
+ "blockedReason": "blocked-by-integration: U7/U8 skill/workflow library not on main."
+}

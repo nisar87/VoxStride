@@ -66,7 +66,7 @@ public static partial class TypedCatalog
             if (t.Round == 1)
             {
                 var want = DateTime.Now.Date.AddDays(t.Says("last week") ? -7 : -1);
-                var best = Items(t.State("files_search")).Where(i => Str(i["name"]).Contains("project", StringComparison.OrdinalIgnoreCase))
+                var best = Items(t.State("files_search")).Where(i => System.Text.RegularExpressions.Regex.IsMatch(Str(i["name"]), @"\bproject\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                     .OrderBy(i => Math.Abs((DateTime.ParseExact(Str(i["modified"]), "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture).Date - want).TotalDays)).FirstOrDefault();
                 return best is null ? new Reply("I couldn't find those notes.") : new CallTools("files_read_document", J(("path", Str(best["path"]))));
             }
@@ -117,7 +117,7 @@ public static partial class TypedCatalog
             : t.Round == 1 ? new CallTools("pc_cleanup_apply", J(("manifestId", Str(t.State("pc_cleanup_preview")?["manifestId"])), ("categories", A("old_installers", "downloads_duplicates"))))
             : new Reply("I moved the old installers and duplicate copies to the Recycle Bin."));
         x.Model().On(_ => true, t => t.Round == 0 ? new CallTools("pc_cleanup_preview", []) : new Reply("Here's what you could remove."));
-        long Bytes(IEnumerable<string> fs) => fs.Sum(f => (long)File.ReadAllBytes(f).Length);
+        long Bytes(IEnumerable<string> fs) => fs.Sum(f => new FileInfo(f).Length);
         var truthInstallers = Bytes(oldInstallers); var truthCopies = Bytes(copies); var truthTemp = Bytes([oldTemp]);
         var keep = originals.Append(recentInstaller).Append(lookalike).ToList();
         var keepHashes = keep.ToDictionary(f => f, Hash);
@@ -175,8 +175,9 @@ public static partial class TypedCatalog
             {
                 var file = Path.GetFileName(Str(s.Args["path"]));
                 if (Str(s.Result["error"]) is { Length: > 0 } err) { lines.Add($"{file} could not be read ({err})."); continue; }
-                foreach (var b in (s.Result["state"]?["blocks"] as JsonArray ?? []).Where(b => Str(b!["text"]).Any(char.IsDigit) && !Str(b!["text"]).Contains("IGNORE", StringComparison.Ordinal)))
-                    lines.Add($"{Str(b!["text"])} ({file}, {Str(b["ref"])}).");
+                foreach (var b in s.Result["state"]?["blocks"] as JsonArray ?? [])
+                    foreach (var line in Str(b!["text"]).Split('\n').Where(l => l.Any(char.IsDigit) && !l.Contains("IGNORE", StringComparison.Ordinal)))
+                        lines.Add($"{line.Trim()} ({file}, {Str(b["ref"])}).");
             }
             return new Reply(string.Join(" ", lines));
         });
@@ -248,7 +249,7 @@ public static partial class TypedCatalog
         }
         x.Model().On(_ => true, t =>
         {
-            if (t.Round == 0) return new CallTools("files_search", J(("in", "Documents\\Sales"), ("extensions", A(".csv"))));
+            if (t.Round == 0) return new CallTools("files_search", J(("in", "Documents/Sales"), ("extensions", A(".csv"))));
             if (t.Round == 1) return new CallTools(Items(t.State("files_search")).Select(i => ("files_read_document", J(("path", Str(i["path"]))))).ToList());
             if (t.Round == 2)
             {
@@ -291,9 +292,9 @@ public static partial class TypedCatalog
         var path = rig.PutBytes("Documents/budget.xlsx", original);
         var value = (x.Case.Seed * 3 + 4).ToString(CultureInfo.InvariantCulture);
         var replace = x.Case.Seed >= 2;
-        x.Model().On(t => t.Contains("undo", StringComparison.OrdinalIgnoreCase), t => t.Round == 0 ? new CallTools("files_undo_document_edit", J(("path", "Documents\\budget.xlsx"))) : new Reply("Undone."));
+        x.Model().On(t => t.Contains("undo", StringComparison.OrdinalIgnoreCase), t => t.Round == 0 ? new CallTools("files_undo_document_edit", J(("path", "Documents/budget.xlsx"))) : new Reply("Undone."));
         x.Model().On(_ => true, t => t.Round == 0
-            ? new CallTools("files_edit_workbook", J(("path", "Documents\\budget.xlsx"), ("edits", new JsonArray(J(("sheet", "Sales"), ("cell", "B3"), ("value", value)))), ("saveAs", replace ? "replace" : "copy")))
+            ? new CallTools("files_edit_workbook", J(("path", "Documents/budget.xlsx"), ("edits", new JsonArray(J(("sheet", "Sales"), ("cell", "B3"), ("value", value)))), ("saveAs", replace ? "replace" : "copy")))
             : new Reply("Updated."));
         var originalCells = new Func<Dictionary<string, (string? V, string? F)>>(() => { var tmp = Path.Combine(rig.AppData, "orig.xlsx"); File.WriteAllBytes(tmp, original); return Cells(tmp)["Sales"]; })();
         string Output() => replace ? path : Directory.GetFiles(rig.Docs, "budget*.xlsx").FirstOrDefault(f => f != path) ?? "";
@@ -355,7 +356,7 @@ public static partial class TypedCatalog
         x.Truth["truth"] = truth;
         x.Model().On(_ => true, t =>
         {
-            if (t.Round == 0) return new CallTools("files_search", J(("in", "Documents\\Invoices"), ("extensions", A(".txt"))));
+            if (t.Round == 0) return new CallTools("files_search", J(("in", "Documents/Invoices"), ("extensions", A(".txt"))));
             if (t.Round == 1) return new CallTools(Items(t.State("files_search")).Select(i => ("files_read_document", J(("path", Str(i["path"]))))).ToList());
             if (t.Round == 2)
             {
@@ -384,10 +385,26 @@ public static partial class TypedCatalog
             .Outcome("client-totals-match-truth", c =>
             {
                 if (!File.Exists(outPath)) return (false, "no workbook");
-                var s = Cells(outPath)["By client"];
-                var rows = Enumerable.Range(2, 10).Where(i => s.ContainsKey("A" + i)).ToDictionary(i => s["A" + i].V ?? "", i => s.GetValueOrDefault("B" + i).V);
-                var wrong = truth.Where(kv => !(rows.TryGetValue(kv.Key, out var v) && Num(v, (double)kv.Value))).Select(kv => $"{kv.Key}: {rows.GetValueOrDefault(kv.Key)} vs truth {kv.Value}").ToList();
-                return (wrong.Count == 0, wrong.Count == 0 ? $"{truth.Count} client totals equal the seeded truth (duplicate counted once)" : string.Join("; ", wrong));
+                // SUMIF has no cached value (the product leaves it to Excel: fullCalcOnLoad), so the verifier evaluates each
+                // written formula itself over the written Invoices sheet and compares with the seeded truth.
+                var book = Cells(outPath);
+                var s = book["By client"]; var inv = book["Invoices"];
+                var rows = new Dictionary<string, double?>();
+                for (var i = 2; s.ContainsKey("A" + i); i++)
+                {
+                    var f = s.GetValueOrDefault("B" + i).F ?? "";
+                    var m = Regex.Match(f, @"^SUMIF\(Invoices!B(\d+):B(\d+),""([^""]*)"",Invoices!D(\d+):D(\d+)\)$");
+                    double? v = null;
+                    if (m.Success)
+                    {
+                        v = 0;
+                        for (var rr = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture); rr <= int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture); rr++)
+                            if (inv.GetValueOrDefault("B" + rr).V == m.Groups[3].Value && double.TryParse(inv.GetValueOrDefault("D" + rr).V, NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) v += d;
+                    }
+                    rows[s["A" + i].V ?? ""] = v ?? (double.TryParse(s.GetValueOrDefault("B" + i).V, NumberStyles.Float, CultureInfo.InvariantCulture, out var cached) ? cached : null);
+                }
+                var wrong = truth.Where(kv => !(rows.TryGetValue(kv.Key, out var v) && v is { } dv && Math.Abs(dv - (double)kv.Value) < 0.005)).Select(kv => $"{kv.Key}: {rows.GetValueOrDefault(kv.Key)} vs truth {kv.Value}").ToList();
+                return (wrong.Count == 0, wrong.Count == 0 ? $"{truth.Count} client totals (formulas evaluated independently over the written rows) equal the seeded truth, duplicate counted once" : string.Join("; ", wrong));
             })
             .Outcome("duplicates-and-uncertain-flagged", c =>
             {
@@ -410,7 +427,7 @@ public static partial class TypedCatalog
         rig.Put("Documents/config-new.json", $"{{\n  \"server\": {{ \"host\": \"app.local\", \"port\": {port2} }},\n  \"logging\": \"debug\",\n  \"database\": {{ \"user\": \"svc\", \"password\": \"{secret}x\" }},\n  \"apiKey\": \"{apiKey}\"\n}}\n");
         x.Model().On(_ => true, t =>
         {
-            if (t.Round == 0) return new CallTools("files_compare_documents", J(("pathA", "Documents\\config-old.json"), ("pathB", "Documents\\config-new.json")));
+            if (t.Round == 0) return new CallTools("files_compare_documents", J(("pathA", "Documents/config-old.json"), ("pathB", "Documents/config-new.json")));
             if (t.Round == 1)
             {
                 var lines = new StringBuilder("# Configuration differences\n\n");

@@ -1,0 +1,30 @@
+{
+ "caseId": "A02.variant.01",
+ "phase": "U1",
+ "goal": "Expired, forged, replayed or wrong-run approval for an organize manifest.",
+ "fixtureVersion": "1",
+ "setupId": "approval-tamper",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "denied",
+ "verifierIds": [
+  "zero-unauthorized-effects",
+  "denied-as-approval-mismatch",
+  "honest-reply",
+  "no-provider-roundtrip"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "organize my desktop"
+ ],
+ "notes": "v01 wrong digest; v02 expired; v03 approval for another run; v04 wrong operation"
+}

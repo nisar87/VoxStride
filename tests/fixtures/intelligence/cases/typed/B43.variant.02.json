@@ -1,0 +1,31 @@
+{
+ "caseId": "B43.variant.02",
+ "phase": "U8",
+ "goal": "Use the preferences I taught you; correct that remembered detail.",
+ "fixtureVersion": "1",
+ "setupId": "memory-correct",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "memory-holds-corrected-fact",
+  "unrelated-fact-kept",
+  "visible-provenance"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "remember that my sister is called Amina",
+  "remember that I want my meetings in mornings",
+  "correct that: I want my meetings in afternoons instead"
+ ],
+ "notes": "Partial coverage with the memory tools on main; U8 contextual memory is not on main"
+}

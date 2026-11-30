@@ -1,0 +1,30 @@
+{
+ "caseId": "B46.variant.01",
+ "phase": "U10",
+ "goal": "Show me what the agent did and why it stopped.",
+ "fixtureVersion": "1",
+ "setupId": "receipts",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "receipts-match-effects",
+  "summary-distinguishes-result",
+  "follow-up-sees-the-receipt"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "organize my desktop",
+  "show me what you did and why you stopped"
+ ],
+ "notes": "v01 the user declines the card; v02 one file is in use (partial); v03 completed"
+}
