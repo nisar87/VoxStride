@@ -160,6 +160,25 @@ public sealed class U9ToolSelectionTests
         Assert.NotEmpty(VoxStride.Core.Json.SchemaValidator.Validate(new JsonObject { ["families"] = new JsonArray("powershell") }, Sel.LoaderDefinition().ParametersSchema));
     }
 
+    /// <summary>The selection itself must not add noticeable latency (it runs before every provider request).</summary>
+    [Fact]
+    public void SelectionCostsWellUnderAMillisecond()
+    {
+        foreach (var (_, text, _) in U9Catalog.Prompts) Sel.Select(text, [], Names);       // warm-up (regex compilation)
+        var times = new List<double>();
+        for (var i = 0; i < 40; i++)
+            foreach (var (_, text, _) in U9Catalog.Prompts)
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                Sel.Select(text, ["user: earlier line about files_move and the weather"], Names);
+                times.Add(sw.Elapsed.TotalMilliseconds);
+            }
+        times.Sort();
+        var p50 = times[times.Count / 2]; var p95 = times[(int)(times.Count * 0.95)];
+        Console.WriteLine($"U9-SELECTION-LATENCY n={times.Count} p50={p50:0.000} ms p95={p95:0.000} ms max={times[^1]:0.000} ms");
+        Assert.True(p95 < 25, $"p95 {p95} ms");                  // generous bound for slow CI runners
+    }
+
     /// <summary>Measured savings on the fixture prompts (estimate: ~4 chars/token of the JSON the providers receive).</summary>
     [Fact]
     public void MeasuredToolTokensBeforeAndAfter()

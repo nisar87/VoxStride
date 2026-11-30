@@ -140,6 +140,17 @@ public sealed class U9UsageTests : IDisposable
         new(Guid.NewGuid(), Guid.NewGuid(), text, RunAuthority.HashTranscript(text), "en-US", [], DateTimeOffset.UtcNow, InputMode.Typed, null, null);
 
     [Fact]
+    public async Task DeterministicLocalCommandsStillMakeNoProviderCallAndUseNoBudget()
+    {
+        var p = new RecordingProvider(true, _ => throw new InvalidOperationException("must not be called"));
+        var ledger = Ledger(daily: 1);                            // even an exhausted budget doesn't block local commands
+        var r = await Make(p, ledger).RunAsync(Cmd("how much space is left on C"), CancellationToken.None);
+        Assert.True(r.Success, r.SpokenSummary);
+        Assert.Empty(p.Requests);
+        Assert.Empty(ledger.Records());
+    }
+
+    [Fact]
     public async Task OverTheDailyBudgetNothingIsSent()
     {
         var p = new RecordingProvider(true, _ => Say("never"));

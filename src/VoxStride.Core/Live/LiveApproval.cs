@@ -95,6 +95,7 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
     {
         "no", "nope", "no thanks", "no thank you", "don't", "dont", "do not", "stop", "cancel", "wait", "never mind", "nevermind", "not now",
         "nahi", "nahin", "na", "mat karo", "ruko", "rehne do",
+        "نہیں", "نہ", "مت کرو", "رکو", "رہنے دو", "نہیں رہنے دو",   // U9: Urdu script
     };
 
     /// <summary>Classifies a short standalone answer: true = yes, false = no, null = not an answer.</summary>
