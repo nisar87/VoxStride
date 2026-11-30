@@ -109,16 +109,7 @@ public sealed class AppHost : IAsyncDisposable
     public EventHub TaskEvents { get; }
 
     /// <summary>Paths a task step would write, resolved inside the allowed folders, for the grant's write-root check.</summary>
-    private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args)
-    {
-        foreach (var (_, v) in args)
-        {
-            IEnumerable<System.Text.Json.Nodes.JsonNode?> values = v is System.Text.Json.Nodes.JsonArray a ? a : [v];
-            foreach (var n in values)
-                if (n is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<string>(out var s) && s.Length is > 0 and < 400 && Scope.TryResolve(s, out var p, out _))
-                    yield return p;
-        }
-    }
+    private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args) => Scope.PathsIn(args);
     public ToolBroker Broker { get; }
     public ProviderSelector Providers { get; }
     public RunCoordinator Runs { get; }
