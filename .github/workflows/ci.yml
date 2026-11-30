@@ -34,6 +34,11 @@ jobs:
         run: dotnet test tests/VoxStride.Tests/VoxStride.Tests.csproj -c Release --logger "trx;LogFileName=core-linux.trx" --results-directory TestResults
       - name: Test persistence
         run: dotnet test tests/VoxStride.Tests.Persistence/VoxStride.Tests.Persistence.csproj -c Release --logger "trx;LogFileName=persistence-linux.trx" --results-directory TestResults
+      - name: U11-A typed acceptance scorecard (job summary)
+        if: always()
+        run: |
+          f=TestResults/intelligence/u11a/scorecard.md
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; else echo "U11-A scorecard not produced" >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: always()
         with:
@@ -55,6 +60,21 @@ jobs:
         run: dotnet build VoxStride.sln -c Release --no-restore
       - name: Test (unit, contract, persistence, Windows integration)
         run: dotnet test VoxStride.sln -c Release --no-build --logger "trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # U11-A: the typed acceptance suite runs inside the step above (core cases cross-platform; Windows cases drive
+      # File Explorer-free real apps: Notepad, Paint and the UI fixture through UI Automation). This only publishes the evidence.
+      - name: U11-A typed acceptance evidence (job summary)
+        if: always()
+        shell: pwsh
+        run: |
+          $card = "TestResults/intelligence/u11a/scorecard.md"
+          if (Test-Path $card) { Get-Content $card | Add-Content $env:GITHUB_STEP_SUMMARY } else { "U11-A core scorecard not produced" | Add-Content $env:GITHUB_STEP_SUMMARY }
+          "`n## U11-A Windows typed cases (real desktop)`n" | Add-Content $env:GITHUB_STEP_SUMMARY
+          "| Case | Verdict | Approvals | Provider req. | ms |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          "|---|---|---|---|---|" | Add-Content $env:GITHUB_STEP_SUMMARY
+          Get-ChildItem TestResults/intelligence/u11a-windows/*.json -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $r = Get-Content $_ -Raw | ConvertFrom-Json
+            "| $($r.caseId) | $($r.verdict) | $($r.approvals) | $($r.modelUsage.providerRequests) | $([math]::Round($r.elapsedMs)) |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
       - name: Vulnerable package audit
         shell: pwsh
         run: |
