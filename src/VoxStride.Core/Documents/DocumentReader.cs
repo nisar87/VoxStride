@@ -1,3 +1,4 @@
+using VoxStride.Contracts;
 using System.Text;
 using System.Text.Json;
 
@@ -32,6 +33,17 @@ public static class DocumentReader
     }
 
     public static DocumentExtract Read(byte[] bytes, string ext, DocumentLimits limits, CancellationToken ct, string? sheet = null)
+    {
+        try { return ReadCore(bytes, ext, limits, ct, sheet); }
+        catch (Exception ex) when (ex is not (DocumentRejectedException or OperationCanceledException or OutOfMemoryException))
+        {
+            // any other parser failure is a damaged or malformed file, reported with the stable code, never an escape
+            Log.Warn("documents", $"read failed for a {ext} file: {ex.GetType().Name}");
+            throw new DocumentRejectedException("corrupt", "The file is damaged or malformed, so I couldn't read it.");
+        }
+    }
+
+    private static DocumentExtract ReadCore(byte[] bytes, string ext, DocumentLimits limits, CancellationToken ct, string? sheet)
     {
         var budget = new ReadBudget(limits, ct);
         if (ext == ".pdf")
@@ -99,21 +111,28 @@ public static class DocumentReader
         if (ext is ".csv" or ".tsv")
         {
             var x = new DocumentExtract { Format = "csv" };
-            var rows = Csv.Parse(text, ext == ".tsv" ? '\t' : Csv.Sniff(text));
+            var rowCounts = new HashSet<int>();
             var table = new List<List<string>>();
             var n = 0;
-            foreach (var row in rows)
+            foreach (var row in Csv.Rows(text, ext == ".tsv" ? '\t' : Csv.Sniff(text)))
             {
-                budget.Check();
+                if ((n & 1023) == 0) budget.Check();
+                if (n >= budget.Limits.MaxBlocks)
+                {
+                    x.Truncated = true; x.Complete = false;
+                    x.Warn($"The file has more than {budget.Limits.MaxBlocks:N0} rows; only the first {budget.Limits.MaxBlocks:N0} were read.");
+                    break;
+                }
                 n++;
+                rowCounts.Add(row.Count);
                 if (row.Any(c => c.Length > 0 && c[0] is '=' or '+' or '@' || c.StartsWith('-') && c.Length > 1 && !double.TryParse(c, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)))
                     x.Flags.Add("formula-like-cells");
-                if (table.Count < budget.Limits.MaxBlocks) table.Add(row);
+                if (table.Count < 10_000) table.Add(row); // structured copy for the first rows only; every row is in the blocks
                 x.Add(new DocBlock($"row {n}", "row", string.Join(" | ", row)), budget);
             }
             x.Tables.Add(table);
             if (x.Flags.Contains("formula-like-cells")) x.Warn("Some cells start with = + - or @. Spreadsheet programs could run them as formulas; I treat them as plain text.");
-            if (rows.Count > 1 && rows.Select(r => r.Count).Distinct().Count() > 1) x.Warn("Rows have different numbers of columns; some rows may be malformed.");
+            if (rowCounts.Count > 1) x.Warn("Rows have different numbers of columns; some rows may be malformed.");
             return x;
         }
         var t = new DocumentExtract { Format = ext is ".md" or ".markdown" ? "markdown" : "text" };
@@ -125,11 +144,16 @@ public static class DocumentReader
     {
         var n = 0;
         string? section = null;
-        foreach (var raw in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        for (var start = 0; start <= text.Length;)
         {
+            var end = text.IndexOf('\n', start);
+            if (end < 0) end = text.Length;
+            var raw = text[start..end];
+            start = end + 1;
             n++;
             if ((n & 1023) == 0) budget.Check();
-            var line = raw.TrimEnd();
+            if (x.Truncated) break;
+            var line = raw.TrimEnd(); // also drops the \r of \r\n
             if (line.Length == 0) continue;
             if (markdown && line.StartsWith('#'))
             {
@@ -152,9 +176,11 @@ public static class Csv
         return counts.OrderByDescending(c => c.Item2).First() is var best && best.Item2 > 0 ? best.Item1 : ',';
     }
 
-    public static List<List<string>> Parse(string text, char sep = ',')
+    public static List<List<string>> Parse(string text, char sep = ',', int maxRows = int.MaxValue) => Rows(text, sep).Take(maxRows).ToList();
+
+    /// <summary>Rows one at a time, so a caller can stop at its row limit without building every row first.</summary>
+    public static IEnumerable<List<string>> Rows(string text, char sep = ',')
     {
-        var rows = new List<List<string>>();
         var row = new List<string>();
         var cell = new StringBuilder();
         var quoted = false;
@@ -173,13 +199,12 @@ public static class Csv
             {
                 if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
                 row.Add(cell.ToString()); cell.Clear();
-                if (!(row.Count == 1 && row[0].Length == 0)) rows.Add(row);
+                if (!(row.Count == 1 && row[0].Length == 0)) yield return row;
                 row = [];
                 continue;
             }
             cell.Append(c);
         }
-        if (cell.Length > 0 || row.Count > 0) { row.Add(cell.ToString()); rows.Add(row); }
-        return rows;
+        if (cell.Length > 0 || row.Count > 0) { row.Add(cell.ToString()); yield return row; }
     }
 }

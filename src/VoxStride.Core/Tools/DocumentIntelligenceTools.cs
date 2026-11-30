@@ -29,13 +29,19 @@ public sealed class ReadDocumentTool(FileScope scope, DocumentLimits? limits = n
             ("sheet", Schema.Str("Excel only: read just this sheet", null, 31), false)),
         RiskTier.Read, false);
 
-    public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    /// <summary>Runs a parse on a worker thread and returns as soon as <paramref name="ct"/> is cancelled (the broker's
+    /// timeout or a Stop), instead of holding the caller; the worker notices the same token at its next budget check.</summary>
+    internal static async Task<T> OffThread<T>(Func<T> work, CancellationToken ct) =>
+        await Task.Run(work, ct).WaitAsync(ct).ConfigureAwait(false);
+
+    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        if (!Scope.TryResolve(Str(args, "path"), out var path, out var err)) return ValueTask.FromResult(ToolResult.Fail("path_not_allowed", err));
-        if (!File.Exists(path)) return ValueTask.FromResult(ToolResult.Fail("not_found", "I couldn't find that file."));
+        if (!Scope.TryResolve(Str(args, "path"), out var path, out var err)) return ToolResult.Fail("path_not_allowed", err);
+        if (!File.Exists(path)) return ToolResult.Fail("not_found", "I couldn't find that file.");
         DocumentExtract x;
-        try { x = DocumentReader.Read(path, limits, ct, args["sheet"]?.GetValue<string>()); }
-        catch (DocumentRejectedException ex) { return ValueTask.FromResult(ToolResult.Fail(ex.Code, ex.Message)); }
+        var sheet = args["sheet"]?.GetValue<string>();
+        try { x = await OffThread(() => DocumentReader.Read(path, limits, ct, sheet), ct); }
+        catch (DocumentRejectedException ex) { return ToolResult.Fail(ex.Code, ex.Message); }
         var start = Int(args, "start", 0);
         var maxChars = Int(args, "maxChars", 12_000);
         var state = Describe(path, x);
@@ -65,7 +71,8 @@ public sealed class ReadDocumentTool(FileScope scope, DocumentLimits? limits = n
             _ => $"{Plural(x.Blocks.Count, "text block")}",
         };
         var msg = $"I read {Path.GetFileName(path)} ({what})." + (x.Complete ? "" : " Some of it couldn't be read: " + string.Join(" ", x.Warnings.Take(2)));
-        return ValueTask.FromResult(ToolResult.Ok(state, msg, true));
+        // an incomplete read is Partial, so neither the model nor the user takes it as the whole document
+        return x.Complete ? ToolResult.Ok(state, msg, true) : new ToolResult(ToolOutcome.Partial, state, null, msg, true, false, [], null, TimeSpan.Zero);
     }
 
     internal static JsonObject Describe(string path, DocumentExtract x)
@@ -109,15 +116,22 @@ public sealed class CompareDocumentsTool(FileScope scope, DocumentLimits? limits
             ("maxChanges", Schema.Int("Most differences to return (default 80)", 1, 500), false)),
         RiskTier.Read, false);
 
-    public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         if (!Scope.TryResolve(Str(args, "pathA"), out var a, out var err) || !Scope.TryResolve(Str(args, "pathB"), out var b, out err))
-            return ValueTask.FromResult(ToolResult.Fail("path_not_allowed", err));
-        if (!File.Exists(a) || !File.Exists(b)) return ValueTask.FromResult(ToolResult.Fail("not_found", "I couldn't find one of the files."));
+            return ToolResult.Fail("path_not_allowed", err);
+        if (!File.Exists(a) || !File.Exists(b)) return ToolResult.Fail("not_found", "I couldn't find one of the files.");
         DocumentExtract xa, xb;
-        try { xa = DocumentReader.Read(a, limits, ct); xb = DocumentReader.Read(b, limits, ct); }
-        catch (DocumentRejectedException ex) { return ValueTask.FromResult(ToolResult.Fail(ex.Code, ex.Message)); }
-        var diff = DocumentDiff.Compare(xa, xb);
+        DiffResult diff;
+        try
+        {
+            (xa, xb, diff) = await ReadDocumentTool.OffThread(() =>
+            {
+                var da = DocumentReader.Read(a, limits, ct); var db = DocumentReader.Read(b, limits, ct);
+                return (da, db, DocumentDiff.Compare(da, db, ct, limits));
+            }, ct);
+        }
+        catch (DocumentRejectedException ex) { return ToolResult.Fail(ex.Code == "too_slow" ? "too_large_to_compare" : ex.Code, ex.Code == "too_slow" ? "The documents are too large to compare fully in reasonable time." : ex.Message); }
         var max = Int(args, "maxChanges", 80);
         static string? Cut(string? s) => s is null ? null : s.Length > 600 ? s[..600] + "…" : s;
         var changes = new JsonArray(diff.Changes.Take(max).Select(c => (JsonNode)new JsonObject
@@ -133,7 +147,8 @@ public sealed class CompareDocumentsTool(FileScope scope, DocumentLimits? limits
             ["notes"] = new JsonArray(diff.Notes.Concat(xa.Warnings.Select(w => "A: " + w)).Concat(xb.Warnings.Select(w => "B: " + w)).Take(20).Select(n => (JsonNode)n!).ToArray()),
         };
         var msg = diff.Changes.Count == 0 ? "I found no differences in the text." : $"I found {Plural(diff.Changes.Count, "difference")}.";
-        return ValueTask.FromResult(ToolResult.Ok(state, msg, true));
+        if (!diff.Complete) msg += " The comparison isn't complete: " + diff.Notes[0];
+        return diff.Complete ? ToolResult.Ok(state, msg, true) : new ToolResult(ToolOutcome.Partial, state, null, msg, true, false, [], null, TimeSpan.Zero);
     }
 }
 
@@ -221,8 +236,14 @@ public sealed class EditWorkbookTool(FileScope scope, DocumentBackups backups, D
         if (replace)
         {
             editId = backups.Save(path, original, newSha);           // backup first: a crash after the swap still has it
-            var (ok, code, message) = SafeReplace.Replace(path, edited, sha, b => WorkbookEditor.Verify(original, b, edits, lim, ct), ct);
-            if (!ok) { backups.Forget(editId); return ToolResult.Fail(code, message); }
+            var replaced = false;
+            try
+            {
+                var (ok, code, message) = SafeReplace.Replace(path, edited, sha, b => WorkbookEditor.Verify(original, b, edits, lim, ct), ct);
+                if (!ok) return ToolResult.Fail(code, message);
+                replaced = true;
+            }
+            finally { if (!replaced) backups.Forget(editId); }       // no orphan backup for an edit that didn't happen, whatever failed
         }
         else
         {

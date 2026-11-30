@@ -23,7 +23,22 @@ public sealed class PdfTextExtractor
     private bool _objStmsLoaded;
     private int _resolveDepth;
 
-    private PdfTextExtractor(byte[] bytes, ReadBudget budget) { _b = bytes; _budget = budget; }
+    private PdfTextExtractor(byte[] bytes, ReadBudget budget)
+    {
+        _b = bytes; _budget = budget;
+        // every "endstream" position, found once, so finding a stream's end is a binary search, not a scan to EOF per object
+        var list = new List<int>();
+        var span = bytes.AsSpan();
+        for (var pos = 0; ;)
+        {
+            var k = span[pos..].IndexOf("endstream"u8);
+            if (k < 0) break;
+            list.Add(pos + k);
+            pos += k + 9;
+            if ((list.Count & 0xFFF) == 0) budget.Check();
+        }
+        _endstreams = list.ToArray();
+    }
 
     // ------------------------------------------------------------ object model
     internal sealed record PdfName(string Value) { public override string ToString() => "/" + Value; }
@@ -37,7 +52,36 @@ public sealed class PdfTextExtractor
         if (bytes.Length > budget.Limits.MaxFileBytes) throw new DocumentRejectedException("too_large", "The file is larger than I read safely.");
         var head = Encoding.Latin1.GetString(bytes, 0, Math.Min(bytes.Length, 1024));
         if (!head.Contains("%PDF-", StringComparison.Ordinal)) throw new DocumentRejectedException("corrupt", "The file isn't a valid PDF.");
-        new PdfTextExtractor(bytes, budget).Run(x);
+        try { new PdfTextExtractor(bytes, budget).Run(x); }
+        catch (Exception ex) when (ex is FormatException or InvalidDataException or IndexOutOfRangeException or ArgumentException
+                                       or InvalidCastException or OverflowException or KeyNotFoundException or NullReferenceException)
+        {
+            throw new DocumentRejectedException("corrupt", "The PDF is damaged (its structure couldn't be parsed).");
+        }
+    }
+
+    /// <summary>Most different problem messages kept per page (a hostile file must not grow this list without bound).</summary>
+    public const int MaxProblemsPerPage = 20;
+    /// <summary>Form XObjects drawn per page (each may draw others, up to 3 levels).</summary>
+    public const int MaxFormsPerPage = 500;
+    /// <summary>Entries in one font's character map; real maps have a few thousand at most.</summary>
+    public const int MaxCMapEntries = 70_000;
+    /// <summary>Largest character-map stream read; real ones are well under 1 MB.</summary>
+    public const int MaxCMapBytes = 4 * 1024 * 1024;
+    /// <summary>Decoded streams kept for reuse (shared page content, forms, fonts), so shared content is decoded and counted once.</summary>
+    public const long MaxCachedBytes = 64L * 1024 * 1024;
+
+    private readonly int[] _endstreams = [];
+    private long _ops;
+    private readonly Dictionary<PdfStream, byte[]> _decoded = new(ReferenceEqualityComparer.Instance);
+    private long _cachedBytes;
+    private readonly Dictionary<PdfDict, FontDecoder> _fonts = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Counts parser/interpreter steps across the whole read and checks the time budget and cancellation
+    /// every 1,024 steps, wherever the work happens (object parsing, content interpretation, nested forms).</summary>
+    internal void Step()
+    {
+        if ((++_ops & 0x3FF) == 0) _budget.Check();
     }
 
     private void Run(DocumentExtract x)
@@ -52,36 +96,54 @@ public sealed class PdfTextExtractor
         var pages = new List<(PdfDict Page, PdfDict? Resources)>();
         CollectPages(Resolve(root.GetValueOrDefault("Pages")) as PdfDict, null, pages, 0, new HashSet<PdfDict>(ReferenceEqualityComparer.Instance), x);
         if (pages.Count == 0) throw new DocumentRejectedException("corrupt", "The PDF has no readable pages.");
+        // content streams used by more than one page: their text is worked out once (shared templates, repeated pages)
+        var uses = new Dictionary<PdfStream, int>(ReferenceEqualityComparer.Instance);
+        foreach (var (page, _) in pages) if (Resolve(page.GetValueOrDefault("Contents")) is PdfStream cs) uses[cs] = uses.GetValueOrDefault(cs) + 1;
         var n = 0;
         foreach (var (page, res) in pages)
         {
             n++;
             _budget.Check();
-            var st = new PageState();
-            try
+            if (x.Truncated)
             {
-                var content = PageContent(page, st);
-                if (content is not null) Interpret(content, res, st, 0);
+                x.Pages.Add(new PageStatus(n, "partial", "not read: the text limit for one document was reached"));
+                x.Complete = false;
+                continue;
             }
-            catch (DocumentRejectedException) { throw; }
-            catch (Exception ex) when (ex is FormatException or InvalidDataException or IndexOutOfRangeException or ArgumentException or InvalidCastException)
+            var contentStream = Resolve(page.GetValueOrDefault("Contents")) as PdfStream;
+            var key = contentStream is not null && uses[contentStream] > 1 ? (contentStream, Signature(res)) : default;
+            if (key.Item1 is null || !_pageCache.TryGetValue(key!, out var st))
             {
-                st.Problems.Add("part of this page couldn't be parsed");
+                st = new PageState();
+                try
+                {
+                    var content = PageContent(page, st);
+                    if (content is not null) Interpret(content, res, st, 0);
+                }
+                catch (DocumentRejectedException) { throw; }
+                catch (Exception ex) when (ex is FormatException or InvalidDataException or IndexOutOfRangeException or ArgumentException or InvalidCastException or OverflowException)
+                {
+                    st.Problem("part of this page couldn't be parsed");
+                }
+                st.Tidied = Tidy(st.Text.ToString());
+                st.Text.Clear();
+                if (key.Item1 is not null) _pageCache[key!] = st;   // pages that share content and resources show the same text
             }
-            var text = Tidy(st.Text.ToString());
-            if (HasAnnotations(page)) st.Notes.Add("form fields and comments on this page aren't included");
+            var text = st.Tidied;
+            var annotated = HasAnnotations(page);
+            var problems = st.Problems.ToList();
+            if (annotated) problems.Add("form fields and comments on this page aren't included");
             PageStatus status;
             if (text.Length == 0)
             {
                 var images = st.ImageCount > 0;
                 if (images) x.Flags.Add("scanned-pages");
-                status = new PageStatus(n, "no_text", st.Problems.Count > 0 ? string.Join("; ", st.Problems.Distinct()) : images ? "no text layer: probably a scanned or image-only page (no OCR was done)" : "no text on this page");
+                status = new PageStatus(n, "no_text", problems.Count > 0 ? string.Join("; ", problems) : images ? "no text layer: probably a scanned or image-only page (no OCR was done)" : "no text on this page");
             }
-            else status = st.Problems.Count > 0 ? new PageStatus(n, "partial", string.Join("; ", st.Problems.Distinct())) : new PageStatus(n, "complete");
+            else status = problems.Count > 0 ? new PageStatus(n, "partial", string.Join("; ", problems)) : new PageStatus(n, "complete");
             x.Pages.Add(status);
-            if (status.Status != "complete" && !(status.Status == "no_text" && st.Problems.Count == 0 && st.ImageCount == 0)) x.Complete = false;
+            if (status.Status != "complete" && !(status.Status == "no_text" && problems.Count == 0 && st.ImageCount == 0)) x.Complete = false;
             if (text.Length > 0) x.Add(new DocBlock($"page {n}", "page-text", text), _budget);
-            foreach (var note in st.Notes.Distinct()) x.Warn($"Page {n}: {note}.");
         }
         var partial = x.Pages.Where(p => p.Status == "partial").Select(p => p.Page).ToList();
         var noText = x.Pages.Where(p => p.Status == "no_text").Select(p => p.Page).ToList();
@@ -95,10 +157,39 @@ public sealed class PdfTextExtractor
     private sealed class PageState
     {
         public StringBuilder Text { get; } = new();
-        public List<string> Problems { get; } = [];
-        public List<string> Notes { get; } = [];
+        public HashSet<string> Problems { get; } = new(StringComparer.Ordinal);
+        public string Tidied = "";
         public int ImageCount;
+        public int Forms;
         public double? LastY;
+        public void Problem(string p) { if (Problems.Count < MaxProblemsPerPage) Problems.Add(p); }
+    }
+
+    private readonly Dictionary<(PdfStream, string), PageState> _pageCache = new(new PageKeyComparer());
+
+    private sealed class PageKeyComparer : IEqualityComparer<(PdfStream, string)>
+    {
+        public bool Equals((PdfStream, string) a, (PdfStream, string) b) => ReferenceEquals(a.Item1, b.Item1) && a.Item2 == b.Item2;
+        public int GetHashCode((PdfStream, string) k) => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(k.Item1), k.Item2);
+    }
+
+    private readonly Dictionary<object, int> _ids = new(ReferenceEqualityComparer.Instance);
+    private int Id(object? o) => o is null ? 0 : _ids.TryGetValue(o, out var id) ? id : _ids[o] = _ids.Count + 1;
+
+    /// <summary>What a page's fonts and drawn parts resolve to (object numbers or object identity), so two pages with
+    /// the same content and equivalent resources are known to show the same text.</summary>
+    private string Signature(PdfDict? res)
+    {
+        if (res is null) return "";
+        var sb = new StringBuilder();
+        foreach (var kind in new[] { "Font", "XObject" })
+        {
+            if (Resolve(res.GetValueOrDefault(kind)) is not PdfDict d) continue;
+            sb.Append(kind).Append(':');
+            foreach (var (name, v) in d.OrderBy(e => e.Key, StringComparer.Ordinal).Take(256))
+                sb.Append(name).Append('=').Append(v is PdfRef r ? "r" + r.Num : "i" + Id(Resolve(v))).Append(';');
+        }
+        return sb.ToString();
     }
 
     // ------------------------------------------------------------ object index
@@ -112,9 +203,9 @@ public sealed class PdfTextExtractor
         var b = _b;
         for (var i = 0; i + 3 <= b.Length; i++)
         {
+            if ((i & 0xFFFFF) == 0) _budget.Check();
             if (b[i] != 'o' || b[i + 1] != 'b' || b[i + 2] != 'j') continue;
             if (i + 3 < b.Length && !IsWs(b[i + 3]) && !IsDelim(b[i + 3])) continue;
-            if ((i & 0xFFFF) == 0) _budget.Check();
             var j = i - 1;
             if (j < 0 || !IsWs(b[j])) continue;
             while (j >= 0 && IsWs(b[j])) j--;
@@ -142,13 +233,18 @@ public sealed class PdfTextExtractor
         {
             var k = span[pos..].IndexOf(marker);
             if (k < 0) break;
+            _budget.Check();
             var p = new Parser(this, pos + k + marker.Length);
-            if (p.Value(0) is PdfDict d) list.Add(d);
+            try { if (p.Value(0) is PdfDict d) list.Add(d); }
+            catch (FormatException) { /* a damaged trailer: other trailers or the catalogue search may still work */ }
             pos += k + marker.Length;
         }
         // cross-reference streams carry the trailer keys in their own dictionary
         foreach (var num in _offsets.Keys.ToList())
+        {
+            _budget.Check();
             if (Get(num) is PdfStream s && s.Dict.GetValueOrDefault("Type") is PdfName { Value: "XRef" }) list.Add(s.Dict);
+        }
         list.Reverse(); // last update first
         return list;
     }
@@ -156,7 +252,10 @@ public sealed class PdfTextExtractor
     private PdfDict? FindCatalog()
     {
         foreach (var num in _offsets.Keys)
+        {
+            _budget.Check();
             if (Get(num) is PdfDict d && d.GetValueOrDefault("Type") is PdfName { Value: "Catalog" }) return d;
+        }
         return null;
     }
 
@@ -167,9 +266,13 @@ public sealed class PdfTextExtractor
         if (_offsets.TryGetValue(num, out var off))
         {
             _cache[num] = null; // cycle guard
-            var p = new Parser(this, off);
-            v = p.Value(0);
-            if (v is PdfDict d && p.TryStream(d) is { } s) v = s;
+            try
+            {
+                var p = new Parser(this, off);
+                v = p.Value(0);
+                if (v is PdfDict d && p.TryStream(d) is { } s) v = s;
+            }
+            catch (FormatException) { v = null; } // a damaged object reads as missing; pages that need it are reported
         }
         else
         {
@@ -180,12 +283,14 @@ public sealed class PdfTextExtractor
         return v;
     }
 
+    private bool Step2() { _budget.Check(); return true; }
+
     private void LoadObjectStreams()
     {
         if (_objStmsLoaded) return;
         _objStmsLoaded = true;
         foreach (var num in _offsets.Keys.ToList())
-            if (Get(num) is PdfStream s && s.Dict.GetValueOrDefault("Type") is PdfName { Value: "ObjStm" } && ObjStm(num) is { } e)
+            if (Step2() && Get(num) is PdfStream s && s.Dict.GetValueOrDefault("Type") is PdfName { Value: "ObjStm" } && ObjStm(num) is { } e)
                 for (var i = 0; i < e.Nums.Count; i++)
                     if (!_offsets.ContainsKey(e.Nums[i])) _inStreams.TryAdd(e.Nums[i], (num, i));
     }
@@ -266,7 +371,7 @@ public sealed class PdfTextExtractor
         foreach (var part in parts)
         {
             if (Resolve(part) is not PdfStream s) continue;
-            if (!Decode(s, out var data, out var why)) { st.Problems.Add(why); continue; }
+            if (!Decode(s, out var data, out var why)) { st.Problem(why); continue; }
             ms.Write(data!);
             ms.WriteByte((byte)'\n');
         }
@@ -278,7 +383,17 @@ public sealed class PdfTextExtractor
     /// <summary>Decodes a stream's filters with a real output cap. False with a reason for unsupported filters.</summary>
     internal bool Decode(PdfStream s, out byte[]? data, out string why)
     {
+        why = "";
+        if (_decoded.TryGetValue(s, out data)) return true;
+        if (!DecodeOnce(s, out data, out why)) return false;
+        if (data!.Length > 0 && _cachedBytes + data.Length <= MaxCachedBytes) { _decoded[s] = data; _cachedBytes += data.Length; }
+        return true;
+    }
+
+    private bool DecodeOnce(PdfStream s, out byte[]? data, out string why)
+    {
         why = ""; data = Raw(s);
+        _budget.Count(data.Length); // raw bytes count too: uncompressed content is work as well
         var f = Resolve(s.Dict.GetValueOrDefault("Filter"));
         var filters = f is List<object?> l ? l.Select(Resolve).OfType<PdfName>().Select(n => n.Value).ToList() : f is PdfName n1 ? [n1.Value] : [];
         var parms = Resolve(s.Dict.GetValueOrDefault("DecodeParms"));
@@ -381,10 +496,9 @@ public sealed class PdfTextExtractor
         var ops = new List<object?>();
         FontDecoder? font = null;
         var decoders = new Dictionary<string, FontDecoder>(StringComparer.Ordinal);
-        var count = 0;
         while (true)
         {
-            if ((++count & 0x3FF) == 0) _budget.Check();
+            Step();
             var t = p.Value(0, eofOk: true);
             if (t is Parser.Eof) break;
             if (t is not PdfOp op) { if (ops.Count < 64) ops.Add(t); continue; }
@@ -396,7 +510,9 @@ public sealed class PdfTextExtractor
                     {
                         if (!decoders.TryGetValue(fn.Value, out font))
                         {
-                            font = new FontDecoder(this, Resolve(fonts?.GetValueOrDefault(fn.Value)) as PdfDict);
+                            var fd = Resolve(fonts?.GetValueOrDefault(fn.Value)) as PdfDict;
+                            if (fd is null) font = new FontDecoder(this, null);
+                            else if (!_fonts.TryGetValue(fd, out font)) { font = new FontDecoder(this, fd); _fonts[fd] = font; } // a font's map is parsed once per read
                             decoders[fn.Value] = font;
                         }
                     }
@@ -435,9 +551,10 @@ public sealed class PdfTextExtractor
                         if (sub == "Image") st.ImageCount++;
                         else if (sub == "Form")
                         {
-                            if (depth >= 3) st.Problems.Add("text nested too deeply in the page wasn't read");
+                            if (depth >= 3) st.Problem("text nested too deeply in the page wasn't read");
+                            else if (++st.Forms > MaxFormsPerPage) st.Problem("the page draws too many nested parts; the rest wasn't read");
                             else if (Decode(xs, out var form, out var why) && form is not null) Interpret(form, Resolve(xs.Dict.GetValueOrDefault("Resources")) as PdfDict ?? res, st, depth + 1);
-                            else st.Problems.Add(why);
+                            else st.Problem(why);
                         }
                     }
                     break;
@@ -453,9 +570,9 @@ public sealed class PdfTextExtractor
     private static void Show(object? s, FontDecoder? font, PageState st)
     {
         if (s is not byte[] bytes) return;
-        if (font is null) { st.Problems.Add("text without a font"); return; }
+        if (font is null) { st.Problem("text without a font"); return; }
         var text = font.Decode(bytes, out var ok);
-        if (!ok) st.Problems.Add(font.Problem);
+        if (!ok) st.Problem(font.Problem);
         st.Text.Append(text);
     }
 
@@ -473,6 +590,8 @@ public sealed class PdfTextExtractor
         private readonly string?[] _simple = new string?[256];
         private readonly bool _composite;
         private readonly bool _usable;
+        private readonly bool _mapTruncated;
+        private readonly bool _unreliable;
         public string Problem { get; } = "";
 
         public FontDecoder(PdfTextExtractor pdf, PdfDict? font)
@@ -480,17 +599,32 @@ public sealed class PdfTextExtractor
             if (font is null) { Problem = "text in a font the page doesn't define"; return; }
             var sub = (pdf.Resolve(font.GetValueOrDefault("Subtype")) as PdfName)?.Value;
             _composite = sub == "Type0";
-            if (pdf.Resolve(font.GetValueOrDefault("ToUnicode")) is PdfStream tu && pdf.Decode(tu, out var cmap, out _) && cmap is not null)
-                _toUnicode = ParseCMap(cmap, _codespace);
+            var mapTruncated = false;
+            if (pdf.Resolve(font.GetValueOrDefault("ToUnicode")) is PdfStream tu)
+            {
+                if (tu.Length > MaxCMapBytes) mapTruncated = true;
+                else if (pdf.Decode(tu, out var cmap, out _) && cmap is not null)
+                {
+                    if (cmap.Length > MaxCMapBytes) mapTruncated = true;
+                    else _toUnicode = ParseCMap(pdf, cmap, _codespace, out mapTruncated);
+                }
+            }
+            _mapTruncated = mapTruncated;
             if (_composite)
             {
                 _usable = _toUnicode is { Count: > 0 };
-                Problem = "text in a font without a character map (it can't be turned into letters reliably)";
+                Problem = _mapTruncated && _usable ? "a font's character map is too large; part of the text wasn't decoded"
+                    : "text in a font without a character map (it can't be turned into letters reliably)";
                 if (_codespace.Count == 0) _codespace.Add((0, 0xFFFF, 2));
                 return;
             }
             // simple font: base encoding, then Differences, then ToUnicode overrides
             var enc = pdf.Resolve(font.GetValueOrDefault("Encoding"));
+            // No encoding and no map: only the standard Latin fonts have a known built-in encoding; for any other font
+            // (embedded, symbol, Type3) the bytes are glyph numbers whose letters are unknown, so the text is unreliable.
+            var baseFont = (pdf.Resolve(font.GetValueOrDefault("BaseFont")) as PdfName)?.Value ?? "";
+            if (baseFont.Length > 7 && baseFont[6] == '+') baseFont = baseFont[7..];          // subset prefix ABCDEF+
+            _unreliable = enc is null && _toUnicode is null && (sub == "Type3" || !StandardLatin(baseFont));
             var baseName = enc is PdfName en ? en.Value : enc is PdfDict ed && pdf.Resolve(ed.GetValueOrDefault("BaseEncoding")) is PdfName bn ? bn.Value : "StandardEncoding";
             for (var i = 0; i < 256; i++) _simple[i] = BaseChar(baseName, i);
             if (enc is PdfDict d && pdf.Resolve(d.GetValueOrDefault("Differences")) is List<object?> diffs)
@@ -504,12 +638,18 @@ public sealed class PdfTextExtractor
             }
             if (_toUnicode is not null) foreach (var (k, v) in _toUnicode) if (k < 256) _simple[k] = v;
             _usable = true;
-            Problem = "some characters use symbols this reader can't map to letters";
+            Problem = _unreliable ? "the font has no character map, so letters may be wrong"
+                : _mapTruncated ? "a font's character map is too large; part of the text wasn't decoded"
+                : "some characters use symbols this reader can't map to letters";
         }
+
+        private static bool StandardLatin(string name) =>
+            name.StartsWith("Helvetica", StringComparison.Ordinal) || name.StartsWith("Times", StringComparison.Ordinal) || name.StartsWith("Courier", StringComparison.Ordinal)
+            || name.StartsWith("Arial", StringComparison.Ordinal);
 
         public string Decode(byte[] bytes, out bool ok)
         {
-            ok = _usable;
+            ok = _usable && !_unreliable;
             if (!_usable) return "";
             var sb = new StringBuilder();
             if (!_composite && (_codespace.Count == 0 || _codespace.All(c => c.Len == 1)))
@@ -542,48 +682,56 @@ public sealed class PdfTextExtractor
             return sb.ToString();
         }
 
-        private static Dictionary<uint, string> ParseCMap(byte[] data, List<(uint, uint, int)> codespace)
+        /// <summary>Reads bfchar/bfrange mappings with a hard cap on entries; every step counts against the time budget.
+        /// A map that hits the cap is marked truncated, so codes beyond it make the page partial instead of guessed.</summary>
+        private static Dictionary<uint, string> ParseCMap(PdfTextExtractor pdf, byte[] data, List<(uint, uint, int)> codespace, out bool truncated)
         {
+            var full = false;
             var map = new Dictionary<uint, string>();
-            var text = Encoding.Latin1.GetString(data);
-            var tokens = Tokens(text);
-            for (var i = 0; i < tokens.Count; i++)
+            var tokens = Tokens(Encoding.Latin1.GetString(data));
+            bool Full() { if (map.Count < MaxCMapEntries) return false; full = true; return true; }
+            for (var i = 0; i < tokens.Count && !full; i++)
             {
+                pdf.Step();
                 switch (tokens[i])
                 {
                     case "begincodespacerange":
-                        for (i++; i + 1 < tokens.Count && tokens[i] != "endcodespacerange"; i += 2)
+                        for (i++; i + 1 < tokens.Count && tokens[i] != "endcodespacerange" && codespace.Count < 64; i += 2)
                             if (Hex(tokens[i], out var lo, out var len) && Hex(tokens[i + 1], out var hi, out _)) codespace.Add((lo, hi, len));
                         break;
                     case "beginbfchar":
-                        for (i++; i + 1 < tokens.Count && tokens[i] != "endbfchar"; i += 2)
+                        for (i++; i + 1 < tokens.Count && tokens[i] != "endbfchar" && !Full(); i += 2)
+                        {
+                            pdf.Step();
                             if (Hex(tokens[i], out var src, out _)) map[src] = Utf16(tokens[i + 1]);
+                        }
                         break;
                     case "beginbfrange":
-                        for (i++; i + 2 < tokens.Count && tokens[i] != "endbfrange";)
+                        for (i++; i + 2 < tokens.Count && tokens[i] != "endbfrange" && !Full();)
                         {
+                            pdf.Step();
                             if (!Hex(tokens[i], out var lo, out _) || !Hex(tokens[i + 1], out var hi, out _) || hi < lo || hi - lo > 65_535) { i += 3; continue; }
                             if (tokens[i + 2] == "[")
                             {
-                                var j = i + 3; var c = lo;
-                                while (j < tokens.Count && tokens[j] != "]") { if (c <= hi) map[c++] = Utf16(tokens[j]); j++; }
+                                var j = i + 3; long c = lo;
+                                while (j < tokens.Count && tokens[j] != "]") { if (c <= hi && !Full()) { map[(uint)c++] = Utf16(tokens[j]); pdf.Step(); } j++; }
                                 i = j + 1;
                             }
                             else
                             {
                                 var dst = Utf16(tokens[i + 2]);
-                                for (var c = lo; c <= hi; c++)
+                                for (long c = lo; c <= hi && dst.Length > 0 && !Full(); c++)
                                 {
-                                    if (dst.Length == 0) break;
-                                    map[c] = dst[..^1] + (char)(dst[^1] + (c - lo));
+                                    pdf.Step();
+                                    map[(uint)c] = dst[..^1] + (char)(dst[^1] + (c - lo));
                                 }
                                 i += 3;
                             }
                         }
                         break;
                 }
-                if (map.Count > 200_000) break;
             }
+            truncated = full;
             return map;
         }
 
@@ -694,6 +842,7 @@ public sealed class PdfTextExtractor
         public object? Value(int depth, bool eofOk = false)
         {
             if (depth > 64) throw new FormatException("nesting");
+            pdf.Step();
             Ws();
             if (_p >= _d.Length) return eofOk ? Eof.Value : throw new FormatException("eof");
             var c = _d[_p];
@@ -857,9 +1006,12 @@ public sealed class PdfTextExtractor
                 while (q < _d.Length && IsWs(_d[q])) q++;
                 if (q + 9 <= _d.Length && _d.AsSpan(q, 9).SequenceEqual("endstream"u8)) return new PdfStream(d, start, (int)declared);
             }
-            var end = _d.AsSpan(start).IndexOf("endstream"u8);
-            if (end < 0) return null;
-            var stop = start + end;
+            if (!ReferenceEquals(_d, pdf._b)) return null;
+            // first "endstream" at or after start, from the index built once (no scan to the end of the file per object)
+            var idx = Array.BinarySearch(pdf._endstreams, start);
+            if (idx < 0) idx = ~idx;
+            if (idx >= pdf._endstreams.Length) return null;
+            var stop = pdf._endstreams[idx];
             while (stop > start && _d[stop - 1] is (byte)'\n' or (byte)'\r') stop--;
             return new PdfStream(d, start, stop - start);
         }

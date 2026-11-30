@@ -138,8 +138,15 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                     problems.AddRange(CheckCells(DocumentReader.Read(target, null, ct), (List<SheetSpec>)ctx.Items["sheets"], Bool(args, "formulas", false)));
                 else if (format == "csv")
                 {
+                    // every cell reads back as written (with the formula-injection guard applied)
                     var back = VoxStride.Core.Documents.Csv.Parse(DocumentReader.DecodeText(File.ReadAllBytes(target)));
-                    if (back.Count != ((List<List<string>>)ctx.Items["rows"]).Count) problems.Add($"{back.Count} rows read back instead of {((List<List<string>>)ctx.Items["rows"]).Count}");
+                    var rows = (List<List<string>>)ctx.Items["rows"];
+                    if (back.Count != rows.Count) problems.Add($"{back.Count} rows read back instead of {rows.Count}");
+                    else for (var r = 0; r < rows.Count && problems.Count == 0; r++)
+                        {
+                            var want = rows[r].Select(SafeCsv).ToList();
+                            if (!back[r].SequenceEqual(want)) problems.Add($"row {r + 1} reads back differently");
+                        }
                 }
             }
             catch (DocumentRejectedException ex) { problems.Add(ex.Message); }

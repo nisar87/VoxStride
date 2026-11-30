@@ -15,6 +15,10 @@ public sealed record BackupRecord(string EditId, string Target, string OriginalS
 public sealed class DocumentBackups(string root, TimeProvider time)
 {
     public int Keep { get; init; } = 100;
+    /// <summary>Backups older than this are deleted.</summary>
+    public TimeSpan MaxAge { get; init; } = TimeSpan.FromDays(30);
+    /// <summary>Total size of kept originals; the oldest go first beyond it.</summary>
+    public long MaxTotalBytes { get; init; } = 1L << 30;
     public string Root { get; } = root;
     private readonly object _gate = new();
 
@@ -92,8 +96,19 @@ public sealed class DocumentBackups(string root, TimeProvider time)
 
     private void Prune()
     {
-        var all = Directory.EnumerateFiles(Root, "e-*.json").Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTimeUtc).Skip(Keep).ToList();
-        foreach (var f in all)
+        var all = Directory.EnumerateFiles(Root, "e-*.json").Select(f => (Json: new FileInfo(f), Rec: Get(Path.GetFileNameWithoutExtension(f))))
+            .OrderByDescending(e => e.Rec?.At ?? DateTimeOffset.MinValue).ToList();
+        var cutoff = time.GetUtcNow() - MaxAge;
+        long total = 0;
+        var drop = new List<FileInfo>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            var bak = new FileInfo(Path.ChangeExtension(all[i].Json.FullName, ".bak"));
+            total += bak.Exists ? bak.Length : 0;
+            // the newest backup is always kept (it is the one "undo" needs right after an edit)
+            if (i > 0 && (i >= Keep || all[i].Rec is null || all[i].Rec!.At < cutoff || total > MaxTotalBytes)) drop.Add(all[i].Json);
+        }
+        foreach (var f in drop)
         {
             try { File.Delete(f.FullName); File.Delete(Path.ChangeExtension(f.FullName, ".bak")); }
             catch (IOException) { }
@@ -120,7 +135,9 @@ public static class SafeReplace
                 fs.Flush(true);
             }
             var back = File.ReadAllBytes(temp);
-            var problems = verify(back);
+            List<string> problems;
+            try { problems = verify(back); }
+            catch (DocumentRejectedException ex) { problems = [ex.Message]; }
             if (problems.Count > 0) return (false, "verify_failed", "The changed file didn't check out, so the original was left as it was: " + string.Join("; ", problems.Take(3)));
             ct.ThrowIfCancellationRequested();
             if (!File.Exists(target)) return (false, "missing", "The file was moved or deleted before I could save; nothing was changed.");

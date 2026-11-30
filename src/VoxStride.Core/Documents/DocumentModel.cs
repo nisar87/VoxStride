@@ -18,10 +18,13 @@ public sealed record DocumentLimits
     public long MaxPartBytes { get; init; } = 64L * 1024 * 1024;
     /// <summary>Largest allowed expansion of one compressed part (zip bombs expand by thousands).</summary>
     public int MaxCompressionRatio { get; init; } = 200;
+    /// <summary>XML parts read as an in-memory tree (Word body, slides, workbook, styles). Worksheets and shared strings
+    /// are streamed and only bounded by <see cref="MaxPartBytes"/>.</summary>
+    public long MaxTreePartBytes { get; init; } = 16L * 1024 * 1024;
     public int MaxXmlDepth { get; init; } = 128;
     public TimeSpan TimeBudget { get; init; } = TimeSpan.FromSeconds(20);
     public int MaxBlocks { get; init; } = 100_000;
-    public int MaxCells { get; init; } = 500_000;
+    public int MaxCells { get; init; } = 200_000;
     public long MaxOutputChars { get; init; } = 8_000_000;
     public int MaxPdfObjects { get; init; } = 200_000;
     public int MaxPdfPages { get; init; } = 2_000;
@@ -95,6 +98,12 @@ public sealed class DocumentExtract
         if (Blocks.Count >= budget.Limits.MaxBlocks || _chars + b.Text.Length > budget.Limits.MaxOutputChars)
         {
             if (!Truncated) Warnings.Add("The document is very long; only the first part was read.");
+            var room = budget.Limits.MaxOutputChars - _chars;
+            if (!Truncated && Blocks.Count < budget.Limits.MaxBlocks && room > 0)
+            {
+                Blocks.Add(b with { Text = b.Text[..(int)room] + "…" }); // the start of an oversized block rather than nothing
+                _chars += room;
+            }
             Truncated = true; Complete = false;
             return;
         }

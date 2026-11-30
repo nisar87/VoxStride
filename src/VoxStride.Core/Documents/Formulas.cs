@@ -81,9 +81,18 @@ public static partial class FormulaText
         if (start < f.Length) yield return (f[start..], true);
     }
 
-    /// <summary>Function names used in a formula (upper case), outside strings.</summary>
+    /// <summary>Function names used in a formula (upper case), outside strings. Newer functions are stored with a
+    /// prefix (_xlfn.WEBSERVICE, _xlfn._xlws.FILTER); the prefix is removed so they are judged by their real name.
+    /// Add-in calls keep their "_XLL." prefix, which is never an allowed function.</summary>
     public static IEnumerable<string> Functions(string formula) =>
-        Segments(formula).Where(s => s.Code).SelectMany(s => FunctionPattern().Matches(s.Text).Select(m => m.Groups[1].Value.ToUpperInvariant()));
+        Segments(formula).Where(s => s.Code).SelectMany(s => FunctionPattern().Matches(s.Text).Select(m => Unprefix(m.Groups[1].Value.ToUpperInvariant())));
+
+    internal static string Unprefix(string name)
+    {
+        foreach (var p in new[] { "_XLFN.", "_XLWS.", "_XLPM." })
+            while (name.StartsWith(p, StringComparison.Ordinal)) name = name[p.Length..];
+        return name;
+    }
 
     [GeneratedRegex(@"([A-Za-z_][A-Za-z0-9_.]*)\s*\(")]
     private static partial Regex FunctionPattern();
@@ -100,6 +109,7 @@ public static partial class FormulaPolicy
     {
         "WEBSERVICE", "CALL", "REGISTER", "REGISTER.ID", "EXEC", "RTD", "HYPERLINK", "IMAGE", "DDE", "DDEAUTO", "FILTERXML",
         "IMPORTXML", "IMPORTDATA", "IMPORTHTML", "IMPORTRANGE", "IMPORTFEED", "STOCKHISTORY", "INFO", "CELL", "INDIRECT",
+        "ENCODEURL", "TRANSLATE", "DETECTLANGUAGE", "PY", "COPILOT",
     };
 
     /// <summary>Functions VoxStride may write into a workbook.</summary>
@@ -117,7 +127,7 @@ public static partial class FormulaPolicy
         var f = formula.TrimStart('=');
         if (ExternalPattern().IsMatch(f)) return true;
         if (FormulaText.Segments(f).Any(s => s.Code && s.Text.Contains('|'))) return true; // DDE: =cmd|'/c calc'!A0
-        return FormulaText.Functions(f).Any(Dangerous.Contains);
+        return FormulaText.Functions(f).Any(fn => Dangerous.Contains(fn) || fn.StartsWith("_XLL.", StringComparison.Ordinal));
     }
 
     public static bool CanWrite(string formula, out string reason)

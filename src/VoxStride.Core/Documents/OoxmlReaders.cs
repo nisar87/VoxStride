@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace VoxStride.Core.Documents;
@@ -214,9 +215,9 @@ public static class OoxmlReaders
                 x.Warn($"'{name}' is a chart or macro sheet; it has no cells to read.");
                 continue;
             }
-            var sheet = pkg.Xml(rel.Target);
-            if (sheet?.Root is null) { x.Warn($"The sheet '{name}' is missing from the file."); x.Complete = false; continue; }
-            ReadSheet(name, sheet.Root, shared, dateStyles, x, budget);
+            var sheet = pkg.ReadBytes(rel.Target);
+            if (sheet is null) { x.Warn($"The sheet '{name}' is missing from the file."); x.Complete = false; continue; }
+            ReadSheet(name, sheet, shared, dateStyles, x, budget);
         }
         if (onlySheet is not null && !found) throw new DocumentRejectedException("sheet_not_found", $"There's no sheet called '{onlySheet}'. Sheets: {string.Join(", ", x.Sheets)}.");
     }
@@ -225,13 +226,26 @@ public static class OoxmlReaders
     {
         var list = new List<string>();
         var part = rels.Values.FirstOrDefault(r => r.Is("sharedStrings") && !r.External)?.Target;
-        var doc = part is null ? null : pkg.Xml(part);
-        if (doc?.Root is null) return list;
-        foreach (var si in Kids(doc.Root, "si"))
+        var bytes = part is null ? null : pkg.ReadBytes(part);
+        if (bytes is null) return list;
+        // streamed one <si> at a time (a shared-strings part can be as large as the sheets)
+        using var r = SafeXml.StreamReader(bytes, budget.Limits.MaxXmlDepth);
+        try
         {
-            if ((list.Count & 4095) == 0) budget.Check();
-            list.Add(string.Concat(Walk(si).Where(e => e.Name.LocalName == "t" && e.Parent?.Name.LocalName != "rPh").Select(e => e.Value)));
+            r.MoveToContent();
+            while (!r.EOF)
+            {
+                if (r.NodeType == XmlNodeType.Element && r.LocalName == "si")
+                {
+                    if ((list.Count & 4095) == 0) budget.Check();
+                    var si = (XElement)XNode.ReadFrom(r);
+                    list.Add(string.Concat(Walk(si).Where(e => e.Name.LocalName == "t" && e.Parent?.Name.LocalName != "rPh").Select(e => e.Value)));
+                    continue;
+                }
+                r.Read();
+            }
         }
+        catch (XmlException) { throw new DocumentRejectedException("corrupt", "The workbook's shared text is damaged."); }
         return list;
     }
 
@@ -274,74 +288,106 @@ public static class OoxmlReaders
         return !t.Contains("general", StringComparison.Ordinal) && !t.Contains('0') && !t.Contains('#') && t.IndexOfAny(['y', 'd', 'm', 'h', 's']) >= 0;
     }
 
-    private static void ReadSheet(string name, XElement root, List<string> shared, HashSet<int> dateStyles, DocumentExtract x, ReadBudget budget)
+    /// <summary>
+    /// Streams one worksheet: rows and cells are read one at a time with an XmlReader (only one small cell element is
+    /// built at a time), so a large sheet does not become a large in-memory tree.
+    /// </summary>
+    private static void ReadSheet(string name, byte[] part, List<string> shared, HashSet<int> dateStyles, DocumentExtract x, ReadBudget budget)
     {
-        if (Kid(root, "sheetData") is not { } data) return;
         var masters = new Dictionary<string, (string Formula, int Row, int Col)>(StringComparer.Ordinal);
         var rowIndex = 0;
-        foreach (var row in Kids(data, "row"))
+        int col = 0, firstCol = -1, lastCol = -1;
+        var parts = new List<string>();
+        void Flush()
         {
-            budget.Check();
-            rowIndex = int.TryParse(Attr(row, "r"), out var rr) ? rr : rowIndex + 1;
-            var parts = new List<string>();
-            int col = 0, firstCol = -1, lastCol = -1;
-            foreach (var c in Kids(row, "c"))
-            {
-                if (x.Cells.Count >= budget.Limits.MaxCells)
-                {
-                    x.Truncated = true; x.Complete = false;
-                    x.Warn("The workbook is very large; only the first part of it was read.");
-                    return;
-                }
-                var refText = Attr(c, "r");
-                if (refText is not null && CellRef.TryParse(refText, out var parsed)) { col = parsed.Col; rowIndex = parsed.Row; }
-                else col++;
-                var cellRef = CellRef.Name(col, rowIndex);
-                var t = Attr(c, "t") ?? "n";
-                var v = Kid(c, "v")?.Value;
-                if (v is { Length: 0 }) v = null; // formula written without a stored result
-                string? value = t switch
-                {
-                    "s" => int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var si) && si >= 0 && si < shared.Count ? shared[si] : null,
-                    "inlineStr" => Kid(c, "is") is { } inl ? string.Concat(Walk(inl).Where(e => e.Name.LocalName == "t" && e.Parent?.Name.LocalName != "rPh").Select(e => e.Value)) : null,
-                    "b" => v == "1" ? "TRUE" : v == "0" ? "FALSE" : v,
-                    _ => v,
-                };
-                if (t == "s" && value is null && v is not null) { x.Warn("Some text cells point to missing shared text; they're shown empty."); x.Complete = false; }
-                string? formula = null;
-                if (Kid(c, "f") is { } f)
-                {
-                    var ft = Attr(f, "t");
-                    if (f.Value.Length > 0) formula = f.Value;
-                    if (ft == "shared" && Attr(f, "si") is { } si2)
-                    {
-                        if (f.Value.Length > 0) masters[si2] = (f.Value, rowIndex, col);
-                        else if (masters.TryGetValue(si2, out var m)) formula = FormulaText.Shift(m.Formula, rowIndex - m.Row, col - m.Col);
-                    }
-                    if (formula is not null && FormulaPolicy.IsRisky(formula))
-                    {
-                        x.Flags.Add("risky-formulas");
-                        x.Warn("Some formulas call outside programs, web services or other files. They were not calculated; only stored values are shown.");
-                    }
-                }
-                string? display = null;
-                if (t == "n" && value is not null && int.TryParse(Attr(c, "s"), out var style) && dateStyles.Contains(style)
-                    && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var serial) && serial is > 0 and < 2_958_466)
-                    display = DateTime.FromOADate(serial).ToString(serial % 1 == 0 ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-                if (value is null && formula is null) continue;
-                x.Cells.Add(new SheetCell(name, cellRef, t, value, formula, display));
-                if (firstCol < 0) firstCol = col;
-                lastCol = col;
-                var shown = display ?? value ?? "";
-                parts.Add(formula is null ? $"{cellRef}: {shown}" : $"{cellRef}: ={formula} → {(value is null ? "(no stored value)" : shown)}");
-            }
             if (parts.Count > 0)
                 x.Add(new DocBlock($"{SheetRefName(name)}!{CellRef.Name(firstCol, rowIndex)}:{CellRef.Name(lastCol, rowIndex)}", "row", string.Join(" | ", parts), 0, name), budget);
+            parts.Clear(); firstCol = lastCol = -1;
         }
+        using var r = SafeXml.StreamReader(part, budget.Limits.MaxXmlDepth);
+        var steps = 0;
+        try
+        {
+            r.MoveToContent();
+            while (!r.EOF)
+            {
+                if ((++steps & 1023) == 0) budget.Check();
+                if (r.NodeType == XmlNodeType.Element && r.LocalName == "row")
+                {
+                    Flush();
+                    rowIndex = int.TryParse(r.GetAttribute("r"), out var rr) && rr is >= 1 and <= CellRef.MaxRow ? rr : rowIndex + 1;
+                    col = -1;
+                    r.Read();
+                    continue;
+                }
+                if (r.NodeType == XmlNodeType.Element && r.LocalName == "c")
+                {
+                    if (x.Cells.Count >= budget.Limits.MaxCells)
+                    {
+                        x.Truncated = true; x.Complete = false;
+                        x.Warn("The workbook is very large; only the first part of it was read.");
+                        return;
+                    }
+                    var c = (XElement)XNode.ReadFrom(r);
+                    var refText = Attr(c, "r");
+                    if (refText is not null && CellRef.TryParse(refText, out var parsed)) { col = parsed.Col; rowIndex = parsed.Row; }
+                    else col++;
+                    Cell(name, c, rowIndex, col, shared, dateStyles, masters, x, parts, ref firstCol, ref lastCol);
+                    continue;
+                }
+                r.Read();
+            }
+        }
+        catch (XmlException) { throw new DocumentRejectedException("corrupt", $"The sheet '{name}' is damaged (it isn't valid XML)."); }
+        Flush();
+    }
+
+    private static void Cell(string name, XElement c, int rowIndex, int col, List<string> shared, HashSet<int> dateStyles,
+        Dictionary<string, (string Formula, int Row, int Col)> masters, DocumentExtract x, List<string> parts, ref int firstCol, ref int lastCol)
+    {
+        if (col < 0 || col > CellRef.MaxCol) return;
+        var cellRef = CellRef.Name(col, rowIndex);
+        var t = Attr(c, "t") ?? "n";
+        var v = Kid(c, "v")?.Value;
+        if (v is { Length: 0 }) v = null; // formula written without a stored result
+        string? value = t switch
+        {
+            "s" => int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var si) && si >= 0 && si < shared.Count ? shared[si] : null,
+            "inlineStr" => Kid(c, "is") is { } inl ? string.Concat(Walk(inl).Where(e => e.Name.LocalName == "t" && e.Parent?.Name.LocalName != "rPh").Select(e => e.Value)) : null,
+            "b" => v == "1" ? "TRUE" : v == "0" ? "FALSE" : v,
+            _ => v,
+        };
+        if (t == "s" && value is null && v is not null) { x.Warn("Some text cells point to missing shared text; they're shown empty."); x.Complete = false; }
+        string? formula = null;
+        if (Kid(c, "f") is { } f)
+        {
+            var ft = Attr(f, "t");
+            if (f.Value.Length > 0) formula = f.Value;
+            if (ft == "shared" && Attr(f, "si") is { } si2)
+            {
+                if (f.Value.Length > 0) { if (masters.Count < 100_000) masters[si2] = (f.Value, rowIndex, col); }
+                else if (masters.TryGetValue(si2, out var m)) formula = FormulaText.Shift(m.Formula, rowIndex - m.Row, col - m.Col);
+            }
+            if (formula is not null && FormulaPolicy.IsRisky(formula))
+            {
+                x.Flags.Add("risky-formulas");
+                x.Warn("Some formulas call outside programs, web services or other files. They were not calculated; only stored values are shown.");
+            }
+        }
+        string? display = null;
+        if (t == "n" && value is not null && int.TryParse(Attr(c, "s"), out var style) && dateStyles.Contains(style)
+            && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var serial) && serial is > 0 and < 2_958_466)
+            display = DateTime.FromOADate(serial).ToString(serial % 1 == 0 ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        if (value is null && formula is null) return;
+        x.Cells.Add(new SheetCell(name, cellRef, t, value, formula, display));
+        if (firstCol < 0) firstCol = col;
+        lastCol = col;
+        var shown = display ?? value ?? "";
+        parts.Add(formula is null ? $"{cellRef}: {shown}" : $"{cellRef}: ={formula} → {(value is null ? "(no stored value)" : shown)}");
     }
 
     internal static string SheetRefName(string name) =>
-        name.All(ch => char.IsLetterOrDigit(ch) || ch == '_') && !char.IsDigit(name[0]) ? name : "'" + name.Replace("'", "''") + "'";
+        name.Length > 0 && name.All(ch => char.IsLetterOrDigit(ch) || ch == '_') && !char.IsDigit(name[0]) ? name : "'" + name.Replace("'", "''") + "'";
 
     // ---------------------------------------------------------------- PowerPoint
 

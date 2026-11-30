@@ -107,7 +107,9 @@ public static class WorkbookEditor
         foreach (var row in Kids(data, "row"))
             foreach (var c in Kids(row, "c"))
             {
-                if (Attr(c, "r") is not { } r || !CellRef.TryParse(r, out var cr)) continue;
+                // cells located by position (no "r") would be shifted when a cell is inserted before them: refuse
+                if (Attr(c, "r") is not { } r || !CellRef.TryParse(r, out var cr))
+                    throw new DocumentRejectedException("unusual_layout", $"The sheet '{info.Name}' stores some cells without their address, so I won't change it safely.");
                 if (Kid(c, "f") is not { } f) continue;
                 var ft = Attr(f, "t");
                 var isTarget = targets.Contains(cr);
@@ -306,6 +308,9 @@ public static class WorkbookEditor
             if (!sheets.TryGetValue(g.Key, out var info)) { problems.Add("sheet not found " + g.Key); continue; }
             var targets = g.Select(e => { CellRef.TryParse(e.Cell, out var r); return r; }).ToHashSet();
             var x = a.Xml(info.Part)!; var y = b.Xml(info.Part)!;
+            foreach (var d in new[] { x, y })
+                if (d.Descendants().Any(e => e.Name.LocalName == "c" && e.Parent?.Name.LocalName == "row" && (Attr(e, "r") is not { } rr || !CellRef.TryParse(rr, out _))))
+                    problems.Add($"sheet '{info.Name}' has cells without an address, so cell positions can't be checked");
             var originalRows = Kids(Kid(x.Root!, "sheetData") ?? new XElement("x"), "row").Select(r => Attr(r, "r")).ToHashSet();
             foreach (var d in new[] { x, y })
             {
@@ -322,6 +327,17 @@ public static class WorkbookEditor
         }
 
         var read = DocumentReader.Read(edited, ".xlsx", limits, ct);
+        // cell by computed address (row number + position when a cell has no address): every cell other than the targets
+        // must read back with the same value and formula
+        var before = DocumentReader.Read(original, ".xlsx", limits, ct);
+        var targetKeys = edits.Select(e => e.Sheet.ToUpperInvariant() + "!" + Norm(e.Cell)).ToHashSet(StringComparer.Ordinal);
+        static Dictionary<string, (string? V, string? F)> Map(DocumentExtract d, HashSet<string> skip) =>
+            d.Cells.Select(c => (Key: c.Sheet.ToUpperInvariant() + "!" + c.Ref, c)).Where(k => !skip.Contains(k.Key))
+             .GroupBy(k => k.Key).ToDictionary(g => g.Key, g => (g.First().c.Value, g.First().c.Formula));
+        var mb = Map(before, targetKeys); var ma = Map(read, targetKeys);
+        var moved = mb.Where(kv => !ma.TryGetValue(kv.Key, out var v) || v != kv.Value).Select(kv => kv.Key)
+            .Concat(ma.Keys.Where(k => !mb.ContainsKey(k))).Take(5).ToList();
+        if (moved.Count > 0) problems.Add("cells other than the requested ones read back differently: " + string.Join(", ", moved));
         foreach (var e in edits)
         {
             var c = read.Cells.FirstOrDefault(x => x.Sheet.Equals(e.Sheet, StringComparison.OrdinalIgnoreCase) && x.Ref.Equals(Norm(e.Cell), StringComparison.OrdinalIgnoreCase));

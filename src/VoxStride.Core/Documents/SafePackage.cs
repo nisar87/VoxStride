@@ -117,6 +117,9 @@ public sealed class SafePackage : IDisposable
     {
         var bytes = ReadBytes(part);
         if (bytes is null) return null;
+        // an XML tree takes roughly 10-20x its text in memory: parts read as trees are capped lower than streamed ones
+        if (bytes.LongLength > _budget.Limits.MaxTreePartBytes)
+            throw new DocumentRejectedException("too_large", $"A part of this file is {bytes.LongLength / 1_048_576.0:0.#} MB of XML, more than the {_budget.Limits.MaxTreePartBytes / 1_048_576} MB I read safely in one piece.");
         try { return SafeXml.Parse(bytes, _budget.Limits.MaxXmlDepth); }
         catch (InvalidDataException) { throw new DocumentRejectedException("corrupt", "The file is damaged (a part can't be decompressed)."); }
     }
@@ -220,6 +223,29 @@ public static class SafeXml
         IgnoreProcessingInstructions = true,
         CloseInput = true,
     };
+
+    /// <summary>Checks DTDs and nesting in one streaming pass, then returns a fresh forward-only reader over the same
+    /// bytes (for parts too large to turn into an in-memory tree).</summary>
+    public static XmlReader StreamReader(byte[] bytes, int maxDepth)
+    {
+        CheckStructure(bytes, maxDepth);
+        return XmlReader.Create(new MemoryStream(bytes, false), Settings(Math.Max(1024, bytes.LongLength * 4)));
+    }
+
+    private static void CheckStructure(byte[] bytes, int maxDepth)
+    {
+        try
+        {
+            using var r = XmlReader.Create(new MemoryStream(bytes, false), Settings(Math.Max(1024, bytes.LongLength * 4)));
+            while (r.Read())
+                if (r.Depth > maxDepth) throw new DocumentRejectedException("too_deep", "The document's structure is nested far deeper than normal, so I didn't read it.");
+        }
+        catch (XmlException ex) when (ex.Message.Contains("DTD", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DocumentRejectedException("dtd_refused", "The document contains a DTD (a feature used in XML attacks), so I didn't read it.");
+        }
+        catch (XmlException) { throw new DocumentRejectedException("corrupt", "The file is damaged (a part isn't valid XML)."); }
+    }
 
     public static XDocument Parse(byte[] bytes, int maxDepth)
     {
