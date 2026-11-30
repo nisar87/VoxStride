@@ -238,7 +238,8 @@ public sealed class U11ALocalCommandTests
         var hold = LocalCommandCorpus.Build("holdout", 29, 60);
         Assert.True(dev.Count >= 100, "dev " + dev.Count);
         Assert.True(dev.Select(s => s.Text).Distinct().Count() >= 80, "dev commands are not varied enough");
-        Assert.Empty(dev.Select(s => s.Text).Intersect(hold.Select(s => s.Text)).Where(t => !t.StartsWith("open ", StringComparison.Ordinal)));
+        var overlap = dev.Select(s => s.Text).Intersect(hold.Select(s => s.Text)).ToList();
+        Assert.True(overlap.Count == 0, "holdout phrasings also in the dev set: " + string.Join(", ", overlap));
     }
 
     [Fact]
