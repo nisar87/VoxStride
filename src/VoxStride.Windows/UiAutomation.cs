@@ -24,7 +24,12 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
 {
     public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(8);
     private readonly ConcurrentDictionary<string, DateTime> _startTimes = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Dictionary<string, AutomationElement>> _elements = new(StringComparer.Ordinal);
+    // U3: element references per (scope, window): each run resolves ids only in its own latest observation, so a
+    // background task observing a window never replaces the conversation's references. Bounded and expiring.
+    private readonly ConcurrentDictionary<string, (Dictionary<string, AutomationElement> Map, DateTime At)> _elements = new(StringComparer.Ordinal);
+    public const int MaxElementMaps = 32;
+    public static readonly TimeSpan ElementMapLifetime = TimeSpan.FromMinutes(3);
+    private static string MapKey(string scope, string windowId) => scope + "\n" + windowId;
     private readonly ConcurrentDictionary<string, int> _nextElementNumber = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, (UiNative.RECT Rect, double Scale)> _captures = new(StringComparer.Ordinal);
     private readonly int _ownPid = Environment.ProcessId;
@@ -144,13 +149,16 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         AutomationElement.IsExpandCollapsePatternAvailableProperty, AutomationElement.IsValuePatternAvailableProperty,
     ];
 
-    public async Task<UiSnapshot?> ObserveAsync(string windowId, string? nameFilter, int maxElements, CancellationToken ct)
+    public Task<UiSnapshot?> ObserveAsync(string windowId, string? nameFilter, int maxElements, CancellationToken ct) =>
+        ObserveAsync(ElementScopes.Conversation, windowId, nameFilter, maxElements, ct);
+
+    public async Task<UiSnapshot?> ObserveAsync(string scope, string windowId, string? nameFilter, int maxElements, CancellationToken ct)
     {
         var w = Resolve(windowId);
         if (w is null) return null;
         try
         {
-            return await Run("observe", () => ObserveCore(w, nameFilter, Math.Clamp(maxElements, 10, 400)), ct, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            return await Run("observe", () => ObserveCore(scope, w, nameFilter, Math.Clamp(maxElements, 10, 400)), ct, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is TimeoutException or ElementNotAvailableException or COMException)
         {
@@ -159,7 +167,7 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         }
     }
 
-    private UiSnapshot ObserveCore(UiWindow w, string? filter, int max)
+    private UiSnapshot ObserveCore(string scope, UiWindow w, string? filter, int max)
     {
         var sw = Stopwatch.StartNew();
         var cr = new CacheRequest { TreeScope = TreeScope.Element };
@@ -192,10 +200,25 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
                 }
             }
         }
-        _elements[w.Id] = map;
-        _nextElementNumber[w.Id] = number > 900_000 ? 1 : number;
-        Log.Info("ui", $"observe {w.ProcessName} elements={list.Count} truncated={truncated} ms={sw.ElapsedMilliseconds}");
-        return new UiSnapshot(w.Id, w.Title, list, truncated, DateTimeOffset.UtcNow);
+        StoreMap(scope, w.Id, map);
+        if (number > 900_000) { number = 1; foreach (var k in _elements.Keys.Where(k => k.EndsWith("\n" + w.Id, StringComparison.Ordinal) && k != MapKey(scope, w.Id)).ToList()) _elements.TryRemove(k, out _); } // ids wrap: drop other scopes' maps so an id can never alias
+        _nextElementNumber[w.Id] = number;
+        Log.Info("ui", $"observe {w.ProcessName} scope={(scope == ElementScopes.Conversation ? "conversation" : "task")} elements={list.Count} truncated={truncated} ms={sw.ElapsedMilliseconds}");
+        var dpi = UiNative.DpiOf((nint)w.Hwnd);
+        return new UiSnapshot(w.Id, w.Title, list, truncated, DateTimeOffset.UtcNow, new UiRect(w.X, w.Y, w.Width, w.Height), dpi);
+    }
+
+    private void StoreMap(string scope, string windowId, Dictionary<string, AutomationElement> map)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var old in _elements.Where(p => now - p.Value.At > ElementMapLifetime).Select(p => p.Key).ToList()) _elements.TryRemove(old, out _);
+        _elements[MapKey(scope, windowId)] = (map, now);
+        while (_elements.Count > MaxElementMaps && _elements.MinBy(p => p.Value.At) is { Key: { } oldest }) _elements.TryRemove(oldest, out _);
+    }
+
+    public void ReleaseScope(string scope)
+    {
+        foreach (var k in _elements.Keys.Where(k => k.StartsWith(scope + "\n", StringComparison.Ordinal)).ToList()) _elements.TryRemove(k, out _);
     }
 
     private static void TryAdd(AutomationElement el, int depth, string? filter, Dictionary<string, AutomationElement> map, List<UiElement> list, ref int number)
@@ -234,10 +257,11 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         catch (ElementNotAvailableException) { }
     }
 
-    private AutomationElement? ElementOf(UiWindow w, string elementId, out string? error)
+    private AutomationElement? ElementOf(string scope, UiWindow w, string elementId, out string? error)
     {
         error = null;
-        if (!_elements.TryGetValue(w.Id, out var map) || !map.TryGetValue(elementId, out var el)) { error = "Observe the window again first."; return null; }
+        if (!_elements.TryGetValue(MapKey(scope, w.Id), out var entry) || DateTime.UtcNow - entry.At > ElementMapLifetime || !entry.Map.TryGetValue(elementId, out var el))
+        { error = "Observe the window again first."; return null; }
         try
         {
             if (el.Current.ProcessId != w.ProcessId) { error = "That control no longer belongs to the window. Observe again."; return null; }
@@ -247,7 +271,10 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
     }
 
     // ---------------- actions ----------------
-    public async Task<UiActionResult> InvokeAsync(string windowId, string elementId, string action, CancellationToken ct)
+    public Task<UiActionResult> InvokeAsync(string windowId, string elementId, string action, CancellationToken ct) =>
+        InvokeAsync(ElementScopes.Conversation, windowId, elementId, action, ct);
+
+    public async Task<UiActionResult> InvokeAsync(string scope, string windowId, string elementId, string action, CancellationToken ct)
     {
         var w = Resolve(windowId);
         if (w is null) return new UiActionResult(false, "window_gone", "That window has closed.");
@@ -255,7 +282,7 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         {
             return await Run("invoke", () =>
             {
-                var el = ElementOf(w, elementId, out var err);
+                var el = ElementOf(scope, w, elementId, out var err);
                 if (el is null) return new UiActionResult(false, "element_stale", err);
                 var name = el.Current.Name;
                 switch (action)
@@ -305,7 +332,10 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         }
     }
 
-    public async Task<UiActionResult> SetValueAsync(string windowId, string elementId, string text, CancellationToken ct)
+    public Task<UiActionResult> SetValueAsync(string windowId, string elementId, string text, CancellationToken ct) =>
+        SetValueAsync(ElementScopes.Conversation, windowId, elementId, text, ct);
+
+    public async Task<UiActionResult> SetValueAsync(string scope, string windowId, string elementId, string text, CancellationToken ct)
     {
         var w = Resolve(windowId);
         if (w is null) return new UiActionResult(false, "window_gone", "That window has closed.");
@@ -313,7 +343,7 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         {
             return await Run("set value", () =>
             {
-                var el = ElementOf(w, elementId, out var err);
+                var el = ElementOf(scope, w, elementId, out var err);
                 if (el is null) return new UiActionResult(false, "element_stale", err);
                 if (el.Current.IsPassword) return new UiActionResult(false, "password_field", "I never fill in password fields.");
                 var vp = (ValuePattern)el.GetCurrentPattern(ValuePattern.Pattern);
@@ -328,7 +358,10 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         }
     }
 
-    public async Task<UiActionResult> TypeTextAsync(string windowId, string elementId, string text, CancellationToken ct)
+    public Task<UiActionResult> TypeTextAsync(string windowId, string elementId, string text, CancellationToken ct) =>
+        TypeTextAsync(ElementScopes.Conversation, windowId, elementId, text, ct);
+
+    public async Task<UiActionResult> TypeTextAsync(string scope, string windowId, string elementId, string text, CancellationToken ct)
     {
         var w = Resolve(windowId);
         if (w is null) return new UiActionResult(false, "window_gone", "That window has closed.");
@@ -337,7 +370,7 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         {
             var focused = await Run("focus for typing", () =>
             {
-                var el = ElementOf(w, elementId, out var err);
+                var el = ElementOf(scope, w, elementId, out var err);
                 if (el is null) return err;
                 if (el.Current.IsPassword) return "I never type into password fields.";
                 el.SetFocus();
@@ -378,7 +411,7 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
             {
                 verified = await Run("verify typing", () =>
                 {
-                    var el = ElementOf(w, elementId, out _);
+                    var el = ElementOf(scope, w, elementId, out _);
                     return el is not null && el.TryGetCurrentPattern(ValuePattern.Pattern, out var p) && ((ValuePattern)p).Current.Value.Contains(expected, StringComparison.Ordinal);
                 }, ct).ConfigureAwait(false);
             }
@@ -524,6 +557,10 @@ internal static class UiNative
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 
     [DllImport("user32.dll")] public static extern bool GetWindowRect(nint h, out RECT r);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint h);
+
+    /// <summary>The window's DPI (96 = 100 %), or 0 when Windows can't say.</summary>
+    public static int DpiOf(nint h) { try { return (int)GetDpiForWindow(h); } catch (EntryPointNotFoundException) { return 0; } }
     [DllImport("user32.dll")] public static extern bool IsIconic(nint h);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);

@@ -196,7 +196,9 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         var page = Tab(obs.TabId);
         if (page is null) return (null, null, new WebActionResult(false, "tab_gone", "That tab was closed."));
         if (OriginOf(page.Url) != obs.Origin) return (null, null, new WebActionResult(false, "origin_changed", $"The tab is now on {OriginOf(page.Url)}, not {obs.Origin}. Observe again."));
-        if (!_nonces.TryGetValue(obs.TabId, out var nonce)) return (null, null, new WebActionResult(false, "observe_first", "Observe the page again."));
+        // U3: the observation's own nonce, never "the tab's latest" (another run may have observed the tab since)
+        var nonce = obs.Nonce;
+        if (nonce is null && !_nonces.TryGetValue(obs.TabId, out nonce)) return (null, null, new WebActionResult(false, "observe_first", "Observe the page again."));
         return (page, nonce, null);
     }
 
@@ -212,7 +214,7 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     {
         var (page, nonce, err) = Target(obs);
         if (err is not null) return err;
-        var loc = page!.Locator($"[data-voxstride=\"{nonce}:{elementId}\"]");
+        var loc = page!.Locator($"[data-voxstride~=\"{nonce}:{elementId}\"]");
         if (await loc.CountAsync().ConfigureAwait(false) == 0) return new WebActionResult(false, "element_gone", "That element is gone (the page changed). Observe again.");
         var before = page.Url;
         try { await loc.First.ClickAsync(new LocatorClickOptions { Timeout = 10000 }).ConfigureAwait(false); }
@@ -234,7 +236,7 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     {
         var (page, nonce, err) = Target(obs);
         if (err is not null) return err;
-        var loc = page!.Locator($"[data-voxstride=\"{nonce}:{elementId}\"]").First;
+        var loc = page!.Locator($"[data-voxstride~=\"{nonce}:{elementId}\"]").First;
         if (await loc.CountAsync().ConfigureAwait(false) == 0) return new WebActionResult(false, "element_gone", "That field is gone (the page changed). Observe again.");
         if (await loc.GetAttributeAsync("type").ConfigureAwait(false) is "password") return new WebActionResult(false, "sensitive_field", "I never fill in password fields.");
         await loc.FillAsync(text, new LocatorFillOptions { Timeout = 10000 }).ConfigureAwait(false);

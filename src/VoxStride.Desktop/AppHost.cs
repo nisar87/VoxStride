@@ -165,9 +165,10 @@ public sealed class AppHost : IAsyncDisposable
         Permissions = new UserPermissions(() => settings.BlockedApps, () => settings.BlockedSites, () => settings.ScreenCapture);
         Extension = new ExtensionBrowser([ExtensionId], () => settings.UseMyBrowser);
         Bridge = new BrowserBridgeServer(Extension);
-        Web = new WebSession(Browser, () => Extension, Permissions);
+        var elementScopes = new ElementScopes();   // U3: conversation and each task attempt observe screens and pages separately
+        Web = new WebSession(Browser, () => Extension, Permissions) { Scopes = elementScopes };
         UiAutomation = new WindowsUiAutomation();
-        Ui = new UiSession(UiAutomation, Permissions);
+        Ui = new UiSession(UiAutomation, Permissions) { Scopes = elementScopes };
         Scope = new FileScope(new WindowsKnownFolders(), () => settings.AllowedFolders,
             () => settings.DisabledKnownFolders.Select(n => Enum.TryParse<KnownFolder>(n, true, out var k) ? (KnownFolder?)k : null).OfType<KnownFolder>().ToList());
         Registry
@@ -224,6 +225,8 @@ public sealed class AppHost : IAsyncDisposable
         runner = new TaskRunner(Tasks, taskAuthority,
             new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time);
         taskBroker.Completed += runner.OnStepCompleted;
+        runner.IsolateElementSessions(elementScopes);
+        runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };
         TaskRunner = runner;
         var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
         Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));

@@ -66,8 +66,9 @@ public static class NativeMessaging
         }
         var url = o["url"]?.GetValue<string>() ?? "";
         var origin = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.GetLeftPart(UriPartial.Authority) : url;
+        var nonce = o["nonce"] is JsonValue nv && nv.TryGetValue<string>(out var n) && System.Text.RegularExpressions.Regex.IsMatch(n, "^[a-z0-9]{4,16}$") ? n : null;
         return new WebObservation(tabId, url, origin, Cap(o["title"]?.GetValue<string>(), 300), els, Cap(o["text"]?.GetValue<string>(), 4000),
-            o["truncated"]?.GetValue<bool>() ?? false, DateTimeOffset.UtcNow, source);
+            o["truncated"]?.GetValue<bool>() ?? false, DateTimeOffset.UtcNow, source, nonce);
     }
 
     private static string Cap(string? s, int n) => s is null ? "" : s.Length <= n ? s : s[..n];
@@ -219,10 +220,10 @@ public sealed class ExtensionBrowser(IReadOnlyCollection<string> allowedExtensio
         Result(await RequestAsync("navigate", new JsonObject { ["tabId"] = tabId, ["url"] = url.ToString() }, ct).ConfigureAwait(false));
 
     public async Task<WebActionResult> ClickAsync(WebObservation o, string elementId, CancellationToken ct) =>
-        Result(await RequestAsync("click", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId }, ct).ConfigureAwait(false));
+        Result(await RequestAsync("click", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId, ["nonce"] = o.Nonce }, ct).ConfigureAwait(false));
 
     public async Task<WebActionResult> FillAsync(WebObservation o, string elementId, string text, bool pressEnter, CancellationToken ct) =>
-        Result(await RequestAsync("fill", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId, ["text"] = text, ["enter"] = pressEnter }, ct).ConfigureAwait(false));
+        Result(await RequestAsync("fill", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId, ["nonce"] = o.Nonce, ["text"] = text, ["enter"] = pressEnter }, ct).ConfigureAwait(false));
 
     public async Task<WebActionResult> BackAsync(string? tabId, CancellationToken ct) =>
         Result(await RequestAsync("back", new JsonObject { ["tabId"] = tabId }, ct).ConfigureAwait(false));
