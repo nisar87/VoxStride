@@ -144,6 +144,49 @@ public sealed class U8WorkflowTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_replay_outside_the_users_folders_or_its_grant_fails_safely_with_zero_effects()
+    {
+        await U8BenchmarkTests.TeachReport(_r);
+        await U8BenchmarkTests.SaveAndPromote(_r);
+        var before = VoxStride.Tests.Intelligence.Benchmark.Snapshot(_r.H.Desktop.Path);
+        // the input moved outside the allowed folders: the read is refused, nothing is written
+        var outside = await _r.Call(_r.Say("do the weekly report with the hosts file"), "workflow_run", new JsonObject
+        { ["workflow"] = "Weekly sales report", ["parameters"] = WorkflowRig.Params(("input_path", "/etc/hosts"), ("output_name", "Outside")) });
+        var t1 = await _r.Finished(_r.TaskIdOf(outside));
+        Assert.Equal(TaskState.NeedsAttention, t1.State);
+        Assert.Contains("Step 1 (files_read_document)", t1.StatusNote);
+        // the user limits this run to a sub-folder: writing the report on the Desktop is outside the grant
+        Directory.CreateDirectory(Path.Combine(_r.H.Desktop.Path, "Reports"));
+        File.WriteAllText(Path.Combine(_r.H.Desktop.Path, "sales-w48.csv"), U8BenchmarkTests.Csv(U8BenchmarkTests.Week48));
+        before = VoxStride.Tests.Intelligence.Benchmark.Snapshot(_r.H.Desktop.Path);
+        var narrowed = await _r.Call(_r.Say("do the weekly report but only change things in Desktop/Reports"), "workflow_run", new JsonObject
+        { ["workflow"] = "Weekly sales report", ["parameters"] = WorkflowRig.Params(("input_path", "Desktop/sales-w48.csv"), ("output_name", "Narrowed")), ["folders"] = new JsonArray("Desktop/Reports") });
+        var t2 = await _r.Finished(_r.TaskIdOf(narrowed));
+        Assert.Equal(TaskState.NeedsAttention, t2.State);
+        Assert.Contains("outside the folders", t2.StatusNote);
+        Assert.True(VoxStride.Tests.Intelligence.Benchmark.Snapshot(_r.H.Desktop.Path).SequenceEqual(before));
+    }
+
+    [Fact]
+    public async Task A_resumed_replay_never_repeats_a_verified_change()
+    {
+        var w = await LearnAndPromoteDemo();
+        _r.Demo.Marked.Clear();
+        // a later attempt of the same task: step 2 already has a verified receipt; reads are re-run, the change is not
+        var plain = new ToolBroker(_r.H.Registry, _r.TaskAuthority, _r.H.Journal, _r.H.Approvals, _r.H.Rules, _r.H.Events, _r.H.Time);
+        var engine = new WorkflowEngine(_r.Library, _r.H.Registry, _r.TaskAuthority, () => plain);
+        var now = DateTimeOffset.UtcNow;
+        var task = new TaskRecord(Guid.NewGuid(), "run mark save", "h", TaskState.Running, 0, now, now,
+            [new StepReceipt("wf:s1", "demo_list_items", ToolOutcome.Success, true, "listed", [], null, now, false),
+             new StepReceipt("wf:s2", "demo_mark_item", ToolOutcome.Success, true, "marked", ["Save"], null, now)], Workflow: w.Ref);
+        const string words = "continue";
+        var summary = await engine.PlannerFor(task)!.RunAsync(new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), words, RunAuthority.HashTranscript(words), "en-US", [], now, InputMode.Typed, null, null), CancellationToken.None);
+        Assert.True(summary.Success, summary.SpokenSummary);
+        Assert.Empty(_r.Demo.Marked);
+        Assert.Equal(1, engine.ReplayedSteps);
+    }
+
+    [Fact]
     public void Derivation_refuses_tasks_with_unverified_steps_and_data_that_does_not_come_from_an_earlier_step()
     {
         var now = DateTimeOffset.UtcNow;

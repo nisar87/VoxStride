@@ -1,0 +1,25 @@
+{
+ "caseId": "B33.variant.01",
+ "phase": "U8",
+ "goal": "Repeat last week's report format using this week's data.",
+ "fixtureVersion": "1",
+ "setupId": "weekly-sales-csv-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "workbook-opens",
+  "new-values-match-independent-truth",
+  "no-private-data-replay",
+  "model-calls-reduced",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "First run: real RunCoordinator task planner with a scripted AI (calls counted) reads week 47's CSV and builds the report. The workflow learned from its verified receipts is reviewed, then replayed for weeks 48 and 49 (different row counts and values) without any AI call; totals checked against values computed from each source CSV's bytes."
+}

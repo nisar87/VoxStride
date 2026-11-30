@@ -58,8 +58,8 @@ public sealed record WorkflowDefinition(
     string? StaleReason = null,
     bool DryRunPassed = false)
 {
-    public string Ref => $"{Id}@{Version}";
-    public bool Mutates => Steps.Any(s => s.Mutates);
+    [JsonIgnore] public string Ref => $"{Id}@{Version}";
+    [JsonIgnore] public bool Mutates => Steps.Any(s => s.Mutates);
 }
 
 /// <summary>A reminder for a workflow (opt-in, created from the user's words). It never runs anything by itself.</summary>
