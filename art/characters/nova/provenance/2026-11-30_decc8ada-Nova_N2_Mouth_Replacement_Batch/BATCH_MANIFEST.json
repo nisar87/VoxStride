@@ -1,0 +1,58 @@
+{
+ "profile": "nova",
+ "delivery": "decc8ada-Nova_N2_Mouth_Replacement_Batch.zip",
+ "receivedUtc": "2026-11-30T12:48:29Z",
+ "deliverySha256": "5ad097b3021b04731fb3622c2561bd8d3596761669526dcb4de465811a7b6e03",
+ "files": {
+  "nova_mouth_A.png": "ae4ed6f7a6fe8449f684a0907fdd3aabd94b726cbd8785371517833bad617f9a",
+  "nova_mouth_O.png": "0ec2f1402b6e7a407d8a8ce8731d021d577aaed7def9f8d9f918a23874803a92",
+  "nova_mouth_E.png": "b41532df9b49d0440d6f1b7e41a94117d688c2cc8ca586edd0145ecaa85115f0",
+  "nova_mouth_FV.png": "c65582612cbd53cb09f75dbfdaa99062f9a9458e9870c597913d82544babfa57",
+  "nova_mouth_smile_open.png": "fa2bf6af7bcd31a0ca2e0b057017f2204405448718e6b71a4a2fb5dfa7471c99"
+ },
+ "provenanceRecords": [
+  "nova_provenance.txt"
+ ],
+ "ignored": [],
+ "landmarks": "measured",
+ "check": {
+  "delivered": {
+   "nova_mouth_A.png": "ok",
+   "nova_mouth_O.png": "ok",
+   "nova_mouth_E.png": "ok",
+   "nova_mouth_FV.png": "ok",
+   "nova_mouth_smile_open.png": "ok"
+  },
+  "problems": {},
+  "exactComposites": {
+   "nova_mouth_A.png": true,
+   "nova_mouth_O.png": true,
+   "nova_mouth_E.png": true,
+   "nova_mouth_FV.png": true,
+   "nova_mouth_smile_open.png": true
+  }
+ },
+ "fidelity": {
+  "nova_mouth_A.png": {
+   "p99": 3.0,
+   "max": 3.5
+  },
+  "nova_mouth_E.png": {
+   "p99": 3.0,
+   "max": 3.5
+  },
+  "nova_mouth_O.png": {
+   "p99": 3.0,
+   "max": 3.5
+  },
+  "nova_mouth_FV.png": {
+   "p99": 3.0,
+   "max": 3.5
+  },
+  "nova_mouth_smile_open.png": {
+   "p99": 3.0,
+   "max": 3.5
+  }
+ },
+ "qaPassed": {}
+}

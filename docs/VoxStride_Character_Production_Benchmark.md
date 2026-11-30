@@ -10,6 +10,17 @@ Living record of the autonomous production run that began on 2026-11-30. Nova is
 - **Blocked:** the precise blocker is stated.
 - **Not started**
 
+## Owner decisions (2026-11-30, 17:47 PKT)
+
+- Preserve the verified implementation. Engine work happens only if real production art exposes a significant defect.
+- Nova's remaining face and body art and the five character masters are being prepared in parallel.
+- **Review priority:** judge natural appearance at normal and moderately enlarged companion sizes. Magnified views are used only to locate a problem that is visible at those sizes, not to chase imperfections that show only at extreme magnification.
+- **Provenance is kept for every batch**, even though those records are not image-processed. `charkit batch` stores the delivery's own records (.txt .md .json .pdf .csv .rtf .docx) and a `BATCH_MANIFEST.json`, with delivery and per-file SHA-256, date, check, fidelity and QA results, under `art/characters/<id>/provenance/<date>_<delivery>/`. Nova's three deliveries so far (N1 master, N2 blink, mouth batch 1) are on file.
+- **Order of work:**
+  1. When Nova's body kit arrives: full integration and verification.
+  2. Validate the pipeline with Zara.
+  3. Then the remaining characters.
+
 ## Owner decision (2026-11-30, 08:15 PKT)
 
 - The current verified implementation is preserved.
@@ -20,6 +31,103 @@ Living record of the autonomous production run that began on 2026-11-30. Nova is
 - Priority: complete Nova efficiently, without extending the character phase.
 
 Branch: `feature/cinematic`. The production-candidate branch `production-candidate/nova-engine-2026-11-30` (`12e9dad`) is untouched. No release was made.
+
+## Batch 1: owner mouth replacement (2026-11-30, `Nova_N2_Mouth_Replacement_Batch.zip`)
+
+**Delivery check:** completed and verified.
+- All five files are 1024 × 1536 RGBA with alpha identical to the master.
+- 0 pixels changed outside x 450–582, y 606–700.
+- No step at the edge of the area beyond the master's own.
+- `kit_check`: all OK.
+- The build recognises them as exact composites: no shift, no colour gain.
+
+**Integration defects found and fixed.** These are art-pipeline changes in `kit_build.py`; the engine is unchanged.
+
+| Defect | Cause | Fix | Result |
+|---|---|---|---|
+| Rendered mouths differed from the delivered art by up to 82/255 | A fixed oval mask blended the art with the master and dropped changes near the corners of the area | For exact composites, the layer is the artist's own changed pixels, grown 3 px with a soft edge | Render equals the art: max 3/255 in all five (at mouthOpen 1, jaw 0) |
+| A second jaw line, a dark smear at the jaw and a crease above the lip at partial openings | The squash that closes a painted shape pulled the whole layer, including the chin the art had redrawn, toward the mouth centre | The squash compresses only the lower lip towards the closed-lip seam. The upper lip, philtrum and chin skin stay where they are. | Clean at 15–40 % opening, at companion size and magnified |
+| The jaw line differed between shapes (art changes of 54–96/255 at y 680–699), so it would jump on every swap | Each generated tile carried its own chin | Below each column's lower lip (+5 px, 5 px fade), the face layer's chin always shows | Chin and jaw line identical in every shape (independent review confirms) |
+
+**Verification on the new package:**
+- `ArtisticQa`, both synthetic voices: **8/8 pass**.
+  - Speech onset 0 ms.
+  - Pauses: 0 open frames.
+  - Interruption: mouth closed 67 ms after the cut. The frame log shows it fully closed two frames after the cut, with no reopening.
+  - Shape accuracy 88.0 % / 97.1 %.
+  - Flicker 0.24 / 0.31 per second.
+  - 0 frames with a half-transparent mouth.
+- Local harness: 577 passed.
+- `charkit selftest` and the body-pipeline test: passed.
+
+**Independent review (batch 1):**
+- **At companion size:** "acceptable with minor art fixes".
+- **Magnified:** "not acceptable as delivered". Integration is consistent: chin, no ghosting, interruption. The remaining points are in the art files:
+
+| File | Visual problem |
+|---|---|
+| `nova_mouth_E.png` | The teeth read as a grid with dark seams between them (braces or grimace). At companion size it looks like gritted teeth. Needs a continuous upper row with soft gaps, and less tooth showing. |
+| `nova_mouth_FV.png` | The upper teeth don't rest on a tucked lower lip, so it reads as a slightly open E. Needs the upper incisors on a rolled-in lower lip. |
+| `nova_mouth_smile_open.png` | Black, aliased mouth corners and stair-stepped tooth tops. The corner shape differs from the master's smile. |
+| `nova_mouth_A.png` | Aliased edge between the upper teeth and the cavity (worst at the viewer's left corner). The tongue is a flat slab. Lips slightly redder and glossier than the master. |
+| `nova_mouth_O.png` | Lips much fuller and glossier than the master's (reads as a pout). Jagged inner edge of the opening. (**Correction, 16:30:** the dark diagonal mark to the viewer's left of O, first reported as an art defect, was a seam from my chin cut, not your art. It is fixed; see the next section.) |
+
+| `nova_mouth_smile_open.png` (also A and O, less) | The jaw shadow at the viewer's right of the chin (x 560–580, y 684–695) is darker than the master's. At companion size it shows as a faint short line under the cheek when the shape is on. |
+
+Optional: dedicated half-open art for A and O would read better than the squashed transition states.
+
+### Batch 1 follow-up (2026-11-30, afternoon)
+
+**Chin integration refined.** `kit_build.py` only; the engine is unchanged.
+- The first chin cut followed each column's lower lip. That proved unreliable: Nova's skin just below the lip is as red as the lip. Beside the lips it also rose to the corners and pasted the master's cheek next to the painted lips, which caused the diagonal mark on O.
+- The cut is now a flat line just below the lowest lower lip (mouth box bottom + 8 px, 6 px fade). Below the lips, the jaw sides also come from the master.
+- The closing squash is limited to the lip width, so the jaw sides never move.
+- Result: the render equals the art (max 3.5/255) for lips, teeth and cheeks in all five shapes. The chin and jaw line come from the master in every shape.
+
+**Validation rules by asset type** (`kit_check.py`; per-file kind from the profile, overridable with `"kind"`; tests in `test_kit_check.py`):
+
+| Kind | Applies to | Rules |
+|---|---|---|
+| face | N2: eyes, mouths, expressions | Transparency identical to the master everywhere. Every pixel outside the edit area unchanged (an "exact composite"). The area must change. |
+| body-pose | wave, thumbs_up, talk_hand | Silhouette and colour may change inside the gesture area. Outside it, colour and transparency unchanged. The new outline must not touch the canvas edge (a cut-off hand) or be hazy. |
+| body-layer | arms_removed | Inside the area, pixels may be repainted or become transparent, never added where the master is transparent. Outside unchanged. |
+| separate-layer | hair_back | Not compared with the master. Must be non-empty and the same canvas, with clean edges. |
+
+The current Nova kit passes. The tests cover every rule, and each of them rejects the bad case.
+
+**Batch processing:** `charkit.py batch <zip|folder> --profile <id> [--install]` (`tools/AvatarArt/batch.py`), for any character, using only the existing pipeline.
+1. Unpacks the delivery safely: only files named in the profile's kit are used.
+2. Assembles the kit from the repo master (checksum verified) and the current kit, with the new files on top.
+3. Runs the per-kind check, and stops on problems.
+4. Uses the measured landmarks, or a DRAFT for a new character mapped from Nova's onto its profile guides.
+5. Builds the package.
+6. Verifies that each face edit renders exactly as delivered.
+7. Runs `ArtisticQa` for both voices.
+8. Records companion size (640), enlarged companion (960), face close-up, magnified mouth and both diagnostics, plus shape sheets at companion scale and magnified.
+9. Writes the review zip and summary.
+10. With `--install`, copies the files into `art/characters/<id>/` and rebuilds the review package. It never commits.
+
+Nova batch 1, end to end: 6 min 49 s. Five files checked, render equals the art, 8/8 QA for both voices, all recordings produced. The real-window recording comes from CI after the push.
+
+**CI on batch 1** (run 46349357638, green; merged to `main` at `d22d96f`):
+- Tests: 577 core, 5 persistence and 35 Windows integration, all passed.
+- Idle per mode, 30 s each, WARP, no GPU:
+
+| Mode | CPU | Working set | Private |
+|---|---|---|---|
+| Classic | 0.47 % | 129.8 MB | 46.3 MB |
+| Premium | 0.43 % | 140.3 MB | 58.2 MB |
+| Artistic, with Nova's real art | 3.31 % | 261.6 MB | 181.9 MB |
+| Cinematic | 9.86 % | 238.0 MB | 148.7 MB |
+
+- Default idle: 1.01 % CPU, 177.6 MB working set (limit 180 MB, unchanged).
+- Startup: 291 ms.
+- Artistic CPU was 2.17 % in the previous run. Single CI samples vary between runs.
+- Real-window recording: the installed app speaking with the batch-1 mouths, 54.9 s.
+
+**Status:**
+- **Batch 1 mouths:** integrated and verified as development assets. **Not final production art** until the five file fixes above are made.
+- **Integration and engine:** completed and verified.
 
 ## 1. Initial state (start of run, `main` = `c8ef6fa`)
 
@@ -38,7 +146,7 @@ Branch: `feature/cinematic`. The production-candidate branch `production-candida
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Mouth shapes A, O, E, FV, smile_open | **Temporary development assets** (owner decision): accepted for development, not final | §4, §7 |
+| Mouth shapes A, O, E, FV, smile_open | **Owner batch 1 integrated and verified as development assets.** Five per-file art fixes listed above before final | §4, §7 |
 | eyes_wide, concerned (painted) | **Blocked** (painted). Geometry covers them: **Implemented, awaiting visual verification** | §4 |
 | Body kit: arms_removed, hair_back, wave, thumbs_up, talk_hand | **Blocked** | §4, §13 |
 | Lip sync on the production art across speech conditions | **Completed and verified** on synthetic speech. Real voice **not started** (owner PC) | §8, §10 |

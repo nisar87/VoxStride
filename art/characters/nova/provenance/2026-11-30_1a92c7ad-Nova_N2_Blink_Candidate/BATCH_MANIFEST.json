@@ -1,0 +1,30 @@
+{
+ "profile": "nova",
+ "delivery": "1a92c7ad-Nova_N2_Blink_Candidate.zip",
+ "receivedUtc": "2026-11-30T12:49:06Z",
+ "deliverySha256": "00a855d2a50bce708a5e4e9926770903b7eb29faafb061a5b3bc065d96f9f720",
+ "files": {
+  "nova_eyes_closed.png": "6ece9d5396cbf346eff2d8cba6607d61dec2e377bc5cbf1a61415928aa7d40e7"
+ },
+ "provenanceRecords": [
+  "nova_provenance.txt"
+ ],
+ "ignored": [],
+ "landmarks": "measured",
+ "check": {
+  "delivered": {
+   "nova_eyes_closed.png": "ok"
+  },
+  "problems": {},
+  "exactComposites": {
+   "nova_eyes_closed.png": true
+  }
+ },
+ "fidelity": {
+  "nova_eyes_closed.png": {
+   "p99": 150.5,
+   "max": 193.4
+  }
+ },
+ "qaPassed": {}
+}

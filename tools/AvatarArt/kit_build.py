@@ -292,15 +292,40 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
             continue
         e2, sh, gain = refine(al[0], keys, exact_edits.get(fname, False))
         mk = feature_mask(keys, core=0.5, outer=1.4)
+        if exact_edits.get(fname):
+            # composited edit: the layer is exactly the pixels the artist changed (grown 3 px, softly edged), so the render
+            # equals the delivered art; a fixed oval would drop changes near the edit area's corners and blend the rest
+            changed = (np.abs(e2[..., :3] - m[..., :3].astype(np.float32)).max(-1) > 1.5).astype(np.uint8)
+            mk = cv2.GaussianBlur(cv2.dilate(changed, np.ones((7, 7), np.uint8)).astype(np.float32), (0, 0), 1.0)
+            mk = np.clip(mk * 1.5, 0, 1)
+            if pid.startswith("mouth."):
+                # the chin contour is never taken from a mouth shape: from just below the lowest lower lip (the mouth box
+                # bottom + 8 px) the layer fades over 6 px into the face layer's chin, so the jaw line is identical in
+                # every shape and the closing squash cannot drag a second chin line; lips and cheeks stay exactly as painted
+                ys_ = np.arange(H, dtype=np.float32)[:, None]
+                cut = mb[3] + 8                                          # the lowest painted lower lip ends ~9 px below the box
+                mk = mk * np.clip(1 - (ys_ - cut) / 6, 0, 1)
+                # below the lips, the jaw sides (where a redrawn jaw shadow meets the master's jaw line) also come from the
+                # face layer: outside the mouth width (+8 px) the layer fades out over 10 px from the mouth box bottom down
+                xs_ = np.arange(W, dtype=np.float32)[None, :]
+                side = np.clip(np.maximum(mb[0] - 8 - xs_, xs_ - (mb[2] + 8)) / 10, 0, 1)
+                below = np.clip((ys_ - (mb[3] + 2)) / 10, 0, 1)
+                mk = mk * (1 - side * below)
         patch = e2.copy(); patch[..., 3] = patch[..., 3] * mk
         if patch[..., 3].max() < 1:
             continue
         part = rigkit.Part(pid, patch.astype(np.uint8), order, step=6)
         if pid.startswith("mouth."):
             part.key(param, 0, None, opacity=0.0).key(param, 1, None, opacity=1.0)
-            def squash(p):                                              # nearly closed: the painted opening is squashed shut
-                core = np.exp(-(((p[:, 0] - mcx) / ((mb[2] - mb[0]) * 0.6)) ** 2 + ((p[:, 1] - mcy) / ((mb[3] - mb[1]) * 0.75)) ** 2))
-                return np.stack([np.zeros(len(p)), (mcy - p[:, 1]) * 0.6 * core], 1)
+            def squash(p):
+                # nearly closed: the lower lip (and the opening above it) is pushed up towards the closed-lip seam; the
+                # upper lip, the philtrum and the chin skin stay where the art put them, so a painted shape that also
+                # changed skin down to the chin never drags a second jaw line or a crease along with it
+                seam = mb[1] + 0.27 * (mb[3] - mb[1]); lb = mb[3] + 4; ramp = 0.4 * (mb[3] - mb[1])
+                wx = np.clip(1 - (np.abs(p[:, 0] - mcx) / (0.52 * (mb[2] - mb[0]))) ** 4, 0, 1)   # zero beyond the lip corners: the jaw sides never move
+                y = p[:, 1]
+                d = -0.6 * (np.minimum(y, lb) - seam) * np.clip(1 - np.maximum(y - lb, 0) / ramp, 0, 1)
+                return np.stack([np.zeros(len(p)), np.where(y > seam, d, 0) * wx], 1)
             part.key("mouthOpen", 0, squash).key("mouthOpen", 1, None)
             add_param("mouthOpen")
         else:
