@@ -63,6 +63,22 @@ Branch: `feature/cinematic`. The production-candidate branch `production-candida
 
 Optional: dedicated half-open art for A and O would read better than the squashed transition states.
 
+**CI on batch 1** (run 46349357638, green; merged to `main` at `d22d96f`):
+- Tests: 577 core, 5 persistence and 35 Windows integration, all passed.
+- Idle per mode, 30 s each, WARP, no GPU:
+
+| Mode | CPU | Working set | Private |
+|---|---|---|---|
+| Classic | 0.47 % | 129.8 MB | 46.3 MB |
+| Premium | 0.43 % | 140.3 MB | 58.2 MB |
+| Artistic, with Nova's real art | 3.31 % | 261.6 MB | 181.9 MB |
+| Cinematic | 9.86 % | 238.0 MB | 148.7 MB |
+
+- Default idle: 1.01 % CPU, 177.6 MB working set (limit 180 MB, unchanged).
+- Startup: 291 ms.
+- Artistic CPU was 2.17 % in the previous run. Single CI samples vary between runs.
+- Real-window recording: the installed app speaking with the batch-1 mouths, 54.9 s.
+
 **Status:**
 - **Batch 1 mouths:** integrated and verified as development assets. **Not final production art** until the five file fixes above are made.
 - **Integration and engine:** completed and verified.
