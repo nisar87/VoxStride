@@ -269,7 +269,7 @@ public sealed class AppHost : IAsyncDisposable
             ApprovalTitlePrefix = "Background task: ",
         };
         var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false,
-            ToolSelection = toolSelection, Usage = Usage, UsageSession = "task", UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
+            ToolSelection = toolSelection, ToolFilter = t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t), Usage = Usage, UsageSession = "task", UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
         // U8: saved workflows replay as ordinary tasks through the same task broker, without the AI
         Workflows = new VoxStride.Core.Workflows.WorkflowLibrary(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workflows.json"), time);
         var workflowEngine = new VoxStride.Core.Workflows.WorkflowEngine(Workflows, Registry, taskAuthority, () => taskBroker);
