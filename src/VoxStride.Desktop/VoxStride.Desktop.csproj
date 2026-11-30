@@ -12,6 +12,9 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <!-- Avoid WinForms/WPF type-name ambiguity: only System.Windows.Forms.NotifyIcon is used, fully qualified. -->
     <ImplicitUsings>disable</ImplicitUsings>
+    <!-- G-02 (measured in docs/intelligence/phases/G02-idle-memory.md): no instrumented re-JIT of hot ReadyToRun code;
+         methods go from precompiled code straight to optimized code (the .NET 7 default). -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\voxstride.png" />
