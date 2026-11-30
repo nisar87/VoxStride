@@ -177,6 +177,7 @@ public sealed class DisposableWorkspaceCopy : IDisposable
         var root = Path.Combine(tempParent, "vx-build-" + Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(root);
         var copied = new Dictionary<string, string>(StringComparer.Ordinal);
+        long total = 0;
         try
         {
             foreach (var f in ws.EnumerateFiles(null, ct, out var complete, null, limits.MaxCopyFiles + 1))
@@ -186,6 +187,7 @@ public sealed class DisposableWorkspaceCopy : IDisposable
                 var dest = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 var bytes = File.ReadAllBytes(f.FullName);
+                if ((total += bytes.Length) > limits.MaxCopyBytes) throw new CodeRejectedException("too_large_to_copy", "The project is too large to copy for an isolated build.");
                 File.WriteAllBytes(dest, bytes);
                 copied[rel] = CodeWorkspace.Sha256(bytes);
             }

@@ -120,6 +120,8 @@ public sealed class U7CodeTests : IDisposable
         Assert.Equal(ToolOutcome.Success, undo.Outcome);
         Assert.True(undo.Verified);
         Assert.True(originalBytes.SequenceEqual(File.ReadAllBytes(Path.Combine(Calc, "src", "Calc", "Invoice.cs"))));
+        var kept = Assert.Single(Directory.GetFiles(Path.Combine(_c.Code.Backups.Root, id, "files"), "*.patched"));
+        Assert.Contains("return total;", File.ReadAllText(kept), StringComparison.Ordinal);   // the undo kept the patched version too
         Assert.True(before.SequenceEqual(Benchmark.Snapshot(Calc)));
     }
 
@@ -298,6 +300,17 @@ public sealed class U7CodeTests : IDisposable
         Assert.Empty(_c.Runner.Runs);
         var verb = await _c.Call("code_build_check", Args(("workspace", Ws), ("verb", "run")));
         Assert.Equal("schema_invalid", verb.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_real_project_file_with_shell_characters_in_its_name_is_not_passed_to_a_build()
+    {
+        _c.SeedCalcProject();
+        _c.Put("Calc/a&calc;.sln", "Microsoft Visual Studio Solution File\r\n");
+        _c.Runner.Isolated = true;
+        var r = await _c.Call("code_build_check", Args(("workspace", Ws), ("project", "a&calc;.sln")));
+        Assert.Equal("unsupported_project_path", r.ErrorCode);
+        Assert.Empty(_c.Runner.Runs);
     }
 
     [Fact]

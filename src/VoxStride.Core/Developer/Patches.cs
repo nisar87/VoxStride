@@ -236,6 +236,13 @@ public sealed class PatchBackups(string root, TimeProvider time)
         return CodeWorkspace.Sha256(b) == f.BeforeSha256 ? b : null;
     }
 
+    /// <summary>Before an undo overwrites a patched file, its patched bytes are kept too (an undo never loses content).</summary>
+    public void KeepPatched(PatchRecord r, PatchRecordFile f, byte[] patched)
+    {
+        if (f.BackupFile is null) return;
+        File.WriteAllBytes(Path.Combine(Dir(r.PatchId), "files", f.BackupFile + ".patched"), patched);
+    }
+
     /// <summary>Moves a file the patch created into the backup folder (undo of a creation never deletes bytes).</summary>
     public string Quarantine(PatchRecord r, PatchRecordFile f)
     {
@@ -408,6 +415,9 @@ public static class PatchApplier
             }
             else
             {
+                try { backups.KeepPatched(rec, f, File.ReadAllBytes(f.FullPath)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                { return new PatchOutcome(false, "io_error", $"Couldn't keep a copy of the patched '{f.Relative}' ({ex.GetType().Name}); {done.Count} of {rec.Files.Count} files were restored.", done, false); }
                 var (ok, code, message) = SafeReplace.Replace(f.FullPath, backups.Original(rec, f)!, f.AfterSha256, b => CodeWorkspace.Sha256(b) == f.BeforeSha256 ? [] : ["restored bytes differ"], ct);
                 if (!ok) return new PatchOutcome(false, code, $"'{f.Relative}': {message} {done.Count} of {rec.Files.Count} files were restored.", done, false);
                 done.Add(f.FullPath);

@@ -276,10 +276,12 @@ public static class ImageComposer
             if (l.W <= 0 || l.H <= 0) throw new CreativeRejectedException("invalid_layer", "Every layer needs a positive width and height.");
             if (l.Type == "rect")
             {
-                if (l.Fill is { } f) for (var y = l.Y; y < l.Y + l.H; y++) for (var x = l.X; x < l.X + l.W; x++) Blend(img, x, y, f, l.Opacity);
+                int rx0 = Math.Max(0, l.X), rx1 = (int)Math.Min(width, (long)l.X + l.W), ry0 = Math.Max(0, l.Y), ry1 = (int)Math.Min(height, (long)l.Y + l.H);
+                if (l.Fill is { } f)
+                    for (var y = ry0; y < ry1; y++) { if ((y & 255) == 0) ct.ThrowIfCancellationRequested(); for (var x = rx0; x < rx1; x++) Blend(img, x, y, f, l.Opacity); }
                 if (l.Stroke is { } s && l.StrokeWidth > 0)
-                    for (var y = l.Y; y < l.Y + l.H; y++)
-                        for (var x = l.X; x < l.X + l.W; x++)
+                    for (var y = ry0; y < ry1; y++)
+                        for (var x = rx0; x < rx1; x++)
                             if (x - l.X < l.StrokeWidth || l.X + l.W - 1 - x < l.StrokeWidth || y - l.Y < l.StrokeWidth || l.Y + l.H - 1 - y < l.StrokeWidth) Blend(img, x, y, s, l.Opacity);
             }
             else if (l.Type == "image" && l.Image is { } src)
@@ -294,12 +296,15 @@ public static class ImageComposer
                 int x0 = Math.Max(0, Math.Max(l.X, (int)Math.Floor(ox))), x1 = Math.Min(width, Math.Min(l.X + l.W, (int)Math.Ceiling(ox + dw)));
                 int y0 = Math.Max(0, Math.Max(l.Y, (int)Math.Floor(oy))), y1 = Math.Min(height, Math.Min(l.Y + l.H, (int)Math.Ceiling(oy + dh)));
                 for (var y = y0; y < y1; y++)
+                {
+                    if ((y & 255) == 0) ct.ThrowIfCancellationRequested();
                     for (var x = x0; x < x1; x++)
                     {
                         var u = (x + 0.5 - ox) / scaleX - 0.5; var v = (y + 0.5 - oy) / scaleY - 0.5;
                         if (u < -0.5 || v < -0.5 || u > src.Width - 0.5 || v > src.Height - 0.5) continue;
                         Blend(img, x, y, Sample(src, u, v), l.Opacity);
                     }
+                }
             }
             else throw new CreativeRejectedException("invalid_layer", "Layers are 'image' or 'rect'.");
         }
