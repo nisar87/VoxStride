@@ -59,7 +59,7 @@ def main():
                    "handRadius": 34, "pendant": [512, 920, 26],
                    "poses": {"wave": {"elbowR": list(WAVE[0]), "wristR": list(WAVE[1])}, "thumbs_up": {"elbowR": list(THUMB[0]), "wristR": list(THUMB[1])}}}}
     out = os.path.join(tmp, "nova.vxart"); prev = os.path.join(tmp, "preview")
-    rep = kit_build.build(kit, lm, out, 1536, prev)
+    rep = kit_build.build(kit, lm, out, 1536, prev, profile="synthetic")
     print(json.dumps({k: rep[k] for k in ("parts", "triangles", "atlas", "neutral", "poses") if k in rep}, indent=1))
     failures = []
     for pid in ("base", "arm.L.upper", "arm.L.fore", "hand.L.relaxed", "arm.R.upper", "arm.R.fore", "hand.R.relaxed", "hand.R.open", "hand.R.thumb", "hair.back", "accessory.pendant"):

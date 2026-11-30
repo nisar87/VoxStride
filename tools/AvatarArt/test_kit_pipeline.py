@@ -62,7 +62,7 @@ def main():
           "brows": {k: {"box": [x - 36, y - 62, x + 36, y - 26]} for k, (x, y) in EYES.items()},
           "mouth": {"box": [MOUTH[0] - 50, MOUTH[1] - 34, MOUTH[0] + 50, MOUTH[1] + 34]}, "chin_y": 655, "shoulder_y": 815}
     out = os.path.join(tmp, "nova.vxart"); prev = os.path.join(tmp, "preview")
-    rep = kit_build.build(kit, lm, out, 1536, prev)
+    rep = kit_build.build(kit, lm, out, 1536, prev, profile="synthetic")
     print(json.dumps(rep, indent=1))
     failures = []
     if rep["neutral"]["meanDiff"] > 0.5: failures.append(f"neutral differs from the master: {rep['neutral']}")

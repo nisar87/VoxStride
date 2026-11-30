@@ -120,12 +120,25 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
     height = height or prof.runtime_height
     master_path = os.path.join(kit, prof.master)
     m = key_grey(rgba(master_path))
+    FH, FW = m.shape[:2]                                                   # the full delivered canvas (every edit has it too)
+    crop = prof.data["canvas"].get("runtimeCrop") or [0, 0, FW, FH]       # character-specific: e.g. empty space above the head
+    cx0, cy0, cx1, cy1 = [int(v) for v in crop]
+    m = m[cy0:cy1, cx0:cx1].copy()
     H0, W0 = m.shape[:2]
     s = min(1.0, height / H0)
     W, H = round(W0 * s), round(H0 * s)
     if s < 1:
         m = np.asarray(Image.fromarray(m, "RGBA").resize((W, H), Image.LANCZOS))
     L = json.loads(json.dumps(landmarks))
+    def shift(v, key=""):   # landmarks are measured on the full master: move them into the cropped canvas
+        if isinstance(v, dict): return {k: shift(x, k) for k, x in v.items()}
+        if isinstance(v, list) and v and isinstance(v[0], list): return [shift(x, key) for x in v]
+        if isinstance(v, list) and len(v) == 2: return [v[0] - cx0, v[1] - cy0]
+        if isinstance(v, list) and len(v) == 4: return [v[0] - cx0, v[1] - cy0, v[2] - cx0, v[3] - cy0]
+        if isinstance(v, list) and len(v) == 3 and key == "pendant": return [v[0] - cx0, v[1] - cy0, v[2]]
+        if isinstance(v, (int, float)) and key.endswith("_y"): return v - cy0
+        return v
+    L = {k: (shift(v, k) if k not in ("head_radius", "about") else v) for k, v in L.items()}
     def S(v):  # scale landmark values
         return [x * s for x in v] if isinstance(v, list) else v * s
     boxes = {}
@@ -136,7 +149,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
     fc, nose, hr = np.array(S(L["face_center"])), np.array(S(L["nose"])), S(L["head_radius"])
     chin_y, sh_y = S(L["chin_y"]), S(L["shoulder_y"])
 
-    parts, params, report = [], list(BASE_PARAMS), {"canvas": [W, H], "scale": s, "variants": {}}
+    parts, params, report = [], list(BASE_PARAMS), {"canvas": [W, H], "crop": [cx0, cy0, cx1, cy1], "scale": s, "variants": {}}
     def add_param(name, lo=0, hi=1, d=0):
         if name not in [q[0] for q in params]: params.append((name, lo, hi, d))
     parts.append(rigkit.Part("base", m, 0, step=max(16, W // 48)))
@@ -146,7 +159,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         p = os.path.join(kit, fname)
         if not os.path.exists(p):
             return None
-        e = key_grey(rgba(p, (W0, H0)))
+        e = key_grey(rgba(p, (FW, FH)))[cy0:cy1, cx0:cx1].copy()
         if s < 1:
             e = np.asarray(Image.fromarray(e, "RGBA").resize((W, H), Image.LANCZOS))
         dx, dy, _ = phase_shift(m, e)

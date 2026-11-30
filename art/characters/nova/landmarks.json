@@ -1,0 +1,11 @@
+{
+ "about": "Nova production master N1 (approved by the owner 2026-11-30): landmarks in pixels of the ORIGINAL 1024x1536 master, measured on a magnified grid. Viewer's left/right. kit_build applies the profile's runtimeCrop itself.",
+ "face_center": [515, 585],
+ "nose": [517, 597],
+ "head_radius": 105,
+ "eyes": {"L": {"box": [426, 512, 492, 543], "pupil": [462.5, 530]}, "R": {"box": [540, 511, 607, 542], "pupil": [566.75, 529]}},
+ "brows": {"L": {"box": [424, 487, 499, 507]}, "R": {"box": [532, 486, 609, 506]}},
+ "mouth": {"box": [462, 616, 570, 676], "corners": [[472, 629], [560, 627]], "closedLips": [472, 622, 560, 656]},
+ "chin_y": 700,
+ "shoulder_y": 820
+}

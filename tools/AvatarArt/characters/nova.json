@@ -15,20 +15,27 @@
    2048,
    3072
   ],
-  "runtimeHeight": 1536
+  "runtimeHeight": 1536,
+  "runtimeCrop": [
+   0,
+   230,
+   1024,
+   1536
+  ],
+  "note": "Approved master N1 (art/characters/nova/master). Edits are delivered on the full 1024x1536 canvas; kit_build crops to runtimeCrop."
  },
  "guides": {
   "head_top_min_y": 0.05,
-  "eye_line_y": 0.29,
-  "pupil_left_x": 0.4275,
-  "pupil_right_x": 0.5725,
-  "mouth_y": 0.375,
-  "chin_y": 0.42,
-  "shoulder_y": 0.53,
-  "shoulder_left_x": 0.24,
-  "shoulder_right_x": 0.76,
-  "hands_top_y": 0.78,
-  "hands_bottom_y": 0.95,
+  "eye_line_y": 0.3451,
+  "pupil_left_x": 0.4517,
+  "pupil_right_x": 0.5535,
+  "mouth_y": 0.4147,
+  "chin_y": 0.4557,
+  "shoulder_y": 0.5339,
+  "shoulder_left_x": 0.2295,
+  "shoulder_right_x": 0.7715,
+  "hands_top_y": 0.8724,
+  "hands_bottom_y": 0.9766,
   "side_margin_x": 0.1
  },
  "tolerance": 0.025,
@@ -43,10 +50,10 @@
    "suffix": "eyes_closed",
    "stage": "N2",
    "region": [
-    0.33,
-    0.22,
-    0.67,
-    0.33
+    0.4004,
+    0.3112,
+    0.6104,
+    0.362
    ],
    "what": "both eyes gently closed"
   },
@@ -54,10 +61,10 @@
    "suffix": "mouth_A",
    "stage": "N2",
    "region": [
-    0.4,
-    0.34,
-    0.6,
-    0.42
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
    ],
    "what": "open 'ah'"
   },
@@ -65,10 +72,10 @@
    "suffix": "mouth_O",
    "stage": "N2",
    "region": [
-    0.4,
-    0.34,
-    0.6,
-    0.42
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
    ],
    "what": "rounded 'oh'"
   },
@@ -76,10 +83,10 @@
    "suffix": "mouth_E",
    "stage": "N2",
    "region": [
-    0.4,
-    0.34,
-    0.6,
-    0.42
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
    ],
    "what": "spread 'ee'"
   },
@@ -87,10 +94,10 @@
    "suffix": "mouth_FV",
    "stage": "N2",
    "region": [
-    0.4,
-    0.34,
-    0.6,
-    0.42
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
    ],
    "what": "upper teeth on lower lip"
   },
@@ -98,10 +105,10 @@
    "suffix": "mouth_smile_open",
    "stage": "N2",
    "region": [
-    0.4,
-    0.34,
-    0.6,
-    0.42
+    0.4297,
+    0.3906,
+    0.5781,
+    0.4557
    ],
    "what": "open happy smile"
   },
@@ -109,10 +116,10 @@
    "suffix": "eyes_wide",
    "stage": "N2",
    "region": [
-    0.3,
-    0.18,
-    0.7,
-    0.33
+    0.3955,
+    0.3027,
+    0.6152,
+    0.3646
    ],
    "what": "eyes wide, brows raised (surprise)"
   },
@@ -120,10 +127,10 @@
    "suffix": "concerned",
    "stage": "N2",
    "region": [
-    0.3,
-    0.18,
-    0.7,
-    0.42
+    0.3955,
+    0.306,
+    0.6152,
+    0.4505
    ],
    "what": "worried brows, soft closed mouth"
   },
@@ -285,5 +292,6 @@
    "side": "R",
    "hand": "open"
   }
- ]
+ ],
+ "landmarks": "art/characters/nova/landmarks.json"
 }
