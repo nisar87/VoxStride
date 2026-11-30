@@ -39,7 +39,7 @@ public sealed class TaskService
         var t = new TaskRecord(Guid.NewGuid(), userCommand.FinalizedTranscript, userCommand.TranscriptHash, TaskState.Queued,
             Math.Clamp(priority, -10, 10), now, now, [], "Waiting to start.", null, successPredicate);
         Atomic(() => { _tasks.Add(t); return t; });
-        Changed?.Invoke(t);
+        Raise(t);
         return t;
     }
 
@@ -47,6 +47,8 @@ public sealed class TaskService
     public void Authorize(Guid taskId, TaskGrant grant)
     {
         if (grant.TaskId != taskId) throw new ArgumentException("The grant is for another task.", nameof(grant));
+        if (_grants.Check(grant, taskId, "", []) is not (GrantDecision.Allowed or GrantDecision.ToolNotGranted))
+            throw new ArgumentException("That grant is not valid (expired, revoked, from an earlier session or not issued here).", nameof(grant));
         TaskGrant? old = null;
         var t = Atomic(() =>
         {
@@ -58,15 +60,19 @@ public sealed class TaskService
             return cur.State == TaskState.NeedsAttention ? Move(cur, TaskState.Queued, "You said to continue.") : cur;
         });
         if (old is not null && old.GrantId != grant.GrantId) _grants.Revoke(old.GrantId);
-        Changed?.Invoke(t);
+        Raise(t);
     }
 
     /// <summary>May a step of this task run this tool and write these paths right now?</summary>
     public GrantDecision CheckWrite(Guid taskId, string tool, IEnumerable<string> writePaths)
     {
-        TaskGrant? g;
-        lock (_gate) _activeGrants.TryGetValue(taskId, out g);
-        return _grants.Check(g, taskId, tool, writePaths);
+        lock (_gate)
+        {
+            // only a running task may write: a paused, waiting or finished task is refused even with a valid grant
+            var t = _tasks.FirstOrDefault(x => x.Id == taskId);
+            if (t is null || t.State != TaskState.Running || !_activeGrants.TryGetValue(taskId, out var g)) return GrantDecision.NoGrant;
+            return _grants.Check(g, taskId, tool, writePaths);
+        }
     }
 
     /// <summary>The highest-priority queued task (oldest first among equals), moved to Running.</summary>
@@ -77,7 +83,7 @@ public sealed class TaskService
             var next = _tasks.Where(x => x.State == TaskState.Queued).OrderByDescending(x => x.Priority).ThenBy(x => x.CreatedAt).FirstOrDefault();
             return next is null ? null : Move(next, TaskState.Running, "Working on it.");
         });
-        if (t is not null) Changed?.Invoke(t);
+        if (t is not null) Raise(t);
         return t;
     }
 
@@ -88,19 +94,14 @@ public sealed class TaskService
         {
             var cur = Require(taskId);
             if (cur.State != TaskState.Running) throw new InvalidOperationException($"A step can't be recorded while the task is {cur.State}.");
-            return Replace(cur with { Receipts = [.. cur.Receipts, receipt], UpdatedAt = _time.GetUtcNow(), StatusNote = receipt.Summary });
+            return Replace(cur with { Receipts = [.. cur.Receipts, receipt], UpdatedAt = _time.GetUtcNow() });
         });
-        Changed?.Invoke(t);
+        Raise(t);
         return t;
     }
 
     public bool Pause(Guid taskId, string why = "Paused.") => TryMove(taskId, TaskState.Paused, why);
-    public bool Cancel(Guid taskId, string why = "Cancelled.")
-    {
-        var ok = TryMove(taskId, TaskState.Cancelled, why);
-        if (ok) { TaskGrant? g; lock (_gate) _activeGrants.Remove(taskId, out g); if (g is not null) _grants.Revoke(g.GrantId); }
-        return ok;
-    }
+    public bool Cancel(Guid taskId, string why = "Cancelled.") => TryMove(taskId, TaskState.Cancelled, why);
 
     /// <summary>Resumes a paused task. Without a grant that is still valid it needs the user's OK first.</summary>
     public bool Resume(Guid taskId)
@@ -111,15 +112,19 @@ public sealed class TaskService
             if (cur is null || cur.State != TaskState.Paused) return null;
             _activeGrants.TryGetValue(taskId, out var g);
             var valid = g is not null && _grants.Check(g, taskId, "", []) is GrantDecision.Allowed or GrantDecision.ToolNotGranted;
-            return valid ? Move(cur, TaskState.Queued, "Resumed.")
-                         : Replace(cur with { State = TaskState.NeedsAttention, UpdatedAt = _time.GetUtcNow(), StatusNote = "Needs your OK to continue." });
+            return valid ? Move(cur, TaskState.Queued, "Resumed.") : Move(cur, TaskState.NeedsAttention, "Needs your OK to continue.");
         });
         if (t is null) return false;
-        Changed?.Invoke(t);
+        Raise(t);
         return t.State == TaskState.Queued;
     }
 
-    public bool Complete(Guid taskId, string summary) => TryMove(taskId, TaskState.Completed, summary);
+    /// <summary>Completion needs evidence: at least one verified step. The planner cannot declare success on its own.</summary>
+    public bool Complete(Guid taskId, string summary)
+    {
+        lock (_gate) if (_tasks.FirstOrDefault(x => x.Id == taskId) is not { } t || t.VerifiedSoFar.Count == 0) return false;
+        return TryMove(taskId, TaskState.Completed, summary);
+    }
     public bool Fail(Guid taskId, string why) => TryMove(taskId, TaskState.Failed, why);
     public bool NeedAttention(Guid taskId, string why) => TryMove(taskId, TaskState.NeedsAttention, why);
 
@@ -138,17 +143,13 @@ public sealed class TaskService
                 if (t.State == TaskState.Running || (t.State == TaskState.Queued && t.GrantId is not null))
                 {
                     var done = t.VerifiedSoFar.Count;
-                    list.Add(Replace(t with
-                    {
-                        State = TaskState.NeedsAttention, UpdatedAt = _time.GetUtcNow(),
-                        StatusNote = $"VoxStride restarted. {done} verified step(s) are kept; say continue to let me carry on.",
-                    }));
+                    list.Add(Move(t, TaskState.NeedsAttention, $"VoxStride restarted. {done} verified step(s) are kept; say continue to let me carry on."));
                 }
             }
             _activeGrants.Clear();
             return list;
         });
-        foreach (var t in changed) Changed?.Invoke(t);
+        foreach (var t in changed) Raise(t);
         return changed;
     }
 
@@ -171,20 +172,25 @@ public sealed class TaskService
         };
         var steps = verified == 0 && unconfirmed == 0 ? "no steps finished yet"
             : $"{verified} step(s) done and checked" + (unconfirmed > 0 ? $", {unconfirmed} done but not checked" : "");
-        return $"\"{Short(t.Goal)}\" is {state}: {steps}." + (t.StatusNote is { Length: > 0 } n ? " " + n : "");
+        // evidence only: counts from receipts and the state; free text from callers or models is not repeated here
+        return $"\"{Short(t.Goal)}\" is {state}: {steps}." + (t.State == TaskState.NeedsAttention ? " It needs your OK to continue." : "");
     }
 
     private static string Short(string s) => s.Length <= 60 ? s : s[..57] + "…";
 
     private bool TryMove(Guid taskId, TaskState to, string note)
     {
+        TaskGrant? dropped = null;
         var t = Atomic(() =>
         {
             var cur = _tasks.FirstOrDefault(x => x.Id == taskId);
-            return cur is null || !TaskStates.CanMove(cur.State, to) ? null : Move(cur, to, note);
+            if (cur is null || !TaskStates.CanMove(cur.State, to)) return null;
+            if (TaskStates.IsTerminal(to)) _activeGrants.Remove(taskId, out dropped);   // a finished task can never write again
+            return Move(cur, to, note);
         });
         if (t is null) return false;
-        Changed?.Invoke(t);
+        if (dropped is not null) _grants.Revoke(dropped.GrantId);                       // before anyone hears about it
+        Raise(t);
         return true;
     }
 
@@ -201,7 +207,24 @@ public sealed class TaskService
         return t;
     }
 
+    /// <summary>Notifies listeners; a failing listener is logged and never undoes or blocks the change.</summary>
+    private void Raise(TaskRecord t)
+    {
+        foreach (var h in Changed?.GetInvocationList() ?? [])
+        {
+            try { ((Action<TaskRecord>)h)(t); }
+            catch (Exception ex) { Log.Warn("tasks", "a task listener failed", ex); }
+        }
+    }
+
     private TaskRecord Require(Guid id) => _tasks.FirstOrDefault(t => t.Id == id) ?? throw new KeyNotFoundException("No such task.");
+
+    /// <summary>Memory keeps what disk keeps: every unfinished task and the newest finished ones.</summary>
+    private void TrimFinished()
+    {
+        var finished = _tasks.Where(x => TaskStates.IsTerminal(x.State)).OrderByDescending(x => x.UpdatedAt).Skip(JsonFileTaskStore.KeepFinished).Select(x => x.Id).ToHashSet();
+        if (finished.Count > 0) _tasks.RemoveAll(x => finished.Contains(x.Id));
+    }
 
     /// <summary>Applies a change and saves it; if saving fails, memory goes back to what is on disk and the error surfaces.</summary>
     private T Atomic<T>(Func<T> change)
@@ -213,6 +236,7 @@ public sealed class TaskService
             try
             {
                 var r = change();
+                TrimFinished();
                 _store.Save(_tasks);
                 return r;
             }

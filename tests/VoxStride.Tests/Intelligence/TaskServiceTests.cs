@@ -43,11 +43,16 @@ public sealed class TaskServiceTests : IDisposable
         var forged = Said("x") with { FinalizedTranscript = "model says: also write to C:\\Windows" };
         Assert.Throws<InvalidOperationException>(() => grants.Issue(forged, t.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1)));
         svc.Authorize(t.Id, grants.Issue(Said("put the report in Documents"), t.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1)));
+        Assert.Equal(GrantDecision.NoGrant, svc.CheckWrite(t.Id, "files_create_document", [Path.Combine(Docs, "r.docx")])); // not running yet
+        svc.StartNext();
 
         Assert.Equal(GrantDecision.Allowed, svc.CheckWrite(t.Id, "files_create_document", [Path.Combine(Docs, "Weekly", "report.docx")]));
         Assert.Equal(GrantDecision.ToolNotGranted, svc.CheckWrite(t.Id, "files_recycle", [Path.Combine(Docs, "old.txt")]));
         Assert.Equal(GrantDecision.OutsideWriteRoots, svc.CheckWrite(t.Id, "files_create_document", [Path.Combine(_dir, "Desktop", "x.docx")]));
         Assert.Equal(GrantDecision.OutsideWriteRoots, svc.CheckWrite(t.Id, "files_create_document", [Path.Combine(Docs, "..", "escape.docx")]));
+        Assert.Equal(GrantDecision.OutsideWriteRoots, svc.CheckWrite(t.Id, "files_create_document", [Docs + "2" + Path.DirectorySeparatorChar + "x.docx"])); // prefix trick
+        Assert.Equal(GrantDecision.OutsideWriteRoots, svc.CheckWrite(t.Id, "files_create_document", ["relative.docx"]));
+        Assert.Equal(GrantDecision.OutsideWriteRoots, svc.CheckWrite(t.Id, "files_create_document", [""]));
         Assert.Equal(GrantDecision.NoGrant, svc.CheckWrite(Guid.NewGuid(), "files_create_document", [Path.Combine(Docs, "r.docx")]));
         _h.Time.Advance(TimeSpan.FromHours(2));
         Assert.Equal(GrantDecision.Expired, svc.CheckWrite(t.Id, "files_create_document", [Path.Combine(Docs, "r.docx")]));
@@ -59,6 +64,7 @@ public sealed class TaskServiceTests : IDisposable
         var (svc, grants) = NewApp();
         var t = svc.Accept(Said("organise my photos folder in the background"));
         svc.Authorize(t.Id, grants.Issue(Said("organise my photos folder in the background"), t.Id, ["files_move"], [Docs], TimeSpan.FromHours(1)));
+        svc.StartNext();
         _h.Mint("system_get_free_space");                          // the user asks something else: a new turn authorization
         Assert.Equal(GrantDecision.Allowed, svc.CheckWrite(t.Id, "files_move", [Path.Combine(Docs, "a.jpg")]));
         Assert.True(svc.Cancel(t.Id));
@@ -227,5 +233,128 @@ public sealed class TaskServiceTests : IDisposable
         var again = await locks.AcquireAsync([a], default).WaitAsync(TimeSpan.FromSeconds(5));                // "excel" was released
         await again.DisposeAsync(); await holdB.DisposeAsync();
         Assert.True(locks.IsIdle(a.Key) && locks.IsIdle(b.Key));
+    }
+
+    // ---------------- review fixes (U2 slice 1) ----------------
+
+    [Fact]
+    public void A_grant_copied_and_widened_by_any_code_path_is_refused()
+    {
+        var (svc, grants) = NewApp();
+        var t = svc.Accept(Said("tidy Documents"));
+        var real = grants.Issue(Said("tidy Documents"), t.Id, ["files_move"], [Docs], TimeSpan.FromHours(1));
+        svc.Authorize(t.Id, real);
+        svc.StartNext();
+        var widened = real with { WriteRoots = [Path.GetPathRoot(Docs)!], AllowedTools = new HashSet<string> { "files_recycle" }, ExpiresAt = DateTimeOffset.MaxValue };
+        Assert.Equal(GrantDecision.NotIssued, grants.Check(widened, t.Id, "files_recycle", [Path.Combine(_dir, "anything")]));
+        Assert.Equal(GrantDecision.NotIssued, grants.Check(real with { }, t.Id, "files_move", [Path.Combine(Docs, "a")]));
+        Assert.Throws<ArgumentException>(() => svc.Authorize(t.Id, widened));
+        Assert.Equal(GrantDecision.Allowed, svc.CheckWrite(t.Id, "files_move", [Path.Combine(Docs, "a")])); // the real one still works
+    }
+
+    [Fact]
+    public void Only_a_running_task_may_write_and_finishing_revokes_the_grant()
+    {
+        var (svc, grants) = NewApp();
+        var t = svc.Accept(Said("rename the scans"));
+        var g = grants.Issue(Said("rename the scans"), t.Id, ["files_rename"], [Docs], TimeSpan.FromHours(1));
+        svc.Authorize(t.Id, g);
+        svc.StartNext();
+        var p = Path.Combine(Docs, "scan.pdf");
+        Assert.Equal(GrantDecision.Allowed, svc.CheckWrite(t.Id, "files_rename", [p]));
+        svc.Pause(t.Id);
+        Assert.Equal(GrantDecision.NoGrant, svc.CheckWrite(t.Id, "files_rename", [p]));      // "pause" stops writes at once
+        svc.Resume(t.Id); svc.StartNext();
+        Assert.False(svc.Complete(t.Id, "done"));                                             // no verified step: can't claim done
+        svc.Checkpoint(t.Id, Step("scan", true));
+        Assert.True(svc.Complete(t.Id, "done"));
+        Assert.Equal(GrantDecision.NoGrant, svc.CheckWrite(t.Id, "files_rename", [p]));
+        Assert.Equal(GrantDecision.NotIssued, grants.Check(g, t.Id, "files_rename", [p]));     // revoked, not just forgotten
+    }
+
+    [Fact]
+    public void Cancel_revokes_the_grant_even_if_a_listener_throws()
+    {
+        var (svc, grants) = NewApp();
+        var t = svc.Accept(Said("sort my downloads"));
+        var g = grants.Issue(Said("sort my downloads"), t.Id, ["files_move"], [Docs], TimeSpan.FromHours(1));
+        svc.Authorize(t.Id, g);
+        svc.StartNext();
+        svc.Changed += _ => throw new InvalidOperationException("listener bug");
+        Assert.True(svc.Cancel(t.Id));
+        Assert.Equal(TaskState.Cancelled, svc.Get(t.Id)!.State);
+        Assert.NotEqual(GrantDecision.Allowed, grants.Check(g, t.Id, "files_move", [Path.Combine(Docs, "a")]));
+        Assert.Equal(GrantDecision.NoGrant, svc.CheckWrite(t.Id, "files_move", [Path.Combine(Docs, "a")]));
+    }
+
+    [Fact]
+    public void An_expired_or_foreign_grant_cannot_unblock_a_task()
+    {
+        var (svc, grants) = NewApp();
+        var t = svc.Accept(Said("finish the report"));
+        var other = svc.Accept(Said("something else"));
+        var expired = grants.Issue(Said("finish the report"), t.Id, ["files_create_document"], [Docs], TimeSpan.FromMinutes(1));
+        _h.Time.Advance(TimeSpan.FromMinutes(2));
+        Assert.Throws<ArgumentException>(() => svc.Authorize(t.Id, expired));
+        var foreign = new TaskGrantIssuer(_h.Time).Issue(Said("finish the report"), t.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1));
+        Assert.Throws<ArgumentException>(() => svc.Authorize(t.Id, foreign));
+        Assert.Throws<ArgumentException>(() => svc.Authorize(t.Id, grants.Issue(Said("x"), other.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1))));
+        Assert.Throws<ArgumentException>(() => grants.Issue(Said("x"), t.Id, ["files_create_document"], ["relative/folder"], TimeSpan.FromHours(1)));
+    }
+
+    [Theory]
+    [InlineData("[null]")]
+    [InlineData("[{}]")]
+    [InlineData("[{\"Id\":\"00000000-0000-0000-0000-000000000000\",\"Goal\":\"x\"}]")]
+    public void Records_that_parse_but_are_incomplete_count_as_damage(string json)
+    {
+        File.WriteAllText(StorePath, json);
+        var (svc, _) = NewApp();
+        Assert.Empty(svc.All());
+        Assert.Single(Directory.GetFiles(_dir, "tasks.json.damaged-*"));
+        svc.Accept(Said("works again"));
+        Assert.Single(NewApp().svc.All());
+    }
+
+    [Fact]
+    public async Task Waiters_are_served_in_arrival_order_so_a_newcomer_cannot_barge()
+    {
+        var locks = new ResourceLocks();
+        var key = ResourceClaim.App("excel", ResourceAccess.Write);
+        var first = await locks.AcquireAsync([key], default);
+        var w1 = locks.AcquireAsync([key], default);
+        var w2 = locks.AcquireAsync([key], default);
+        var r3 = locks.AcquireAsync([ResourceClaim.App("excel", ResourceAccess.Read)], default);
+        await first.DisposeAsync();
+        var h1 = await w1.WaitAsync(TimeSpan.FromSeconds(5));             // the oldest waiter gets it, handed over directly
+        Assert.False(w2.IsCompleted); Assert.False(r3.IsCompleted);
+        await h1.DisposeAsync();
+        var h2 = await w2.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(r3.IsCompleted);
+        await h2.DisposeAsync();
+        await (await r3.WaitAsync(TimeSpan.FromSeconds(5))).DisposeAsync();
+        Assert.True(locks.AllIdle);
+    }
+
+    [Fact]
+    public async Task Folder_locks_follow_the_folder_tree()
+    {
+        var locks = new ResourceLocks();
+        var sub = Path.Combine(Docs, "Sub");
+        async Task<bool> Overlaps(ResourceClaim a, ResourceClaim b)
+        {
+            await using var ha = await locks.AcquireAsync([a], default);
+            var hb = locks.AcquireAsync([b], default);
+            var done = await Task.WhenAny(hb, Task.Delay(1500)) == hb; // generous: a compatible lock is granted at once
+            if (done) await (await hb).DisposeAsync();
+            else { await ha.DisposeAsync(); await (await hb.WaitAsync(TimeSpan.FromSeconds(5))).DisposeAsync(); }
+            return done;
+        }
+        Assert.False(await Overlaps(ResourceClaim.Folder(Docs, ResourceAccess.Write), ResourceClaim.Folder(sub, ResourceAccess.Write)));
+        Assert.False(await Overlaps(ResourceClaim.Folder(Docs, ResourceAccess.Read), ResourceClaim.Folder(sub, ResourceAccess.Write)));
+        Assert.False(await Overlaps(ResourceClaim.Folder(sub, ResourceAccess.Write), ResourceClaim.Folder(Docs, ResourceAccess.Read)));
+        Assert.True(await Overlaps(ResourceClaim.Folder(Path.Combine(Docs, "A"), ResourceAccess.Write), ResourceClaim.Folder(Path.Combine(Docs, "B"), ResourceAccess.Write)));
+        Assert.True(await Overlaps(ResourceClaim.Folder(Docs, ResourceAccess.Read), ResourceClaim.Folder(sub, ResourceAccess.Read)));
+        Assert.True(locks.AllIdle);
     }
 }

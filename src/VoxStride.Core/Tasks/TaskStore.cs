@@ -19,9 +19,11 @@ public sealed class InMemoryTaskStore : ITaskStore
 }
 
 /// <summary>
-/// One JSON file, replaced atomically (write a temporary file, then move it over). A damaged file is moved aside and
-/// never overwritten (the same rule as the memory store); a file that cannot be opened right now makes saving fail
-/// loudly instead of silently dropping every task.
+/// One JSON file, replaced atomically: written to a unique temporary file, flushed to disk, then moved over the old one,
+/// so a power cut leaves either the old or the new file, never an empty one. A damaged file (not valid JSON, or records
+/// missing their id, goal or receipts) is moved aside and never overwritten. A file that cannot be opened right now
+/// (locked by antivirus or sync software) puts the store in a safe mode: nothing is loaded and every save fails, so the
+/// unread file is never replaced; the caller tells the user tasks can't be saved at the moment.
 /// </summary>
 public sealed class JsonFileTaskStore(string path) : ITaskStore
 {
@@ -29,21 +31,42 @@ public sealed class JsonFileTaskStore(string path) : ITaskStore
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     private readonly object _gate = new();
 
+    /// <summary>True when the file exists but could not be read: saving is refused until the app is restarted.</summary>
+    public bool Unavailable { get; private set; }
+
     public IReadOnlyList<TaskRecord> Load()
     {
         lock (_gate)
         {
             if (!File.Exists(path)) return [];
-            try { return JsonSerializer.Deserialize<List<TaskRecord>>(File.ReadAllText(path), Json) ?? []; }
-            catch (JsonException ex)
+            string text;
+            try { text = File.ReadAllText(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                var aside = $"{path}.damaged-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
-                File.Move(path, aside);
-                Log.Warn("tasks", $"task file was damaged; kept it as {Path.GetFileName(aside)} and started empty", ex);
+                Unavailable = true;
+                Log.Warn("tasks", "task file can't be opened right now; not loading or replacing it", ex);
                 return [];
             }
+            List<TaskRecord>? list = null;
+            try { list = JsonSerializer.Deserialize<List<TaskRecord>>(text, Json); }
+            catch (JsonException ex) { Log.Warn("tasks", "task file is not valid JSON", ex); }
+            if (list is not null && list.All(Valid)) return list;
+            var aside = $"{path}.damaged-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
+            try { File.Move(path, aside); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Unavailable = true;
+                Log.Warn("tasks", "damaged task file could not be moved aside; not replacing it", ex);
+                return [];
+            }
+            Log.Warn("tasks", $"task file was damaged; kept it as {Path.GetFileName(aside)} and started empty");
+            return [];
         }
     }
+
+    private static bool Valid(TaskRecord? t) =>
+        t is not null && t.Id != Guid.Empty && !string.IsNullOrWhiteSpace(t.Goal) && t.GoalTranscriptHash is not null && t.Receipts is not null
+        && Enum.IsDefined(t.State) && t.Receipts.All(r => r is not null && r.StepId is not null && r.Tool is not null && r.ChangedResources is not null);
 
     public void Save(IReadOnlyList<TaskRecord> tasks)
     {
@@ -53,10 +76,19 @@ public sealed class JsonFileTaskStore(string path) : ITaskStore
             .OrderBy(t => t.CreatedAt).ToList();
         lock (_gate)
         {
+            if (Unavailable) throw new IOException("The task file couldn't be read when VoxStride started, so it is not being replaced.");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(keep, Json));
-            File.Move(tmp, path, overwrite: true);
+            var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    JsonSerializer.Serialize(fs, keep, Json);
+                    fs.Flush(flushToDisk: true);
+                }
+                File.Move(tmp, path, overwrite: true);
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } }
         }
     }
 }

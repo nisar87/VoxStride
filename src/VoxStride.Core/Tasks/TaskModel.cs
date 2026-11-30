@@ -14,9 +14,9 @@ public static class TaskStates
     /// <summary>The only allowed transitions. Anything else is a bug and is refused.</summary>
     public static bool CanMove(TaskState from, TaskState to) => (from, to) switch
     {
-        (TaskState.Queued, TaskState.Running or TaskState.Paused or TaskState.Cancelled) => true,
+        (TaskState.Queued, TaskState.Running or TaskState.Paused or TaskState.NeedsAttention or TaskState.Cancelled) => true,
         (TaskState.Running, TaskState.Paused or TaskState.NeedsAttention or TaskState.Completed or TaskState.Failed or TaskState.Cancelled) => true,
-        (TaskState.Paused, TaskState.Queued or TaskState.Cancelled) => true,
+        (TaskState.Paused, TaskState.Queued or TaskState.NeedsAttention or TaskState.Cancelled) => true,
         (TaskState.NeedsAttention, TaskState.Queued or TaskState.Cancelled or TaskState.Failed) => true,
         _ => false,
     };
@@ -64,7 +64,7 @@ public sealed record TaskGrant(
     DateTimeOffset ExpiresAt,
     Guid ProcessInstance);
 
-public enum GrantDecision { Allowed, NoGrant, Expired, Revoked, FromEarlierSession, ToolNotGranted, OutsideWriteRoots }
+public enum GrantDecision { Allowed, NoGrant, NotIssued, Expired, Revoked, FromEarlierSession, ToolNotGranted, OutsideWriteRoots }
 
 /// <summary>The task as stored. Goal is the user's own words; Plan and receipts are evidence, never authority.</summary>
 public sealed record TaskRecord(

@@ -15,6 +15,9 @@ public sealed class TaskGrantIssuer(TimeProvider time)
     /// <summary>Identifies this run of the app; grants issued by an earlier run are never valid for writes.</summary>
     public Guid ProcessInstance { get; } = Guid.NewGuid();
     private readonly ConcurrentDictionary<Guid, byte> _revoked = new();
+    // The exact grant objects this issuer minted. A copy made with `with { ... }` (wider roots, more tools, later expiry)
+    // is a different object and is refused: a grant cannot be widened or forged by any other code path (review finding 3).
+    private readonly ConcurrentDictionary<Guid, TaskGrant> _issued = new();
 
     public TaskGrant Issue(CommandEnvelope userCommand, Guid taskId, IEnumerable<string> tools, IEnumerable<string> writeRoots, TimeSpan lifetime)
     {
@@ -22,26 +25,39 @@ public sealed class TaskGrantIssuer(TimeProvider time)
         if (userCommand.TranscriptHash != RunAuthority.HashTranscript(userCommand.FinalizedTranscript))
             throw new InvalidOperationException("Transcript hash mismatch: the command was modified after the user committed it.");
         if (lifetime <= TimeSpan.Zero || lifetime > TimeSpan.FromHours(12)) throw new ArgumentOutOfRangeException(nameof(lifetime), "A task grant lasts at most 12 hours.");
-        var roots = writeRoots.Select(r => PathPolicy.Normalize(Path.GetFullPath(r))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var roots = new List<string>();
+        foreach (var r in writeRoots)
+            roots.Add(Canonical(r) ?? throw new ArgumentException($"Not a usable folder: {r}", nameof(writeRoots)));
         var now = time.GetUtcNow();
-        return new TaskGrant(Guid.NewGuid(), taskId, userCommand.TranscriptHash, "user-words:" + userCommand.InputMode,
-            new HashSet<string>(tools, StringComparer.Ordinal), roots, now, now + lifetime, ProcessInstance);
+        var g = new TaskGrant(Guid.NewGuid(), taskId, userCommand.TranscriptHash, "user-words:" + userCommand.InputMode,
+            new HashSet<string>(tools, StringComparer.Ordinal), roots.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), now, now + lifetime, ProcessInstance);
+        _issued[g.GrantId] = g;
+        return g;
     }
 
-    public void Revoke(Guid grantId) => _revoked[grantId] = 0;
+    /// <summary>A fully qualified, normalized path, or null for anything relative, device-prefixed or invalid.</summary>
+    private static string? Canonical(string p)
+    {
+        if (string.IsNullOrWhiteSpace(p) || p.StartsWith(@"\\?\", StringComparison.Ordinal) || p.StartsWith(@"\\.\", StringComparison.Ordinal) || !Path.IsPathFullyQualified(p)) return null;
+        try { return PathPolicy.Normalize(Path.GetFullPath(p)); }      // resolves ".." before any containment check
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+    }
+
+    public void Revoke(Guid grantId) { _revoked[grantId] = 0; _issued.TryRemove(grantId, out _); }
 
     /// <summary>May this task, under this grant, run this tool and write these paths?</summary>
     public GrantDecision Check(TaskGrant? grant, Guid taskId, string tool, IEnumerable<string> writePaths)
     {
         if (grant is null || grant.TaskId != taskId) return GrantDecision.NoGrant;
         if (grant.ProcessInstance != ProcessInstance) return GrantDecision.FromEarlierSession;
+        if (!_issued.TryGetValue(grant.GrantId, out var minted) || !ReferenceEquals(minted, grant)) return GrantDecision.NotIssued;
         if (_revoked.ContainsKey(grant.GrantId)) return GrantDecision.Revoked;
         if (time.GetUtcNow() > grant.ExpiresAt) return GrantDecision.Expired;
         if (!grant.AllowedTools.Contains(tool)) return GrantDecision.ToolNotGranted;
         foreach (var p in writePaths)
         {
-            var n = PathPolicy.Normalize(Path.GetFullPath(p)); // resolves ".." before the containment check
-            if (!grant.WriteRoots.Any(r => PathPolicy.IsUnder(n, r)))
+            var n = Canonical(p);
+            if (n is null || !grant.WriteRoots.Any(r => PathPolicy.IsUnder(n, r)))
                 return GrantDecision.OutsideWriteRoots;
         }
         return GrantDecision.Allowed;
