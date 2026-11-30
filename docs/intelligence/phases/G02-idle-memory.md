@@ -78,6 +78,20 @@ cinematic 6.02 % / 219.5 / 137.7; artistic 2.4 % / 252.7 / 180.9 (baseline run 4
   no user content.
 - The "app catalog built" milestone now says "app catalog build Faulted/Canceled" when the build did not finish.
 
+## Merged with main a11b42d (U2–U6), without C2 — the measurement that counts
+
+CI run 46523244359 (attempt 2; attempt 1 failed only on the timing-sensitive U5 test
+`DocumentReviewTests.F2_the_broker_timeout_interrupts_a_read_in_progress`, unrelated to G-02; it passed on rerun).
+For comparison, main a11b42d itself fails the first-run gate at 183.6 MB (run 46521024431).
+
+| State | ws / private | cpu | startup complete |
+|---|---|---|---|
+| First run | **148.4 / 56.7 MB** | 0.22 % | 328 ms |
+| After setup | **137.0 / 49.7 MB** | 0.79 % | 235 ms |
+| Classic / premium / cinematic / artistic | 124.5 / 130.5 / 224.3 / 256.5 MB ws | 0.42 / 0.49 / 5.73 / 1.71 % | 231 ms (classic) |
+
+Windows tests 1046/1046 + 47 + 6 passed; offline harness 1046/1046.
+
 ## Not reduced, and why
 - ~17–23 MB of read-write no-file sections and the WARP/D3D9/D3DCompiler images: WPF renders through D3D9 on the
   WARP software adapter on the GPU-less CI runner (render tier 2). On a PC with a GPU these surfaces live in video
