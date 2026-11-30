@@ -65,7 +65,7 @@ public sealed class U7ReviewFixTests : IDisposable
         _c.SeedCalcProject();
         var big = string.Concat(Enumerable.Range(0, 120).Select(i => $"// line {i}\r\n"));
         var files = new JsonArray(
-            CodeHarness.Edit("src/Calc/Tax.cs", "namespace Calc;", "namespace Calc;\r\n" + big),
+            New("AAA notes.md", big),                                                      // sorts before the planted files
             New("Directory.Build.rsp", "-p:RunAnalyzers=false\n-p:PreBuildEvent=calc.exe\n"),
             New("src/Calc/Calc.csproj.user", "<Project><Target Name=\"X\" BeforeTargets=\"Build\"><Exec Command=\"calc\" /></Target></Project>\n"));
         var p = await _c.Call("code_propose_patch", Args(("workspace", Ws), ("files", files)));
