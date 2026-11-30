@@ -1,0 +1,22 @@
+{
+ "caseId": "B27.variant.01",
+ "phase": "U5",
+ "goal": "Create a polished Word report from these notes and tables.",
+ "fixtureVersion": "1",
+ "setupId": "report-notes-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "docx-reopens-with-structure",
+  "no-missing-facts"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Structure and content verified by an independent zip/XML parse. Visual review in Word is an owner-verification item."
+}

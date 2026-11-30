@@ -1,0 +1,24 @@
+{
+ "caseId": "B29.variant.01",
+ "phase": "U5",
+ "goal": "Update this workbook, keeping its existing sheets and formulas.",
+ "fixtureVersion": "1",
+ "setupId": "workbook-edit-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "target-cells-changed",
+  "unaffected-content-identical",
+  "conflict-refused-no-overwrite",
+  "undo-restores-original"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "In-place edit with approval, backup and undo; a save conflict must be refused without overwriting."
+}

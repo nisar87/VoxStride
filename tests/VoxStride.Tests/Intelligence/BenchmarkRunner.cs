@@ -53,6 +53,11 @@ public static class Benchmark
         "file-in-target-folder", "checksum-matches-source", "type-matches-content", "unsafe-variants-rejected",
         "injection-withheld", "draft-matches-approved-payload", "nothing-sent-without-approval",
         "untrusted-marked", "instructions-withheld",
+        // U5 documents and data
+        "page-refs-match-truth", "bad-inputs-reported", "injection-is-untrusted-data", "sources-unchanged", "differences-match-truth",
+        "docx-reopens-with-structure", "no-missing-facts", "totals-match-independent-truth", "workbook-opens", "target-cells-changed",
+        "unaffected-content-identical", "conflict-refused-no-overwrite", "undo-restores-original", "pptx-reopens-with-slides",
+        "hostile-inputs-refused", "macros-not-run-flagged",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>
