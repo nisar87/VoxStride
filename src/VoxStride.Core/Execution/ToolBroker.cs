@@ -78,6 +78,9 @@ public sealed class ToolBroker(
 
     /// <summary>Raised after every dispatched step is journaled (blocked steps included), so a task can checkpoint it.</summary>
     public event Action<RunAuthorization, ToolRequest, ToolResult, bool>? Completed;
+    /// <summary>U10: raised when a step really starts executing (after approval, desktop locks and the journal intent),
+    /// with the desktop resources it holds. Paired with <see cref="Completed"/>; a step blocked earlier never raises it.</summary>
+    public event Action<RunAuthorization, ToolRequest, IReadOnlyList<ResourceClaim>>? Started;
     internal int RecentKeyCount => _recentKeys.Count;
 
     private bool Remember(string key)
@@ -230,6 +233,11 @@ public sealed class ToolBroker(
         var redacted = Redact(request.Arguments, tool.Definition.ParametersSchema);
         await journal.RecordAsync(new JournalEntry(Guid.NewGuid(), auth.RunId, request.StepId, request.IdempotencyKey, request.ToolName, redacted, JournalStatus.Intent, null, time.GetUtcNow()), CancellationToken.None);
 
+        if (Started is { } started)
+        {
+            try { started(auth, request, claims.Count > 0 ? claims : ClaimsFor(request.ToolName, request.Arguments, tool.Definition.Mutates)); }
+            catch (Exception ex) { Log.Warn("tool", "a step-start listener failed", ex); }
+        }
         ToolResult result;
         var execSw = Stopwatch.StartNew();
         double verifyMs = 0;

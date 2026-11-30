@@ -147,6 +147,10 @@ public sealed class AppHost : IAsyncDisposable
     public IUserApproval Approvals { get; }
     /// <summary>Approvals for live conversation runs: reversible requests go ahead, irreversible ones ask for a spoken yes.</summary>
     public LiveApproval LiveApprovals { get; }
+    /// <summary>U10: approvals waiting for the user (task center list); a pass-through decorator.</summary>
+    public VoxStride.Core.Ux.PendingApprovals PendingApprovals { get; }
+    /// <summary>U10: background-task steps that are executing right now.</summary>
+    public VoxStride.Core.Ux.ActiveSteps ActiveSteps { get; }
     /// <summary>U8: saved workflows and their opt-in reminders.</summary>
     public VoxStride.Core.Workflows.WorkflowLibrary Workflows { get; }
     public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders { get; }
@@ -228,7 +232,8 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
         new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
 
-        LiveApprovals = new LiveApproval(approvals, time);
+        PendingApprovals = new VoxStride.Core.Ux.PendingApprovals(approvals, time);   // U10: records what waits (never answers)
+        LiveApprovals = new LiveApproval(PendingApprovals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
         Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority };
         Usage = new VoxStride.Core.Usage.UsageLedger(time, () => new VoxStride.Core.Usage.BudgetLimits(settings.DailyTokenBudget, settings.MaxTokensPerRun), null,
@@ -278,6 +283,11 @@ public sealed class AppHost : IAsyncDisposable
             new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time)
         { PlannerFor = workflowEngine.PlannerFor };
         taskBroker.Completed += runner.OnStepCompleted;
+        // U10: "working" in the task center and on the companion comes only from steps the task broker really runs
+        ActiveSteps = new VoxStride.Core.Ux.ActiveSteps(time);
+        taskBroker.Started += (a, r, claims) => { if (runner.TaskIdOf(a) is { } id) ActiveSteps.Begin(id, r.StepId, r.ToolName, claims); };
+        taskBroker.Completed += (a, r, _, _) => { if (runner.TaskIdOf(a) is { } id) ActiveSteps.End(id, r.StepId, r.ToolName); };
+        Tasks.Changed += t => { if (t.State != TaskState.Running) ActiveSteps.Clear(t.Id); };
         taskBroker.Completed += workflowRecorder.Listener(runner.TaskIdOf);
         runner.IsolateElementSessions(elementScopes, Authority);
         runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };

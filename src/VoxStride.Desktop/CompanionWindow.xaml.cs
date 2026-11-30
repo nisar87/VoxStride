@@ -84,9 +84,10 @@ public partial class CompanionWindow : Window
         if (picture is not null) { DropCinematic(); DropArtistic(); PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
-        var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.ReducedMotion ? 0.6 : 1);
+        var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.EffectiveReducedMotion ? 0.6 : 1);
         _motion.Style = c.Style with { Energy = c.Style.Energy * intensity };
-        _motion.ReducedMotion = s.ReducedMotion;
+        _motion.ReducedMotion = s.EffectiveReducedMotion;
+        Topmost = s.CompanionAlwaysOnTop;   // U10: user-controlled always-on-top
         _speakerName = c.Name;
         if (s.CharacterMode == "artistic")
         {
@@ -430,7 +431,7 @@ public partial class CompanionWindow : Window
     /// <summary>Slides the caption surface in (unless reduced motion is on).</summary>
     private void RevealBubble()
     {
-        _bubbleShownAt = _app.Settings.ReducedMotion ? -10 : Now;
+        _bubbleShownAt = _app.Settings.EffectiveReducedMotion ? -10 : Now;
         WakeAnimation();
     }
 

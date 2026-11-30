@@ -17,6 +17,7 @@ public partial class MainWindow
     private static readonly SearchItem[] SearchIndex =
     [
         new("Talk, status and recent activity", Pages.Overview, "home overview start talking companion show status activity command run"),
+        new("Background tasks, approvals, workflows and usage", Pages.Tasks, "tasks task background pause resume cancel retry priority approvals permission waiting workflow library usage cost tokens evidence steps undo"),
         new("Choose a character", Pages.Studio, "character nova ayaan zara kai sage rehan studio gallery look"),
         new("3D preview, colours and your own avatar", Pages.Studio, "3d cinematic preview rotate zoom colour color hair eyes outfit photo palette import vrm avatar model custom create companion"),
         new("Companion size and fade", Pages.Studio, "size scale opacity fade transparency desktop position"),

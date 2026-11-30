@@ -1,7 +1,7 @@
 <Window x:Class="VoxStride.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="VoxStride" Width="1100" Height="760" MinWidth="860" MinHeight="560"
+        Title="VoxStride" Width="1100" Height="760" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource UiFont}" Icon="Assets/voxstride.png"
         Background="{DynamicResource Vx.WindowBackground}" Foreground="{DynamicResource Vx.Text}">
     <Window.Resources>
@@ -143,6 +143,7 @@
                          ItemContainerStyle="{StaticResource NavItem}" MouseUp="SearchResults_Pick" KeyDown="SearchResults_KeyDown" />
                 <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_SelectionChanged" AutomationProperties.Name="Sections" ItemContainerStyle="{StaticResource NavItem}">
                     <ListBoxItem AutomationProperties.Name="Overview"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Overview" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Tasks" AutomationProperties.HelpText="Background tasks, their steps and results, approvals waiting for you, saved workflows and AI usage"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Tasks" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Companion Studio"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Companion Studio" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="AI models and providers"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="AI models &amp; providers" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Voice and conversation"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Voice &amp; conversation" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
@@ -159,7 +160,8 @@
         <!-- Pages -->
         <Grid Grid.Column="1" Margin="28,24,28,20">
             <!-- Home -->
-            <DockPanel x:Name="HomePage">
+            <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
                     <Border x:Name="WelcomePanel" CornerRadius="10" Padding="18" Margin="0,0,0,18" Background="{StaticResource BrandGradient}" Visibility="Collapsed">
                         <StackPanel>
@@ -240,7 +242,7 @@
                     </Border>
                     <TextBlock Text="Activity" FontWeight="SemiBold" Margin="0,0,0,6" />
                 </StackPanel>
-                <ListView ItemsSource="{Binding Activity}" BorderThickness="0" AutomationProperties.Name="Activity">
+                <ListView ItemsSource="{Binding Activity}" BorderThickness="0" AutomationProperties.Name="Activity" MaxHeight="420">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -252,6 +254,10 @@
                     </ListView.ItemTemplate>
                 </ListView>
             </DockPanel>
+            </ScrollViewer>
+
+            <!-- U10 task center: created the first time this section is opened (G-02: nothing is built at startup) -->
+            <ContentControl x:Name="TasksPage" Visibility="Collapsed" Focusable="False" IsTabStop="False" />
 
             <!-- Companion Studio -->
             <ScrollViewer x:Name="StudioPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -276,7 +282,7 @@
                                 <TextBlock x:Name="StudioName" FontSize="22" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" Margin="6,10,0,0" />
                                 <TextBlock x:Name="StudioTagline" Style="{StaticResource Caption}" Margin="6,0,0,8" TextWrapping="Wrap" />
                                 <StackPanel Orientation="Horizontal" Margin="4,0,0,6">
-                                    <ToggleButton x:Name="StudioView3D" Content="View in 3D" Style="{StaticResource {x:Type ToggleButton}}" Padding="10,4" Checked="StudioView3D_Changed" Unchecked="StudioView3D_Changed" ToolTip="Preview the real-time 3D character (drag to turn, wheel to zoom)" />
+                                    <ToggleButton x:Name="StudioView3D" AutomationProperties.HelpText="Preview the real-time 3D character" Content="View in 3D" Style="{StaticResource {x:Type ToggleButton}}" Padding="10,4" Checked="StudioView3D_Changed" Unchecked="StudioView3D_Changed" ToolTip="Preview the real-time 3D character (drag to turn, wheel to zoom)" />
                                     <TextBlock x:Name="Studio3DInfo" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" MaxWidth="180" />
                                 </StackPanel>
                                 <WrapPanel x:Name="StudioDemos" Margin="2,0,0,0">
@@ -341,7 +347,7 @@
                             <CheckBox x:Name="NaturalVoiceBox" Content="Natural human-like voice (needs a Gemini or OpenAI key)" Margin="0,6,0,4" />
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <TextBlock Text="Voice" VerticalAlignment="Center" Width="90" />
-                                <ComboBox x:Name="CloudVoiceBox" Width="260" />
+                                <ComboBox x:Name="CloudVoiceBox" AutomationProperties.Name="Character voice" Width="260" />
                             </StackPanel>
                             <TextBlock Text="VoxStride's personality (optional)" Margin="0,8,0,2" />
                             <TextBox x:Name="PersonalityBox" AcceptsReturn="True" Height="54" TextWrapping="Wrap" AutomationProperties.Name="Personality"
@@ -380,7 +386,7 @@
                         </StackPanel>
                     </Border>
                     <TextBlock Text="Active provider" FontWeight="SemiBold" />
-                    <ComboBox x:Name="ActiveProviderBox" Margin="0,4,0,16" SelectionChanged="ActiveProvider_Changed" Width="260" HorizontalAlignment="Left">
+                    <ComboBox x:Name="ActiveProviderBox" AutomationProperties.Name="Active provider" Margin="0,4,0,16" SelectionChanged="ActiveProvider_Changed" Width="260" HorizontalAlignment="Left">
                         <ComboBoxItem Content="None (local commands only)" Tag="" />
                         <ComboBoxItem Content="Claude (Anthropic)" Tag="Claude" />
                         <ComboBoxItem Content="Gemini (Google)" Tag="Gemini" />
@@ -388,7 +394,7 @@
                         <ComboBoxItem Content="Offline AI (Ollama on this PC)" Tag="Ollama" />
                     </ComboBox>
                     <TextBlock Text="Backup provider (used if the active one is down before anything was done)" FontWeight="SemiBold" />
-                    <ComboBox x:Name="FallbackProviderBox" Margin="0,4,0,16" SelectionChanged="FallbackProvider_Changed" Width="260" HorizontalAlignment="Left">
+                    <ComboBox x:Name="FallbackProviderBox" AutomationProperties.Name="Backup provider" Margin="0,4,0,16" SelectionChanged="FallbackProvider_Changed" Width="260" HorizontalAlignment="Left">
                         <ComboBoxItem Content="None" Tag="" />
                         <ComboBoxItem Content="Claude (Anthropic)" Tag="Claude" />
                         <ComboBoxItem Content="Gemini (Google)" Tag="Gemini" />
@@ -401,11 +407,11 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="260" /><ColumnDefinition Width="160" /></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
                         <TextBlock Text="Daily token budget per provider" VerticalAlignment="Center" />
-                        <TextBox x:Name="DailyBudgetBox" Grid.Column="1" Margin="0,2" />
+                        <TextBox x:Name="DailyBudgetBox" AutomationProperties.Name="Daily token budget per provider" Grid.Column="1" Margin="0,2" />
                         <TextBlock Grid.Row="1" Text="Max tokens per task" VerticalAlignment="Center" />
-                        <TextBox x:Name="RunBudgetBox" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                        <TextBox x:Name="RunBudgetBox" AutomationProperties.Name="Max tokens per task" Grid.Row="1" Grid.Column="1" Margin="0,2" />
                         <TextBlock Grid.Row="2" Text="Max tool steps per task" VerticalAlignment="Center" />
-                        <TextBox x:Name="MaxStepsBox" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                        <TextBox x:Name="MaxStepsBox" AutomationProperties.Name="Max tool steps per task" Grid.Row="2" Grid.Column="1" Margin="0,2" />
                     </Grid>
                     <Button Content="Save limits" Style="{StaticResource PlainButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="SaveLimits_Click" />
                     <TextBlock x:Name="UsageText" Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap" />
@@ -435,7 +441,7 @@
                             <CheckBox x:Name="CloudSpeechBox" Content="Use cloud speech recognition (uses your OpenAI or Gemini key)" Margin="0,4" />
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                 <TextBlock Text="Engine" VerticalAlignment="Center" Width="90" />
-                                <ComboBox x:Name="EngineBox" Width="260">
+                                <ComboBox x:Name="EngineBox" AutomationProperties.Name="Speech recognition engine" Width="260">
                                     <ComboBoxItem Content="Automatic (best available)" Tag="Auto" />
                                     <ComboBoxItem Content="OpenAI (gpt-transcribe, needs key)" Tag="OpenAI" />
                                     <ComboBoxItem Content="Gemini (needs key)" Tag="Gemini" />
@@ -444,7 +450,7 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                 <TextBlock Text="Mic sensitivity" VerticalAlignment="Center" Width="90" />
-                                <Slider x:Name="SensitivitySlider" Width="260" Minimum="1.5" Maximum="6" TickFrequency="0.5" IsSnapToTickEnabled="True" IsDirectionReversed="True"
+                                <Slider x:Name="SensitivitySlider" AutomationProperties.Name="Microphone sensitivity" AutomationProperties.HelpText="Left picks up quieter speech; right ignores more background noise" Width="260" Minimum="1.5" Maximum="6" TickFrequency="0.5" IsSnapToTickEnabled="True" IsDirectionReversed="True"
                                         ToolTip="Left = picks up quieter speech; right = ignores more background noise" />
                             </StackPanel>
                             <TextBlock x:Name="EngineInfo" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
@@ -466,7 +472,7 @@
                     <CheckBox x:Name="YieldBox" Content="Release the microphone while Teams, Zoom or another app is using it" Margin="0,4" />
                     <StackPanel Orientation="Horizontal" Margin="0,4">
                         <TextBlock Text="Talk key (Ctrl+Alt+V)" VerticalAlignment="Center" Width="150" />
-                        <ComboBox x:Name="TalkKeyBox" Width="300">
+                        <ComboBox x:Name="TalkKeyBox" AutomationProperties.Name="Talk key behaviour" Width="300">
                             <ComboBoxItem Content="Press to start, press again to finish" Tag="Toggle" />
                             <ComboBoxItem Content="Hold while speaking, release to run" Tag="Hold" />
                         </ComboBox>
@@ -477,9 +483,9 @@
                     <CheckBox x:Name="CuesBox" Content="Play short sound cues" Margin="0,4" />
                     <CheckBox x:Name="OverlayBox" Content="Show the floating assistant" Margin="0,4" />
                     <TextBlock Text="Offline recognition language (Windows speech packs installed on this PC)" FontWeight="SemiBold" Margin="0,14,0,4" />
-                    <ComboBox x:Name="CultureBox" Width="260" HorizontalAlignment="Left" />
+                    <ComboBox x:Name="CultureBox" AutomationProperties.Name="Offline recognition language" Width="260" HorizontalAlignment="Left" />
                     <TextBlock Text="Offline Windows voice (used when the natural voice isn't available)" FontWeight="SemiBold" Margin="0,14,0,4" />
-                    <ComboBox x:Name="VoiceBox" Width="360" HorizontalAlignment="Left" />
+                    <ComboBox x:Name="VoiceBox" AutomationProperties.Name="Offline Windows voice" Width="360" HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <Button Content="Save" Style="{StaticResource PrimaryButton}" Click="SaveVoice_Click" />
                         <Button Content="Test voice" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="TestVoice_Click" />
@@ -502,7 +508,7 @@
                         <Button Content="Save diagnostics report" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="Export_Click" ToolTip="A zip with the logs, PC/settings summary and run history (no keys, audio or files) to send for troubleshooting" />
                     </StackPanel>
                 </StackPanel>
-                <ListView x:Name="HistoryList" BorderThickness="0">
+                <ListView x:Name="HistoryList" AutomationProperties.Name="History of verified results" BorderThickness="0">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,6">
@@ -600,7 +606,7 @@
                     <TextBox x:Name="BlockedSitesBox" AcceptsReturn="True" Height="60" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Blocked websites" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
                         <TextBlock Text="Looking at my screen" VerticalAlignment="Center" Width="150" />
-                        <ComboBox x:Name="ScreenPolicyBox" Width="360">
+                        <ComboBox x:Name="ScreenPolicyBox" AutomationProperties.Name="Looking at my screen" Width="360">
                             <ComboBoxItem Content="Ask me each time" Tag="AskEachTime" />
                             <ComboBoxItem Content="Whenever it needs to (pictures are never saved)" Tag="WhenNeeded" />
                             <ComboBoxItem Content="Never" Tag="Never" />
@@ -611,7 +617,7 @@
                     <TextBlock Text="Saved permissions" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
                                Text="Rules you created by ticking &quot;Always allow&quot;. They only cover reversible organizing of a specific folder. Deleting files and other changes always ask." />
-                    <ListBox x:Name="RulesList" MinHeight="60" MaxHeight="180" />
+                    <ListBox x:Name="RulesList" AutomationProperties.Name="Saved permissions" MinHeight="60" MaxHeight="180" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,18">
                         <Button Content="Revoke selected" Style="{StaticResource PlainButton}" Click="RevokeRule_Click" />
                         <Button Content="Revoke all" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="RevokeAll_Click" />
@@ -666,6 +672,9 @@
                                 <Slider x:Name="IntensitySlider" Width="260" Minimum="0.5" Maximum="1.3" TickFrequency="0.1" IsSnapToTickEnabled="True" AutomationProperties.Name="Animation intensity" ToolTip="Left: calm. Right: lively." />
                             </StackPanel>
                             <CheckBox x:Name="ReducedMotionBox" Content="Reduce motion (no idle gestures or floating effects; gentler movement)" Margin="0,6,0,0" />
+                            <TextBlock x:Name="OsMotionText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="50,2,0,0" />
+                            <CheckBox x:Name="OnTopBox" Content="Keep the companion on top of other windows" Margin="0,6,0,0"
+                                      AutomationProperties.HelpText="When off, other windows can cover the companion. You can also change this from the companion's menu." />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Text="The character only animates smoothly while something is happening and rests (using almost no CPU) otherwise. It pauses completely when hidden." />
                         </StackPanel>
                     </Border>
@@ -698,7 +707,7 @@
                             <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="SavePrivacy_Click" />
                         </StackPanel>
                     </Border>
-                    <TextBox x:Name="DiagnosticsText" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" MinHeight="300" />
+                    <TextBox x:Name="DiagnosticsText" AutomationProperties.Name="Diagnostics" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" MinHeight="300" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Refresh" Style="{StaticResource PlainButton}" Click="RefreshDiagnostics_Click" />
                         <Button Content="Open log folder" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="OpenLogs_Click" />

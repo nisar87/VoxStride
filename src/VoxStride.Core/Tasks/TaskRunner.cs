@@ -158,6 +158,9 @@ public sealed class TaskRunner : IAsyncDisposable
         if (_running.TryGetValue(taskId, out var r)) try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }
     }
 
+    /// <summary>U10: the task a run (task attempt) belongs to, by run id (approvals and events carry run ids), or null.</summary>
+    public Guid? TaskOfRun(Guid runId) => _taskAuthority.CommandOf(runId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var id) ? id : null;
+
     /// <summary>U9: the task an attempt's command belongs to (usage accounting), or null.</summary>
     public Guid? TaskOfCommand(Guid commandId) => _taskOfCommand.TryGetValue(commandId, out var t) ? t : null;
 

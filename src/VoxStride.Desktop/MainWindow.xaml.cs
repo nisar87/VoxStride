@@ -30,7 +30,7 @@ public partial class MainWindow : Window
         _vm = vm;
         InitializeComponent();
         DataContext = vm;
-        _pages = [HomePage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
+        _pages = [HomePage, TasksPage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) { HideStudio(); return; }
@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         if (_pages is null) return;
         for (var i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
+        if (Nav.SelectedIndex == Pages.Tasks) EnsureTaskCenter();
         if (Nav.SelectedIndex == Pages.Studio) ShowStudio(); else HideStudio();
         if (Nav.SelectedIndex == Pages.History) _ = RefreshHistoryAsync();
         if (Nav.SelectedIndex == Pages.Providers) _ = RefreshUsageAsync();
@@ -64,6 +65,23 @@ public partial class MainWindow : Window
     }
 
     public void ShowPage(int index) { Nav.SelectedIndex = index; }
+
+    private TaskCenterView? _taskCenter;
+
+    /// <summary>U10: builds the task center the first time the Tasks section is opened (never at startup, G-02).</summary>
+    public TaskCenterView EnsureTaskCenter()
+    {
+        if (_taskCenter is not null) return _taskCenter;
+        var h = _app.Host!;
+        var commands = new VoxStride.Core.Ux.TaskCommands(h.Tasks, h.TaskRunner.Interrupt, h.Conversation.SubmitTyped);
+        var model = new VoxStride.Core.Ux.TaskCenterModel(h.Tasks, h.ActiveSteps, commands, h.PendingApprovals, h.Usage, h.Workflows,
+            () => new VoxStride.Core.Usage.BudgetLimits(_app.Settings.DailyTokenBudget, _app.Settings.MaxTokensPerRun),
+            tool => h.Registry.TryGet(tool, out var t) && t!.Definition.Mutates, h.TaskRunner.TaskOfRun);
+        _taskCenter = new TaskCenterView(model, h.Conversation.SubmitTyped,
+            question => MessageBox.Show(this, question, "VoxStride", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+        TasksPage.Content = _taskCenter;
+        return _taskCenter;
+    }
 
     /// <summary>Re-reads settings into every page (after the setup wizard).</summary>
     public void ReloadSettings() => LoadSettingsIntoUi();
@@ -119,7 +137,11 @@ public partial class MainWindow : Window
     private void Proceed_Click(object sender, RoutedEventArgs e) { Log.Info("ui", "Proceed button"); _app.Host?.Conversation.PressProceed(); }
 
     // ---------- History ----------
-    public sealed record HistoryRow(string Badge, string When, string Meta, string Title, string Summary, string Steps);
+    public sealed record HistoryRow(string Badge, string When, string Meta, string Title, string Summary, string Steps)
+    {
+        /// <summary>U10: the list item's automation name (a record would otherwise announce its type and fields).</summary>
+        public override string ToString() => $"{When}. {Title}. {Summary}";
+    }
 
     private async Task RefreshHistoryAsync()
     {
