@@ -681,7 +681,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         var heard = words.Length > 0;
         var step = "l" + Interlocked.Increment(ref _toolSeq);
         var runTag = auth.RunId.ToString("N")[..8];
-        Log.Info("tool", $"live run {runTag} {step} call {call.Name} args={ToolBroker.Redact(call.Args)} authorizedBy={Log.Text(heard ? words : "(no user words heard)", 120)}");
+        Log.Info("tool", $"live run {runTag} {step} call {call.Name} args={ToolBroker.RedactFor(_registry, call.Name, call.Args)} authorizedBy={Log.Text(heard ? words : "(no user words heard)", 120)}");
         Activity?.Invoke(Describe(call.Name), true);
         try
         {

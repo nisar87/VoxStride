@@ -3,7 +3,9 @@ using VoxStride.Contracts;
 
 namespace VoxStride.Core.Execution;
 
-public enum JournalStatus { Intent, Succeeded, Failed, Unknown, Blocked }
+/// <summary><c>Reconciled</c>: an Intent/Unknown left by an interruption that was reported to the user after a restart
+/// and deliberately not repeated; it still counts as dispatched for duplicate detection.</summary>
+public enum JournalStatus { Intent, Succeeded, Failed, Unknown, Blocked, Reconciled }
 
 public sealed record JournalEntry(
     Guid EntryId,
@@ -60,6 +62,7 @@ public sealed class InMemoryJournal : IExecutionJournal
 
     public Task<IReadOnlyList<JournalEntry>> GetUnresolvedAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<JournalEntry>>(_entries
+            .Where(e => e.Status != JournalStatus.Blocked) // a later "duplicate" refusal never hides an unresolved effect
             .GroupBy(e => e.IdempotencyKey)
             .Select(g => g.Last())
             .Where(e => e.Status is JournalStatus.Intent or JournalStatus.Unknown)

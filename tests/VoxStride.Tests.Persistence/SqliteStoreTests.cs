@@ -30,6 +30,22 @@ public sealed class SqliteStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ReconciledEntriesSurviveReopenAndBlockedRowsNeverHideAnIntent()
+    {
+        // U1 S-04/S-05 on the real database: an interrupted effect is reported once (Reconciled persists and parses after
+        // reopening) and a later "duplicate" Blocked row for the same key does not hide an unresolved Intent.
+        var run = Guid.NewGuid();
+        await _s.RecordAsync(new JournalEntry(Guid.NewGuid(), run, "s1", "k1", "files_create_document", "{}", JournalStatus.Intent, null, DateTimeOffset.UtcNow), default);
+        await _s.RecordAsync(new JournalEntry(Guid.NewGuid(), run, "s1", "k1", "files_create_document", "{}", JournalStatus.Blocked, "duplicate", DateTimeOffset.UtcNow), default);
+        Assert.Equal("k1", Assert.Single(await _s.GetUnresolvedAsync(default)).IdempotencyKey);
+        var report = await Reconciliation.ReconcileAfterRestartAsync(_s, TimeProvider.System, _ => true, default);
+        Assert.Equal(1, report.Count);
+        using var reopened = new SqliteStore(_path);
+        Assert.Empty(await reopened.GetUnresolvedAsync(default));
+        Assert.Contains(await reopened.GetRunAsync(run, default), e => e.Status == JournalStatus.Reconciled);
+    }
+
+    [Fact]
     public async Task MovesUpsertKeepOrderAndSurviveReopen()
     {
         var id = Guid.NewGuid();

@@ -90,6 +90,10 @@ try {
   Step 'companion-selftest' ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
 
   # Section 11 idle resources: run the installed app in the background for 60 s and measure CPU and memory.
+  # The starting state is logged (U0 finding: this gate inherits settings from the self-test and demo steps).
+  $idleSettings = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
+  $idleState = if (Test-Path $idleSettings) { try { $j = Get-Content $idleSettings -Raw | ConvertFrom-Json; "FirstRunCompleted=$($j.FirstRunCompleted) CharacterMode=$($j.CharacterMode) CompanionVisible=$($j.CompanionVisible) LiveMode=$($j.LiveMode) WakeWordEnabled=$($j.WakeWordEnabled)" } catch { 'unreadable' } } else { 'no settings.json (first run)' }
+  Write-Host "IDLE-START-STATE $idleState"
   $app = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
   Start-Sleep -Seconds 20   # let startup (catalog build, first window) settle
   $p0 = Get-Process -Id $app.Id -ErrorAction SilentlyContinue
@@ -104,7 +108,8 @@ try {
   Step 'app-still-running-after-80s' ($null -ne $p1) "pid $($app.Id) exit=$($app.ExitCode)"
   $cpuPct = [math]::Round((($p1.TotalProcessorTime.TotalSeconds - $cpu0) / 60.0) / [Environment]::ProcessorCount * 100, 2)
   $wsMb = [math]::Round($p1.WorkingSet64 / 1MB, 1)
-  $result.idle = @{ cpuPercentAvg = $cpuPct; workingSetMb = $wsMb; cores = [Environment]::ProcessorCount; seconds = 60; note = 'CI runner: no microphone, so wake-word listening is inactive' }
+  $privMb = [math]::Round($p1.PrivateMemorySize64 / 1MB, 1)
+  $result.idle = @{ cpuPercentAvg = $cpuPct; workingSetMb = $wsMb; privateMb = $privMb; startState = $idleState; cores = [Environment]::ProcessorCount; seconds = 60; note = 'CI runner: no microphone, so wake-word listening is inactive' }
   Step 'idle-cpu-below-2pct' ($cpuPct -lt 2) "$cpuPct %"
   Step 'idle-working-set-below-180mb' ($wsMb -lt 180) "$wsMb MB"
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

@@ -326,7 +326,7 @@ public sealed class RunCoordinator(
         var req = new ToolRequest(Guid.Empty, stepId, $"{auth.RunId:N}-{stepId}-{tool}", 1, tool, args, callId);
         if (registry.TryGet(tool, out var t) && !t.Definition.Mutates) lat.Mark("t_first_useful_action");
         var runTag = auth.RunId.ToString("N")[..8];
-        Log.Info("tool", $"run {runTag} {stepId} call {tool} args={ToolBroker.Redact(args)}" + (callId is null ? "" : $" callId={callId}"));
+        Log.Info("tool", $"run {runTag} {stepId} call {tool} args={ToolBroker.RedactFor(registry, tool, args)}" + (callId is null ? "" : $" callId={callId}"));
         ToolResult r;
         try { r = await broker.DispatchAsync(req, auth, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("tool", $"run {runTag} {stepId} {tool} dispatch threw", ex); throw; }
