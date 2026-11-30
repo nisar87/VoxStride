@@ -1,0 +1,429 @@
+{
+  "_about": "Curated component facts for tools/Sbom/make_sbom.py. NuGet ids and versions of direct references are read from Directory.Packages.props and the csproj graph; this file adds what the build files cannot say: licences, transitive packages with their evidence, bundled non-NuGet parts, repository assets and their provenance status. Every entry names its evidence. 'version': null means not resolvable offline; never fill it in without evidence.",
+  "licencePolicy": {
+    "compatible": [
+      "MIT",
+      "Apache-2.0",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "blessing",
+      "LicenseRef-Public-Domain",
+      "LicenseRef-InnoSetup",
+      "LicenseRef-VRM-1.0",
+      "LicenseRef-VoxStride-Proprietary"
+    ],
+    "review": [
+      "LicenseRef-AI-Output-Terms",
+      "LicenseRef-Microsoft-Runtime-Redist"
+    ],
+    "incompatible": [
+      "GPL-2.0-only",
+      "GPL-2.0-or-later",
+      "GPL-3.0-only",
+      "GPL-3.0-or-later",
+      "AGPL-3.0-only",
+      "AGPL-3.0-or-later",
+      "LGPL-2.1-only",
+      "LGPL-2.1-or-later",
+      "LGPL-3.0-only",
+      "LGPL-3.0-or-later",
+      "SSPL-1.0",
+      "CC-BY-NC-4.0"
+    ],
+    "_note": "'compatible' = permits closed-source commercial redistribution when its notice/attribution conditions are met. 'review' = needs a human (lawyer/owner) decision before commercial release. LGPL is listed as incompatible for this product only because static/self-contained bundling makes relinking obligations hard to meet; none is present."
+  },
+  "nuget": {
+    "Microsoft.Data.Sqlite": {
+      "licence": "MIT",
+      "evidence": "nuget.org package metadata; v0.10.0 release SPDX SBOM"
+    },
+    "Microsoft.Data.Sqlite.Core": {
+      "licence": "MIT",
+      "transitiveOf": "Microsoft.Data.Sqlite",
+      "version": "10.0.0",
+      "evidence": "v0.10.0 release SPDX SBOM (VoxStride-0.10.0.spdx.json)"
+    },
+    "System.Speech": {
+      "licence": "MIT",
+      "evidence": ".NET package (dotnet/runtime)"
+    },
+    "Microsoft.Playwright": {
+      "licence": "MIT",
+      "evidence": "nuget.org page for Microsoft.Playwright 1.65.1 declares the MIT licence (checked 2026-12-01). The bundled Node.js driver is a separate component below."
+    },
+    "Microsoft.Bcl.AsyncInterfaces": {
+      "licence": "MIT",
+      "transitiveOf": "Microsoft.Playwright",
+      "version": "6.0.0",
+      "evidence": "v0.10.0 release SPDX SBOM; Microsoft.Bcl.AsyncInterfaces.dll in the CI installer payload"
+    },
+    "System.ComponentModel.Annotations": {
+      "licence": "MIT",
+      "transitiveOf": "Microsoft.Playwright",
+      "version": "5.0.0",
+      "evidence": "v0.10.0 release SPDX SBOM (resolved; the assembly comes from the shared framework, no separate DLL in the payload)"
+    },
+    "SQLitePCLRaw.lib.e_sqlite3": {
+      "licence": "Apache-2.0",
+      "evidence": "pinned in Directory.Packages.props (security pin GHSA-2m69-gcr7-jv3q)"
+    },
+    "SQLitePCLRaw.bundle_e_sqlite3": {
+      "licence": "Apache-2.0",
+      "transitiveOf": "Microsoft.Data.Sqlite",
+      "version": "2.1.11",
+      "evidence": "v0.10.0 release SPDX SBOM; SQLitePCLRaw.batteries_v2.dll in the payload"
+    },
+    "SQLitePCLRaw.core": {
+      "licence": "Apache-2.0",
+      "transitiveOf": "Microsoft.Data.Sqlite.Core",
+      "version": "2.1.11",
+      "evidence": "v0.10.0 release SPDX SBOM"
+    },
+    "SQLitePCLRaw.provider.e_sqlite3": {
+      "licence": "Apache-2.0",
+      "transitiveOf": "SQLitePCLRaw.bundle_e_sqlite3",
+      "version": "2.1.11",
+      "evidence": "v0.10.0 release SPDX SBOM"
+    },
+    "Vortice.Direct3D11": {
+      "licence": "MIT",
+      "evidence": "Directory.Packages.props comment and THIRD-PARTY-NOTICES.md; licence text not re-checked online in this session (nuget.org page fetch was not permitted)"
+    },
+    "Vortice.D3DCompiler": {
+      "licence": "MIT",
+      "evidence": "as Vortice.Direct3D11"
+    },
+    "Vortice.DXGI": {
+      "licence": "MIT",
+      "evidence": "as Vortice.Direct3D11"
+    },
+    "Vortice.DirectX": {
+      "licence": "MIT",
+      "transitiveOf": "Vortice.DXGI",
+      "version": null,
+      "evidence": "Vortice.DirectX.dll in the CI installer payload (run 46516794316); version not resolvable offline (added after v0.10.0, so absent from the last release SBOM)"
+    },
+    "Vortice.Mathematics": {
+      "licence": "MIT",
+      "transitiveOf": "Vortice.DirectX",
+      "version": null,
+      "evidence": "Vortice.Mathematics.dll in the CI installer payload; version not resolvable offline"
+    },
+    "SharpGen.Runtime": {
+      "licence": "MIT",
+      "transitiveOf": "Vortice.DirectX",
+      "version": null,
+      "evidence": "SharpGen.Runtime.dll in the CI installer payload; licence per THIRD-PARTY-NOTICES.md; version not resolvable offline"
+    },
+    "SharpGen.Runtime.COM": {
+      "licence": "MIT",
+      "transitiveOf": "Vortice.DirectX",
+      "version": null,
+      "evidence": "SharpGen.Runtime.COM.dll in the CI installer payload; version not resolvable offline"
+    },
+    "Vortice.DirectComposition": {
+      "licence": "MIT",
+      "devOnly": "tools/Avatar3D/RendererProbe (CI probe, not shipped)"
+    },
+    "HelixToolkit.Wpf.SharpDX": {
+      "licence": "MIT",
+      "devOnly": "tools/Avatar3D/RendererProbe (CI probe, not shipped)"
+    },
+    "HelixToolkit.SharpDX.Assimp": {
+      "licence": "MIT",
+      "devOnly": "tools/Avatar3D/RendererProbe (CI probe, not shipped); wraps Assimp (BSD-3-Clause); licence not re-checked in this session"
+    },
+    "xunit": {
+      "licence": "Apache-2.0",
+      "devOnly": "tests"
+    },
+    "xunit.runner.visualstudio": {
+      "licence": "Apache-2.0",
+      "devOnly": "tests"
+    },
+    "Microsoft.NET.Test.Sdk": {
+      "licence": "MIT",
+      "devOnly": "tests"
+    }
+  },
+  "bundled": [
+    {
+      "ref": "dotnet-runtime",
+      "name": ".NET runtime + Windows Desktop runtime (self-contained, win-x64)",
+      "version": "10.0.15",
+      "licence": "MIT",
+      "supplier": "Microsoft",
+      "evidence": "installed-app smoke test reported dotnet 10.0.15 (CI run 46516794316); runtime files in the payload",
+      "files": [
+        "System.dll",
+        "System.*.dll",
+        "Microsoft.CSharp.dll",
+        "Microsoft.VisualBasic*.dll",
+        "Microsoft.Win32.*.dll",
+        "Microsoft.DiaSymReader.Native.amd64.dll",
+        "mscorlib.dll",
+        "mscorrc.dll",
+        "mscordbi.dll",
+        "mscordaccore*.dll",
+        "netstandard.dll",
+        "coreclr.dll",
+        "clrjit.dll",
+        "clrgc*.dll",
+        "clretwrc.dll",
+        "hostfxr.dll",
+        "hostpolicy.dll",
+        "createdump.exe",
+        "msquic.dll",
+        "vcruntime140_cor3.dll",
+        "wpfgfx_cor3.dll",
+        "PenImc_cor3.dll",
+        "D3DCompiler_47_cor3.dll",
+        "PresentationNative_cor3.dll",
+        "WindowsBase.dll",
+        "WindowsFormsIntegration.dll",
+        "Presentation*.dll",
+        "UIAutomation*.dll",
+        "ReachFramework.dll",
+        "DirectWriteForwarder.dll",
+        "Accessibility.dll",
+        "*/*.resources.dll"
+      ],
+      "note": "Includes native redistributables shipped inside the runtime pack (D3DCompiler_47_cor3.dll, PenImc_cor3.dll, vcruntime140_cor3.dll, wpfgfx_cor3.dll, msquic.dll). Their terms come with the .NET runtime's own THIRD-PARTY-NOTICES; owner to confirm they need no separate notice."
+    },
+    {
+      "ref": "sqlite-native",
+      "name": "SQLite (e_sqlite3.dll native build)",
+      "version": null,
+      "licence": "blessing",
+      "supplier": "SQLite authors via SQLitePCLRaw.lib.e_sqlite3 2.1.13",
+      "evidence": "e_sqlite3.dll in the payload; SQLite is public domain (SPDX 'blessing'); exact SQLite version not resolvable offline",
+      "files": [
+        "e_sqlite3.dll"
+      ]
+    },
+    {
+      "ref": "playwright-driver",
+      "name": "Playwright driver package (JavaScript)",
+      "version": "1.65.1 (as bundled by Microsoft.Playwright 1.65.1)",
+      "licence": "Apache-2.0",
+      "supplier": "Microsoft",
+      "evidence": ".playwright/package/{LICENSE,NOTICE,ThirdPartyNotices.txt} in the payload (CI run 46516794316)",
+      "files": [
+        ".playwright/package/*",
+        "playwright.ps1"
+      ],
+      "note": "Apache-2.0 NOTICE and the driver's own ThirdPartyNotices.txt ship in the payload. Unused helper scripts (reinstall_chrome_*/msedge_* .ps1/.sh, install_media_pack.ps1) ship too; VoxStride never runs them."
+    },
+    {
+      "ref": "nodejs",
+      "name": "Node.js runtime (node.exe used by the Playwright driver)",
+      "version": null,
+      "licence": "MIT",
+      "supplier": "OpenJS Foundation",
+      "evidence": ".playwright/node/win32_x64/node.exe and .playwright/node/LICENSE in the payload; version not resolvable offline",
+      "files": [
+        ".playwright/node/*"
+      ],
+      "note": "Node.js bundles further components (OpenSSL Apache-2.0, ICU, libuv MIT, V8 BSD-3-Clause, ...); their notices are in .playwright/node/LICENSE, which ships. Not previously listed in THIRD-PARTY-NOTICES.md."
+    },
+    {
+      "ref": "inno-setup",
+      "name": "Inno Setup (installer engine compiled into the setup .exe)",
+      "version": "6.x (CI runner image; release.yml fallback pins 6.7.1)",
+      "licence": "LicenseRef-InnoSetup",
+      "supplier": "Jordan Russell and Martijn Laan",
+      "evidence": "installer/VoxStride.iss; .github/workflows/release.yml",
+      "files": []
+    }
+  ],
+  "repoAssets": [
+    {
+      "ref": "asset-extension",
+      "path": "extension/",
+      "name": "VoxStride browser extension (own code, no third-party libraries)",
+      "licence": "LicenseRef-VoxStride-Proprietary",
+      "shipped": true,
+      "provenance": "original",
+      "files": [
+        "<repo>/extension/*"
+      ]
+    },
+    {
+      "ref": "asset-licence",
+      "path": "LICENSE",
+      "name": "VoxStride licence text",
+      "licence": "LicenseRef-VoxStride-Proprietary",
+      "shipped": true,
+      "provenance": "original",
+      "files": [
+        "<repo>/LICENSE",
+        "<repo>/THIRD-PARTY-NOTICES.md"
+      ]
+    },
+    {
+      "ref": "asset-own-code",
+      "name": "VoxStride assemblies and app entry",
+      "licence": "LicenseRef-VoxStride-Proprietary",
+      "shipped": true,
+      "provenance": "original",
+      "files": [
+        "VoxStride.*",
+        "VoxStride.exe"
+      ]
+    },
+    {
+      "ref": "asset-app-icon",
+      "path": "src/VoxStride.Desktop/Assets/voxstride.ico",
+      "name": "Application icon (.ico; .png twin embedded as a WPF resource)",
+      "licence": "LicenseRef-Unknown",
+      "shipped": true,
+      "provenance": "unknown",
+      "evidence": "added in commit b36a33e (2026-11-26) without a generator script, source file or provenance record",
+      "files": [
+        "Assets/voxstride.ico"
+      ],
+      "extraHash": [
+        "src/VoxStride.Desktop/Assets/voxstride.png"
+      ]
+    },
+    {
+      "ref": "asset-nova-vrm",
+      "path": "src/VoxStride.Desktop/Assets/Characters3D/nova.vrm",
+      "name": "Prototype Cinematic Nova (modified VRM1_Constraint_Twist_Sample v1.0.1, (c) 2022 pixiv Inc.)",
+      "licence": "LicenseRef-VRM-1.0",
+      "shipped": true,
+      "provenance": "third-party-licensed-modified",
+      "evidence": "docs/licenses/cinematic-assets.md (file meta: allowRedistribution true, modification allowModificationRedistribution, commercialUsage corporation, creditNotation unnecessary); built by tools/Avatar3D/make_nova.py",
+      "files": [
+        "Assets/Characters3D/nova.vrm"
+      ],
+      "note": "Prototype art, not the production Nova design."
+    },
+    {
+      "ref": "art-nova-master",
+      "path": "art/characters/nova/master/nova_master_neutral.png",
+      "name": "Nova production master N1",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "ai-generated-recorded",
+      "status": "owner-approved master (2026-11-30)",
+      "evidence": "art/characters/nova/master/nova_provenance.txt (ChatGPT image generation, DALL-E metadata; model version not verified; generation id and prompt recorded); docs/licenses/artwork-driven-assets.md"
+    },
+    {
+      "ref": "art-nova-kit",
+      "path": "art/characters/nova/kit/",
+      "name": "Nova face kit (eyes closed + five mouth shapes)",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "owner-supplied",
+      "status": "eyes_closed owner-approved; mouth shapes development assets (needs correction per docs/characters/asset_tracker.csv)",
+      "evidence": "art/characters/nova/kit/PROVENANCE.md, SHA256SUMS.txt"
+    },
+    {
+      "ref": "art-nova-review-build",
+      "path": "art/characters/nova/build/nova_review.vxart",
+      "name": "Nova 2.5D review package",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "derived-from-recorded",
+      "status": "review build, not shipped (CI copies it into the user folder for self-tests only)",
+      "evidence": "art/characters/nova/build/README.md"
+    },
+    {
+      "ref": "art-zara-master",
+      "path": "art/characters/zara/master/zara_master_neutral.png",
+      "name": "Zara master",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "ai-generated-partial-record",
+      "status": "approved (tools/AvatarArt/characters/zara.json, owner decision 2026-11-30); its provenance file still says approval pending",
+      "evidence": "art/characters/zara/master/zara_provenance.md: ChatGPT image generation; model version, exact prompt and generation id NOT recoverable"
+    },
+    {
+      "ref": "art-sage-master",
+      "path": "art/characters/sage/master/sage_master_neutral.png",
+      "name": "Sage master",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "ai-generated-partial-record",
+      "status": "approved (tools/AvatarArt/characters/sage.json, owner decision 2026-11-30); its provenance file still says approval pending",
+      "evidence": "art/characters/sage/master/sage_provenance.md: model version, exact prompt and generation id NOT recoverable"
+    },
+    {
+      "ref": "art-ayaan-master",
+      "path": "art/characters/ayaan/master/ayaan_master_neutral.png",
+      "name": "Ayaan master candidate",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "ai-generated-partial-record",
+      "status": "received_candidate (tools/AvatarArt/characters/ayaan.json)",
+      "evidence": "art/characters/ayaan/master/ayaan_provenance.md: model version, exact prompt and generation id NOT recoverable"
+    },
+    {
+      "ref": "art-kai-master",
+      "path": "art/characters/kai/master/kai_master_neutral.png",
+      "name": "Kai master candidate",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "ai-generated-partial-record",
+      "status": "received_candidate (tools/AvatarArt/characters/kai.json)",
+      "evidence": "art/characters/kai/master/kai_provenance.md: model version, exact prompt and generation id NOT recoverable"
+    },
+    {
+      "ref": "art-rehan-master",
+      "path": "art/characters/rehan/master/rehan_master_neutral.png",
+      "name": "Rehan superseded candidate",
+      "licence": "LicenseRef-AI-Output-Terms",
+      "shipped": false,
+      "provenance": "ai-generated-partial-record",
+      "status": "replacement_requested (tools/AvatarArt/characters/rehan.json); kept for reference only",
+      "evidence": "art/characters/rehan/master/rehan_provenance.md: model version, exact prompt and generation id NOT recoverable"
+    },
+    {
+      "ref": "art-test-fixture",
+      "path": "tests/fixtures/artistic/nova-fixture.vxart",
+      "name": "Nova technical fixture (crop of an owner reference image)",
+      "licence": "LicenseRef-Owner-Reference-Internal",
+      "shipped": false,
+      "provenance": "owner-reference-internal",
+      "status": "test fixture; package marks itself shippable:false",
+      "evidence": "docs/licenses/artwork-driven-assets.md"
+    },
+    {
+      "ref": "art-design-references",
+      "path": "docs/design-references/cinematic/",
+      "name": "Cinematic concept boards (20 PNG)",
+      "licence": "LicenseRef-Owner-Reference-Internal",
+      "shipped": false,
+      "provenance": "owner-supplied-ai-concepts",
+      "status": "reference only; READ_ME_FIRST.md: 'aspirational concept images'",
+      "evidence": "docs/design-references/cinematic/READ_ME_FIRST.md (generator and terms not recorded)"
+    },
+    {
+      "ref": "art-classic-premium-xaml",
+      "path": "tools/CharacterArt/",
+      "name": "Classic/premium 2D characters (XAML generated by own Python code, compiled into VoxStride.dll)",
+      "licence": "LicenseRef-VoxStride-Proprietary",
+      "shipped": true,
+      "provenance": "original-generated-by-code",
+      "evidence": "tools/CharacterArt/build.py, src/VoxStride.Desktop/VoxStride.Desktop.csproj comment"
+    }
+  ],
+  "devOnlyTools": [
+    {
+      "name": "Python dev packages for art tools (OpenCV headless, Pillow, NumPy, moderngl)",
+      "licence": "Apache-2.0 / HPND / BSD-3-Clause / MIT",
+      "evidence": "docs/licenses/artwork-driven-assets.md"
+    },
+    {
+      "name": "imageio-ffmpeg (CI demo recording step only)",
+      "licence": "BSD-2-Clause wrapper; bundles an FFmpeg binary (LGPL/GPL depending on build)",
+      "evidence": ".github/workflows/ci.yml 'Companion demo scenario' step; never shipped"
+    },
+    {
+      "name": "gitleaks 8.28.0 (CI secret scan)",
+      "licence": "MIT",
+      "evidence": ".github/workflows/ci.yml"
+    }
+  ]
+}
