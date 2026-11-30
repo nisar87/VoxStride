@@ -7,6 +7,73 @@ public enum RiskTier { Read = 0, LowReversible = 1, Moderate = 2, High = 3, Proh
 
 public enum ToolOutcome { Success, Partial, Failure, Unknown }
 
+/// <summary>
+/// The one vocabulary every surface uses to report what happened (companion, task manager, journal, history, AI tool
+/// results). Nothing that changes the computer is ever reported as done unless its outcome was verified.
+/// </summary>
+public enum ExecutionStatus
+{
+    /// <summary>A change was made and independently confirmed (read back, re-listed, navigated).</summary>
+    Verified,
+    /// <summary>A read-only step returned its result (nothing on the computer was changed).</summary>
+    Completed,
+    /// <summary>Part of a batch was done and that part was confirmed; the rest was not done.</summary>
+    PartiallyCompleted,
+    /// <summary>The action was attempted but its outcome could not be confirmed. Never "done".</summary>
+    Unverified,
+    Failed,
+    Cancelled,
+}
+
+public static class ExecutionStatuses
+{
+    public const string UnverifiedText = "Action attempted; outcome could not be verified.";
+
+    public static ExecutionStatus Classify(ToolOutcome outcome, bool verified, string? errorCode, bool mutates) => outcome switch
+    {
+        ToolOutcome.Unknown => ExecutionStatus.Unverified,           // e.g. cancelled mid-effect: it may have partly happened
+        ToolOutcome.Failure when errorCode is "cancelled" or "approval_declined" => ExecutionStatus.Cancelled,   // stopped before any effect
+        ToolOutcome.Failure => ExecutionStatus.Failed,
+        ToolOutcome.Success when !mutates => ExecutionStatus.Completed,
+        ToolOutcome.Success => verified ? ExecutionStatus.Verified : ExecutionStatus.Unverified,
+        _ /* Partial */ => verified ? ExecutionStatus.PartiallyCompleted : ExecutionStatus.Unverified,
+    };
+
+    public static ExecutionStatus Classify(ToolResult r, bool mutates) => Classify(r.Outcome, r.Verified, r.ErrorCode, mutates);
+
+    /// <summary>Short label for cards, lists and history.</summary>
+    public static string Label(ExecutionStatus s) => s switch
+    {
+        ExecutionStatus.Verified => "Done and verified",
+        ExecutionStatus.Completed => "Completed",
+        ExecutionStatus.PartiallyCompleted => "Partly done; the completed part was verified",
+        ExecutionStatus.Unverified => UnverifiedText,
+        ExecutionStatus.Failed => "Failed",
+        _ => "Cancelled",
+    };
+
+    /// <summary>Machine-readable name for AI tool results and logs.</summary>
+    public static string Code(ExecutionStatus s) => s switch
+    {
+        ExecutionStatus.Verified => "verified",
+        ExecutionStatus.Completed => "completed",
+        ExecutionStatus.PartiallyCompleted => "partially_completed",
+        ExecutionStatus.Unverified => "unverified",
+        ExecutionStatus.Failed => "failed",
+        _ => "cancelled",
+    };
+
+    /// <summary>History mark.</summary>
+    public static string Mark(ExecutionStatus s) => s switch
+    {
+        ExecutionStatus.Verified or ExecutionStatus.Completed => "✓",
+        ExecutionStatus.PartiallyCompleted => "◐",
+        ExecutionStatus.Unverified => "?",
+        ExecutionStatus.Failed => "✗",
+        _ => "⊘",
+    };
+}
+
 /// <summary>How a command was committed. <c>VoiceNatural</c> = ended by a pause in opt-in natural mode: read-only/answer only.</summary>
 public enum InputMode { Voice, Typed, PushToTalk, VoiceNatural, Live }
 
@@ -65,10 +132,13 @@ public sealed record ToolResult(
         new(ToolOutcome.Success, state, null, message, verified, false, changed ?? [], rollbackRef, TimeSpan.Zero);
 
     /// <summary>Told to the model with every partial, unverified result, so an action that happened is not repeated.</summary>
-    public const string UnconfirmedNote = "The action was carried out (or partly carried out) but its effect could not be confirmed. Do not repeat it; tell the user what you did and ask them to check.";
+    public const string UnconfirmedNote = "Action attempted; outcome could not be verified. Do not repeat it. Tell the user exactly that (do not say it is done) and ask them to check.";
 
     /// <summary>Compact JSON returned to the reasoning provider. Never contains secrets or authorization data.</summary>
-    public JsonObject ToProviderJson()
+    public JsonObject ToProviderJson() => ToProviderJson(null);
+
+    /// <summary>With <paramref name="mutates"/> known, the result also carries the shared status code.</summary>
+    public JsonObject ToProviderJson(bool? mutates)
     {
         var o = new JsonObject
         {
@@ -77,7 +147,8 @@ public sealed record ToolResult(
         };
         if (Message is not null) o["message"] = Message;
         if (ErrorCode is not null) o["error"] = ErrorCode;
-        if (Outcome == ToolOutcome.Partial && !Verified) o["note"] = UnconfirmedNote;
+        if (mutates is { } m) o["status"] = ExecutionStatuses.Code(ExecutionStatuses.Classify(this, m));
+        if ((Outcome == ToolOutcome.Partial && !Verified) || Outcome == ToolOutcome.Unknown) o["note"] = UnconfirmedNote;
         if (ObservedState is not null) o["state"] = ObservedState.DeepClone();
         if (ChangedResources.Count > 0) o["changedCount"] = ChangedResources.Count;
         return o;

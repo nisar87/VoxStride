@@ -147,7 +147,7 @@ public sealed class TaskServiceTests : IDisposable
 
         after.Authorize(t.Id, newGrants.Issue(Said("yes, carry on"), t.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1)));
         Assert.Equal(TaskState.Queued, after.Get(t.Id)!.State);
-        Assert.Contains("1 step(s) done and checked, 1 done but not checked", after.Describe(t.Id));
+        Assert.Contains("1 step(s) done and verified, 1 attempted but not verified", after.Describe(t.Id));
     }
 
     private sealed class FailingStore(ITaskStore inner) : ITaskStore

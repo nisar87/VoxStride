@@ -44,7 +44,12 @@ public sealed record StepReceipt(
     string Summary,
     IReadOnlyList<string> ChangedResources,
     string? RollbackRef,
-    DateTimeOffset At);
+    DateTimeOffset At,
+    bool Mutates = true)
+{
+    /// <summary>The shared status of this step (the same words the companion, history and journal use).</summary>
+    public ExecutionStatus Status => ExecutionStatuses.Classify(Outcome, Verified, null, Mutates);
+}
 
 /// <summary>
 /// Scoped permission for one delegated task (threat model S-05). Minted only by <see cref="TaskGrantIssuer"/> from the
@@ -82,6 +87,6 @@ public sealed record TaskRecord(
 {
     public static string Hash(string goal) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(goal))).ToLowerInvariant();
 
-    /// <summary>Meaningful partial output: what was verifiably done so far.</summary>
-    public IReadOnlyList<StepReceipt> VerifiedSoFar => Receipts.Where(r => r.Verified).ToList();
+    /// <summary>Meaningful partial output: what was verifiably done so far (verified changes and completed reads).</summary>
+    public IReadOnlyList<StepReceipt> VerifiedSoFar => Receipts.Where(r => r.Status is ExecutionStatus.Verified or ExecutionStatus.Completed or ExecutionStatus.PartiallyCompleted).ToList();
 }

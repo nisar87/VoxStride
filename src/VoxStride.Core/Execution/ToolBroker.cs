@@ -190,10 +190,13 @@ public sealed class ToolBroker(
             result = result with { Outcome = ToolOutcome.Partial };
         }
 
-        var js = result.Outcome switch
+        // the journal uses the same status vocabulary as every other surface
+        var js = result.Outcome == ToolOutcome.Unknown ? JournalStatus.Unknown : ExecutionStatuses.Classify(result, tool.Definition.Mutates) switch
         {
-            ToolOutcome.Success or ToolOutcome.Partial => JournalStatus.Succeeded,
-            ToolOutcome.Unknown => JournalStatus.Unknown,
+            ExecutionStatus.Verified or ExecutionStatus.Completed => JournalStatus.Succeeded,
+            ExecutionStatus.PartiallyCompleted => JournalStatus.Partial,
+            ExecutionStatus.Unverified => JournalStatus.Unverified,
+            ExecutionStatus.Cancelled => JournalStatus.Cancelled,
             _ => JournalStatus.Failed,
         };
         await journal.RecordAsync(new JournalEntry(Guid.NewGuid(), auth.RunId, request.StepId, request.IdempotencyKey, request.ToolName, redacted, js, result.ErrorCode ?? result.Outcome.ToString(), time.GetUtcNow()), CancellationToken.None);

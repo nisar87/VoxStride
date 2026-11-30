@@ -335,7 +335,7 @@ public sealed class RunCoordinator(
         if (r.Outcome is ToolOutcome.Success or ToolOutcome.Partial) lat.Mark("t_first_useful_action");
         if (r.Verified) lat.Mark("t_first_verified_result");
         steps.Add(new StepRecord(stepId, tool, r.Outcome, r.Verified, r.Message ?? r.ErrorCode ?? "", r.Duration.TotalMilliseconds));
-        events.Publish(auth.RunId, AgentState.Verifying, "step-result", (r.Verified ? "✓ " : r.Outcome is ToolOutcome.Success or ToolOutcome.Partial ? "• " : "✗ ") + (r.Message ?? r.ErrorCode ?? tool), stepId);
+        events.Publish(auth.RunId, AgentState.Verifying, "step-result", ExecutionStatuses.Mark(ExecutionStatuses.Classify(r, registry.TryGet(tool, out var tm) && tm.Definition.Mutates)) + " " + (r.Message ?? r.ErrorCode ?? tool), stepId);
         ct.ThrowIfCancellationRequested();
         return r;
     }
@@ -469,7 +469,7 @@ public sealed class RunCoordinator(
                     continue;
                 }
                 var r = await Step(auth, call.Name, args!, steps, lat, stepNo, ct, call.CallId);
-                outputs.Add(new ToolCallOutput(call.CallId, call.Name, r.ToProviderJson(), r.Outcome == ToolOutcome.Failure));
+                outputs.Add(new ToolCallOutput(call.CallId, call.Name, r.ToProviderJson(registry.TryGet(call.Name, out var ct0) && ct0.Definition.Mutates), r.Outcome == ToolOutcome.Failure));
                 if (r.ObservedState?["imageRef"]?.GetValue<string>() is { } imageRef && VoxStride.Core.Tools.CapturedImages.Take(imageRef) is { } png)
                     images.Add((png, call.Name));
             }
@@ -492,8 +492,20 @@ public sealed class RunCoordinator(
         if (mutatingOk) return (true, narrative.Length > 0 ? narrative : string.Join(" ", steps.Select(s => s.Message)), inTok, outTok);
         // Something was not verified: the local, evidence-based summary wins over the model's narrative.
         Log.Warn("run", $"run {runTag} a change wasn't verified; using the local evidence summary instead of the model's reply");
-        var local = string.Join(" ", steps.Where(s => registry.TryGet(s.Tool, out var t) && t.Definition.Mutates || s.Outcome != ToolOutcome.Success).Select(s => (s.Verified ? "" : s.Outcome is ToolOutcome.Success or ToolOutcome.Partial ? "(unverified) " : "") + s.Message));
+        var local = string.Join(" ", steps.Where(s => registry.TryGet(s.Tool, out var t) && t.Definition.Mutates || s.Outcome != ToolOutcome.Success).Select(s => Annotate(s)));
         return (false, local.Length > 0 ? local : narrative, inTok, outTok);
+    }
+
+    /// <summary>A step in the evidence summary: unconfirmed changes are named as such, never as done.</summary>
+    private string Annotate(StepRecord s)
+    {
+        var st = ExecutionStatuses.Classify(s.Outcome, s.Verified, null, registry.TryGet(s.Tool, out var t) && t.Definition.Mutates);
+        return st switch
+        {
+            ExecutionStatus.Unverified => $"{s.Message} ({ExecutionStatuses.UnverifiedText})",
+            ExecutionStatus.PartiallyCompleted => $"{s.Message} (partly done)",
+            _ => s.Message,
+        };
     }
 
     private static string Done(List<StepRecord> steps)

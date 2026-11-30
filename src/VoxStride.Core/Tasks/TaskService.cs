@@ -158,8 +158,7 @@ public sealed class TaskService
     {
         var t = Get(taskId);
         if (t is null) return "I don't have that task.";
-        var verified = t.VerifiedSoFar.Count;
-        var unconfirmed = t.Receipts.Count(r => !r.Verified && r.Outcome is ToolOutcome.Success or ToolOutcome.Partial);
+        int Count(params ExecutionStatus[] s) => t.Receipts.Count(r => s.Contains(r.Status));
         var state = t.State switch
         {
             TaskState.Queued => "waiting to start",
@@ -170,8 +169,13 @@ public sealed class TaskService
             TaskState.Failed => "stopped",
             _ => "cancelled",
         };
-        var steps = verified == 0 && unconfirmed == 0 ? "no steps finished yet"
-            : $"{verified} step(s) done and checked" + (unconfirmed > 0 ? $", {unconfirmed} done but not checked" : "");
+        var parts = new List<string>();
+        if (Count(ExecutionStatus.Verified, ExecutionStatus.Completed) is > 0 and var ok) parts.Add($"{ok} step(s) done and verified");
+        if (Count(ExecutionStatus.PartiallyCompleted) is > 0 and var pc) parts.Add($"{pc} partly done");
+        if (Count(ExecutionStatus.Unverified) is > 0 and var uv) parts.Add($"{uv} attempted but not verified");
+        if (Count(ExecutionStatus.Failed) is > 0 and var fl) parts.Add($"{fl} failed");
+        if (Count(ExecutionStatus.Cancelled) is > 0 and var cn) parts.Add($"{cn} cancelled");
+        var steps = parts.Count == 0 ? "no steps finished yet" : string.Join(", ", parts);
         // evidence only: counts from receipts and the state; free text from callers or models is not repeated here
         return $"\"{Short(t.Goal)}\" is {state}: {steps}." + (t.State == TaskState.NeedsAttention ? " It needs your OK to continue." : "");
     }

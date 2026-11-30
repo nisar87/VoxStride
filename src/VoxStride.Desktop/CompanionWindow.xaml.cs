@@ -436,12 +436,19 @@ public partial class CompanionWindow : Window
 
     private void OnTaskResult(CompanionTaskResult r) => Dispatcher.BeginInvoke(() => ShowTask(r));
 
-    /// <summary>Shows a real tool result: done and checked, done but not checked, or not done. Nothing is invented here.</summary>
+    /// <summary>Shows a real tool result in the shared status vocabulary. Only a verified change is shown as done.</summary>
     internal void ShowTask(CompanionTaskResult r)
     {
-        var (icon, brush, status) = !r.Succeeded ? ("M6,6 L18,18 M18,6 L6,18", "Vx.Bad", "Didn't work")
-            : r.Verified ? ("M4,12 L10,18 L20,6", "Vx.Ok", "Done · checked")
-            : ("M12,5 L12,14 M12,18.5 L12,19", "Vx.Warn", "Done, but I couldn't check it");
+        const string Tick = "M4,12 L10,18 L20,6", Cross = "M6,6 L18,18 M18,6 L6,18", Bang = "M12,5 L12,14 M12,18.5 L12,19", Half = "M5,12 L19,12";
+        var (icon, brush) = r.Status switch
+        {
+            ExecutionStatus.Verified or ExecutionStatus.Completed => (Tick, "Vx.Ok"),
+            ExecutionStatus.PartiallyCompleted => (Half, "Vx.Warn"),
+            ExecutionStatus.Unverified => (Bang, "Vx.Warn"),
+            ExecutionStatus.Cancelled => (Half, "Vx.Warn"),
+            _ => (Cross, "Vx.Bad"),
+        };
+        var status = ExecutionStatuses.Label(r.Status);
         TaskIcon.Data = Geometry.Parse(icon);
         TaskIcon.SetResourceReference(Shape.StrokeProperty, brush);
         TaskIconBack.SetResourceReference(Shape.FillProperty, brush);

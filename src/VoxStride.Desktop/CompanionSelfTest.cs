@@ -143,14 +143,14 @@ public partial class App
             foreach (var (id, themeName, _) in ThemeManager.Themes.Where(t => t.Id != "system"))
             {
                 ThemeManager.Apply(id);
-                window.ShowTask(new CompanionTaskResult("files_create_document", "France weather.xlsx", true, true, "Created Documents\\France weather.xlsx and opened it."));
+                window.ShowTask(new CompanionTaskResult("files_create_document", "France weather.xlsx", ExecutionStatus.Verified, "Created Documents\\France weather.xlsx and opened it."));
                 themeFrames.Add(window.Snapshot(CompanionState.Speaking, 0.5, "Here's the forecast for Paris, Lyon and Nice. I've put it in an Excel sheet for you!", false));
                 themeNames.Add(themeName);
             }
-            window.ShowTask(new CompanionTaskResult("files_move_batch", "12 files", true, false, "Moved 12 files to Archive."));
+            window.ShowTask(new CompanionTaskResult("files_move_batch", "12 files", ExecutionStatus.Unverified, "Attempted to move 12 files to Archive."));
             themeFrames.Add(window.Snapshot(CompanionState.Listening, 0, null, false));
             themeNames.Add("unverified result");
-            window.ShowTask(new CompanionTaskResult("files_rename", "notes.txt", false, false, "That file is open in another program."));
+            window.ShowTask(new CompanionTaskResult("files_rename", "notes.txt", ExecutionStatus.Failed, "That file is open in another program."));
             themeFrames.Add(window.Snapshot(CompanionState.Listening, 0, null, false));
             themeNames.Add("failed result");
             ThemeManager.Apply("aurora");

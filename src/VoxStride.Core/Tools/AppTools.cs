@@ -122,7 +122,7 @@ public sealed class EditorWriteTool(IEditorAdapter editor, IAppCatalog catalog) 
         ctx.Items["result"] = r;
         var state = new JsonObject { ["editor"] = kind.ToString(), ["characters"] = text.Length, ["readBackVerified"] = r.ReadBackVerified };
         return new ToolResult(ToolOutcome.Success, state, null,
-            r.ReadBackVerified ? $"Done — it's written in a new {(kind == EditorKind.Notepad ? "Notepad" : "Notepad++")} document. I haven't saved it, so you can edit it first." : "I typed the text, but couldn't double-check it, so please have a quick look.",
+            r.ReadBackVerified ? $"Done — it's written in a new {(kind == EditorKind.Notepad ? "Notepad" : "Notepad++")} document. I haven't saved it, so you can edit it first." : "I typed the text. Action attempted; outcome could not be verified, so please have a quick look.",
             r.ReadBackVerified, false, [], null, TimeSpan.Zero);
     }
 

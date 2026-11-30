@@ -5,7 +5,9 @@ namespace VoxStride.Core.Execution;
 
 /// <summary><c>Reconciled</c>: an Intent/Unknown left by an interruption that was reported to the user after a restart
 /// and deliberately not repeated; it still counts as dispatched for duplicate detection.</summary>
-public enum JournalStatus { Intent, Succeeded, Failed, Unknown, Blocked, Reconciled }
+/// <summary>Journal states. Succeeded = verified change or completed read; Partial = part done and confirmed;
+/// Unverified = attempted, outcome not confirmed; Cancelled = stopped or declined before the effect.</summary>
+public enum JournalStatus { Intent, Succeeded, Failed, Unknown, Blocked, Reconciled, Partial, Unverified, Cancelled }
 
 public sealed record JournalEntry(
     Guid EntryId,

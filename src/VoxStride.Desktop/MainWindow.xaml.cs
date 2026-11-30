@@ -130,8 +130,10 @@ public partial class MainWindow : Window
             $"{h.Route}{(h.Provider is null ? "" : " · " + h.Provider)}{(h.InputTokens + h.OutputTokens > 0 ? $" · {h.InputTokens + h.OutputTokens:N0} tokens" : "")}",
             h.Transcript ?? "(instruction not kept)",
             h.Summary,
-            string.Join("   ", h.Steps.Select(s => $"{(s.Verified ? "✓" : s.Outcome is ToolOutcome.Success or ToolOutcome.Partial ? "·" : "✗")} {s.Tool} ({s.DurationMs:0} ms)")))).ToList();
+            string.Join("   ", h.Steps.Select(s => $"{ExecutionStatuses.Mark(ExecutionStatuses.Classify(s.Outcome, s.Verified, null, Mutates(s.Tool)))} {s.Tool} ({s.DurationMs:0} ms)")))).ToList();
     }
+
+    private bool Mutates(string tool) => _app.Host?.Registry.TryGet(tool, out var t) == true && t!.Definition.Mutates;
 
     private void RefreshHistory_Click(object sender, RoutedEventArgs e) => _ = RefreshHistoryAsync();
 

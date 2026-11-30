@@ -109,4 +109,51 @@ public sealed class VerifiedEffectTests : IDisposable
         Assert.Equal("memory_unavailable", forgot.ErrorCode);
         Assert.Equal(before, File.ReadAllText(path));
     }
+
+    // ---------------- one status vocabulary everywhere (owner instruction 2026-11-30) ----------------
+
+    [Theory]
+    [InlineData(ToolOutcome.Success, true, null, true, ExecutionStatus.Verified)]
+    [InlineData(ToolOutcome.Success, false, null, true, ExecutionStatus.Unverified)]
+    [InlineData(ToolOutcome.Success, false, null, false, ExecutionStatus.Completed)]
+    [InlineData(ToolOutcome.Partial, true, null, true, ExecutionStatus.PartiallyCompleted)]
+    [InlineData(ToolOutcome.Partial, false, null, true, ExecutionStatus.Unverified)]
+    [InlineData(ToolOutcome.Unknown, false, "cancelled", true, ExecutionStatus.Unverified)]
+    [InlineData(ToolOutcome.Unknown, false, "verify_timeout", true, ExecutionStatus.Unverified)]
+    [InlineData(ToolOutcome.Failure, false, "approval_declined", true, ExecutionStatus.Cancelled)]
+    [InlineData(ToolOutcome.Failure, false, "cancelled", false, ExecutionStatus.Cancelled)]
+    [InlineData(ToolOutcome.Failure, false, "in_use", true, ExecutionStatus.Failed)]
+    public void Every_outcome_has_exactly_one_status(ToolOutcome outcome, bool verified, string? code, bool mutates, ExecutionStatus expected) =>
+        Assert.Equal(expected, ExecutionStatuses.Classify(outcome, verified, code, mutates));
+
+    [Fact]
+    public void Nothing_that_is_not_verified_is_ever_labelled_done()
+    {
+        foreach (var s in Enum.GetValues<ExecutionStatus>())
+        {
+            var label = ExecutionStatuses.Label(s);
+            if (s is not (ExecutionStatus.Verified or ExecutionStatus.Completed or ExecutionStatus.PartiallyCompleted))
+                Assert.DoesNotContain("done", label.ToLowerInvariant());
+        }
+        Assert.Equal("Action attempted; outcome could not be verified.", ExecutionStatuses.Label(ExecutionStatus.Unverified));
+    }
+
+    [Fact]
+    public async Task The_journal_and_the_AI_tool_result_use_the_same_status()
+    {
+        _h.Registry.Add(new ActTool("press_unconfirmed", mutates: true, verified: false));
+        _h.Registry.Add(new ActTool("press_confirmed", mutates: true, verified: true));
+        var auth = _h.Mint();
+        async Task<ToolResult> Go(string tool) =>
+            await _h.Broker.DispatchAsync(new ToolRequest(auth.RunId, "s-" + tool, Guid.NewGuid().ToString("N"), 1, tool, []), auth, CancellationToken.None);
+        var u = await Go("press_unconfirmed");
+        var v = await Go("press_confirmed");
+        var journal = await _h.Journal.GetRunAsync(auth.RunId, default);
+        Assert.Equal(JournalStatus.Unverified, journal.Last(e => e.ToolName == "press_unconfirmed").Status);
+        Assert.Equal(JournalStatus.Succeeded, journal.Last(e => e.ToolName == "press_confirmed").Status);
+        Assert.Equal("unverified", u.ToProviderJson(true)["status"]!.GetValue<string>());
+        Assert.Contains("could not be verified", u.ToProviderJson(true)["note"]!.GetValue<string>());
+        Assert.Equal("verified", v.ToProviderJson(true)["status"]!.GetValue<string>());
+        Assert.Null(v.ToProviderJson(true)["note"]);
+    }
 }

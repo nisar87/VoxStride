@@ -88,7 +88,10 @@ public enum VoiceShape : byte
 /// The real result of a change the companion made, for the task card: what it was, whether it worked, and whether
 /// VoxStride could check it afterwards. Never invented: it comes straight from the tool's result.
 /// </summary>
-public sealed record CompanionTaskResult(string Tool, string Title, bool Succeeded, bool Verified, string Message);
+public sealed record CompanionTaskResult(string Tool, string Title, ExecutionStatus Status, string Message)
+{
+    public bool Verified => Status == ExecutionStatus.Verified;
+}
 
 public enum CompanionState { Off, Connecting, Listening, Hearing, Thinking, Speaking, Working, AwaitingYes, Reconnecting, Error }
 
