@@ -1,0 +1,298 @@
+{
+ "id": "kai",
+ "displayName": "Kai",
+ "filePrefix": "kai",
+ "canvas": {
+  "aspect": [
+   2,
+   3
+  ],
+  "minSize": [
+   1024,
+   1536
+  ],
+  "preferredSize": [
+   2048,
+   3072
+  ],
+  "runtimeHeight": 1536,
+  "runtimeCrop": [
+   0,
+   230,
+   1024,
+   1536
+  ],
+  "note": "Master pending (N1). Deliver on the full 1024x1536 transparent canvas with the same framing as Nova; edits are delivered on the same full canvas; kit_build crops to runtimeCrop (Nova's value until re-measured)."
+ },
+ "guides": {
+  "head_top_min_y": 0.05,
+  "eye_line_y": 0.3451,
+  "pupil_left_x": 0.4517,
+  "pupil_right_x": 0.5535,
+  "mouth_y": 0.4147,
+  "chin_y": 0.4557,
+  "shoulder_y": 0.5339,
+  "shoulder_left_x": 0.2295,
+  "shoulder_right_x": 0.7715,
+  "hands_top_y": 0.8724,
+  "hands_bottom_y": 0.9766,
+  "side_margin_x": 0.1
+ },
+ "tolerance": 0.025,
+ "kit": [
+  {
+   "suffix": "master_neutral",
+   "stage": "N1",
+   "region": null,
+   "what": "approved neutral master"
+  },
+  {
+   "suffix": "eyes_closed",
+   "stage": "N2",
+   "region": [
+    0.4004,
+    0.3112,
+    0.6104,
+    0.362
+   ],
+   "what": "both eyes gently closed"
+  },
+  {
+   "suffix": "mouth_A",
+   "stage": "N2",
+   "region": [
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
+   ],
+   "what": "open 'ah'"
+  },
+  {
+   "suffix": "mouth_O",
+   "stage": "N2",
+   "region": [
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
+   ],
+   "what": "rounded 'oh'"
+  },
+  {
+   "suffix": "mouth_E",
+   "stage": "N2",
+   "region": [
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
+   ],
+   "what": "spread 'ee'"
+  },
+  {
+   "suffix": "mouth_FV",
+   "stage": "N2",
+   "region": [
+    0.4395,
+    0.3945,
+    0.5684,
+    0.4557
+   ],
+   "what": "upper teeth on lower lip"
+  },
+  {
+   "suffix": "mouth_smile_open",
+   "stage": "N2",
+   "region": [
+    0.4297,
+    0.3906,
+    0.5781,
+    0.4557
+   ],
+   "what": "open happy smile"
+  },
+  {
+   "suffix": "eyes_wide",
+   "stage": "N2",
+   "region": [
+    0.3955,
+    0.3027,
+    0.6152,
+    0.3646
+   ],
+   "what": "eyes wide, brows raised (surprise)"
+  },
+  {
+   "suffix": "concerned",
+   "stage": "N2",
+   "region": [
+    0.3955,
+    0.306,
+    0.6152,
+    0.4505
+   ],
+   "what": "worried brows, soft closed mouth"
+  },
+  {
+   "suffix": "arms_removed",
+   "stage": "N3",
+   "region": [
+    0.0,
+    0.5,
+    1.0,
+    1.0
+   ],
+   "what": "torso with both arms removed and jacket completed"
+  },
+  {
+   "suffix": "hair_back",
+   "stage": "N3",
+   "region": null,
+   "what": "only the hair behind head and shoulders"
+  },
+  {
+   "suffix": "wave",
+   "stage": "N3",
+   "region": [
+    0.5,
+    0.15,
+    1.0,
+    1.0
+   ],
+   "what": "viewer's-right hand raised, waving"
+  },
+  {
+   "suffix": "thumbs_up",
+   "stage": "N3",
+   "region": [
+    0.5,
+    0.4,
+    1.0,
+    1.0
+   ],
+   "what": "viewer's-right hand thumbs-up at chest height"
+  },
+  {
+   "suffix": "talk_hand",
+   "stage": "N3",
+   "region": [
+    0.5,
+    0.45,
+    1.0,
+    1.0
+   ],
+   "what": "viewer's-right hand open palm in front of chest"
+  }
+ ],
+ "variants": [
+  {
+   "suffix": "concerned",
+   "part": "concern",
+   "param": "browConcern",
+   "features": [
+    "brows.L",
+    "brows.R"
+   ],
+   "drawOrder": 5
+  },
+  {
+   "suffix": "eyes_wide",
+   "part": "surprise",
+   "param": "surprise",
+   "features": [
+    "eyes.L",
+    "eyes.R",
+    "brows.L",
+    "brows.R"
+   ],
+   "drawOrder": 6
+  },
+  {
+   "suffix": "eyes_closed",
+   "part": "eye.closed.L",
+   "param": "blinkL",
+   "features": [
+    "eyes.L"
+   ],
+   "drawOrder": 10
+  },
+  {
+   "suffix": "eyes_closed",
+   "part": "eye.closed.R",
+   "param": "blinkR",
+   "features": [
+    "eyes.R"
+   ],
+   "drawOrder": 10
+  },
+  {
+   "suffix": "mouth_A",
+   "part": "mouth.a",
+   "param": "mouthA",
+   "features": [
+    "mouth"
+   ],
+   "drawOrder": 20
+  },
+  {
+   "suffix": "mouth_E",
+   "part": "mouth.e",
+   "param": "mouthE",
+   "features": [
+    "mouth"
+   ],
+   "drawOrder": 21
+  },
+  {
+   "suffix": "mouth_O",
+   "part": "mouth.o",
+   "param": "mouthO",
+   "features": [
+    "mouth"
+   ],
+   "drawOrder": 22
+  },
+  {
+   "suffix": "mouth_FV",
+   "part": "mouth.f",
+   "param": "mouthF",
+   "features": [
+    "mouth"
+   ],
+   "drawOrder": 23
+  },
+  {
+   "suffix": "mouth_smile_open",
+   "part": "mouth.smile-open",
+   "param": "mouthSmileOpen",
+   "features": [
+    "mouth"
+   ],
+   "drawOrder": 25
+  }
+ ],
+ "notes": "Viewer's left/right. Profile prepared 2026-11-30 from Nova's approved profile so every character shares Nova's canvas, waist-up framing, guide lines and runtime crop (one companion window framing for the whole roster). Master pending. After the master is approved: measure art/characters/kai/landmarks.json on it, update the guides to the measured values (as for Nova), and re-measure the N2 edit regions around this character's own eyes, brows and mouth before requesting the face kit. See docs/VoxStride_Character_Roster_Production.md.",
+ "bodyPoses": [
+  {
+   "suffix": "wave",
+   "gesture": "Wave",
+   "side": "R",
+   "hand": "open"
+  },
+  {
+   "suffix": "thumbs_up",
+   "gesture": "ThumbsUp",
+   "side": "R",
+   "hand": "thumb"
+  },
+  {
+   "suffix": "talk_hand",
+   "gesture": null,
+   "side": "R",
+   "hand": "open"
+  }
+ ],
+ "landmarks": "art/characters/kai/landmarks.json",
+ "status": "profile ready; master pending; guides, crop and edit regions are Nova's until measured on this character's master"
+}
