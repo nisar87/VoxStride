@@ -83,22 +83,31 @@ public sealed class DocumentReviewTests
     {
         // 60,000 stream objects with no "endstream": the old search scanned to the end of the file for each (~380 GB of
         // comparisons) and ignored the time budget; now it is one index lookup each and the file is reported damaged
-        var x = Code(() => Read(NoEndstream(60_000), ".pdf", new DocumentLimits { TimeBudget = TimeSpan.FromSeconds(20) }));
+        var x = Code(() => Read(NoEndstream(60_000), ".pdf", new DocumentLimits { TimeBudget = TimeSpan.FromSeconds(5) })); // ~0.2 s now; the old per-object scan took ~16 s here
         Assert.Equal("corrupt", x);
     }
 
+    /// <summary>One page whose compressed content is small in the file but long to interpret, so the time is spent in
+    /// the content interpreter (not in indexing the file).</summary>
     private static byte[] LongPage(int lines)
     {
         var content = new StringBuilder();
         for (var i = 0; i < lines; i++) content.Append("BT /F1 12 Tf 72 700 Td (Line of text number ").Append(i).Append(") Tj ET\n");
-        return OnePage(content.ToString(), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        var b = new PdfBuilder();
+        var cat = b.Reserve(); var pages = b.Reserve();
+        var font = b.Add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        var c = b.Stream("/Filter /FlateDecode", Flate(Encoding.Latin1.GetBytes(content.ToString())));
+        var page = b.Add($"<< /Type /Page /Parent {pages} 0 R /Resources << /Font << /F1 {font} 0 R >> >> /Contents {c} 0 R >>");
+        b.Set(pages, $"<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>");
+        b.Set(cat, $"<< /Type /Catalog /Pages {pages} 0 R >>");
+        return b.Build(cat);
     }
 
     [Fact]
     public void F2_cancellation_stops_a_long_parse_midway()
     {
         var pdf = LongPage(400_000);                       // about 1 s of interpretation on a desktop
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         var sw = Stopwatch.StartNew();
         Assert.Throws<OperationCanceledException>(() => Read(pdf, ".pdf", ct: cts.Token));
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(15), $"took {sw.ElapsedMilliseconds} ms");
@@ -277,7 +286,7 @@ public sealed class DocumentReviewTests
         var emb = b.Add("<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+CustomEmbedded >>");       // no encoding, no map
         var field = b.Add("<< /Type /Annot /Subtype /Widget /FT /Tx /V (typed into the form) >>");
         var c1 = b.Stream("", Encoding.Latin1.GetBytes("BT /F1 12 Tf (Plain page) Tj ET"));
-        var c2 = b.Stream("", Encoding.Latin1.GetBytes("BT /F2 12 Tf (\u0003\u0004\u0005) Tj ET"));
+        var c2 = b.Stream("", Encoding.Latin1.GetBytes("BT /F2 12 Tf (Glyph ids) Tj ET")); // printable bytes, but they are glyph numbers in an unknown font
         var c3 = b.Stream("", Encoding.Latin1.GetBytes("BT /F1 12 Tf (Form page) Tj ET"));
         string Page(int content, string extra = "") => $"<< /Type /Page /Parent {pages} 0 R /Resources << /Font << /F1 {helv} 0 R /F2 {emb} 0 R >> >> /Contents {content} 0 R {extra}>>";
         var p1 = b.Add(Page(c1)); var p2 = b.Add(Page(c2)); var p3 = b.Add(Page(c3, $"/Annots [{field} 0 R] "));

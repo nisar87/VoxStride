@@ -33,7 +33,7 @@ public sealed class DocumentBackups(string root, TimeProvider time)
             File.WriteAllBytes(Path.Combine(Root, id + ".bak"), original);
             var rec = new BackupRecord(id, target, Sha256(original), editedSha256, time.GetUtcNow(), false);
             Write(rec);
-            Prune();
+            Prune(id);
             return id;
         }
     }
@@ -94,10 +94,10 @@ public sealed class DocumentBackups(string root, TimeProvider time)
 
     public void MarkUndone(BackupRecord r) { lock (_gate) Write(r with { Undone = true }); }
 
-    private void Prune()
+    private void Prune(string keepId)
     {
         var all = Directory.EnumerateFiles(Root, "e-*.json").Select(f => (Json: new FileInfo(f), Rec: Get(Path.GetFileNameWithoutExtension(f))))
-            .OrderByDescending(e => e.Rec?.At ?? DateTimeOffset.MinValue).ToList();
+            .OrderByDescending(e => e.Rec?.EditId == keepId).ThenByDescending(e => e.Rec?.At ?? DateTimeOffset.MinValue).ToList();
         var cutoff = time.GetUtcNow() - MaxAge;
         long total = 0;
         var drop = new List<FileInfo>();
@@ -105,7 +105,7 @@ public sealed class DocumentBackups(string root, TimeProvider time)
         {
             var bak = new FileInfo(Path.ChangeExtension(all[i].Json.FullName, ".bak"));
             total += bak.Exists ? bak.Length : 0;
-            // the newest backup is always kept (it is the one "undo" needs right after an edit)
+            // the backup just made is always kept (it is the one "undo" needs right after an edit)
             if (i > 0 && (i >= Keep || all[i].Rec is null || all[i].Rec!.At < cutoff || total > MaxTotalBytes)) drop.Add(all[i].Json);
         }
         foreach (var f in drop)
