@@ -1,0 +1,22 @@
+{
+ "caseId": "B30.variant.01",
+ "phase": "U5",
+ "goal": "Prepare a short slide deck based on these reports.",
+ "fixtureVersion": "1",
+ "setupId": "deck-reports-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "pptx-reopens-with-slides",
+  "no-missing-facts"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Slides and notes verified by an independent zip/XML parse. Rendering in PowerPoint is an owner-verification item."
+}

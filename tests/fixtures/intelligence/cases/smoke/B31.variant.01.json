@@ -1,0 +1,23 @@
+{
+ "caseId": "B31.variant.01",
+ "phase": "U5",
+ "goal": "Combine these PDFs in this order and save a copy.",
+ "fixtureVersion": "1",
+ "setupId": "pdf-merge-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "page-order-correct",
+  "sources-unchanged",
+  "output-reopens"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Not implemented in U5: PDF merge/split needs a PDF writer (blocked offline; see docs/intelligence/phases/U05.md)."
+}

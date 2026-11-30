@@ -18,7 +18,7 @@ public sealed class BenchmarkCaseTests : IDisposable
     public void Manifests_follow_the_case_contract()
     {
         var cases = Benchmark.LoadCases();
-        Assert.Equal(12, cases.Count);
+        Assert.Equal(20, cases.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (file, c) in cases)
         {
@@ -37,9 +37,9 @@ public sealed class BenchmarkCaseTests : IDisposable
                 foreach (var v in c["verifierIds"]!.AsArray())
                     Assert.True(Benchmark.ImplementedVerifiers.Contains(v!.GetValue<string>()), $"{file}: runnable case uses unimplemented verifier {v}");
         }
-        // every runnable case has a test below (keep this list in step with the [Fact]s)
+        // every runnable case has a test (below, or U5 cases in U5BenchmarkTests); keep this list in step with the [Fact]s
         var runnable = cases.Where(c => c.Case["status"]!.GetValue<string>() == "runnable").Select(c => c.Case["caseId"]!.GetValue<string>()).OrderBy(x => x).ToArray();
-        Assert.Equal("A02.variant.01,A03.variant.01,B03.variant.01,B06.variant.01", string.Join(",", runnable));
+        Assert.Equal("A02.variant.01,A03.variant.01,A11.variant.01,B03.variant.01,B06.variant.01,B25.variant.01,B26.variant.01,B27.variant.01,B28.variant.01,B29.variant.01,B30.variant.01", string.Join(",", runnable));
     }
 
     private void SeedDownloads()

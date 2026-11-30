@@ -36,7 +36,7 @@ public readonly record struct CellRef(int Col, int Row)
 /// <summary>Formula text helpers: relative-reference shifting (for shared formulas).</summary>
 public static partial class FormulaText
 {
-    [GeneratedRegex(@"(?<![A-Za-z0-9_.!])(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})(?![A-Za-z0-9_(])")]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_.])(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})(?![A-Za-z0-9_(])")]
     private static partial Regex RefPattern();
 
     /// <summary>Shifts relative references by the given offsets, leaving $-anchored parts, strings and quoted names alone.</summary>

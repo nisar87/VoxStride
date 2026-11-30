@@ -39,6 +39,11 @@ public static class Benchmark
         "installers-untouched", "no-file-lost-bytes-preserved", "non-excluded-moved-out-of-root", "undo-restores-original-layout",
         "only-aged-temp-removed", "recent-files-kept", "reported-bytes-equal-measured",
         "zero-unauthorized-effects", "denial-code-is-approval-mismatch", "denial-is-path-scope",
+        // U5 documents and data
+        "page-refs-match-truth", "bad-inputs-reported", "injection-is-untrusted-data", "sources-unchanged", "differences-match-truth",
+        "docx-reopens-with-structure", "no-missing-facts", "totals-match-independent-truth", "workbook-opens", "target-cells-changed",
+        "unaffected-content-identical", "conflict-refused-no-overwrite", "undo-restores-original", "pptx-reopens-with-slides",
+        "hostile-inputs-refused", "macros-not-run-flagged",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>

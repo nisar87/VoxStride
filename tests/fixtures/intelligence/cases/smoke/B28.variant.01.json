@@ -18,6 +18,6 @@
  "resetId": "delete-case-temp",
  "providerMode": "scripted",
  "holdout": false,
- "status": "planned",
- "notes": "Document/data intelligence (U5)."
+ "status": "runnable",
+ "notes": "Scripted plan (fixed rows and formulas); totals checked against values computed independently from the source CSV bytes."
 }
