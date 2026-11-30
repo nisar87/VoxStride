@@ -93,10 +93,13 @@ public sealed class TaskRunner : IAsyncDisposable
 
     /// <summary>Tools a background task may never use: manifest-based file operations (their targets can't be checked against
     /// the grant), persistent memory (an injection must not outlive the task), task functions (no further delegation) and
-    /// on-screen element tools whose element ids are shared with the conversation until U3 gives each task its own session.</summary>
+    /// on-screen element tools whose element ids are shared with the conversation until U3 gives each task its own session.
+    /// U6: read-only PC diagnosis is allowed in tasks; cleanup, uninstall and opening Settings are not (they need the user
+    /// present: an exact file manifest, an interactive uninstaller, a window the user acts in).</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
+        || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page" // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
         || tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
         || tool is "browser_observe" or "browser_click" or "browser_fill" or "browser_back";
 

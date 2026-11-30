@@ -184,6 +184,15 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory));
+        // U6: PC diagnosis (read-only, runs only when asked), Recycle-Bin-only cleanup and user hand-offs (Settings, uninstallers)
+        var pcRegistry = new ReadOnlyRegistry();
+        var pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
+            new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time);
+        Registry
+            .Add(new PcCheckPerformanceTool(pc)).Add(new PcFolderSizesTool(Scope, time)).Add(new PcListStartupAppsTool(pc)).Add(new PcListInstalledAppsTool(pc))
+            .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))
+            .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
+            .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
 
         LiveApprovals = new LiveApproval(approvals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling

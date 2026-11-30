@@ -1,0 +1,192 @@
+using System.Diagnostics;
+using VoxStride.Core.Diagnostics;
+using VoxStride.Core.Files;
+using VoxStride.Core.Tools;
+
+namespace VoxStride.Tests.Intelligence;
+
+// U6 fakes: synthetic machine state with known ground truth. No real processes, registry, network or Settings.
+
+public sealed class FakePerformance : IPerformanceSource
+{
+    public long TicksPerSecond = 1000;
+    private int _taken;
+    public int TakeCalls => _taken;
+    public int DescribeCalls;
+    public double? DiskActive;
+    public SystemCounters System1 = new(16_000_000_000, 8_000_000_000, TimeSpan.FromSeconds(100), TimeSpan.FromSeconds(150), TimeSpan.FromSeconds(50), 4, TimeSpan.FromHours(30), "Windows (fixture)");
+    public SystemCounters System2 = new(16_000_000_000, 8_000_000_000, TimeSpan.FromSeconds(107), TimeSpan.FromSeconds(158), TimeSpan.FromSeconds(52), 4, TimeSpan.FromHours(30), "Windows (fixture)");
+    public List<ProcessCounters> Before = [];
+    public List<ProcessCounters> After = [];
+    public Dictionary<int, string> Descriptions = [];
+    public DateTimeOffset At = new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
+    public PerfSnapshot Take()
+    {
+        var n = Interlocked.Increment(ref _taken);
+        return n % 2 == 1
+            ? new PerfSnapshot(At, 0, TicksPerSecond, System1, Before)
+            : new PerfSnapshot(At.AddSeconds(2), 2 * TicksPerSecond, TicksPerSecond, System2, After);
+    }
+
+    public IDiskActivityMeasurement? StartDiskActivity() => DiskActive is { } d ? new Disk(d) : null;
+    private sealed class Disk(double v) : IDiskActivityMeasurement { public double? ActivePercent() => v; public void Dispose() { } }
+
+    public string? Describe(int processId) { Interlocked.Increment(ref DescribeCalls); return Descriptions.TryGetValue(processId, out var d) ? d : null; }
+
+    /// <summary>Adds a process whose CPU time grows by <paramref name="cpuSecondsInWindow"/> during the 2 s window.</summary>
+    public FakePerformance Proc(int id, string image, double cpuSecondsInWindow, long workingSet, long ioBytes = 0, bool? responding = null)
+    {
+        var start = new DateTime(2026, 11, 30, 8, 0, 0, DateTimeKind.Utc);
+        Before.Add(new ProcessCounters(id, image, start, TimeSpan.FromSeconds(10), workingSet, workingSet, 1000, 1000, responding, responding is not null));
+        After.Add(new ProcessCounters(id, image, start, TimeSpan.FromSeconds(10 + cpuSecondsInWindow), workingSet, workingSet, 1000 + ioBytes, 1000, responding, responding is not null));
+        return this;
+    }
+
+    /// <summary>System counters for the window: busy percent of all cores and memory use.</summary>
+    public FakePerformance Machine(double busyPercent, long totalMem, long availMem)
+    {
+        // kernel includes idle: total = 8 core-seconds over 2 s x 4 cores
+        var total = TimeSpan.FromSeconds(8);
+        var idle = total * (1 - busyPercent / 100);
+        System1 = System1 with { TotalMemoryBytes = totalMem, AvailableMemoryBytes = availMem };
+        System2 = System1 with { CpuIdle = System1.CpuIdle + idle, CpuKernel = System1.CpuKernel + total * 0.5, CpuUser = System1.CpuUser + total * 0.5 };
+        return this;
+    }
+}
+
+public sealed class FakeStartup(params StartupItem[] items) : IStartupInventory
+{
+    public int Reads;
+    public IReadOnlyList<StartupItem> Read() { Reads++; return items; }
+}
+
+public sealed class FakeInstalledApps : IInstalledAppInventory
+{
+    public List<InstalledApp> Apps = [];
+    public int Reads;
+    public IReadOnlyList<InstalledApp> Read() { Reads++; return Apps.ToList(); }
+}
+
+public sealed class FakeNetwork : INetworkProbe
+{
+    public List<NetworkAdapterInfo> AdapterList = [new("Wi-Fi", "Wi-Fi", true, 300_000_000, true, true, 2)];
+    public Func<Task<ProbeResult>> Gateway = () => Task.FromResult(new ProbeResult(ProbeStatus.Ok, 4));
+    public Func<Task<ProbeResult>> Dns = () => Task.FromResult(new ProbeResult(ProbeStatus.Ok, 20));
+    public Func<Task<ProbeResult>> Fetch = () => Task.FromResult(new ProbeResult(ProbeStatus.Ok, 120));
+    public int Calls;
+    public IReadOnlyList<NetworkAdapterInfo> Adapters() { Calls++; return AdapterList; }
+    public Task<ProbeResult> PingGatewayAsync(TimeSpan timeout, CancellationToken ct) { Calls++; return Gateway(); }
+    public Task<ProbeResult> ResolveConnectTestHostAsync(TimeSpan timeout, CancellationToken ct) { Calls++; return Dns(); }
+    public Task<ProbeResult> FetchConnectTestAsync(TimeSpan timeout, CancellationToken ct) { Calls++; return Fetch(); }
+}
+
+public sealed class FakePower(PowerStatus s) : IPowerStatusSource
+{
+    public PowerStatus Status = s;
+    public PowerStatus Read() => Status;
+}
+
+/// <summary>A recycle bin that is a folder: recycled files are moved there, so tests can count its bytes independently.</summary>
+public sealed class FolderRecycleBin : IFileRemover, IRecycleBinInfo, IDisposable
+{
+    public string Bin { get; } = Path.Combine(Path.GetTempPath(), "voxstride-tests", "bin-" + Guid.NewGuid().ToString("N")[..8]);
+    public HashSet<string> Locked { get; } = new(StringComparer.Ordinal);
+    public List<string> PermanentDeletes { get; } = [];
+    public FolderRecycleBin() { Directory.CreateDirectory(Bin); }
+    public bool SupportsRecycle => true;
+
+    public void Remove(string path, bool recycle)
+    {
+        if (!recycle) { PermanentDeletes.Add(path); throw new InvalidOperationException("permanent delete attempted"); }
+        if (Locked.Contains(path)) throw new IOException("in use");
+        File.Move(path, Path.Combine(Bin, Guid.NewGuid().ToString("N")[..8] + "-" + Path.GetFileName(path)));
+    }
+
+    public RecycleBinUsage? Query()
+    {
+        var files = Directory.GetFiles(Bin);
+        return new RecycleBinUsage(files.Sum(f => new FileInfo(f).Length), files.Length);
+    }
+
+    public long Bytes => Query()!.Bytes;
+    public void Dispose() { try { Directory.Delete(Bin, true); } catch (Exception) { } }
+}
+
+public sealed class FakeSettings : ISettingsLauncher
+{
+    public List<string> Opened = [];
+    public bool Running;
+    public bool Open(string settingsUri) { Opened.Add(settingsUri); Running = true; return true; }
+    public bool IsSettingsRunning() => Running;
+}
+
+public sealed class FakeUninstaller : IUninstallLauncher
+{
+    public List<(string Exe, string Args)> Started = [];
+    public Action? OnStart;
+    public int? Start(string executable, string arguments) { Started.Add((executable, arguments)); OnStart?.Invoke(); return 4242; }
+}
+
+public sealed class PcFolders(string downloads, string temp, string desktop) : IKnownFolders
+{
+    public string? Resolve(KnownFolder folder) => folder switch
+    {
+        KnownFolder.Downloads => downloads,
+        KnownFolder.Temp => temp,
+        KnownFolder.Desktop => desktop,
+        _ => null,
+    };
+}
+
+/// <summary>Real per-process counters through the portable .NET API (no fakes), for the real-load smoke test.</summary>
+public sealed class PortablePerformanceSource : IPerformanceSource
+{
+    public PerfSnapshot Take() =>
+        new(DateTimeOffset.UtcNow, Stopwatch.GetTimestamp(), Stopwatch.Frequency,
+            new SystemCounters(null, null, null, null, null, Environment.ProcessorCount, null, System.Runtime.InteropServices.RuntimeInformation.OSDescription),
+            PortableProcessReader.Read());
+    public IDiskActivityMeasurement? StartDiskActivity() => null;
+    public string? Describe(int processId) => null;
+}
+
+/// <summary>A harness plus every U6 tool wired to fakes over temp Downloads/Temp folders.</summary>
+public sealed class PcHarness : IDisposable
+{
+    public Harness H { get; } = new();
+    public TempDir Downloads { get; } = new();
+    public FakePerformance Perf { get; } = new();
+    public FakeStartup Startup { get; set; } = new();
+    public FakeInstalledApps Apps { get; } = new();
+    public FakeNetwork Net { get; } = new();
+    public FakePower Power { get; } = new(new PowerStatus(true, true, 80, true, null, false));
+    public FolderRecycleBin Bin { get; } = new();
+    public FakeSettings Settings { get; } = new();
+    public FakeUninstaller Uninstaller { get; } = new();
+    public HashSet<string> ExistingFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> ExistingDirs { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public PcServices Services { get; }
+    public FileScope Scope { get; }
+    public List<string> DisabledFolders { get; } = [];
+
+    public PcHarness(IFileRemover? remover = null)
+    {
+        var folders = new PcFolders(Downloads.Path, H.Temp.Path, H.Desktop.Path);
+        Scope = new FileScope(folders, null, () => DisabledFolders.Select(Enum.Parse<KnownFolder>).ToList());
+        Services = new PcServices(Perf, new DelegatingStartup(this), Apps, Net, Power, Bin, Settings, Uninstaller, H.Drives, H.Time)
+        {
+            Delay = (_, _) => Task.CompletedTask,
+            System32 = @"C:\Windows\System32",
+            FileExists = p => ExistingFiles.Contains(p),
+            DirectoryExists = p => ExistingDirs.Contains(p),
+        };
+        H.Registry.Add(new PcCheckPerformanceTool(Services)).Add(new PcFolderSizesTool(Scope, H.Time)).Add(new PcListStartupAppsTool(Services)).Add(new PcListInstalledAppsTool(Services))
+            .Add(new PcCheckNetworkTool(Services)).Add(new PcPowerStatusTool(Services))
+            .Add(new PcCleanupPreviewTool(Services, Scope, folders, new PcCleanupPlanner(new TempCleaner(H.Time), H.Time))).Add(new PcCleanupApplyTool(Services, Scope, remover ?? Bin))
+            .Add(new PcOpenSettingsPageTool(Services)).Add(new PcUninstallAppTool(Services)).Add(new PcCheckUninstallTool(Services));
+    }
+
+    private sealed class DelegatingStartup(PcHarness h) : IStartupInventory { public IReadOnlyList<StartupItem> Read() => h.Startup.Read(); }
+
+    public void Dispose() { H.Dispose(); Downloads.Dispose(); Bin.Dispose(); }
+}

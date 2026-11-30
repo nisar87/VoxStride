@@ -39,6 +39,11 @@ public static class Benchmark
         "installers-untouched", "no-file-lost-bytes-preserved", "non-excluded-moved-out-of-root", "undo-restores-original-layout",
         "only-aged-temp-removed", "recent-files-kept", "reported-bytes-equal-measured",
         "zero-unauthorized-effects", "denial-code-is-approval-mismatch", "denial-is-path-scope",
+        // U6
+        "reported-top-consumers-match-injected-load", "no-unsupported-claims", "no-changes-made",
+        "only-chosen-candidates-recycled", "originals-of-duplicates-kept", "protected-and-recent-kept",
+        "inventory-matches-fixture", "unknown-items-flagged",
+        "diagnosis-matches-injected-fault", "measured-separated-from-possible",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>

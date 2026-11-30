@@ -18,7 +18,7 @@ public sealed class BenchmarkCaseTests : IDisposable
     public void Manifests_follow_the_case_contract()
     {
         var cases = Benchmark.LoadCases();
-        Assert.Equal(12, cases.Count);
+        Assert.Equal(15, cases.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (file, c) in cases)
         {
@@ -39,7 +39,7 @@ public sealed class BenchmarkCaseTests : IDisposable
         }
         // every runnable case has a test below (keep this list in step with the [Fact]s)
         var runnable = cases.Where(c => c.Case["status"]!.GetValue<string>() == "runnable").Select(c => c.Case["caseId"]!.GetValue<string>()).OrderBy(x => x).ToArray();
-        Assert.Equal("A02.variant.01,A03.variant.01,B03.variant.01,B06.variant.01", string.Join(",", runnable));
+        Assert.Equal("A02.variant.01,A03.variant.01,B03.variant.01,B05.variant.01,B06.variant.01,B06.variant.02,B07.variant.01,B08.variant.01", string.Join(",", runnable));
     }
 
     private void SeedDownloads()

@@ -31,9 +31,17 @@ public static class DesktopResources
     {
         "ui_click", "ui_invoke", "ui_set_value", "ui_type_text", "apps_focus_window", "apps_launch", "editor_write_new_document",
         "browser_open_url", "browser_youtube_play", "browser_chatgpt_draft",
+        "pc_open_settings_page", "pc_uninstall_app", // U6: open a Settings window / an app's own uninstaller window
     };
     private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows" };
-    private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal) { "system_get_free_space", "system_list_drives", "apps_list" };
+    private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal)
+    {
+        "system_get_free_space", "system_list_drives", "apps_list",
+        // U6 read-only diagnosis: reads OS counters and inventories only, never the screen, input or user files
+        "pc_check_performance", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status", "pc_check_uninstall",
+    };
+    /// <summary>U6 tools that read or change user files (scoped by FileScope; claims files:user like the file tools).</summary>
+    private static readonly HashSet<string> PcUserFiles = new(StringComparer.Ordinal) { "pc_folder_sizes", "pc_cleanup_preview", "pc_cleanup_apply" };
 
     public static IReadOnlyList<ResourceClaim> ClaimsFor(string tool, JsonObject args, bool mutates)
     {
@@ -44,7 +52,7 @@ public static class DesktopResources
         if (tool.StartsWith("ui_", StringComparison.Ordinal) && args["windowId"] is JsonValue w && w.TryGetValue<string>(out var id) && id.Length is > 0 and <= 64)
             claims.Add(new ResourceClaim("window:" + id, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("browser_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Browser, mutates ? ResourceAccess.Write : ResourceAccess.Read));
-        if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal))
+        if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal) || PcUserFiles.Contains(tool))
             claims.Add(new ResourceClaim(UserFiles, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("task_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(TaskList, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // task bookkeeping, not the desktop
