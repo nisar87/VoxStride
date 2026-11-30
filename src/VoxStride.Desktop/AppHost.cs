@@ -218,6 +218,16 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
             .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
 
+        // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
+        // runner (none is available yet: builds are handed to the user), creative files, and the bundled SDK template capability
+        var vxData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride");
+        var code = new CodeServices(Scope, new VoxStride.Core.Developer.PatchProposals(time), new VoxStride.Core.Developer.PatchBackups(Path.Combine(vxData, "patch-backups"), time),
+            new VoxStride.Core.Developer.UnavailableBuildRunner(), time, Path.Combine(vxData, "build-sandbox"));
+        Registry.Add(new CodeListFilesTool(code)).Add(new CodeReadFileTool(code)).Add(new CodeSearchTool(code)).Add(new CodeFindBuildErrorsTool(code))
+            .Add(new CodeProposePatchTool(code)).Add(new CodeApplyPatchTool(code)).Add(new CodeUndoPatchTool(code)).Add(new CodeBuildPlanTool(code)).Add(new CodeBuildCheckTool(code))
+            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
+        new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
+
         LiveApprovals = new LiveApproval(approvals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
         Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3) };
