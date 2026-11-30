@@ -294,5 +294,6 @@
   }
  ],
  "landmarks": "art/characters/kai/landmarks.json",
- "status": "received_candidate"
+ "status": "received_candidate",
+ "ownerDecision": "Owner decision 2026-11-30: retained as candidate; final artistic decision pending side-by-side comparison with Nova. No dependent animation artwork until approved."
 }

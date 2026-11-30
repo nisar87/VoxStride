@@ -294,5 +294,6 @@
   }
  ],
  "landmarks": "art/characters/rehan/landmarks.json",
- "status": "received_candidate"
+ "status": "replacement_requested",
+ "ownerDecision": "Owner decision 2026-11-30: replacement master required (Nova framing and proportions, short groomed beard, burgundy clothing, elegant conventional buttons instead of cross-like fasteners). Current file kept as superseded candidate for reference only."
 }

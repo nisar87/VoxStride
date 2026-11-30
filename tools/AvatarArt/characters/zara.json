@@ -294,5 +294,7 @@
   }
  ],
  "landmarks": "art/characters/zara/landmarks.json",
- "status": "received_candidate"
+ "status": "approved",
+ "ownerDecision": "Owner decision 2026-11-30: master appearance accepted.",
+ "approvedMasterSha256": "9c5368aeed82b94857213f959a8a417dc725bb378be97ade25e5b5c6e570de09"
 }
