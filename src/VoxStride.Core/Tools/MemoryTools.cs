@@ -326,7 +326,9 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
     /// preferences first, then the newest facts, within <see cref="PromptBudgetChars"/>. Empty when the user turned
     /// memory use off.
     /// </summary>
-    public string AsPrompt(int budgetChars = PromptBudgetChars)
+    public string AsPrompt() => AsPrompt(PromptBudgetChars);   // kept parameterless: AppHost passes it as Func<string>
+
+    public string AsPrompt(int budgetChars)
     {
         IReadOnlyList<MemoryItem> items;
         lock (_gate)
