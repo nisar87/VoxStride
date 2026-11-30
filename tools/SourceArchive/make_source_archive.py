@@ -1,15 +1,16 @@
 """Sanitized, deterministic source archive of the tracked tree at one commit, with a SHA-256 manifest.
 
 Reads only what git tracks at --commit (never the working tree, so untracked or ignored local files cannot leak in).
-Policy (version 1):
+Policy (version 2):
   * secret-like names (keys, certificates, .env, secrets*.json, local settings) are excluded;
   * runtime and personal data (databases, logs, audio, screenshots folders, test results) are excluded;
   * caches (__pycache__, *.pyc, bin/, obj/) and symlinks/submodules are excluded;
   * CI screenshots and recordings under docs/images/ are excluded (CLAUDE.md: no screenshots);
   * binary files larger than --max-binary-bytes (default 1 MiB) are excluded (character masters, .vrm, .vxart);
     their path, size and SHA-256 stay in the manifest so the owner can match them to the repository;
-  * every included text file is scanned for key/token patterns; any hit outside the paths allow-listed in
-    .gitleaks.toml stops the build (exit 2) without printing the secret.
+  * binary files are included only for allow-listed image types (BINARY_ALLOWED);
+  * every included file is scanned for key/token patterns (raw bytes and UTF-16/32 decodings); any hit outside the
+    paths allow-listed in .gitleaks.toml (whole-path match) stops the build (exit 2) without printing the secret.
 The zip is byte-for-byte reproducible: sorted entries, the commit time as every entry's time, fixed permissions.
 MANIFEST.json (inside the zip and next to it) lists every included file with size and SHA-256 and every excluded
 file with its reason; <zip>.sha256 holds the archive's own hash.
@@ -18,13 +19,19 @@ file with its reason; <zip>.sha256 holds the archive's own hash.
 """
 import argparse, datetime, fnmatch, hashlib, json, os, re, subprocess, sys, zipfile
 
-POLICY_VERSION = 1
+POLICY_VERSION = 2
 SECRET_NAMES = ["*.env", ".env*", "secrets*.json", "appsettings.Local.json", "*.pfx", "*.p12", "*.snk", "*.pem", "*.key",
                 "id_rsa*", "id_ed25519*", "*apikey*", "*api-key*", "*.publishsettings", "credentials*.json", "settings.local.json"]
-DATA_NAMES = ["*.db", "*.db-shm", "*.db-wal", "*.sqlite", "*.log", "*.wav", "*.mp3", "*.pcm", "*.m4a", "*.trx", "*.dmp"]
-DATA_DIRS = ["logs/", "screenshots/", "TestResults/", "test-output/", "evidence-local/", "playwright-profile/"]
+DATA_NAMES = ["*.db", "*.db-shm", "*.db-wal", "*.sqlite", "*.log", "*.trx", "*.dmp",
+              # audio and video (CLAUDE.md: no audio or recordings)
+              "*.wav", "*.mp3", "*.pcm", "*.m4a", "*.ogg", "*.oga", "*.flac", "*.opus", "*.aac", "*.wma", "*.aif", "*.aiff",
+              "*.webm", "*.mp4", "*.m4v", "*.mov", "*.avi", "*.mkv", "*.wmv"]
+DATA_DIRS = ["logs/", "screenshots/", "recordings/", "captures/", "testresults/", "test-output/", "evidence-local/", "playwright-profile/"]
 CACHE = ["*.pyc", "*.pyo"]
 CACHE_DIRS = ["__pycache__/", "bin/", "obj/", ".vs/"]
+# Binary files are included only when their type is listed here (and they are small); everything else binary is
+# excluded, because a binary format can hide text the secret scan cannot see (compressed streams).
+BINARY_ALLOWED = ["*.png", "*.ico", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp"]
 SCREENSHOT_PREFIXES = ["docs/images/"]
 SECRET_PATTERNS = [
     ("anthropic-key", r"sk-ant-[A-Za-z0-9_\-]{20,}"),
@@ -52,19 +59,35 @@ def gitleaks_allowlist(repo, commit):
     return [re.compile(p) for p in re.findall(r"'''(.*?)'''", m.group(1))] if m else []
 
 
+def scan_views(data):
+    """The bytes as stored plus UTF-16/UTF-32 decodings (re-encoded as UTF-8), so a key written in a wide encoding
+    or embedded in a binary is still seen. Every included file is scanned, text or binary."""
+    views = [("raw", data)]
+    for enc in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
+        for start in (0, 1, 2, 3) if enc.startswith("utf-32") else (0, 1):
+            try:
+                t = data[start:].decode(enc, errors="ignore").encode("utf-8", errors="ignore")
+            except (UnicodeError, ValueError):
+                continue
+            views.append((enc if start == 0 else f"{enc}+{start}", t))
+    return views
+
+
 def classify(path, size, is_binary, max_binary):
     name = path.rsplit("/", 1)[-1]
-    segs = [s + "/" for s in path.split("/")[:-1]]
+    segs = [s.lower() + "/" for s in path.split("/")[:-1]]
     if any(fnmatch.fnmatch(name.lower(), p.lower()) for p in SECRET_NAMES):
         return "secret-like name"
     if any(fnmatch.fnmatch(name.lower(), p.lower()) for p in DATA_NAMES) or any(s in DATA_DIRS for s in segs):
         return "runtime/personal data type"
-    if any(fnmatch.fnmatch(name, p) for p in CACHE) or any(s in CACHE_DIRS for s in segs):
+    if any(fnmatch.fnmatch(name.lower(), p) for p in CACHE) or any(s in CACHE_DIRS for s in segs):
         return "cache/build output"
-    if any(path.startswith(p) for p in SCREENSHOT_PREFIXES):
+    if any(path.lower().startswith(p) for p in SCREENSHOT_PREFIXES):
         return "screenshot/recording (CI evidence image)"
     if is_binary and size > max_binary:
         return f"binary larger than {max_binary} bytes"
+    if is_binary and not any(fnmatch.fnmatch(name.lower(), p) for p in BINARY_ALLOWED):
+        return "binary type not allow-listed"
     return None
 
 
@@ -100,17 +123,21 @@ def main():
             excluded.append({"path": path, "size": size, "reason": "symlink or submodule"})
             continue
         data = git(repo, "cat-file", "blob", sha, binary=True)
-        is_binary = b"\0" in data[:8192]
+        # UTF-16/32 text (with a byte-order mark) contains NULs but is text: included and scanned in its decoding
+        wide_text = data.startswith((b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff"))
+        is_binary = b"\0" in data[:8192] and not wide_text
         digest = hashlib.sha256(data).hexdigest()
         reason = classify(path, size, is_binary, a.max_binary_bytes)
         if reason:
             excluded.append({"path": path, "size": size, "sha256": digest, "reason": reason})
             continue
-        if not is_binary and not any(r.search(path) for r in allow):
-            for name, rx in patterns:
-                for m in rx.finditer(data):
-                    line = data.count(b"\n", 0, m.start()) + 1
-                    hits.append(f"{path}:{line} ({name})")
+        # gitleaks semantics: an allow-list path regex must match the whole path (fullmatch, not search)
+        if not any(r.fullmatch(path) for r in allow):
+            for view, text in scan_views(data):
+                for name, rx in patterns:
+                    for m in rx.finditer(text):
+                        line = text.count(b"\n", 0, m.start()) + 1
+                        hits.append(f"{path}:{line} ({name}{'' if view == 'raw' else ', ' + view})")
         included.append({"path": path, "size": size, "sha256": digest, "mode": mode})
         blobs[path] = data
 
