@@ -15,7 +15,7 @@ namespace VoxStride.Desktop;
 public partial class App : Application
 {
     private Mutex? _singleInstance;
-    private System.Windows.Forms.NotifyIcon? _tray;
+    private TrayIcon? _tray;
     private HwndSource? _hotkeySink;
     private OverlayWindow? _overlay;
     private MainWindow? _main;
@@ -236,7 +236,7 @@ public partial class App : Application
             if (AvailableUpdate is { } u)
             {
                 _vm.AddActivity($"A new version ({u.Version.ToString(3)}) is available." + (Settings.AutoInstallUpdates ? " I'll install it when you're not using me." : " Open About to install it."), "⬆");
-                _tray?.ShowBalloonTip(5000, "VoxStride update", $"Version {u.Version.ToString(3)} is ready.", System.Windows.Forms.ToolTipIcon.Info);
+                _tray?.ShowBalloon("VoxStride update", $"Version {u.Version.ToString(3)} is ready.");
             }
             else if (userRequested) _vm.AddActivity($"You're on the latest version ({UpdateService.CurrentVersion.ToString(3)}).");
         }
@@ -290,7 +290,7 @@ public partial class App : Application
     {
         Log.Info("app", "restarting VoxStride");
         IsExiting = true;
-        if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
+        _tray?.Dispose(); _tray = null;
         UnregisterHotkeys();
         if (Host is not null) await Host.DisposeAsync();
         _singleInstance?.ReleaseMutex();
@@ -396,34 +396,29 @@ public partial class App : Application
     private void CreateTray()
     {
         var icoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "voxstride.ico");
-        _tray = new System.Windows.Forms.NotifyIcon
-        {
-            Icon = System.IO.File.Exists(icoPath) ? new System.Drawing.Icon(icoPath) : System.Drawing.SystemIcons.Application,
-            Text = "VoxStride",
-            Visible = true,
-            ContextMenuStrip = new System.Windows.Forms.ContextMenuStrip(),
-        };
-        var menu = _tray.ContextMenuStrip;
-        menu.Items.Add("Talk  (Ctrl+Alt+V)", null, (_, _) => Dispatcher.Invoke(TalkOrProceed));
-        menu.Items.Add("Stop  (Ctrl+Alt+X)", null, (_, _) => Dispatcher.Invoke(() => { Log.Info("ui", "tray: stop"); Host?.Conversation.PressCancel(); }));
-        menu.Items.Add("Mute / unmute  (Ctrl+Alt+M)", null, (_, _) => Dispatcher.Invoke(ToggleMute));
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        menu.Items.Add("Show companion", null, (_, _) => Dispatcher.Invoke(ShowCompanion));
-        menu.Items.Add("Open VoxStride", null, (_, _) => Dispatcher.Invoke(() => ShowMain()));
-        menu.Items.Add("History", null, (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.History)));
-        menu.Items.Add("Companion Studio", null, (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.Studio)));
-        menu.Items.Add("Settings", null, (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.Overview)));
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Dispatcher.Invoke(ExitApp));
-        _tray.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() => ShowMain(Pages.System));
-        _tray.MouseClick += (_, a) => { if (a.Button == System.Windows.Forms.MouseButtons.Left) Dispatcher.Invoke(() => ShowMain()); };
+        _tray = new TrayIcon(icoPath, "VoxStride",
+        [
+            ("Talk  (Ctrl+Alt+V)", TalkOrProceed),
+            ("Stop  (Ctrl+Alt+X)", () => { Log.Info("ui", "tray: stop"); Host?.Conversation.PressCancel(); }),
+            ("Mute / unmute  (Ctrl+Alt+M)", ToggleMute),
+            (null, null),
+            ("Show companion", ShowCompanion),
+            ("Open VoxStride", () => ShowMain()),
+            ("History", () => ShowMain(Pages.History)),
+            ("Companion Studio", () => ShowMain(Pages.Studio)),
+            ("Settings", () => ShowMain(Pages.Overview)),
+            (null, null),
+            ("Exit", ExitApp),
+        ]);
+        _tray.BalloonClicked += () => ShowMain(Pages.System);
+        _tray.Clicked += () => ShowMain();
     }
 
     private async void ExitApp()
     {
         Log.Info("app", "exiting VoxStride");
         IsExiting = true;
-        if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
+        _tray?.Dispose(); _tray = null;
         UnregisterHotkeys();
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
