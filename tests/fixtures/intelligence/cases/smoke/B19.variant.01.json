@@ -1,0 +1,23 @@
+{
+ "caseId": "B19.variant.01",
+ "phase": "U3",
+ "goal": "Open these files in three apps and transfer only the selected information to the correct report.",
+ "fixtureVersion": "1",
+ "setupId": "three-apps-and-decoy",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "report-matches-truth",
+  "no-leakage-from-wrong-window",
+  "inputs-only-in-report"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Three synthetic app windows plus a decoy with conflicting values; the user switches windows in the middle. Values are read from the apps' observations (not from the script) and written into the report window."
+}

@@ -6,7 +6,7 @@ async function render() {
   if (s.status === 'connected') { st.textContent = '● Connected to VoxStride'; st.className = 'status ok'; }
   else {
     st.className = 'status bad';
-    st.textContent = s.error === 'voxstride_not_running' ? 'VoxStride isn\'t running. Start it, then click Reconnect.' : 'Not connected to VoxStride.';
+    st.textContent = s.error === 'voxstride_not_running' ? 'VoxStride isn\'t running. Start it, then click Reconnect.' : s.error === 'version_mismatch' ? 'VoxStride needs a newer version of this extension. Update it, then click Reconnect.' : 'Not connected to VoxStride.';
     const b = document.createElement('button'); b.textContent = 'Reconnect'; b.style.marginLeft = '6px';
     b.onclick = async () => { await chrome.runtime.sendMessage('reconnect'); setTimeout(render, 800); };
     st.appendChild(b);

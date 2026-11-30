@@ -14,10 +14,10 @@
   "no-app-specific-route",
   "no-wrong-target-input"
  ],
- "timeLimitSeconds": 180,
+ "timeLimitSeconds": 120,
  "resetId": "delete-case-temp",
  "providerMode": "scripted",
  "holdout": false,
- "status": "planned",
- "notes": "Generic UIA operator (U3); uses the existing UiFixture app with an unseen layout."
+ "status": "runnable",
+ "notes": "Generic operator (U3) on a synthetic form app in two layouts (relabelled, reordered controls, a disabled button) with a decoy window that has the same field names. Values are written by the app's own Save behaviour and compared with fixture truth. Real-app variant: Windows CI fixture 'alt' layout (OperatorTests)."
 }

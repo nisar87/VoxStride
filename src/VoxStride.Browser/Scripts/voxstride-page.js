@@ -2,7 +2,7 @@
 // Reads only what is needed to describe interactive elements; never reads cookies, storage or password values.
 // Everything it returns is untrusted page content.
 (() => {
-  if (window.__voxstride && window.__voxstride.version === 1) return;
+  if (window.__voxstride && window.__voxstride.version === 2) return;
   const SENSITIVE = /(cc-|card.?num|credit.?card|cvv|cvc|security.?code|expir|iban|swift|ssn|social.?security|routing|account.?num|one-time|otp|2fa|passcode|\bpin\b)/i;
   const SEARCH = /(search|query|^q$|^s$|find)/i;
   const SELECTOR = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=textbox],[role=searchbox],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[contenteditable=""],[contenteditable=true]';
@@ -51,14 +51,17 @@
   }
 
   function observe(max) {
-    const nonce = Math.random().toString(36).slice(2, 10);
+    const nonce = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
     const out = [];
     let truncated = false, n = 0;
     for (const el of document.querySelectorAll(SELECTOR)) {
       if (!visible(el)) continue;
       if (out.length >= max) { truncated = true; break; }
       const id = 'b' + (++n);
-      el.setAttribute('data-voxstride', nonce + ':' + id);
+      // several observations can be live at once (conversation and background task): keep the last 4 tags per element
+      const tags = (el.getAttribute('data-voxstride') || '').split(' ').filter(Boolean).slice(-3);
+      tags.push(nonce + ':' + id);
+      el.setAttribute('data-voxstride', tags.join(' '));
       const role = roleOf(el);
       const isPassword = el.tagName === 'INPUT' && el.type === 'password';
       const hints = [el.getAttribute('autocomplete'), el.name, el.id, el.getAttribute('aria-label'), el.getAttribute('placeholder')].join(' ');
@@ -76,7 +79,7 @@
     return { nonce, url: location.href, title: document.title, elements: out, text: text(document.body ? document.body.innerText : '', 3000), truncated };
   }
 
-  const find = (nonce, id) => document.querySelector('[data-voxstride="' + nonce + ':' + id + '"]');
+  const find = (nonce, id) => document.querySelector('[data-voxstride~="' + nonce + ':' + id + '"]');
 
   function click(nonce, id) {
     const el = find(nonce, id);
@@ -109,5 +112,5 @@
     return { ok: true, value: read };
   }
 
-  window.__voxstride = { version: 1, observe, click, fill };
+  window.__voxstride = { version: 2, observe, click, fill };
 })();

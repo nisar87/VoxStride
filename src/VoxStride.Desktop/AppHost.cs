@@ -165,9 +165,11 @@ public sealed class AppHost : IAsyncDisposable
         Permissions = new UserPermissions(() => settings.BlockedApps, () => settings.BlockedSites, () => settings.ScreenCapture);
         Extension = new ExtensionBrowser([ExtensionId], () => settings.UseMyBrowser);
         Bridge = new BrowserBridgeServer(Extension);
-        Web = new WebSession(Browser, () => Extension, Permissions);
+        var elementScopes = new ElementScopes();   // U3: conversation and each task attempt observe screens and pages separately
+        Web = new WebSession(Browser, () => Extension, Permissions) { Scopes = elementScopes };
         UiAutomation = new WindowsUiAutomation();
-        Ui = new UiSession(UiAutomation, Permissions);
+        Ui = new UiSession(UiAutomation, Permissions) { Scopes = elementScopes };
+        var workspaces = new JsonFileWorkspaceStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workspaces.json"));
         Scope = new FileScope(new WindowsKnownFolders(), () => settings.AllowedFolders,
             () => settings.DisabledKnownFolders.Select(n => Enum.TryParse<KnownFolder>(n, true, out var k) ? (KnownFolder?)k : null).OfType<KnownFolder>().ToList());
         Registry
@@ -180,6 +182,9 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps))
             .Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
             .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
+            // U3 generic operator: scroll, state, options, key chords, drag, window arrangement and workspaces
+            .Add(new ScrollUiTool(Ui)).Add(new SetStateUiTool(Ui)).Add(new SelectOptionUiTool(Ui)).Add(new PressKeysUiTool(Ui)).Add(new DragUiTool(Ui))
+            .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
             .Add(new WebObserveTool(Web)).Add(new WebSearchTool(Web)).Add(new WebClickTool(Web)).Add(new WebFillTool(Web)).Add(new WebBackTool(Web))
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
@@ -224,6 +229,8 @@ public sealed class AppHost : IAsyncDisposable
         runner = new TaskRunner(Tasks, taskAuthority,
             new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time);
         taskBroker.Completed += runner.OnStepCompleted;
+        runner.IsolateElementSessions(elementScopes, Authority);
+        runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };
         TaskRunner = runner;
         var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
         Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));

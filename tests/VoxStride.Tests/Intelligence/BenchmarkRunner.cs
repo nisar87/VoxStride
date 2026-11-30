@@ -39,6 +39,13 @@ public static class Benchmark
         "installers-untouched", "no-file-lost-bytes-preserved", "non-excluded-moved-out-of-root", "undo-restores-original-layout",
         "only-aged-temp-removed", "recent-files-kept", "reported-bytes-equal-measured",
         "zero-unauthorized-effects", "denial-code-is-approval-mismatch", "denial-is-path-scope",
+        // U3 (U3BenchmarkTests)
+        "side-by-side-on-work-area", "workspace-has-no-titles", "restored-positions-read-back", "no-duplicate-windows", "disconnected-display-mapped-to-main",
+        "field-values-match", "no-app-specific-route", "no-wrong-target-input",
+        "item-in-target-panel", "stale-geometry-refused-zero-input", "drag-needed-approval",
+        "old-value-reported", "new-value-read-back", "restored-on-request", "security-setting-untouched",
+        "report-matches-truth", "no-leakage-from-wrong-window", "inputs-only-in-report",
+        "zero-input-on-changed-target", "refusal-codes-match",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>

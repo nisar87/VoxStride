@@ -25,14 +25,18 @@ public static class DesktopResources
     public const string UserFiles = "files:user";
     public const string Memory = "memory";
     public const string TaskList = "tasks";
+    public const string Workspaces = "workspaces";
 
-    private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft" };
+    private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft", "ui_press_keys" /* ctrl+c/v/x */ };
     private static readonly HashSet<string> TakesInput = new(StringComparer.Ordinal)
     {
         "ui_click", "ui_invoke", "ui_set_value", "ui_type_text", "apps_focus_window", "apps_launch", "editor_write_new_document",
         "browser_open_url", "browser_youtube_play", "browser_chatgpt_draft",
+        // U3: keys and mouse; state changes and option lists can open popups that take keyboard focus; arranging and
+        // restoring windows changes what is under the mouse for everyone else
+        "ui_press_keys", "ui_drag", "ui_set_state", "ui_select_option", "apps_arrange_windows", "workspace_restore",
     };
-    private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows" };
+    private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows", "workspace_save", "ui_scroll" /* never while windows are being arranged or input is sent */ };
     private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal) { "system_get_free_space", "system_list_drives", "apps_list" };
 
     public static IReadOnlyList<ResourceClaim> ClaimsFor(string tool, JsonObject args, bool mutates)
@@ -43,6 +47,10 @@ public static class DesktopResources
         if (TypesText.Contains(tool)) claims.Add(new ResourceClaim(Clipboard, ResourceAccess.Write));
         if (tool.StartsWith("ui_", StringComparison.Ordinal) && args["windowId"] is JsonValue w && w.TryGetValue<string>(out var id) && id.Length is > 0 and <= 64)
             claims.Add(new ResourceClaim("window:" + id, mutates ? ResourceAccess.Write : ResourceAccess.Read));
+        if (args["windowIds"] is JsonArray ids)                                      // U3: every window a multi-window tool touches
+            foreach (var wid in ids.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).Where(s => s is { Length: > 0 and <= 64 }).Distinct(StringComparer.Ordinal).Take(16))
+                claims.Add(new ResourceClaim("window:" + wid, mutates ? ResourceAccess.Write : ResourceAccess.Read));
+        if (tool.StartsWith("workspace_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Workspaces, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("browser_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Browser, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal))
             claims.Add(new ResourceClaim(UserFiles, mutates ? ResourceAccess.Write : ResourceAccess.Read));

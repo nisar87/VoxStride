@@ -51,7 +51,7 @@ public sealed class TaskRunner : IAsyncDisposable
     {
         if (_taskAuthority.CommandOf(auth.RunId) is not { } cmd || !_taskOfCommand.TryGetValue(cmd.CommandId, out var taskId))
             return ("task_unknown", "This step doesn't belong to a running task.");
-        if (NeverInTasks(tool)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
+        if (NeverInTasks(tool) || (UsesElementIds(tool) && !_elementsIsolated)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
         var paths = mutates ? writePaths(tool, args).ToList() : [];
         if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)))
             return ("task_grant_unknown_target", "I couldn't tell which files this would change, so a background task won't do it.");
@@ -92,13 +92,35 @@ public sealed class TaskRunner : IAsyncDisposable
         mutates && _taskAuthority.CommandOf(auth.RunId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var id) && _careful.ContainsKey(id);
 
     /// <summary>Tools a background task may never use: manifest-based file operations (their targets can't be checked against
-    /// the grant), persistent memory (an injection must not outlive the task), task functions (no further delegation) and
-    /// on-screen element tools whose element ids are shared with the conversation until U3 gives each task its own session.</summary>
+    /// the grant), persistent memory (an injection must not outlive the task) and task functions (no further delegation).</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
-        || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
-        || tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
+        || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp";
+
+    /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
+    /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still
+    /// makes every change after such a read wait for the user's confirmation.</summary>
+    public static bool UsesElementIds(string tool) =>
+        tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
+                or "ui_scroll" or "ui_set_state" or "ui_select_option" or "ui_press_keys" or "ui_drag"
         || tool is "browser_observe" or "browser_click" or "browser_fill" or "browser_back";
+
+    private volatile bool _elementsIsolated;
+
+    /// <summary>Gives each task attempt its own element scope (UI and web observations) and only then lets tasks use
+    /// on-screen element tools. Without this call they stay excluded from tasks.</summary>
+    public void IsolateElementSessions(VoxStride.Core.Tools.ElementScopes scopes, RunAuthority conversation)
+    {
+        scopes.UseBackgroundScopes(ElementScopeOf, auth => conversation.CommandOf(auth.RunId) is not null);
+        _elementsIsolated = scopes.Isolated;
+    }
+
+    /// <summary>The element scope of a task attempt ("task:&lt;task&gt;:&lt;attempt&gt;"), or null for runs that aren't task attempts.</summary>
+    public string? ElementScopeOf(RunAuthorization auth) =>
+        _taskAuthority.CommandOf(auth.RunId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var taskId) ? $"task:{taskId:N}:{cmd.CommandId:N}" : null;
+
+    /// <summary>Raised when an attempt ends with its element scope, so its observations can be dropped.</summary>
+    public event Action<string>? AttemptEnded;
 
     /// <summary>Applies a new instruction to a running task: stops the current attempt and starts again from the evidence.</summary>
     public void RestartWithInstruction(Guid taskId)
@@ -156,6 +178,7 @@ public sealed class TaskRunner : IAsyncDisposable
         finally
         {
             _taskOfCommand.TryRemove(cmd.CommandId, out _);
+            try { AttemptEnded?.Invoke($"task:{task.Id:N}:{cmd.CommandId:N}"); } catch (Exception ex) { Log.Warn("tasks", "attempt-ended listener failed", ex); }
             _requeueAfterStop.TryRemove(task.Id, out _);
             if (_running.TryRemove(task.Id, out var r)) r.Cts.Dispose();
             _wake.Release();
