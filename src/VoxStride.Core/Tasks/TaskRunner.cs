@@ -158,6 +158,9 @@ public sealed class TaskRunner : IAsyncDisposable
         if (_running.TryGetValue(taskId, out var r)) try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }
     }
 
+    /// <summary>U9: the task an attempt's command belongs to (usage accounting), or null.</summary>
+    public Guid? TaskOfCommand(Guid commandId) => _taskOfCommand.TryGetValue(commandId, out var t) ? t : null;
+
     /// <summary>For tests and shutdown: is an attempt of this task still running?</summary>
     public bool IsAttemptRunning(Guid taskId) => _running.ContainsKey(taskId);
 

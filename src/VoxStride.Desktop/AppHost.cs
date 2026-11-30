@@ -102,6 +102,10 @@ public sealed class AppHost : IAsyncDisposable
     public ToolRegistry Registry { get; } = new();
     /// <summary>One set of desktop locks for the whole app: live commands, classic runs and background tasks share it.</summary>
     public VoxStride.Core.Tasks.ResourceLocks DesktopLocks { get; } = new();
+    /// <summary>U9: the conversation goes first on the desktop; task steps wait at their next step boundary.</summary>
+    public VoxStride.Core.Tasks.ConversationPriority DesktopPriority { get; } = new();
+    /// <summary>U9: app-side usage accounting and budget reservations for every provider request (classic, tasks, live).</summary>
+    public VoxStride.Core.Usage.UsageLedger Usage { get; private set; } = null!;
     public TaskService Tasks { get; }
     public TaskGrantIssuer TaskGrants { get; }
     public TaskRunner TaskRunner { get; }
@@ -226,7 +230,10 @@ public sealed class AppHost : IAsyncDisposable
 
         LiveApprovals = new LiveApproval(approvals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
-        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3) };
+        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority };
+        Usage = new VoxStride.Core.Usage.UsageLedger(time, () => new VoxStride.Core.Usage.BudgetLimits(settings.DailyTokenBudget, settings.MaxTokensPerRun), null,
+            (provider, since) => { var (i, o) = Store.GetUsageSinceAsync(since, provider, CancellationToken.None).GetAwaiter().GetResult(); return i + o; });
+        var toolSelection = new ToolSelector();
         Providers = new ProviderSelector(settings, Secrets, Store);
 
         if (enableSpeech)
@@ -240,7 +247,8 @@ public sealed class AppHost : IAsyncDisposable
         }
 
         Runs = new RunCoordinator(new IntentRouter(Apps), Registry, Broker, Authority, Providers, Events, Speech, Store,
-            new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults }, time);
+            new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults,
+                ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic", OpenTask = () => Tasks?.All().Any(t => t.State is TaskState.Running or TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention) == true }, time);
 
         // Background tasks (U2): their own non-exclusive authority (a new conversation turn never revokes a task), a broker
         // gated by each task's grant, the same registry, journal, approvals and desktop locks, and a planner per attempt
@@ -255,11 +263,13 @@ public sealed class AppHost : IAsyncDisposable
         var taskBroker = new ToolBroker(Registry, taskAuthority, Store, LiveApprovals, Rules, TaskEvents, time)
         {
             Locks = DesktopLocks,
+            Priority = DesktopPriority, YieldToConversation = true,
             Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, TaskWritePaths),
             RequireConfirmation = (a, t, m) => runner!.RequiresConfirmation(a, t, m),
             ApprovalTitlePrefix = "Background task: ",
         };
-        var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false };
+        var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false,
+            ToolSelection = toolSelection, Usage = Usage, UsageSession = "task", UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
         // U8: saved workflows replay as ordinary tasks through the same task broker, without the AI
         Workflows = new VoxStride.Core.Workflows.WorkflowLibrary(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workflows.json"), time);
         var workflowEngine = new VoxStride.Core.Workflows.WorkflowEngine(Workflows, Registry, taskAuthority, () => taskBroker);
