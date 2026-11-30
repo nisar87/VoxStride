@@ -52,3 +52,7 @@ No separate animation implementation, and no recolouring of Nova.
 1. **Sage:** keep silver-white hair on a youthful face (as in the current design), or a different age impression?
 2. **Brand mark:** Nova's headphones carry the small V emblem. Should the others carry it too? The prompts currently say "no emblems".
 3. **Ayaan:** keep the glasses? They are part of his current design. Glasses make eye edits harder, but are supported if the frames stay unchanged in every edit.
+
+## Lesson from Nova's mouth batch (2026-11-30)
+
+Nova's AI-generated mouth shapes redrew the chin and jaw line slightly differently in each file. The build now always takes the chin from the master, so it can't jump between shapes. Mouth prompts for every character still ask for the chin and jaw line to stay unchanged.
