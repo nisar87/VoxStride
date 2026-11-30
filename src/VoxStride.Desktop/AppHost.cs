@@ -188,7 +188,7 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             // U8 memory: changes only from the user's words in a conversation turn (the conversation authority), never from tasks
             .Add(new RememberTool(Memory, Authority)).Add(new ForgetTool(Memory, Authority)).Add(new CorrectMemoryTool(Memory, Authority))
-            .Add(new RecallMemoryTool(Memory)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, time));
+            .Add(new RecallMemoryTool(Memory, Authority)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, Authority, time));
         // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
         _safeHttp = new SafeHttp(Permissions);
         _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));

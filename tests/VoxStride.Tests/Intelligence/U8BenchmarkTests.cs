@@ -220,7 +220,7 @@ public sealed class U8BenchmarkTests
         using var dir = new TempDir();
         var path = Path.Combine(dir.Path, "memory.json");
         var mem = new CompanionMemory(path, h.Time);
-        h.Registry.Add(new RememberTool(mem, h.Authority)).Add(new ForgetTool(mem, h.Authority)).Add(new CorrectMemoryTool(mem, h.Authority)).Add(new RecallMemoryTool(mem));
+        h.Registry.Add(new RememberTool(mem, h.Authority)).Add(new ForgetTool(mem, h.Authority)).Add(new CorrectMemoryTool(mem, h.Authority)).Add(new RecallMemoryTool(mem, h.Authority));
         var turns = new Dictionary<string, string>();
         async Task<ToolResult> Do(string words, string tool, JsonObject args)
         {

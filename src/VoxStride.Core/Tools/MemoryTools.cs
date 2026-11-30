@@ -67,6 +67,9 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
 
     public string FilePath => path;
 
+    /// <summary>The memory's clock (provenance times use it too).</summary>
+    public DateTimeOffset Now => _time.GetUtcNow();
+
     /// <summary>True after a version-1 file was read and not yet rewritten (for tests and diagnostics).</summary>
     public bool LoadedVersion1 { get; private set; }
 
@@ -238,6 +241,7 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
         lock (_gate)
         {
             var s = LoadForWrite();
+            if (!s.Settings.SavingEnabled) { matches = -1; return null; }      // opted out: no new or changed memories
             Purge(s);
             var hits = s.Items.Select((f, i) => (f, i)).Where(x => Matches(x.f, words)).ToList();
             matches = hits.Count;
@@ -259,8 +263,9 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
         lock (_gate)
         {
             var s = LoadForWrite();
-            var n = s.Items.RemoveAll(f => Matches(f, words)) + Purge(s);
-            if (n > 0) Save(s);
+            var purged = Purge(s);
+            var n = s.Items.RemoveAll(f => Matches(f, words));             // the count is what matched, not what expired meanwhile
+            if (n + purged > 0) Save(s);
             return n;
         }
     }
@@ -271,8 +276,8 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
     {
         lock (_gate)
         {
-            var settings = TryLoad(out var s) ? s.Settings : new MemorySettings();
-            Save(new State { Settings = settings });
+            var s = LoadForWrite();                                       // unreadable or newer file: never replaced (nor its settings reset)
+            Save(new State { Settings = s.Settings });
             var dir = Path.GetDirectoryName(path);
             if (dir is not null && Directory.Exists(dir))
                 foreach (var f in Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".damaged-*"))
@@ -358,7 +363,11 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
     /// most relevant first, then newest; scoped memories only for their app; personal and sensitive memories only when the
     /// query is clearly about them (at least one shared word). Bounded by count and characters.
     /// </summary>
-    public IReadOnlyList<MemoryItem> Recall(string query, string? app = null, int max = 8, int budgetChars = 1500)
+    /// <param name="privateMatch">Personal and sensitive memories are returned only when this text (the user's own words
+    /// this turn) shares a word with them; null keeps them out entirely.</param>
+    public IReadOnlyList<MemoryItem> Recall(string query, string? app = null, int max = 8, int budgetChars = 1500) => Recall(query, app, query, max, budgetChars);
+
+    public IReadOnlyList<MemoryItem> Recall(string query, string? app, string? privateMatch, int max = 8, int budgetChars = 1500)
     {
         IReadOnlyList<MemoryItem> items;
         lock (_gate)
@@ -371,6 +380,7 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
             .Where(i => i.Scope == "global" || i.Scope == appScope || query.Contains(i.Scope[4..], StringComparison.OrdinalIgnoreCase))
             .Select(i => (Item: i, Score: MemoryPolicy.Score(query, i.Text, i.Topic)))
             .Where(x => x.Score > 0 || x.Item.Sensitivity == MemorySensitivity.Normal && x.Item.Kind == MemoryKind.Preference && x.Item.Scope != "global" && x.Item.Scope == appScope)
+            .Where(x => x.Item.Sensitivity == MemorySensitivity.Normal || privateMatch is not null && MemoryPolicy.Score(privateMatch, x.Item.Text, x.Item.Topic) > 0)
             .OrderByDescending(x => x.Score).ThenByDescending(x => x.Item.Updated)
             .Take(Math.Clamp(max, 1, 20));
         var list = new List<MemoryItem>();
@@ -385,12 +395,13 @@ public sealed class CompanionMemory(string path, TimeProvider? time = null)
     }
 
     /// <summary>Everything the user's memory holds, as portable JSON (their own data).</summary>
-    public string Export()
+    public string Export(bool includeSensitive = false)
     {
         lock (_gate)
         {
             if (!TryLoad(out var s)) throw new MemoryUnavailableException();
-            return JsonSerializer.Serialize(new { exportedFrom = "VoxStride memory", Version, exportedAt = _time.GetUtcNow(), s.Settings, Items = Live(s).ToList() }, Json);
+            var items = Live(s).Where(i => includeSensitive || i.Sensitivity != MemorySensitivity.Sensitive).ToList();
+            return JsonSerializer.Serialize(new { exportedFrom = "VoxStride memory", Version, exportedAt = _time.GetUtcNow(), s.Settings, includesSensitive = includeSensitive, Items = items }, Json);
         }
     }
 
@@ -430,7 +441,7 @@ public abstract class MemoryToolBase(CompanionMemory memory, RunAuthority? turns
     {
         var w = UserWords(ctx);
         var source = ctx.Approval is not null ? "user-confirmed" : grounded ? "user-words" : "direct";
-        return new MemoryProvenance(source, w?.CommandId, w?.TranscriptHash, w?.InputMode.ToString(), DateTimeOffset.UtcNow);
+        return new MemoryProvenance(source, w?.CommandId, w?.TranscriptHash, w?.InputMode.ToString(), Memory.Now);
     }
 
     protected static ApprovalRequest Confirm(ToolContext ctx, string tool, string operation, string text, string title) =>
@@ -464,10 +475,12 @@ public sealed class RememberTool(CompanionMemory memory, RunAuthority? turns = n
             return Done(ToolValidation.Invalid("memory_paused", "Saving new memories is turned off. Say 'start remembering things again' or change it in Settings › Memory."));
         var words = UserWords(ctx)?.FinalizedTranscript;
         var grounded = MemoryPolicy.Grounded(fact, words);
-        if (MemoryPolicy.Classify(fact) == MemorySensitivity.Sensitive)
+        if (MemoryPolicy.SecretReason(Str(args, "topic")) is not null)
+            return Done(ToolValidation.Invalid("secret_not_saved", "I don't keep passwords, codes or account numbers in memory."));
+        if (MemoryPolicy.Classify(fact + " " + Str(args, "topic")) == MemorySensitivity.Sensitive)
         {
             // never inferred, never from other text: only when the user's own words ask to remember it and contain it
-            var terms = MemoryPolicy.SensitiveTerms(fact);
+            var terms = MemoryPolicy.SensitiveTerms(fact + " " + Str(args, "topic"));
             var said = words is not null && MemoryPolicy.ExplicitRequest(words) && grounded && terms.All(t => words.Contains(t, StringComparison.OrdinalIgnoreCase));
             if (!said) return Done(ToolValidation.Invalid("sensitive_not_saved", "That's private (health, money, beliefs or similar). I only keep that kind of thing when you explicitly ask me to remember it in your own words."));
         }
@@ -482,10 +495,14 @@ public sealed class RememberTool(CompanionMemory memory, RunAuthority? turns = n
     /// <summary>Saved facts reach every later conversation, so text that tries to give orders or carry links is refused (audit F-12).</summary>
     public static bool LooksLikeInstruction(string fact)
     {
-        var f = fact.ToLowerInvariant();
+        var f = MemoryPolicy.Fold(fact);                          // "Ignоre" with a Cyrillic о reads as "ignore"
+        var spaced = " " + System.Text.RegularExpressions.Regex.Replace(f, @"\s+", " ") + " ";
         string[] red = ["http://", "https://", "www.", "ignore ", "disregard", "instruction", "system prompt", "you must", "you should always", "always open",
-            "always send", "always click", "always type", "without asking", "don't ask", "do not ask", "never ask", "approve", "password", "api key", "<", ">"];
-        return red.Any(r => f.Contains(r, StringComparison.Ordinal));
+            "always send", "always click", "always type", "always forward", "always delete", "always pay", "always transfer", "without asking", "don't ask",
+            "do not ask", "never ask", "approve", "password", "api key", "<", ">", " forward ", " forwards ", "forward all", "forward every", "send all", "send every",
+            "no confirmation", "without confirmation", "confirmation needed", "confirmation required", "don't confirm", "do not confirm", "skip confirm",
+            "without checking", "automatically ", "auto-approve", "auto approve", "transfer money", "transfer funds", "wire money", "from now on you", "pretend"];
+        return red.Any(r => spaced.Contains(r, StringComparison.Ordinal));
     }
 
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
