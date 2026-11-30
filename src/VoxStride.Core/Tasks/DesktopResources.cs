@@ -26,6 +26,7 @@ public static class DesktopResources
     public const string Memory = "memory";
     public const string TaskList = "tasks";
     public const string Workspaces = "workspaces";
+    public const string Workflows = "workflows";
     /// <summary>VoxStride's private, isolated page reader (U4 research tools): a separate headless browser context, so
     /// reading never touches the visible browser page (<c>app:browser</c>) or the foreground.</summary>
     public const string WebReader = "web:reader";
@@ -89,12 +90,16 @@ public static class DesktopResources
         if (tool == "code_build_check") claims.Add(new ResourceClaim(BuildSandbox, ResourceAccess.Write));
         if (VoxStride.Core.Sdk.CapabilityClaims.TryGet(tool, out var capClaims)) claims.AddRange(capClaims);
         else if (tool.StartsWith("create_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(UserFiles, mutates ? ResourceAccess.Write : ResourceAccess.Read));
-        if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates ? ResourceAccess.Write : ResourceAccess.Read));
+        if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates && tool != "memory_export" ? ResourceAccess.Write : ResourceAccess.Read));
+        if (tool == "memory_export") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write)); // U8: writes a copy into a user folder
         // U4: research reads use the private reader only; downloads and calendar files write user files; the mail draft
         // and opening a calendar file bring another app to the front
         if (tool is "web_research" or "web_extract" or "web_compare") claims.Add(new ResourceClaim(WebReader, ResourceAccess.Read));
         if (tool is "web_download" or "calendar_create_event") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write));
         if (OpensApp(tool, args)) claims.Add(ResourceClaim.Foreground());
+        // U8: the workflow library and reminders (bookkeeping, not the desktop); export writes and import reads a user file
+        if (tool.StartsWith("workflow_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Workflows, mutates ? ResourceAccess.Write : ResourceAccess.Read));
+        if (tool == "workflow_manage") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write));
         if (tool.StartsWith("task_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(TaskList, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // task bookkeeping, not the desktop
         if (claims.Count == 0 && mutates && !ReadOnlyNoDesktop.Contains(tool)) claims.Add(ResourceClaim.Foreground()); // unknown change: strictest
         return claims;

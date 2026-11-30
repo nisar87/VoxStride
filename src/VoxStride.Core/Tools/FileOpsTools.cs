@@ -32,6 +32,22 @@ public sealed class FileScope(IKnownFolders folders, Func<IReadOnlyList<string>>
     public PathPolicy Policy() => new(Roots);
 
     /// <summary>
+    /// Every argument value (top-level strings and string arrays) that resolves to a path inside the scope: what a task step
+    /// would write, for the grant's write-root check. (U8 fix: the earlier AppHost version built a one-element list with a
+    /// collection expression that became a JsonArray and threw "node already has a parent" for every scalar argument.)
+    /// </summary>
+    public IEnumerable<string> PathsIn(System.Text.Json.Nodes.JsonObject args)
+    {
+        foreach (var (_, v) in args)
+        {
+            IEnumerable<System.Text.Json.Nodes.JsonNode?> values = v is System.Text.Json.Nodes.JsonArray a ? a.ToList() : new[] { v };
+            foreach (var n in values)
+                if (n is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<string>(out var s) && s.Length is > 0 and < 400 && TryResolve(s, out var p, out _))
+                    yield return p;
+        }
+    }
+
+    /// <summary>
     /// Resolves "desktop", "documents\\reports", "Downloads/x.pdf" or an absolute path to a canonical path inside the scope.
     /// </summary>
     public bool TryResolve(string input, out string path, out string error)

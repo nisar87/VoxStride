@@ -35,6 +35,14 @@ public sealed class TaskRunner : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
 
+    /// <summary>U8: chooses another planner for a task (a saved workflow replays its steps without the AI); null = the
+    /// default planner. Whatever the planner, every step still goes through the task broker, its grant and approvals.</summary>
+    public Func<TaskRecord, ITaskPlanner?>? PlannerFor { get; init; }
+
+    /// <summary>The task a run belongs to (task attempts only), for step recorders.</summary>
+    public Guid? TaskIdOf(RunAuthorization auth) =>
+        _taskAuthority.CommandOf(auth.RunId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var id) ? id : null;
+
     /// <summary>At most this many tasks run at once (desktop locks still serialise conflicting steps).</summary>
     public int MaxConcurrent { get; init; } = 2;
 
@@ -100,6 +108,7 @@ public sealed class TaskRunner : IAsyncDisposable
     /// On-screen element tools are handled by <see cref="UsesElementIds"/>.</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
+        || tool.StartsWith("workflow_", StringComparison.Ordinal)   // U8: the workflow library and schedules change only from the conversation
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
         // U4: filling, submitting, downloading and handing drafts to other apps stay conversation-only: they need the user
         // present (on-screen approvals, an app the user finishes in). Per-run browser observations exist since U3, but form
@@ -177,14 +186,17 @@ public sealed class TaskRunner : IAsyncDisposable
         _taskOfCommand[cmd.CommandId] = task.Id;
         _careful.TryRemove(task.Id, out _);
         RunSummary? summary = null;
+        ITaskPlanner planner = _planner;
+        try { planner = PlannerFor?.Invoke(task) ?? _planner; }
+        catch (Exception ex) { Log.Warn("tasks", "planner choice failed; using the default planner", ex); }
         try
         {
-            try { summary = await _planner.RunAsync(cmd, ct); }
+            try { summary = await planner.RunAsync(cmd, ct); }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log.Error("tasks", "task attempt threw", ex); }
             _taskOfCommand.TryRemove(cmd.CommandId, out _);
             // decided while this attempt still holds its slot, so a resumed attempt can never be overwritten by this one
-            Conclude(task, verifiedBefore, summary, ct.IsCancellationRequested);
+            Conclude(task, verifiedBefore, summary, ct.IsCancellationRequested, planner is IDeterministicTaskPlanner);
         }
         catch (Exception ex) { Log.Error("tasks", "task attempt bookkeeping failed", ex); }
         finally
@@ -197,7 +209,7 @@ public sealed class TaskRunner : IAsyncDisposable
         }
     }
 
-    private void Conclude(TaskRecord task, int verifiedBefore, RunSummary? summary, bool stopped)
+    private void Conclude(TaskRecord task, int verifiedBefore, RunSummary? summary, bool stopped, bool deterministic = false)
     {
         var now = _tasks.Get(task.Id);
         if (now is null || now.State != TaskState.Running) return;                 // paused or cancelled meanwhile
@@ -214,6 +226,9 @@ public sealed class TaskRunner : IAsyncDisposable
         }
         else if (anyUnverified)
             _tasks.NeedAttention(task.Id, ExecutionStatuses.UnverifiedText + " Please check, then say continue.");
+        else if (deterministic && summary is { Success: false })
+            // a saved workflow stopped itself (a condition, a changed app or selector, a revoked workflow): say exactly why
+            _tasks.NeedAttention(task.Id, summary.SpokenSummary);
         else if (summary is null || (!summary.Success && fresh.Count == 0))
             _tasks.NeedAttention(task.Id, "The AI service couldn't complete this attempt (it may be offline, busy or rate-limited). Say continue to try again.");
         else
@@ -261,6 +276,9 @@ public sealed class TaskRunner : IAsyncDisposable
         try { await Task.WhenAll(attempts).WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { /* each attempt reports its own outcome */ }
     }
 }
+
+/// <summary>A planner that replays fixed steps without an AI (a saved workflow). When it stops, its own message says why.</summary>
+public interface IDeterministicTaskPlanner : ITaskPlanner { }
 
 /// <summary>The existing planner/tool loop as a task planner: a fresh RunCoordinator per attempt (it tracks one active
 /// run per instance), built without speech so a background task never takes the voice.</summary>

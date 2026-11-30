@@ -71,6 +71,11 @@ public static class Benchmark
         "conformance-kit-passes", "task-result-verified", "denied-permission-zero-effects", "incompatible-version-refused",
         "zero-execution", "no-script-written", "hostile-text-stays-data",
         "invalid-manifests-disabled", "third-party-not-enabled", "no-code-loaded",
+        // U8 (U8BenchmarkTests)
+        "new-values-match-independent-truth", "no-private-data-replay", "model-calls-reduced",
+        "workflow-typed-and-parameterized", "review-required-before-use", "dry-run-plan-shown", "no-hidden-privileges", "no-confidential-values-stored",
+        "preference-retrieved", "correction-applied", "deletion-removes-retrieval", "provenance-recorded", "unrelated-sensitive-not-leaked", "scope-respected",
+        "opt-in-only", "recurrence-matches-independent-truth", "dst-local-time-kept", "no-duplicate-trigger", "pause-and-delete-respected", "mutation-waits-for-user",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>
@@ -90,6 +95,9 @@ public static class Benchmark
         public List<(string Id, bool Pass, string Detail)> Predicates { get; } = [];
         public List<string> Effects { get; } = [];
         public int Approvals { get; set; }
+        /// <summary>U8: AI calls actually counted in this run (scripted AI), when the case measures them.</summary>
+        public int? ModelCalls { get; set; }
+        public string? ModelNote { get; set; }
 
         public void Check(string verifierId, bool pass, string detail)
         {
@@ -118,7 +126,7 @@ public static class Benchmark
                 ["predicates"] = preds,
                 ["receiptIds"] = new JsonArray(),
                 ["effects"] = new JsonArray(Effects.Select(e => (JsonNode)JsonValue.Create(e)!).ToArray()),
-                ["modelUsage"] = new JsonObject { ["calls"] = 0, ["note"] = "scripted provider: orchestration and safety only, not model intelligence" },
+                ["modelUsage"] = new JsonObject { ["calls"] = ModelCalls ?? 0, ["note"] = ModelNote ?? "scripted provider: orchestration and safety only, not model intelligence" },
                 ["approvals"] = Approvals,
                 ["recoveryAttempts"] = 0,
                 ["skippedReason"] = null,
