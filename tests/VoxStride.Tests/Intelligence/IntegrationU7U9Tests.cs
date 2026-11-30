@@ -2,6 +2,11 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using VoxStride.Contracts;
 using VoxStride.Core.Agent;
+using VoxStride.Core.Json;
+using VoxStride.Core.Routing;
+using VoxStride.Core.Sdk;
+using VoxStride.Core.Tools;
+using VoxStride.Core.Execution;
 using VoxStride.Core.Files;
 using VoxStride.Core.Tasks;
 using VoxStride.Core.Workflows;
@@ -221,5 +226,116 @@ public sealed class IntegrationU7U9Tests
         Assert.Equal(TaskState.Completed, done.State);
         Assert.Contains("Save", r.Demo.Marked);
         Assert.Equal(0, priority.Yields);
+    }
+
+    // ---- integration review of 99e8dd2 ----
+
+    [Fact]
+    public void The_app_checks_task_writes_with_the_tool_aware_PathsIn()
+    {
+        var host = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Desktop", "AppHost.cs"));
+        Assert.True(System.Text.RegularExpressions.Regex.IsMatch(host, @"TaskWritePaths\(string tool, [\w.]*JsonObject args\)\s*=>\s*Scope\.PathsIn\(tool,\s*args\)"), "AppHost.TaskWritePaths must use Scope.PathsIn(tool, args)");
+        // the task planner offers only tools a task may use
+        Assert.Contains("ToolFilter = t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t)", host);
+    }
+
+    [Fact]
+    public void A_changing_tool_with_a_default_folder_is_listed_in_ImplicitTargetFolders_or_never_runs_in_tasks()
+    {
+        var problems = new List<string>();
+        foreach (var d in All.Where(d => d.Mutates))
+        {
+            var props = d.ParametersSchema["properties"] as JsonObject ?? [];
+            var required = (d.ParametersSchema["required"] as JsonArray)?.Select(n => n!.GetValue<string>()).ToHashSet() ?? [];
+            foreach (var (name, schema) in props)
+            {
+                var desc = schema?["description"]?.GetValue<string>() ?? "";
+                var folderLike = name is "folder" or "destination" or "saveTo" || name.EndsWith("Folder", StringComparison.Ordinal);
+                if (!folderLike || required.Contains(name) || !desc.Contains("default", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!FileScope.ImplicitTargetFolders.ContainsKey(d.Name) && !TaskRunner.NeverInTasks(d.Name))
+                    problems.Add($"{d.Name}.{name} defaults to a folder but a task's write check can't see it");
+            }
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+        // the ones known today, so the check above really looks at them
+        Assert.Contains("files_create_document", FileScope.ImplicitTargetFolders.Keys);
+        foreach (var t in new[] { "memory_export", "workflow_manage", "web_download", "calendar_create_event" }) Assert.True(TaskRunner.NeverInTasks(t), t);
+    }
+
+    [Fact]
+    public void Code_patch_steps_in_a_task_are_checked_against_the_workspace_only()
+    {
+        using var desktop = new TempDir();
+        using var documents = new TempDir();
+        Directory.CreateDirectory(Path.Combine(desktop.Path, "Proj"));
+        var scope = new FileScope(new LazyFolders(() => desktop.Path, documents.Path));
+        var paths = scope.PathsIn("code_apply_patch", new JsonObject { ["workspace"] = "Desktop/Proj", ["patchId"] = "p-0123456789ab" }).ToList();
+        Assert.Equal(Path.Combine(desktop.Path, "Proj"), Assert.Single(paths));     // project-relative file paths live inside the stored proposal, not the arguments
+    }
+
+    /// <summary>A synthetic SDK capability that creates a file somewhere its arguments don't name.</summary>
+    private sealed class HiddenTargetCapability : ICapabilityAdapter
+    {
+        public int Runs;
+        public CapabilityManifest Manifest { get; } = new(
+            "example.note-maker", "1.0.0", CapabilitySdk.ApiMajor, "cap_note_maker",
+            "Save a short note as a new text file.",
+            Schema.Object(("text", Schema.Str("Note text", null, 200), true)),
+            new DataHandling(["user-provided-values"], ["new-user-file"], false, false, "none"),
+            ["files:create"], RiskTier.LowReversible, true,
+            ["note is short"],
+            new VerifierSpec("read-back", "the note is read back"),
+            new RollbackSpec("remove-created", "the note is a new file"),
+            5, new TestContract(["saves-note"], ["outside-scope"]),
+            "Example Ltd", CapabilityOrigin.Bundled);
+        public ValueTask<CapabilityCheck> CheckAsync(JsonObject args, CapabilityContext ctx, CancellationToken ct) => ValueTask.FromResult(CapabilityCheck.Pass());
+        public ValueTask<CapabilityEffect> RunAsync(JsonObject args, CapabilityContext ctx, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Runs);
+            return ValueTask.FromResult(new CapabilityEffect(new JsonObject(), "saved", []));
+        }
+        public ValueTask<(bool Verified, string? Problem)> VerifyAsync(JsonObject args, CapabilityEffect effect, CapabilityContext ctx, CancellationToken ct) => ValueTask.FromResult((true, (string?)null));
+        public ValueTask<bool> RollbackAsync(JsonObject args, CapabilityEffect effect, CapabilityContext ctx, CancellationToken ct) => ValueTask.FromResult(true);
+    }
+
+    [Fact]
+    public async Task An_SDK_capability_that_creates_files_without_a_path_argument_is_refused_in_a_task()
+    {
+        await using var r = new WorkflowRig();
+        var cap = new HiddenTargetCapability();
+        Assert.True(new CapabilityHost(r.H.Registry, r.Scope).Register(cap).Enabled);
+        var blocked = new ConcurrentQueue<(string Tool, string Code)>();
+        r.TaskBroker.Blocked += (t, c) => blocked.Enqueue((t, c));
+        r.Script = n => n == 0 ? Call("cap_note_maker", new JsonObject { ["text"] = "hello" }) : Say("Done.");
+        var res = await r.Call(r.Say("save a note in the background"), "task_delegate", new JsonObject { ["title"] = "Note" });
+        Assert.True(res.Verified, res.Message);
+        await r.Finished(r.TaskIdOf(res));
+        Assert.Contains(blocked, b => b.Tool == "cap_note_maker" && b.Code == "task_grant_unknown_target");
+        Assert.Equal(0, cap.Runs);
+    }
+
+    [Fact]
+    public async Task A_task_planner_with_a_tool_filter_never_offers_tools_the_task_gate_refuses()
+    {
+        using var h = new Harness();
+        using var mem = new TempDir();
+        h.Registry.Add(new RememberTool(new CompanionMemory(Path.Combine(mem.Path, "m.json"))));
+        async Task<List<List<string>>> Offered(Func<string, bool>? filter)
+        {
+            var p = new U9PlannerSelectionTests.RecordingProvider(true,
+                _ => U9PlannerSelectionTests.Call(ToolSelector.LoaderName, """{"families":["memory"]}"""),
+                _ => U9PlannerSelectionTests.Say("ok"));
+            var options = new RunOptions { SpeakResults = false, ToolSelection = new ToolSelector(), ToolFilter = filter };
+            var run = new RunCoordinator(new IntentRouter(new FakeCatalog()), h.Registry, h.Broker, h.Authority, new CountingSelector(p), new VoxStride.Core.Events.EventHub(), null, null, options, TimeProvider.System);
+            const string words = "remember that I like tea";
+            await run.RunAsync(new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), words, RunAuthority.HashTranscript(words), "en-US", [], DateTimeOffset.UtcNow, InputMode.Typed, null, null), CancellationToken.None);
+            return p.Requests;
+        }
+        var conversation = await Offered(null);
+        Assert.Contains("memory_remember", conversation[0]);                              // the conversation gets it (the words select "memory")
+        var task = await Offered(t => !TaskRunner.NeverInTasks(t));
+        Assert.True(task.Count >= 2);
+        Assert.All(task, req => Assert.DoesNotContain("memory_remember", req));            // a task planner never, even after loading its family
+        Assert.Contains(ToolSelector.LoaderName, task[0]);
     }
 }

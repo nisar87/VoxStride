@@ -759,7 +759,6 @@ public sealed class LiveCompanion : IAsyncDisposable
         }
     }
 
-    /// <summary>Tools whose output is the user's own PC state rather than content someone else could have written.</summary>
     /// <summary>Read tools whose output is not untrusted content: system readings, and (U8) the user's own memories and
     /// workflow list (an imported workflow is flagged "untrusted" in the result, which still turns careful mode on).</summary>
     private static bool TrustedOutput(string tool) => tool.StartsWith("system_", StringComparison.Ordinal) || tool is "memory_recall" or "workflow_list";

@@ -62,12 +62,18 @@ public sealed class TaskRunner : IAsyncDisposable
         if (NeverInTasks(tool) || (UsesElementIds(tool) && !_elementsIsolated)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
         var paths = mutates ? writePaths(tool, args).ToList() : [];
         if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)
-                                         || tool.StartsWith("code_", StringComparison.Ordinal) || tool.StartsWith("create_", StringComparison.Ordinal)))
+                                         || tool.StartsWith("code_", StringComparison.Ordinal) || tool.StartsWith("create_", StringComparison.Ordinal)
+                                         || WritesUserFilesByCapability(tool)))
             return ("task_grant_unknown_target", "I couldn't tell which files this would change, so a background task won't do it.");
         var d = _tasks.CheckWrite(taskId, tool, paths);
         if (d == GrantDecision.ToolNotGranted && !mutates) return null;           // a read outside the grant's tool list changes nothing (careful mode applies after it)
         return d == GrantDecision.Allowed ? null : ("task_grant_" + d.ToString().ToLowerInvariant(), Explain(d));
     }
+
+    /// <summary>An SDK capability (e.g. cap_*) whose declared scopes write user files: like create_*, a task step whose
+    /// target can't be read from its arguments is refused (integration review: otherwise zero write paths passed the grant).</summary>
+    private static bool WritesUserFilesByCapability(string tool) =>
+        VoxStride.Core.Sdk.CapabilityClaims.TryGet(tool, out var claims) && claims.Any(c => c.Key == DesktopResources.UserFiles && c.Access == ResourceAccess.Write);
 
     private static string Explain(GrantDecision d) => d switch
     {

@@ -21,6 +21,9 @@ public sealed class RunOptions
     // ---- U9: relevant tool schemas, usage accounting and budgets ----
     /// <summary>Chooses the tool definitions each provider request carries (null = every registered tool, the old behaviour).</summary>
     public ToolSelector? ToolSelection { get; init; }
+    /// <summary>Tools this kind of run may offer the model at all (null = every registered tool). Task planners leave out
+    /// tools the task gate always refuses (memory, workflows, task tools…). Offering only; authorization is unchanged.</summary>
+    public Func<string, bool>? ToolFilter { get; init; }
     /// <summary>Is a background task open right now (then the task tools are offered)?</summary>
     public Func<bool>? OpenTask { get; init; }
     /// <summary>The model may load more tool families this many times per run (the loader is a fallback, not a loop).</summary>
@@ -382,7 +385,7 @@ public sealed class RunCoordinator(
     public const string LoaderNote = "\n\nYour tool list holds what this request most likely needs. If a tool you need (one named above or any other ability) isn't in your list, call tools_load with its family first, then use it in the next step of this same turn. Never tell the user you can't do something only because the tool isn't loaded yet.";
 
     private IReadOnlyList<ToolDefinition> Offer(ToolSelector selector, HashSet<string> offered) =>
-        [.. registry.Definitions.Where(d => offered.Contains(d.Name)), selector.LoaderDefinition()];
+        [.. registry.Definitions.Where(d => offered.Contains(d.Name) && (options.ToolFilter?.Invoke(d.Name) ?? true)), selector.LoaderDefinition()];
 
     private bool SafeOpenTask()
     {
@@ -448,7 +451,7 @@ public sealed class RunCoordinator(
 
     private async Task<CloudResult> RunCloudAsync(CommandEnvelope command, IReasoningProvider provider, RunAuthorization auth, List<StepRecord> steps, LatencyRecorder lat, CancellationToken ct)
     {
-        var all = registry.Definitions;
+        IReadOnlyList<ToolDefinition> all = options.ToolFilter is { } keep ? registry.Definitions.Where(d => keep(d.Name)).ToList() : registry.Definitions;
         var names = all.Select(d => d.Name).ToList();
         var selector = options.ToolSelection;
         var offeredNames = new HashSet<string>(names, StringComparer.Ordinal);

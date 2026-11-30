@@ -4,7 +4,7 @@
 |---|---|
 | Branch | `feature/integration-u7-u9` (worktree `/home/claude/vs-int2`) = `main` `8304157` + U7 (`dde1e07`) + U8 (`ebe1910`) + U9 (`86544bf`) merged in plan order + cross-phase fixes. Not merged to `main` (coordinator decision) |
 | `main` | `8304157`: U0–U6, TaskWritePaths hotfix `43c0a1e`, deterministic F2 test `ce8e51d`, G-02 idle-memory reductions; CI 46528118512 green |
-| Integration U7–U9 | Offline harness **1298/1298**. CI: see "Integration CI U7–U9" below |
+| Integration U7–U9 | Offline harness **1303/1303** (after the integration review fixes). CI: see "Integration CI U7–U9" below |
 | Character track | Separate: `feature/cinematic` and `feature/character-profiles`. Visual gate open |
 | Releases | None (the master plan suspends the standing release permission) |
 
@@ -12,6 +12,8 @@
 
 - Merges: U7 clean. U8 conflicts: `AppHost.TaskWritePaths` → `Scope.PathsIn` (no JsonNode re-parenting: `new[] { v }` / `a.ToList()`); `DesktopResources` = U7 code/create/SDK claims + U8 `memory_export`/`workflow_*` claims + `main`'s `OpensApp`; benchmark case list union (44 cases). U9 conflict: `AppHost` task `RunOptions` (U9 selection/usage) followed by U8 workflow construction and `PlannerFor`. Auto-merged `ToolBroker`, `RunCoordinator`, `LiveCompanion` (U8 `TrustedOutput` + U9 answer settle), `TaskRunner` checked line by line.
 - Cross-phase fixes (`IntegrationU7U9Tests`, mutation-checked): (a) `files_create_document` in a background task is checked against its real default folder (`FileScope.PathsIn(tool, args)`); before, a file name such as "Desktop" passed the write-root check while the file landed in Documents outside the grant (reproduced); (b) every registered tool has an explicit desktop-claim and background-task decision (decision tables in the test; a changing tool that falls to the default foreground claim fails); (c) workflow replays run through the task broker and yield to the conversation only on a conflicting interactive claim (both cases tested). U9 tool selection gained families `code`, `creative`, `workflows` and the full U8 `memory` family; `U9Catalog` now builds all **96** registered tools and the registration check also matches namespace-qualified tools and SDK capabilities.
+
+- Integration review of `99e8dd2` (no critical/important findings) — fixes with tests in `IntegrationU7U9Tests`: (1) source-text check that `AppHost.TaskWritePaths` uses `Scope.PathsIn(tool, args)`; (2) an SDK capability whose scopes write user files (e.g. `cap_*` with `files:create`) and whose arguments name no target is refused in tasks like `create_*` (`task_grant_unknown_target`; synthetic `cap_note_maker`); (3) "changing tool with a default folder ⇒ in `FileScope.ImplicitTargetFolders` or `NeverInTasks`" enforced over all registered tools; (4) duplicate `<summary>` on `LiveCompanion.TrustedOutput` removed; (5) task planners get `RunOptions.ToolFilter = !NeverInTasks`, so memory/workflow/task tools are never offered to them (not even through `tools_load`); (6) `code_apply_patch`/`code_undo_patch` in tasks: checked — their arguments are only `workspace` + `patchId` (project-relative paths live in the stored proposal), so `PathsIn` sees just the workspace; no wrong refusal, regression test added. Mutation checks: reverting (1), (2) or (5) fails its test.
 
 ## Integration CI U7–U9
 
