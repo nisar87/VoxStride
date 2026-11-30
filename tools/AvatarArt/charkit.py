@@ -6,6 +6,7 @@
     python3 -I tools/AvatarArt/charkit.py build  <kit-folder> <landmarks.json> <out.vxart> [--profile <id>] [--preview <dir>]
     python3 -I tools/AvatarArt/charkit.py mouths <master.png> <landmarks.json> <out-dir> [--profile <id>]   (review-candidate speech mouths)
     python3 -I tools/AvatarArt/charkit.py qa     <package.vxart> <frames.jsonl> <out-dir> [--audio speech.wav]
+    python3 -I tools/AvatarArt/charkit.py batch  <batch.zip|folder> [--profile <id>] [--install]   (check, build, verify, QA, recordings, review zip)
     python3 -I tools/AvatarArt/charkit.py selftest
 
 The same steps for every character: profile -> guide -> owner delivers the kit -> check -> landmarks -> build -> QA.
@@ -48,7 +49,12 @@ def main():
     if cmd == "build": return run("kit_build.py", rest)
     if cmd == "qa": return run("kit_qa.py", rest)
     if cmd == "mouths": return run("mouth_shapes.py", rest)
-    if cmd == "selftest": return run("test_kit_pipeline.py", rest)
+    if cmd == "batch": return run("batch.py", rest)
+    if cmd == "selftest":
+        for t in ("test_kit_check.py", "test_body_pipeline.py"):
+            if run(t, []):
+                return 1
+        return run("test_kit_pipeline.py", rest)
     print(f"unknown command {cmd}"); print(__doc__); return 2
 
 

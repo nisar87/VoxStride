@@ -33,6 +33,28 @@ class Profile:
         """[(file, stage, region or None, what)] in delivery order."""
         return [(self.file(k["suffix"]), k["stage"], tuple(k["region"]) if k.get("region") else None, k["what"]) for k in self.data["kit"]]
 
+    def kind(self, suffix_or_file):
+        """How an asset is validated: 'master'; 'face' (composited face edit: transparency identical to the master, every
+        pixel outside its area unchanged); 'body-pose' (gesture: the silhouette may change inside its area, nothing
+        outside); 'body-layer' (the master with parts removed and filled in: inside its area pixels may only be repainted
+        or become transparent, never added); 'separate-layer' (a new layer such as back hair, not compared with the master).
+        A kit entry may set "kind"; otherwise N1 is the master, N2 face, and N3 follows the suffix."""
+        suffix = suffix_or_file[len(self.prefix) + 1:-4] if suffix_or_file.endswith(".png") else suffix_or_file
+        entry = next((k for k in self.data["kit"] if k["suffix"] == suffix), None)
+        if entry is None:
+            raise KeyError(suffix_or_file)
+        if entry.get("kind"):
+            return entry["kind"]
+        if entry["stage"] == "N1":
+            return "master"
+        if entry["stage"] == "N2":
+            return "face"
+        if suffix == "arms_removed":
+            return "body-layer"
+        if suffix.startswith("hair_back"):
+            return "separate-layer"
+        return "body-pose"
+
     @property
     def variants(self):
         """[(file, part id, parameter, feature keys, draw order)] for kit_build."""

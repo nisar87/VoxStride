@@ -59,9 +59,44 @@ Branch: `feature/cinematic`. The production-candidate branch `production-candida
 | `nova_mouth_FV.png` | The upper teeth don't rest on a tucked lower lip, so it reads as a slightly open E. Needs the upper incisors on a rolled-in lower lip. |
 | `nova_mouth_smile_open.png` | Black, aliased mouth corners and stair-stepped tooth tops. The corner shape differs from the master's smile. |
 | `nova_mouth_A.png` | Aliased edge between the upper teeth and the cavity (worst at the viewer's left corner). The tongue is a flat slab. Lips slightly redder and glossier than the master. |
-| `nova_mouth_O.png` | Lips much fuller and glossier than the master's (reads as a pout). The skin to the viewer's left of the mouth is darker than the master's (a dark diagonal mark below the corner; it's in the art itself). Jagged inner edge of the opening. |
+| `nova_mouth_O.png` | Lips much fuller and glossier than the master's (reads as a pout). Jagged inner edge of the opening. (**Correction, 16:30:** the dark diagonal mark to the viewer's left of O, first reported as an art defect, was a seam from my chin cut, not your art. It is fixed; see the next section.) |
+
+| `nova_mouth_smile_open.png` (also A and O, less) | The jaw shadow at the viewer's right of the chin (x 560–580, y 684–695) is darker than the master's. At companion size it shows as a faint short line under the cheek when the shape is on. |
 
 Optional: dedicated half-open art for A and O would read better than the squashed transition states.
+
+### Batch 1 follow-up (2026-11-30, afternoon)
+
+**Chin integration refined.** `kit_build.py` only; the engine is unchanged.
+- The first chin cut followed each column's lower lip. That proved unreliable: Nova's skin just below the lip is as red as the lip. Beside the lips it also rose to the corners and pasted the master's cheek next to the painted lips, which caused the diagonal mark on O.
+- The cut is now a flat line just below the lowest lower lip (mouth box bottom + 8 px, 6 px fade). Below the lips, the jaw sides also come from the master.
+- The closing squash is limited to the lip width, so the jaw sides never move.
+- Result: the render equals the art (max 3.5/255) for lips, teeth and cheeks in all five shapes. The chin and jaw line come from the master in every shape.
+
+**Validation rules by asset type** (`kit_check.py`; per-file kind from the profile, overridable with `"kind"`; tests in `test_kit_check.py`):
+
+| Kind | Applies to | Rules |
+|---|---|---|
+| face | N2: eyes, mouths, expressions | Transparency identical to the master everywhere. Every pixel outside the edit area unchanged (an "exact composite"). The area must change. |
+| body-pose | wave, thumbs_up, talk_hand | Silhouette and colour may change inside the gesture area. Outside it, colour and transparency unchanged. The new outline must not touch the canvas edge (a cut-off hand) or be hazy. |
+| body-layer | arms_removed | Inside the area, pixels may be repainted or become transparent, never added where the master is transparent. Outside unchanged. |
+| separate-layer | hair_back | Not compared with the master. Must be non-empty and the same canvas, with clean edges. |
+
+The current Nova kit passes. The tests cover every rule, and each of them rejects the bad case.
+
+**Batch processing:** `charkit.py batch <zip|folder> --profile <id> [--install]` (`tools/AvatarArt/batch.py`), for any character, using only the existing pipeline.
+1. Unpacks the delivery safely: only files named in the profile's kit are used.
+2. Assembles the kit from the repo master (checksum verified) and the current kit, with the new files on top.
+3. Runs the per-kind check, and stops on problems.
+4. Uses the measured landmarks, or a DRAFT for a new character mapped from Nova's onto its profile guides.
+5. Builds the package.
+6. Verifies that each face edit renders exactly as delivered.
+7. Runs `ArtisticQa` for both voices.
+8. Records companion size (640), enlarged companion (960), face close-up, magnified mouth and both diagnostics, plus shape sheets at companion scale and magnified.
+9. Writes the review zip and summary.
+10. With `--install`, copies the files into `art/characters/<id>/` and rebuilds the review package. It never commits.
+
+Nova batch 1, end to end: 6 min 49 s. Five files checked, render equals the art, 8/8 QA for both voices, all recordings produced. The real-window recording comes from CI after the push.
 
 **CI on batch 1** (run 46349357638, green; merged to `main` at `d22d96f`):
 - Tests: 577 core, 5 persistence and 35 Windows integration, all passed.

@@ -108,31 +108,91 @@ def align(master, edit):
     return dx, dy, resp
 
 
-def check_edit(master_im, im, region, report, out, stem):
+def check_edit(master_im, im, region, report, out, stem, kind="face"):
+    """Validates one kit edit against the master by its kind (see kit_spec.Profile.kind):
+    face            transparency identical to the master everywhere; outside the area every pixel unchanged (an exact
+                    composite, which the build uses as-is); the area itself must change.
+    body-pose       a gesture: inside the area colour and silhouette may change (a raised arm adds opaque pixels, a moved
+                    hand leaves transparent ones); outside the area colour and transparency unchanged; the new outline must
+                    not run off the canvas or leave a hazy fringe.
+    body-layer      parts removed and filled in (arms removed, jacket completed): inside the area pixels may be repainted
+                    or become transparent but never appear where the master is transparent; outside unchanged.
+    separate-layer  a new layer (hair behind the head): not compared with the master; must be non-empty, sharp-edged and
+                    the same canvas."""
     import cv2
     issues = []
+    report["kind"] = kind
     if im.size != master_im.size:
         issues.append(f"size {im.size[0]}x{im.size[1]} differs from the master {master_im.size[0]}x{master_im.size[1]}")
         return issues
     m = np.asarray(master_im.convert("RGBA"), np.uint8)
     e = np.asarray(im.convert("RGBA"), np.uint8)
-    dx, dy, resp = align(m, e)
-    report["shift"] = [round(dx, 2), round(dy, 2)]
-    if abs(dx) > 2 or abs(dy) > 2:
-        issues.append(f"shifted by ({dx:.1f}, {dy:.1f}) px: will be re-aligned, but please keep framing identical")
-    M = np.float32([[1, 0, -dx], [0, 1, -dy]])
-    e = cv2.warpAffine(e, M, (e.shape[1], e.shape[0]), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
     h, w = m.shape[:2]
+    if kind == "separate-layer":
+        a = e[..., 3]
+        ys, xs = np.nonzero(a > 25)
+        if not len(xs):
+            issues.append("the layer is empty (fully transparent)")
+            return issues
+        report["bbox"] = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+        fringe = float(((a > 12) & (a < 230)).sum()) / max(1, int((a >= 230).sum()))
+        report["softFringeRatio"] = round(fringe, 3)
+        if fringe > 0.25:
+            issues.append(f"very soft or hazy edges ({fringe:.0%} of the layer is semi-transparent): keep a clean cut-out")
+        return issues
     mask = np.zeros((h, w), bool)
     if region:
         x0, y0, x1, y1 = region
         mask[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)] = True
-    am = m[..., 3:4].astype(np.float32) / 255
-    ae = e[..., 3:4].astype(np.float32) / 255
-    diff = np.abs(m[..., :3].astype(np.float32) * am - e[..., :3].astype(np.float32) * ae).max(-1) + np.abs(am - ae)[..., 0] * 255
-    outside = diff[~mask & ((am[..., 0] > 0.1) | (ae[..., 0] > 0.1))]
+    am = m[..., 3].astype(np.int16); ae = e[..., 3].astype(np.int16)
+    da = np.abs(am - ae)
+    raw = np.abs(m.astype(np.int16) - e.astype(np.int16)).max(-1)
+    # exact composite: nothing outside the area changed at all (colour or transparency)
+    out_raw = raw[~mask] if region else raw.ravel()
+    report["outsideMaxDiff"] = int(out_raw.max()) if out_raw.size else 0
+    exact = bool(region) and report["outsideMaxDiff"] <= 2
+    report["exactComposite"] = exact
+    if kind == "face":
+        report["alphaMaxDiff"] = int(da.max())
+        changed_a = int((da > 2).sum())
+        if changed_a:
+            ys, xs = np.nonzero(da > 2)
+            issues.append(f"transparency changed in {changed_a} pixels (x {xs.min()}-{xs.max()}, y {ys.min()}-{ys.max()}): face edits must keep the master's alpha channel exactly")
+    else:
+        if region:
+            out_a = int((da[~mask] > 2).sum())
+            if out_a:
+                issues.append(f"transparency changed in {out_a} pixels outside the gesture area: the rest of the silhouette must stay as in the master")
+        added = (ae > 25) & (am <= 25); removed = (am > 25) & (ae <= 25)
+        report["silhouetteAddedPx"] = int((added & mask).sum()); report["silhouetteRemovedPx"] = int((removed & mask).sum())
+        if kind == "body-layer" and report["silhouetteAddedPx"] > 200:
+            issues.append(f"{report['silhouetteAddedPx']} new opaque pixels where the master is transparent: a removal layer may only repaint or remove")
+        if kind == "body-pose":
+            border = np.zeros((h, w), bool); border[:2, :] = border[-2:, :] = True; border[:, :2] = border[:, -2:] = True
+            cut = int((added & border).sum())
+            if cut > 20:
+                issues.append(f"the new outline touches the canvas edge ({cut} px): the hand or arm is cut off")
+            new_soft = (ae > 12) & (ae < 230) & (am <= 12) & mask
+            ratio = float(new_soft.sum()) / max(1, report["silhouetteAddedPx"])
+            report["newSoftEdgeRatio"] = round(ratio, 3)
+            if report["silhouetteAddedPx"] > 500 and ratio > 0.3:
+                issues.append(f"the new outline is hazy ({ratio:.0%} semi-transparent): keep a clean edge like the master's")
+    if not exact:
+        # not an exact composite: measure (and allow for) a small global shift, then judge drift outside the area
+        dx, dy, resp = align(m, e)
+        report["shift"] = [round(dx, 2), round(dy, 2)]
+        if abs(dx) > 2 or abs(dy) > 2:
+            issues.append(f"shifted by ({dx:.1f}, {dy:.1f}) px: will be re-aligned, but please keep framing identical")
+        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+        e = cv2.warpAffine(e, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        if kind == "face" and region:
+            issues.append("not an exact composite: pixels outside the edit area differ from the master (they will be re-aligned and colour-matched; composite the edit onto the master to keep them identical)")
+    amf = m[..., 3:4].astype(np.float32) / 255
+    aef = e[..., 3:4].astype(np.float32) / 255
+    diff = np.abs(m[..., :3].astype(np.float32) * amf - e[..., :3].astype(np.float32) * aef).max(-1) + np.abs(amf - aef)[..., 0] * 255
+    outside = diff[~mask & ((amf[..., 0] > 0.1) | (aef[..., 0] > 0.1))]
     inside = diff[mask]
-    if region and outside.size:
+    if region and outside.size and not exact:
         report["outsideMeanDiff"] = round(float(outside.mean()), 2)
         report["outsideP99Diff"] = round(float(np.percentile(outside, 99)), 1)
         changed = float((outside > 20).mean())
@@ -143,7 +203,7 @@ def check_edit(master_im, im, region, report, out, stem):
             issues.append(f"the rest of the image changed (mean difference {outside.mean():.1f}/255 outside the edit area): identity, hair or texture drift")
     if region and inside.size:
         report["insideMeanDiff"] = round(float(inside.mean()), 2)
-        if inside.mean() < 2:
+        if inside.mean() < 2 and not (kind == "face" and inside.max() > 30):
             issues.append("the edit area barely changed: the requested change may be missing")
     heat = np.clip(diff * 4, 0, 255).astype(np.uint8)
     heat = cv2.applyColorMap(heat, cv2.COLORMAP_INFERNO)
@@ -187,14 +247,14 @@ def main():
             im = load(p)
             if im.mode != "RGBA" and args.key_background:
                 im, _, _ = key_flat_background(im)
-            entry["issues"] = check_edit(master, im, region, entry, out, stem)
+            entry["issues"] = check_edit(master, im, region, entry, out, stem, prof.kind(name))
         entry["status"] = "ok" if not entry["issues"] else "check"
     with open(os.path.join(out, "report.json"), "w") as f:
         json.dump(result, f, indent=2)
     lines = [f"# {prof.data.get('displayName', prof.id)} art kit check", ""]
     for name, e in result["files"].items():
         mark = "missing" if not e["present"] else ("OK" if e.get("status") == "ok" else "CHECK")
-        lines.append(f"- **{name}** ({e['stage']}, {e['what']}): {mark}")
+        lines.append(f"- **{name}** ({e['stage']}, {prof.kind(name)}, {e['what']}): {mark}")
         for i in e.get("issues", []):
             lines.append(f"  - {i}")
     with open(os.path.join(out, "report.md"), "w") as f:

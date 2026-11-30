@@ -299,21 +299,18 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
             mk = cv2.GaussianBlur(cv2.dilate(changed, np.ones((7, 7), np.uint8)).astype(np.float32), (0, 0), 1.0)
             mk = np.clip(mk * 1.5, 0, 1)
             if pid.startswith("mouth."):
-                # the chin is never taken from a mouth shape: below each column's lower lip (+5 px, 5 px fade) the face
-                # layer's chin shows, so the jaw line is identical in every shape (no jump on a swap) and the squash
-                # that closes the shape never drags a second chin line
-                red = (e2[..., 0] - e2[..., 1]) > 70                     # lip and mouth-interior pixels are much redder than skin
-                red &= changed.astype(bool) | ((m[..., 0].astype(np.float32) - m[..., 1]) > 70)
-                lips_zone = np.zeros_like(red)                           # only where lips can be (not the warm jaw shadow)
-                lips_zone[max(0, mb[1] - 12):mb[3] + 10, max(0, mb[0] - 12):mb[2] + 12] = True
-                red &= lips_zone
+                # the chin contour is never taken from a mouth shape: from just below the lowest lower lip (the mouth box
+                # bottom + 8 px) the layer fades over 6 px into the face layer's chin, so the jaw line is identical in
+                # every shape and the closing squash cannot drag a second chin line; lips and cheeks stay exactly as painted
                 ys_ = np.arange(H, dtype=np.float32)[:, None]
-                bottom = np.where(red.any(0), H - 1 - np.argmax(red[::-1], 0), -1).astype(np.float32)
-                cols = bottom >= 0
-                if cols.any():
-                    bottom = np.interp(np.arange(W), np.nonzero(cols)[0], bottom[cols])
-                    k_ = 9; bottom = np.convolve(np.pad(bottom, k_ // 2, mode="edge"), np.ones(k_) / k_, mode="valid")
-                    mk = mk * np.clip(1 - (ys_ - (bottom[None, :] + 5)) / 5, 0, 1)
+                cut = mb[3] + 8                                          # the lowest painted lower lip ends ~9 px below the box
+                mk = mk * np.clip(1 - (ys_ - cut) / 6, 0, 1)
+                # below the lips, the jaw sides (where a redrawn jaw shadow meets the master's jaw line) also come from the
+                # face layer: outside the mouth width (+8 px) the layer fades out over 10 px from the mouth box bottom down
+                xs_ = np.arange(W, dtype=np.float32)[None, :]
+                side = np.clip(np.maximum(mb[0] - 8 - xs_, xs_ - (mb[2] + 8)) / 10, 0, 1)
+                below = np.clip((ys_ - (mb[3] + 2)) / 10, 0, 1)
+                mk = mk * (1 - side * below)
         patch = e2.copy(); patch[..., 3] = patch[..., 3] * mk
         if patch[..., 3].max() < 1:
             continue
@@ -325,7 +322,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
                 # upper lip, the philtrum and the chin skin stay where the art put them, so a painted shape that also
                 # changed skin down to the chin never drags a second jaw line or a crease along with it
                 seam = mb[1] + 0.27 * (mb[3] - mb[1]); lb = mb[3] + 4; ramp = 0.4 * (mb[3] - mb[1])
-                wx = np.clip(1 - (np.abs(p[:, 0] - mcx) / (0.62 * (mb[2] - mb[0]))) ** 4, 0, 1)
+                wx = np.clip(1 - (np.abs(p[:, 0] - mcx) / (0.52 * (mb[2] - mb[0]))) ** 4, 0, 1)   # zero beyond the lip corners: the jaw sides never move
                 y = p[:, 1]
                 d = -0.6 * (np.minimum(y, lb) - seam) * np.clip(1 - np.maximum(y - lb, 0) / ramp, 0, 1)
                 return np.stack([np.zeros(len(p)), np.where(y > seam, d, 0) * wx], 1)
