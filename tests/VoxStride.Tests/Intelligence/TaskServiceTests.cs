@@ -20,6 +20,14 @@ public sealed class TaskServiceTests : IDisposable
     private (TaskService svc, TaskGrantIssuer grants) NewApp() { var g = new TaskGrantIssuer(_h.Time); return (new TaskService(new JsonFileTaskStore(StorePath), g, _h.Time), g); }
     private string Docs => Path.Combine(_dir, "Documents");
 
+    /// <summary>Accepts and authorizes a task (as task_delegate does), so it can start.</summary>
+    private TaskRecord Queue(TaskService svc, TaskGrantIssuer g, string words, int priority = 0)
+    {
+        var t = svc.Accept(Said(words), priority);
+        svc.Authorize(t.Id, g.Issue(Said(words), t.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1)));
+        return t;
+    }
+
     private static StepReceipt Step(string id, bool verified) =>
         new(id, "files_create_document", ToolOutcome.Success, verified, "made " + id, [id + ".docx"], null, DateTimeOffset.UtcNow);
 
@@ -74,8 +82,8 @@ public sealed class TaskServiceTests : IDisposable
     [Fact]
     public void Only_legal_state_changes_happen_and_finished_tasks_never_change()
     {
-        var (svc, _) = NewApp();
-        var t = svc.Accept(Said("summarise the three PDFs"));
+        var (svc, g) = NewApp();
+        var t = Queue(svc, g, "summarise the three PDFs");
         Assert.False(svc.Complete(t.Id, "done"));                   // queued -> completed is not a legal move
         Assert.Equal(t.Id, svc.StartNext()!.Id);
         Assert.Throws<KeyNotFoundException>(() => svc.Checkpoint(Guid.NewGuid(), Step("x", true)));
@@ -110,16 +118,18 @@ public sealed class TaskServiceTests : IDisposable
     [Fact]
     public void Higher_priority_starts_first_then_oldest()
     {
-        var (svc, _) = NewApp();
-        var low = svc.Accept(Said("a"), priority: 0);
+        var (svc, g) = NewApp();
+        var unauthorized = svc.Accept(Said("never authorized"), priority: 9);
+        var low = Queue(svc, g, "a", 0);
         _h.Time.Advance(TimeSpan.FromSeconds(1));
-        var high = svc.Accept(Said("b"), priority: 5);
+        var high = Queue(svc, g, "b", 5);
         _h.Time.Advance(TimeSpan.FromSeconds(1));
-        var low2 = svc.Accept(Said("c"), priority: 0);
+        var low2 = Queue(svc, g, "c", 0);
         Assert.Equal(high.Id, svc.StartNext()!.Id);
         Assert.Equal(low.Id, svc.StartNext()!.Id);
         Assert.Equal(low2.Id, svc.StartNext()!.Id);
-        Assert.Null(svc.StartNext());
+        Assert.Null(svc.StartNext());                                  // a task without a grant never starts (accept/authorize race)
+        Assert.Equal(TaskState.Queued, svc.Get(unauthorized.Id)!.State);
     }
 
     [Fact]
@@ -147,7 +157,7 @@ public sealed class TaskServiceTests : IDisposable
 
         after.Authorize(t.Id, newGrants.Issue(Said("yes, carry on"), t.Id, ["files_create_document"], [Docs], TimeSpan.FromHours(1)));
         Assert.Equal(TaskState.Queued, after.Get(t.Id)!.State);
-        Assert.Contains("1 step(s) done and verified, 1 attempted but not verified", after.Describe(t.Id));
+        Assert.Contains("1 change(s) done and verified, 1 attempted but not verified", after.Describe(t.Id));
     }
 
     private sealed class FailingStore(ITaskStore inner) : ITaskStore

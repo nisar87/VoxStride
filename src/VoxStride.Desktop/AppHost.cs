@@ -104,6 +104,8 @@ public sealed class AppHost : IAsyncDisposable
     public TaskService Tasks { get; }
     public TaskGrantIssuer TaskGrants { get; }
     public TaskRunner TaskRunner { get; }
+    /// <summary>Background task progress (separate from the conversation's events).</summary>
+    public EventHub TaskEvents { get; }
 
     /// <summary>Paths a task step would write, resolved inside the allowed folders, for the grant's write-root check.</summary>
     private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args)
@@ -184,7 +186,8 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory));
 
         LiveApprovals = new LiveApproval(approvals, time);
-        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks };
+        // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
+        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3) };
         Providers = new ProviderSelector(settings, Secrets, Store);
 
         if (enableSpeech)
@@ -207,14 +210,19 @@ public sealed class AppHost : IAsyncDisposable
         TaskGrants = new TaskGrantIssuer(time);
         Tasks = new TaskService(new JsonFileTaskStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "tasks.json")), TaskGrants, time);
         TaskRunner? runner = null;
-        var taskBroker = new ToolBroker(Registry, taskAuthority, Store, LiveApprovals, Rules, Events, time)
+        // task progress goes to its own event hub (logged), not the conversation's: no Cancel button that cancels nothing and
+        // no task replies shown as conversation replies; the user asks for status or sees the task list
+        TaskEvents = new EventHub();
+        var taskBroker = new ToolBroker(Registry, taskAuthority, Store, LiveApprovals, Rules, TaskEvents, time)
         {
             Locks = DesktopLocks,
             Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, TaskWritePaths),
+            RequireConfirmation = (a, t, m) => runner!.RequiresConfirmation(a, t, m),
+            ApprovalTitlePrefix = "Background task: ",
         };
         var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false };
         runner = new TaskRunner(Tasks, taskAuthority,
-            new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, Events, null, Store, taskOptions, time)), time);
+            new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time);
         taskBroker.Completed += runner.OnStepCompleted;
         TaskRunner = runner;
         var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
@@ -570,6 +578,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         _micWatch?.Dispose();
         await Runs.CancelActiveAsync("shutdown");
+        await TaskRunner.DisposeAsync();   // stop background task attempts before the services they use go away
         await Conversation.DisposeAsync();
         if (Wake is not null) await Wake.DisposeAsync();
         await Recognizer.DisposeAsync();

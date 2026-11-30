@@ -364,7 +364,11 @@ public sealed class CoordinatorTests : IAsyncDisposable
             }
             if (sink.Commands.Count > 0) { premature++; continue; }
             rec.R.Say("fin", "VoxStride, execute", t);
-            for (var k = 0; k < 4; k++) { await c.DrainAsync(); await Task.Delay(1); }
+            // the finish phrase starts an asynchronous recognizer flush; wait for its commit (bounded) instead of a fixed
+            // few milliseconds, which a busy CI runner can exceed (CI run 46462450995). The premature check above is unchanged.
+            var until = DateTime.UtcNow.AddSeconds(5);
+            do { await c.DrainAsync(); await Task.Delay(1); } while (sink.Commands.Count == 0 && DateTime.UtcNow < until);
+            await c.DrainAsync();
             if (sink.Commands.Count != 1) { missing++; continue; }
             var text = sink.Commands[0].FinalizedTranscript;
             if (expected.Any(e => !text.Contains(e, StringComparison.Ordinal))) missing++;

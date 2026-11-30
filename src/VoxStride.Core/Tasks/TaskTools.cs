@@ -26,7 +26,7 @@ public sealed class TaskToolServices(TaskService tasks, TaskGrantIssuer grants, 
 
     public TaskGrant GrantFor(Guid taskId, CommandEnvelope userWords, RunAuthorization turn, IEnumerable<string>? folders)
     {
-        var tools = turn.AllowedTools.Where(t => !t.StartsWith("task_", StringComparison.Ordinal)).ToList();
+        var tools = turn.AllowedTools.Where(t => !TaskRunner.NeverInTasks(t)).ToList();
         var roots = folders?.Select(f => ResolveFolder(f)).Where(r => r is not null).Select(r => r!).ToList() is { Count: > 0 } chosen ? chosen : DefaultWriteRoots();
         return Grants.Issue(userWords, taskId, tools, roots, GrantLifetime);
     }
@@ -61,7 +61,10 @@ public sealed class DelegateTaskTool(TaskToolServices s) : TaskToolBase(s)
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         if (UserWords(ctx) is not { } words) return ValueTask.FromResult(ToolResult.Fail("no_user_words", "A task can only start from something you said or typed."));
-        var task = S.Tasks.Accept(words, Int(args, "priority", 0));
+        if (!S.Runner.IsStarted) return ValueTask.FromResult(ToolResult.Fail("tasks_unavailable", "Background tasks aren't available right now, so I didn't start one. I can do it here in the conversation instead."));
+        TaskRecord task;
+        try { task = S.Tasks.Accept(words, Int(args, "priority", 0)); }
+        catch (IOException) { return ValueTask.FromResult(ToolResult.Fail("tasks_unavailable", "I couldn't save a new task just now, so I didn't start one.")); }
         var folders = args["folders"] is JsonArray a ? a.Select(n => n?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList() : null;
         S.Tasks.Authorize(task.Id, S.GrantFor(task.Id, words, ctx.Auth, folders));
         var stored = S.Tasks.Get(task.Id);
@@ -136,7 +139,8 @@ public sealed class TaskControlTool(TaskToolServices s) : TaskToolBase(s)
                 return ToolResult.Ok(new JsonObject { ["taskId"] = TaskToolServices.ShortId(t) }, "Priority changed.", S.Tasks.Get(t.Id)?.Priority == Math.Clamp(Int(args, "priority", 0), -10, 10));
         }
         var now = S.Tasks.Get(t.Id)?.State;
-        var verified = now == expect || (expect == TaskState.Queued && now == TaskState.Running);   // read back
+        // read back: a resumed task may already be running or even finished by now; it only must have left Paused/waiting
+        var verified = expect == TaskState.Queued ? now is TaskState.Queued or TaskState.Running or TaskState.Completed : now == expect;
         return ToolResult.Ok(new JsonObject { ["taskId"] = TaskToolServices.ShortId(t), ["state"] = now?.ToString() }, msg, verified);
     }
 }

@@ -201,10 +201,7 @@ public sealed class RunCoordinator(
         {
             Log.Info("run", $"run {runTag} cancelled after {(time.GetUtcNow() - started).TotalSeconds:0.0}s (timeout={time.GetUtcNow() - started >= options.MaxDuration}) steps={steps.Count}");
             success = false;
-            var done = steps.Where(s => s.Outcome is ToolOutcome.Success or ToolOutcome.Partial).ToList();
-            summary = time.GetUtcNow() - started >= options.MaxDuration ? "That was taking too long, so I stopped." : "Okay, I've stopped.";
-            if (done.Count > 0) summary += " Before that I finished: " + string.Join(" ", done.Select(d => d.Message)) + " You can undo it from History.";
-            else summary += " Nothing was changed.";
+            summary = (time.GetUtcNow() - started >= options.MaxDuration ? "That was taking too long, so I stopped." : "Okay, I've stopped.") + Done(steps);
             events.Publish(auth.RunId, AgentState.Cancelled, "cancelled", summary, canCancel: false);
         }
         finally
@@ -508,10 +505,14 @@ public sealed class RunCoordinator(
         };
     }
 
+    /// <summary>What happened before a stop, in the shared vocabulary: only verified steps are "finished".</summary>
     private static string Done(List<StepRecord> steps)
     {
-        var done = steps.Where(s => s.Outcome is ToolOutcome.Success or ToolOutcome.Partial).Select(s => s.Message).ToList();
-        return done.Count > 0 ? " Before stopping I finished: " + string.Join(" ", done) : " Nothing was changed.";
+        var done = steps.Where(s => s.Verified && s.Outcome is ToolOutcome.Success or ToolOutcome.Partial).Select(s => s.Message).ToList();
+        var attempted = steps.Where(s => !s.Verified && s.Outcome is ToolOutcome.Partial or ToolOutcome.Unknown).Select(s => s.Message).ToList();
+        var text = done.Count > 0 ? " Before stopping I finished (verified): " + string.Join(" ", done) + " You can undo it from History." : "";
+        if (attempted.Count > 0) text += " Action attempted; outcome could not be verified: " + string.Join(" ", attempted) + " Please check.";
+        return text.Length > 0 ? text : " Nothing was changed.";
     }
 
     private static string ErrorText(ProviderErrorEvent e, string provider, List<StepRecord> steps) => e.Kind switch

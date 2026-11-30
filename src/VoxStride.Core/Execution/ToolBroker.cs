@@ -60,6 +60,13 @@ public sealed class ToolBroker(
     /// message, or null to allow. Runs after validation and before any approval prompt or effect.</summary>
     public Func<RunAuthorization, string, JsonObject, bool, (string Code, string Message)?>? Gate { get; init; }
 
+    /// <summary>Must this change be confirmed by the user even though its risk alone wouldn't ask (background task after
+    /// reading untrusted content: careful mode)?</summary>
+    public Func<RunAuthorization, string, bool, bool>? RequireConfirmation { get; init; }
+
+    /// <summary>Prefix for approval titles from this broker (e.g. "Background task: "), so the user knows who is asking.</summary>
+    public string ApprovalTitlePrefix { get; init; } = "";
+
     /// <summary>Raised after every dispatched step is journaled (blocked steps included), so a task can checkpoint it.</summary>
     public event Action<RunAuthorization, ToolRequest, ToolResult, bool>? Completed;
     internal int RecentKeyCount => _recentKeys.Count;
@@ -131,12 +138,22 @@ public sealed class ToolBroker(
             return await BlockAsync(request, auth, refusal.Code, refusal.Message, ct);
 
         // Local risk policy: Moderate/High mutating tools require manifest-bound approval unless a narrow standing rule covers it.
+        var careful = tool.Definition.Mutates && RequireConfirmation?.Invoke(auth, request.ToolName, true) == true;
         var needsApproval = validation.ApprovalNeeded is not null ||
-                            (tool.Definition.Mutates && tool.Definition.Risk >= RiskTier.Moderate);
+                            (tool.Definition.Mutates && tool.Definition.Risk >= RiskTier.Moderate) || careful;
         if (needsApproval)
         {
             var req = validation.ApprovalNeeded;
+            if (req is null && careful)
+            {
+                // careful mode: the tool wouldn't ask on its own; the exact call (tool + arguments) is what gets confirmed
+                var shown = Redact(request.Arguments, tool.Definition.ParametersSchema);
+                req = new ApprovalRequest(auth.RunId, request.ToolName, "task.confirm_after_untrusted",
+                    RunAuthority.HashTranscript(request.ToolName + "\n" + request.Arguments.ToJsonString()),
+                    $"Allow: {tool.Definition.Description.Split('.')[0]}?", [shown, "Asked because this task read content from the screen, a web page or files just before."], tool.Definition.Risk);
+            }
             if (req is null) return await BlockAsync(request, auth, "approval_manifest_missing", "Tool did not produce an approval manifest.", ct);
+            if (ApprovalTitlePrefix.Length > 0) req = req with { Title = ApprovalTitlePrefix + req.Title };
             if (req.RunId != auth.RunId) return await BlockAsync(request, auth, "approval_run_mismatch", "Approval request bound to another run.", ct);
 
             if (req.Operation == StandingRuleOperations.ReversibleSameRootMove && req.Risk <= RiskTier.Moderate && standingRules.Covers(req, out var ruleId))
@@ -176,6 +193,12 @@ public sealed class ToolBroker(
                 return await BlockAsync(request, auth, "cancelled", "Cancelled before anything was done.", ct, logBlocked: false);
             }
             if (authority.Check(auth) != AuthorizationStatus.Valid) { await held.DisposeAsync(); return await BlockAsync(request, auth, "auth_revoked", "Run was cancelled while waiting for the desktop.", ct); }
+        }
+        // permission may have changed while waiting for the user or the desktop (task paused, grant revoked): check again
+        if (Gate?.Invoke(auth, request.ToolName, request.Arguments, tool.Definition.Mutates) is { } late)
+        {
+            if (held is not null) await held.DisposeAsync();
+            return await BlockAsync(request, auth, late.Code, late.Message, ct);
         }
         await using var lease = held;
 

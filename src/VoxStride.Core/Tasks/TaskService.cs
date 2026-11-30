@@ -80,7 +80,8 @@ public sealed class TaskService
     {
         var t = Atomic(() =>
         {
-            var next = _tasks.Where(x => x.State == TaskState.Queued && (eligible?.Invoke(x.Id) ?? true)).OrderByDescending(x => x.Priority).ThenBy(x => x.CreatedAt).FirstOrDefault();
+            // a task without a grant has nothing it may do: it stays queued until the user's words authorize it
+            var next = _tasks.Where(x => x.State == TaskState.Queued && x.GrantId is not null && _activeGrants.ContainsKey(x.Id) && (eligible?.Invoke(x.Id) ?? true)).OrderByDescending(x => x.Priority).ThenBy(x => x.CreatedAt).FirstOrDefault();
             return next is null ? null : Move(next, TaskState.Running, "Working on it.");
         });
         if (t is not null) Raise(t);
@@ -196,7 +197,8 @@ public sealed class TaskService
             _ => "cancelled",
         };
         var parts = new List<string>();
-        if (Count(ExecutionStatus.Verified, ExecutionStatus.Completed) is > 0 and var ok) parts.Add($"{ok} step(s) done and verified");
+        if (Count(ExecutionStatus.Verified) is > 0 and var ok) parts.Add($"{ok} change(s) done and verified");
+        if (Count(ExecutionStatus.Completed) is > 0 and var rd) parts.Add($"{rd} information step(s) completed");
         if (Count(ExecutionStatus.PartiallyCompleted) is > 0 and var pc) parts.Add($"{pc} partly done");
         if (Count(ExecutionStatus.Unverified) is > 0 and var uv) parts.Add($"{uv} attempted but not verified");
         if (Count(ExecutionStatus.Failed) is > 0 and var fl) parts.Add($"{fl} failed");

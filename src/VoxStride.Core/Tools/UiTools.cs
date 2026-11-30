@@ -195,7 +195,7 @@ public sealed class FocusWindowTool(UiSession session) : UiToolBase(session)
     {
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.FocusAsync(Str(args, "windowId"), ct);
-        return r.Ok ? ToolResult.Ok(new JsonObject { ["focused"] = true }, r.Message ?? "Done, it's in front.", r.Verified)
+        return r.Ok ? ToolResult.Ok(new JsonObject { ["focused"] = true }, r.Message ?? "It's in front.", r.Verified)
                     : ToolResult.Fail(r.Error ?? "focus_failed", r.Message ?? "Windows didn't let me bring that window to the front. Click it once, then try again.");
     }
 }
@@ -266,7 +266,7 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
     {
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.InvokeAsync(Str(args, "windowId"), Str(args, "elementId"), Str(args, "action", "invoke"), ct);
-        return r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["done"] = true, ["newValue"] = r.NewValue }, null, r.Message ?? "Done.", r.Verified, false, [], null, TimeSpan.Zero)
+        return r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue }, null, r.Message ?? "Pressed.", r.Verified, false, [], null, TimeSpan.Zero)
                     : ToolResult.Fail(r.Error ?? "invoke_failed", r.Message ?? "That didn't work.");
     }
 }

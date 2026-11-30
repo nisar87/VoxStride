@@ -658,7 +658,13 @@ public sealed class LiveCompanion : IAsyncDisposable
         var full = words.Length > 0;
         lock (_gate)
         {
-            if (_turnAuth is { } a && _turnAuthSerial == serial && _turnAuthFull == full && _authority.Check(a) == AuthorizationStatus.Valid) return a;
+            if (_turnAuth is { } a && _turnAuthSerial == serial && _turnAuthFull == full && _authority.Check(a) == AuthorizationStatus.Valid)
+            {
+                // same turn, more words heard since the first tool call: keep the authorization, record the fuller words
+                if (full && _authority.CommandOf(a.RunId) is { } had && words.Length > had.FinalizedTranscript.Length)
+                    _authority.ExtendWords(a.RunId, had with { FinalizedTranscript = words, TranscriptHash = RunAuthority.HashTranscript(words) });
+                return a;
+            }
             var allowed = full ? _registry.Definitions.Select(d => d.Name) : _registry.Definitions.Where(d => !d.Mutates).Select(d => d.Name);
             var transcript = full ? words : "(no user words heard)";
             var cmd = new CommandEnvelope(_sessionId, Guid.NewGuid(), transcript, RunAuthority.HashTranscript(transcript), "en-US", [], _time.GetUtcNow(), InputMode.Live, "live:" + Model, null);

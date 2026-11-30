@@ -48,6 +48,17 @@ public sealed class RunAuthority(TimeProvider time)
     /// <summary>The committed command a run was minted from (user words), for code that must act on them, never on model text.</summary>
     public CommandEnvelope? CommandOf(Guid runId) => _active.ContainsKey(runId) && _commands.TryGetValue(runId, out var c) ? c : null;
 
+    /// <summary>The user kept speaking within the same turn: record the longer words for this run. Only an extension of
+    /// the words already recorded is accepted (never a replacement), and the authorization itself is unchanged.</summary>
+    public bool ExtendWords(Guid runId, CommandEnvelope longer)
+    {
+        if (!_active.ContainsKey(runId) || !_commands.TryGetValue(runId, out var cur)) return false;
+        if (longer.TranscriptHash != HashTranscript(longer.FinalizedTranscript)) return false;
+        if (!longer.FinalizedTranscript.StartsWith(cur.FinalizedTranscript.TrimEnd(), StringComparison.Ordinal) || longer.FinalizedTranscript.Length <= cur.FinalizedTranscript.Length) return false;
+        _commands[runId] = longer;
+        return true;
+    }
+
     public long CurrentGeneration => Interlocked.Read(ref _generation);
 
     public RunAuthorization Mint(CommandEnvelope command, IEnumerable<string> allowedTools, TimeSpan lifetime)
