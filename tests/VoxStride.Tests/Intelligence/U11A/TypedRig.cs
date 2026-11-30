@@ -319,7 +319,7 @@ public sealed class TypedRig : IAsyncDisposable
     public string Put(string folderAndName, string content, DateTime? lastWriteUtc = null) => PutBytes(folderAndName, System.Text.Encoding.UTF8.GetBytes(content), lastWriteUtc);
     public string PutBytes(string folderAndName, byte[] bytes, DateTime? lastWriteUtc = null)
     {
-        var p = Path.Combine(Folders.Root, folderAndName.Replace('\\', '/'));
+        var p = Path.GetFullPath(Path.Combine(Folders.Root, folderAndName.Replace('\\', '/')));   // canonical separators (Windows)
         Directory.CreateDirectory(Path.GetDirectoryName(p)!);
         File.WriteAllBytes(p, bytes);
         if (lastWriteUtc is { } t) { File.SetLastWriteTimeUtc(p, t); File.SetLastAccessTimeUtc(p, t); }

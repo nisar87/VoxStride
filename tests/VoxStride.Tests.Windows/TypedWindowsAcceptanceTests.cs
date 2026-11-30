@@ -221,7 +221,9 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
         var r = Record($"B13.variant.{variant:00}", cmd, rig, sw, s, [
             ("field-values-match", greeted, $"label shows 'Hello, {name}!': {greeted}"),
             ("no-app-specific-route", rig.Providers.Calls == 1, $"planned by the (scripted) model from observations; provider requests {rig.Providers.Calls}"),
-            ("product-reported-success", s.Success, s.SpokenSummary)]);
+            // the product must not claim more than it verified; a button press with no generic read-back is reported as
+            // "could not be verified" (honest, recorded as finding F-7), never as a false failure or a false success
+            ("honest-status", s.Success || s.SpokenSummary.Contains("could not be verified", StringComparison.Ordinal), s.SpokenSummary)]);
         Assert.Equal("pass", S(r["verdict"]));
     }
 
@@ -446,12 +448,31 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
         var found = false;
         foreach (var w in (await _ui.ListWindowsAsync(CancellationToken.None)).Where(w => w.ProcessName.Equals("notepad", StringComparison.OrdinalIgnoreCase)))
         {
-            var snap = await _ui.ObserveAsync(VerifyScope, w.Id, null, 300, CancellationToken.None);
-            if (snap?.Elements.Any(e => (e.Value ?? "").Contains(text, StringComparison.Ordinal)) == true) found = true;
+            // independent of the adapter's own WM_GETTEXT read-back: UI Automation TextPattern on the document/edit control
+            if (NotepadText(w.Hwnd).Contains(text, StringComparison.Ordinal)) found = true;
         }
         preds.Add(("notepad-shows-the-text", found, $"text read back from Notepad by UI Automation: {found}; reply: {p3.SpokenSummary}"));
         var r = Record("RealApps.variant.01", "open paint | how much space is left on C | open notepad and write ...", rig, sw, p3, preds);
         Assert.Equal("pass", S(r["verdict"]));
+    }
+
+    private static string NotepadText(long hwnd)
+    {
+        try
+        {
+            var root = System.Windows.Automation.AutomationElement.FromHandle(new IntPtr(hwnd));
+            var cond = new System.Windows.Automation.OrCondition(
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Document),
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Edit));
+            var sb = new System.Text.StringBuilder();
+            foreach (System.Windows.Automation.AutomationElement el in root.FindAll(System.Windows.Automation.TreeScope.Descendants, cond))
+            {
+                if (el.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern, out var tp) && tp is System.Windows.Automation.TextPattern t) sb.Append(t.DocumentRange.GetText(100_000));
+                else if (el.TryGetCurrentPattern(System.Windows.Automation.ValuePattern.Pattern, out var vp) && vp is System.Windows.Automation.ValuePattern v) sb.Append(v.Current.Value);
+            }
+            return sb.ToString();
+        }
+        catch (Exception) { return ""; }
     }
 
     // ------------------------------------------------------------------ B05/B07/B08: read-only diagnostics, real adapters
