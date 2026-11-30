@@ -120,6 +120,8 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
     height = height or prof.runtime_height
     master_path = os.path.join(kit, prof.master)
     m = key_grey(rgba(master_path))
+    master_full = m.copy()
+    exact_edits = {}
     FH, FW = m.shape[:2]                                                   # the full delivered canvas (every edit has it too)
     crop = prof.data["canvas"].get("runtimeCrop") or [0, 0, FW, FH]       # character-specific: e.g. empty space above the head
     cx0, cy0, cx1, cy1 = [int(v) for v in crop]
@@ -159,18 +161,30 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         p = os.path.join(kit, fname)
         if not os.path.exists(p):
             return None
-        e = key_grey(rgba(p, (FW, FH)))[cy0:cy1, cx0:cx1].copy()
+        full = key_grey(rgba(p, (FW, FH)))
+        # composited edit: identical to the master everywhere outside the file's edit area (profile) -> exact, no re-alignment
+        region = next((r for f_, st, r, w in prof.kit if f_ == fname and r), None)
+        if region is not None:
+            outside = np.ones((FH, FW), bool)
+            outside[int(region[1] * FH):int(region[3] * FH), int(region[0] * FW):int(region[2] * FW)] = False
+            same = np.abs(full.astype(np.int16) - master_full.astype(np.int16)).max(-1)[outside]
+            exact_edits[fname] = bool(same.max() <= 2)
+        e = full[cy0:cy1, cx0:cx1].copy()
         if s < 1:
             e = np.asarray(Image.fromarray(e, "RGBA").resize((W, H), Image.LANCZOS))
+        if exact_edits.get(fname):
+            return e, (0.0, 0.0)
         dx, dy, _ = phase_shift(m, e)
         return shift_image(e, dx, dy), (dx, dy)
 
-    def refine(e, keys):
+    def refine(e, keys, exact=False):
         bx = np.array([boxes[k] for k in keys])
         x0, y0, x1, y1 = bx[:, 0].min(), bx[:, 1].min(), bx[:, 2].max(), bx[:, 3].max()
         pad = int(0.25 * max(x1 - x0, y1 - y0))
         box = [max(0, x0 - pad), max(0, y0 - pad), min(W, x1 + pad), min(H, y1 + pad)]
         fboxes = [boxes[k] for k in keys]
+        if exact:                                                          # composited onto the master: already exact
+            return e.astype(np.float32), (0.0, 0.0), np.ones(3, np.float32)
         ldx, ldy = ring_shift(m, e, ring_mask(m, e, box, fboxes, 2))
         e2 = shift_image(e, ldx, ldy) if (ldx or ldy) else e
         ring = ring_mask(m, e2, box, fboxes, 2)
@@ -195,43 +209,75 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
     import cv2
     face = m.astype(np.float32).copy()
     closed = aligned(prof.file("eyes_closed"))
+    closed_cores = {}
     eye_keys = [k for k in ("eyes.L", "eyes.R") if k in boxes]
     if closed is not None:
         for k in eye_keys:
-            c, sh, gain = refine(closed[0], [k])
-            core = feature_mask([k], core=0.6, outer=0.95)               # covers everything the lid can uncover
+            c, sh, gain = refine(closed[0], [k], exact_edits.get(prof.file("eyes_closed"), False))
+            if exact_edits.get(prof.file("eyes_closed")):
+                # composited edit: the closed-eye art is exactly the pixels that were changed (this eye's side), slightly grown
+                changed = (np.abs(c[..., :3] - m[..., :3].astype(np.float32)).max(-1) > 1.5).astype(np.uint8)
+                side = np.zeros_like(changed); bx = boxes[k]; pad_ = int(0.6 * (bx[2] - bx[0]))
+                side[max(0, bx[1] - pad_):bx[3] + pad_, max(0, bx[0] - pad_):bx[2] + pad_] = 1
+                core = cv2.GaussianBlur(cv2.dilate(changed * side, np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.2)
+                bk = "brows." + k[-1]
+                if bk in boxes:   # never above the open-eye layer's top edge (just under the brow), so it can't show at rest
+                    core = core * np.clip(np.arange(H) - (boxes[bk][3] - 1 + 2) + 1, 0, 1).astype(np.float32)[:, None]
+                closed_cores[k] = core
+            else:
+                core = feature_mask([k], core=0.6, outer=0.95)           # covers everything the lid can uncover
+                bk = "brows." + k[-1]
+                if bk in boxes:   # ... but stays below the open-eye layer's fade under the brow, so it never shows at rest
+                    top = boxes[bk][3] - 1; ramp = 2
+                    core = core * np.clip(np.arange(H) - (top + ramp) + 1, 0, 1).astype(np.float32)[:, None]
             face[..., :3] = face[..., :3] * (1 - core[..., None]) + c[..., :3] * core[..., None]
-            report["variants"][f"eye.closed.{k[-1]}"] = {"file": prof.file("eyes_closed"), "param": f"blink{k[-1]}", "globalShift": [round(closed[1][0], 2), round(closed[1][1], 2)], "localShift": [round(sh[0], 2), round(sh[1], 2)], "gain": [round(float(x), 3) for x in gain]}
+            report["variants"][f"eye.closed.{k[-1]}"] = {"file": prof.file("eyes_closed"), "exact": exact_edits.get(prof.file("eyes_closed"), False), "param": f"blink{k[-1]}", "globalShift": [round(closed[1][0], 2), round(closed[1][1], 2)], "localShift": [round(sh[0], 2), round(sh[1], 2)], "gain": [round(float(x), 3) for x in gain]}
     fmask = np.zeros((H, W), np.float32)
     cv2.ellipse(fmask, (int(fc[0]), int(fc[1] + 0.05 * hr)), (int(hr * 0.92), int(hr * 1.12)), 0, 0, 360, 1.0, -1)
     fmask = cv2.GaussianBlur(fmask, (0, 0), hr * 0.08)
+    # every facial feature lies completely inside the face layer, whatever the face's shape (eye corners, lash wings)
+    feats = [k for k in boxes if k.startswith(("eyes.", "brows."))] + ["mouth"]
+    fmask = np.maximum(fmask, feature_mask(feats, core=1.6, outer=2.4))
     face[..., 3] = face[..., 3] * fmask
     parts.append(rigkit.Part("face", face.astype(np.uint8), 2, step=max(4, W // 170)))
 
     # ---- open eyes: real lids that close (geometry), never a transparent cross-fade ----
     for k in eye_keys:
         side = k[-1]
-        mk = feature_mask([k], core=0.6, outer=1.4)
+        mk = feature_mask([k], core=1.0, outer=1.6)                       # opaque beyond the hidden closed-eye art (≤ 0.95)
+        if k in closed_cores:                                             # ... and over every pixel of it, corners included
+            mk = np.maximum(mk, cv2.dilate((closed_cores[k] > 0.01).astype(np.uint8), np.ones((7, 7), np.uint8)).astype(np.float32))
         bk = "brows." + k[-1]
         if bk in boxes:                                                    # never carry part of the eyebrow down with the lid
-            top = boxes[bk][3] + 2; ramp = max(2, int(0.15 * (boxes[k][3] - boxes[k][1])))
+            top = boxes[bk][3] - 1; ramp = 2                                # opaque from just under the brow's lower edge
             rows = np.clip((np.arange(H) - top) / ramp, 0, 1).astype(np.float32)
             mk = mk * rows[:, None]
         eye = m.astype(np.float32).copy(); eye[..., 3] = eye[..., 3] * mk
         part = rigkit.Part(f"eye.open.{side}", eye.astype(np.uint8), 10, step=max(3, W // 340))
         b = boxes[k]; cx = (b[0] + b[2]) / 2; hw = (b[2] - b[0]) / 2 + 0.3 * (b[3] - b[1])
         y_low = b[1] + 0.68 * (b[3] - b[1])                                 # where upper and lower lids meet
-        def close(p, b=b, cx=cx, hw=hw, y_low=y_low):
-            wx = np.clip((hw - np.abs(p[:, 0] - cx)) / (0.3 * hw), 0, 1)     # the whole lid descends evenly; only the outer corners taper
-            above = p[:, 1] < y_low
-            dy = np.where(above, (y_low - p[:, 1]) * 0.97, (y_low - p[:, 1]) * 0.25)   # upper lid comes down, lower lid rises a little
+        y_lid = b[1] + 0.32 * (b[3] - b[1])                                 # base of the upper lashes (the lid edge)
+        y_rig = b[1] - 1                                                    # tips of the upper lashes (top of the eye box)
+        y_top = boxes[bk][3] + 1 if bk in boxes else b[1] - 0.6 * (b[3] - b[1])   # the crease under the brow stays put
+        def close(p, b=b, cx=cx, hw=hw, y_low=y_low, y_lid=y_lid, y_rig=y_rig, y_top=y_top):
+            # a real upper lid: the lid edge with its lashes travels down as one piece to meet the lower lid, only the bare
+            # skin between the crease and the lash tips stretches (so lashes never smear and no layer edge comes into view);
+            # the eye below the lid is covered/compressed, and the lower lid rises a little
+            wx = np.clip((hw - np.abs(p[:, 0] - cx)) / (0.3 * hw), 0, 1)     # the whole lid descends evenly; corners taper
+            y = p[:, 1]
+            lid = (y_low - y_lid) * 0.97
+            dy = np.where(y < y_top, 0,
+                 np.where(y < y_rig, lid * (y - y_top) / max(1.0, y_rig - y_top),
+                 np.where(y < y_lid, lid,
+                 np.where(y < y_low, (y_low - y) * 0.97, (y_low - y) * 0.25))))
             return np.stack([np.zeros(len(p)), dy * wx], 1)
-        part.key(f"blink{side}", 0.85, lambda p, f=close: f(p) * 0.85, opacity=1.0).key(f"blink{side}", 1, close, opacity=0.0)
-        def squint(p, b=b, cx=cx, hw=hw, y_low=y_low):              # happy narrowing: upper lid a little down, lower lid up
+        # the open eye hands over to the closed-eye art only in the last moment of the closure (≤ 1 frame of a blink)
+        part.key(f"blink{side}", 0.9, lambda p, f=close: f(p) * 0.9, opacity=1.0).key(f"blink{side}", 0.97, lambda p, f=close: f(p) * 0.97, opacity=0.0) \
+            .key(f"blink{side}", 1, close, opacity=0.0)
+        def squint(p, b=b, cx=cx, hw=hw, y_low=y_low, f=close):     # happy narrowing: the lid a quarter closed, the lower lid up
             wx = np.clip((hw - np.abs(p[:, 0] - cx)) / (0.3 * hw), 0, 1)
-            above = p[:, 1] < y_low
-            dy = np.where(above, (y_low - p[:, 1]) * 0.22, -(p[:, 1] - y_low) * 0.45)
-            return np.stack([np.zeros(len(p)), dy * wx], 1)
+            lower = np.where(p[:, 1] > y_low, -(p[:, 1] - y_low) * 0.2, 0) * wx   # (close() already lifts it by 0.25)
+            return f(p) * 0.25 + np.stack([np.zeros(len(p)), lower], 1)
         part.key("eyeSquint", 1, squint)
         add_param(f"blink{side}")
         parts.append(part)
@@ -244,7 +290,7 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
         al = aligned(fname)
         if al is None:
             continue
-        e2, sh, gain = refine(al[0], keys)
+        e2, sh, gain = refine(al[0], keys, exact_edits.get(fname, False))
         mk = feature_mask(keys, core=0.5, outer=1.4)
         patch = e2.copy(); patch[..., 3] = patch[..., 3] * mk
         if patch[..., 3].max() < 1:
