@@ -47,6 +47,29 @@ public sealed class FileScope(IKnownFolders folders, Func<IReadOnlyList<string>>
         }
     }
 
+    /// <summary>Tools that save into a default folder when no "folder" is given (integration U7-U9; U7 made the folder
+    /// required for its create_* tools for the same reason).</summary>
+    public static readonly IReadOnlyDictionary<string, string> ImplicitTargetFolders = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["files_create_document"] = CreateDocumentTool.DefaultFolder,
+    };
+
+    /// <summary>
+    /// What a task step would write: <see cref="PathsIn(System.Text.Json.Nodes.JsonObject)"/> plus the REAL target folder
+    /// of a tool that falls back to a default folder. Without it a step with no folder was checked only against its other
+    /// arguments (a file name such as "Desktop" resolves to a write root) while the file landed in the default folder,
+    /// outside the task's grant. Every returned path must be inside the grant, so the extra path can only make it stricter.
+    /// </summary>
+    public IEnumerable<string> PathsIn(string tool, System.Text.Json.Nodes.JsonObject args)
+    {
+        foreach (var p in PathsIn(args)) yield return p;
+        if (ImplicitTargetFolders.TryGetValue(tool, out var fallback)
+            && !(args["folder"] is System.Text.Json.Nodes.JsonValue fv && fv.TryGetValue<string>(out var given) && !string.IsNullOrWhiteSpace(given)))
+            // a default that can't be resolved can't be written either (the tool refuses it): report it unresolved so the
+            // grant check refuses too, never silently drops it
+            yield return TryResolve(fallback, out var target, out _) ? target : fallback;
+    }
+
     /// <summary>
     /// Resolves "desktop", "documents\\reports", "Downloads/x.pdf" or an absolute path to a canonical path inside the scope.
     /// </summary>

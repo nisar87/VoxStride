@@ -21,6 +21,7 @@ public static class U9Catalog
         FileToolServices files = null!; IAppCatalog apps = null!; IBrowserController browser = null!; IWorkspaceStore ws = null!;
         VoxStride.Core.Web.WebResearchService research = null!; VoxStride.Core.Web.IWebDownloader dl = null!; VoxStride.Core.Web.DownloadPlans plans = null!;
         VoxStride.Core.Documents.DocumentBackups backups = null!; CompanionMemory memory = null!;
+        VoxStride.Core.Workflows.WorkflowServices wf = null!; CodeServices code = null!;
         return
         [
             new ListFilesTool(scope), new SearchFilesTool(scope), new CreateFolderTool(scope, null!), new MoveFilesTool(scope, files), new RenameFileTool(scope, files), new CopyFilesTool(scope), new RecycleFilesTool(scope, null!),
@@ -40,7 +41,26 @@ public static class U9Catalog
             new PcCheckNetworkTool(pc), new PcPowerStatusTool(pc), new PcCleanupPreviewTool(pc, scope, null!, null!), new PcCleanupApplyTool(pc, scope, null!),
             new PcOpenSettingsPageTool(pc), new PcUninstallAppTool(pc), new PcCheckUninstallTool(pc),
             new DelegateTaskTool(tasks), new TaskStatusTool(tasks), new TaskControlTool(tasks), new InstructTaskTool(tasks),
+            // U8 memory and workflows
+            new CorrectMemoryTool(memory), new RecallMemoryTool(memory), new MemorySettingsTool(memory), new ExportMemoryTool(memory, scope),
+            new VoxStride.Core.Workflows.SaveWorkflowTool(wf), new VoxStride.Core.Workflows.ReviewWorkflowTool(wf), new VoxStride.Core.Workflows.RunWorkflowTool(wf),
+            new VoxStride.Core.Workflows.ListWorkflowsTool(wf), new VoxStride.Core.Workflows.ManageWorkflowTool(wf), new VoxStride.Core.Workflows.ScheduleWorkflowTool(wf),
+            // U7 code, creative and the bundled SDK capability (registered by CapabilityHost)
+            new CodeListFilesTool(code), new CodeReadFileTool(code), new CodeSearchTool(code), new CodeFindBuildErrorsTool(code), new CodeProposePatchTool(code),
+            new CodeApplyPatchTool(code), new CodeUndoPatchTool(code), new CodeBuildPlanTool(code), new CodeBuildCheckTool(code),
+            new CreateDiagramTool(scope), new CreateImageCompositionTool(scope),
+            Capability(new TemplateCapability()),
         ];
+    }
+
+    /// <summary>An SDK capability as the app registers it (through <see cref="VoxStride.Core.Sdk.CapabilityHost"/>).</summary>
+    private static ITool Capability(VoxStride.Core.Sdk.ICapabilityAdapter adapter)
+    {
+        var reg = new ToolRegistry();
+        var r = new VoxStride.Core.Sdk.CapabilityHost(reg, new FileScope(new FixedFolders(Path.GetTempPath()))).Register(adapter);
+        Assert.True(r.Enabled, string.Join("; ", r.Problems));
+        Assert.True(reg.TryGet(r.ToolName, out var tool));
+        return tool!;
     }
 
     public static IReadOnlyList<ToolDefinition> All() => AllTools().Select(t => t.Definition).ToList();
@@ -74,6 +94,13 @@ public static class U9Catalog
         ("noise-correct", "uh open the, no wait, not the browser, um, the folder Pictures", ["files"]),
         ("noise-correct-mail", "send it to Ali, no actually just save it as a draft email", ["mail_calendar"]),
         ("noise-filler", "umm hello hello, okay so, uh, how much RAM is my computer using", ["pc"]),
+        // integration U7-U9: the U7/U8 families
+        ("en-code", "fix the build error in my project", ["code"]),
+        ("en-diagram", "make a flowchart of our hiring process and save it in Documents", ["creative"]),
+        ("en-workflow", "save what you just did as a workflow and remind me every morning", ["workflows"]),
+        ("en-recall", "what do you know about me?", ["memory"]),
+        ("ru-workflow", "ye wala workflow har roz chala do", ["workflows"]),
+        ("ur-picture", "ان تصویروں سے ایک پوسٹر بنا دو", ["creative"]),
     ];
 }
 
@@ -87,11 +114,14 @@ public sealed class U9ToolSelectionTests
     public void CatalogMatchesTheAppRegistrations()
     {
         var host = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Desktop", "AppHost.cs"));
-        var registered = Regex.Matches(host, @"new (\w+Tool)\(").Select(m => m.Groups[1].Value).ToHashSet();
-        var built = U9Catalog.AllTools().Select(t => t.GetType().Name).ToHashSet();
+        // namespace-qualified registrations (new VoxStride.Core.Workflows.SaveWorkflowTool(...)) count too, and every SDK
+        // capability registered through CapabilityHost appears as its adapter type (integration U7-U9)
+        var registered = Regex.Matches(host, @"new (?:\w+\.)*(\w+Tool)\(").Select(m => m.Groups[1].Value)
+            .Concat(Regex.Matches(host, @"\.Register\(new (?:\w+\.)*(\w+Capability)\(").Select(m => m.Groups[1].Value)).ToHashSet();
+        var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(74, All.Count);
+        Assert.Equal(96, All.Count);                     // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template)
     }
 
     [Fact]

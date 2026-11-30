@@ -119,6 +119,8 @@ public sealed class CapabilityTool : ITool
 
     public ToolDefinition Definition { get; }
     public CapabilityManifest Manifest => _adapter.Manifest;
+    /// <summary>The adapter's type name (the tool catalog test matches it to the AppHost registration).</summary>
+    public string AdapterTypeName => _adapter.GetType().Name;
 
     private CapabilityContext Context(ToolContext ctx)
     {

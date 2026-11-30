@@ -38,9 +38,9 @@ public sealed class WorkflowRig : IAsyncDisposable
     /// <summary>The scripted AI: round number → events.</summary>
     public Func<int, IEnumerable<ProviderEvent>> Script { get; set; } = _ => [new TextDeltaEvent("Done."), new CompletedEvent("end_turn")];
 
-    public WorkflowRig(string? libraryPath = null)
+    public WorkflowRig(string? libraryPath = null, VoxStride.Core.Files.IKnownFolders? folders = null, ConversationPriority? priority = null)
     {
-        Scope = new FileScope(new FixedFolders(H.Desktop.Path));
+        Scope = new FileScope(folders ?? new FixedFolders(H.Desktop.Path));
         H.Registry.Add(new ReadDocumentTool(Scope)).Add(new CreateDocumentTool(Scope)).Add(new DemoListTool(Demo)).Add(new DemoMarkTool(Demo));
         TaskAuthority = new RunAuthority(H.Time) { Exclusive = false };
         Grants = new TaskGrantIssuer(H.Time);
@@ -52,6 +52,7 @@ public sealed class WorkflowRig : IAsyncDisposable
             Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, WritePaths),
             RequireConfirmation = (a, t, m) => runner!.RequiresConfirmation(a, t, m),
             ApprovalTitlePrefix = "Background task: ",
+            Priority = priority, YieldToConversation = priority is not null,   // as AppHost's task broker (integration U7-U9)
         };
         Library = new WorkflowLibrary(libraryPath, H.Time);
         Recorder = new WorkflowRecorder(H.Time);
@@ -73,7 +74,7 @@ public sealed class WorkflowRig : IAsyncDisposable
     }
 
     /// <summary>Paths a step would write, resolved inside the scope (exactly as AppHost.TaskWritePaths).</summary>
-    private IEnumerable<string> WritePaths(string tool, JsonObject args) => Scope.PathsIn(args);
+    private IEnumerable<string> WritePaths(string tool, JsonObject args) => Scope.PathsIn(tool, args);
 
     /// <summary>The user says or types something: a committed conversation turn.</summary>
     public RunAuthorization Say(string words)
