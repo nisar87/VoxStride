@@ -11,15 +11,15 @@ namespace VoxStride.Core.Tools;
 public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
 {
     protected const int MaxAssetBytes = 10 << 20, MaxAssetsTotal = 30 << 20;
-    protected static JsonObject FolderArg => Schema.Str("Where to save it, e.g. 'Pictures' or 'Documents\\\\Diagrams' (default Documents)", null, 400);
+    protected static JsonObject FolderArg => Schema.Str("Where to save it, e.g. 'Pictures' or 'Documents\\\\Diagrams'", null, 400);
     protected static JsonObject NameArg => Schema.Str("File name without extension", @"^[^\\/:*?""<>|]{1,100}$", 100);
     protected static ValueTask<ToolValidation> Invalid(string code, string message) => ValueTask.FromResult(ToolValidation.Invalid(code, message));
 
     protected bool TryTarget(JsonObject args, string ext, out string target, out string error)
     {
         target = ""; error = "";
-        var folderText = args["folder"]?.GetValue<string>() is { Length: > 0 } f ? f : "Documents";
-        if (!Scope.TryResolve(folderText, out var folder, out error)) return false;
+        // the folder is required, so the task gate's write-path check sees the real target folder
+        if (!Scope.TryResolve(Str(args, "folder"), out var folder, out error)) return false;
         if (!Directory.Exists(folder)) { error = "That folder doesn't exist."; return false; }
         var name = Str(args, "name").Trim().TrimEnd('.');
         if (name.Length == 0 || CreateFolderTool.IsReservedName(name)) { error = "That isn't a valid file name."; return false; }
@@ -31,6 +31,7 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
     protected ImageAsset ReadAsset(string input, ref long total)
     {
         if (!Scope.TryResolve(input, out var path, out var err)) throw new CreativeRejectedException("path_not_allowed", err);
+        if (Developer.CodeWorkspace.IsSecretLike(path)) throw new CreativeRejectedException("sensitive_file", "That looks like a credentials or key file, so I don't use it.");
         var info = new FileInfo(path);
         if (!info.Exists) throw new CreativeRejectedException("not_found", $"I couldn't find the image '{Path.GetFileName(path)}'.");
         if (info.Length > MaxAssetBytes || (total += info.Length) > MaxAssetsTotal) throw new CreativeRejectedException("too_large", "The images are too large (10 MB each, 30 MB together).");
@@ -71,7 +72,7 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
         "Draw a diagram as a NEW SVG image file. kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. " +
         "kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. Opens in any browser; never overwrites.",
         Schema.Object(
-            ("folder", FolderArg, false),
+            ("folder", FolderArg, true),
             ("name", NameArg, true),
             ("kind", Schema.Str("flowchart or canvas", null, 10, "flowchart", "canvas"), true),
             ("title", Schema.Str("Title shown at the top", null, 120), false),
@@ -123,6 +124,9 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
         {
             var scene = Scene(args, p => ReadAsset(p, ref total));
             var svg = DiagramRenderer.Render(scene);
+            // checked before anything is written: a drawing that wouldn't pass verification never reaches the disk
+            var problems = CheckBytes(svg, scene);
+            if (problems.Count > 0) return Invalid("render_failed", "The drawing didn't check out, so nothing was saved: " + string.Join("; ", problems.Take(3)));
             ctx.Items["target"] = target; ctx.Items["scene"] = scene; ctx.Items["svg"] = svg;
         }
         catch (CreativeRejectedException ex) { return Invalid(ex.Code, ex.Message); }
@@ -159,6 +163,11 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
         var disk = ReadBack(target, 64 << 20);
         if (disk is null) return ["the file isn't there"];
         if (!disk.AsSpan().SequenceEqual(written)) return ["the file isn't what was written"];
+        return CheckBytes(disk, scene);
+    }
+
+    internal static List<string> CheckBytes(byte[] disk, DiagramScene scene)
+    {
         SvgReport r;
         try { r = SvgInspector.Inspect(disk); }
         catch (CreativeRejectedException ex) { return [ex.Message]; }
@@ -187,14 +196,14 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
 /// create_image_composition: places the user's own PNG/BMP images and coloured rectangles on a canvas and saves a NEW
 /// PNG. No web images, no generated art. Verified by decoding the written PNG and comparing every pixel and the size.
 /// </summary>
-public sealed class CreateImageCompositionTool(FileScope scope) : CreativeToolBase(scope)
+public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPerCall = RasterLimits.MaxPixelsPerCall) : CreativeToolBase(scope)
 {
     public override ToolDefinition Definition { get; } = new(
         "create_image_composition",
         "Make a NEW PNG image by placing the user's own PNG or BMP images (and coloured rectangles or frames) on a canvas, e.g. a collage, a banner or photos side by side. " +
         "Images are scaled into their box (fit contain, cover or stretch). No text (use create_diagram with kind canvas for labels). JPEG inputs aren't supported here. Never overwrites.",
         Schema.Object(
-            ("folder", FolderArg, false),
+            ("folder", FolderArg, true),
             ("name", NameArg, true),
             ("width", Schema.Int("Canvas width in pixels", 1, RasterLimits.MaxSide), true),
             ("height", Schema.Int("Canvas height in pixels", 1, RasterLimits.MaxSide), true),
@@ -222,6 +231,8 @@ public sealed class CreateImageCompositionTool(FileScope scope) : CreativeToolBa
             long total = 0;
             var sources = new JsonArray();
             var layers = new List<CompositionLayer>();
+            var decoded = new Dictionary<string, RgbaImage>(StringComparer.Ordinal);     // each distinct image is decoded once
+            long pixelBudget = maxPixelsPerCall - (long)Int(args, "width", 1) * Int(args, "height", 1);
             foreach (var o in args["layers"]!.AsArray().OfType<JsonObject>())
             {
                 var type = o["type"]!.GetValue<string>();
@@ -230,12 +241,18 @@ public sealed class CreateImageCompositionTool(FileScope scope) : CreativeToolBa
                 {
                     if (o["path"]?.GetValue<string>() is not { Length: > 0 } p) throw new CreativeRejectedException("invalid_layer", "An image layer needs 'path'.");
                     var asset = ReadAsset(p, ref total);
-                    img = asset.Mime switch
+                    if (!decoded.TryGetValue(asset.Sha256, out img))
                     {
-                        "image/png" => Png.Decode(asset.Bytes),
-                        "image/bmp" => Bmp.Decode(asset.Bytes),
-                        _ => throw new CreativeRejectedException("unsupported_image", $"'{asset.Name}' is {asset.Mime}; this tool reads PNG and BMP. Use create_diagram (canvas) to place JPEG or GIF images, or save it as PNG first."),
-                    };
+                        if (pixelBudget <= 0) throw new CreativeRejectedException("too_large", "The images are too large together.");
+                        img = asset.Mime switch
+                        {
+                            "image/png" => Png.Decode(asset.Bytes, ct, pixelBudget),
+                            "image/bmp" => Bmp.Decode(asset.Bytes, ct, pixelBudget),
+                            _ => throw new CreativeRejectedException("unsupported_image", $"'{asset.Name}' is {asset.Mime}; this tool reads PNG and BMP. Use create_diagram (canvas) to place JPEG or GIF images, or save it as PNG first."),
+                        };
+                        pixelBudget -= (long)img.Width * img.Height;
+                        decoded[asset.Sha256] = img;
+                    }
                     sources.Add(new JsonObject { ["file"] = asset.Name, ["sha256"] = asset.Sha256, ["width"] = img.Width, ["height"] = img.Height });
                 }
                 else if (o["fill"] is null && o["stroke"] is null) throw new CreativeRejectedException("invalid_layer", "A rect layer needs a fill or a stroke colour.");
@@ -275,7 +292,7 @@ public sealed class CreateImageCompositionTool(FileScope scope) : CreativeToolBa
         {
             try
             {
-                var back = Png.Decode(disk);
+                var back = Png.Decode(disk, ct);
                 var (w, h) = ((int, int))ctx.Items["size"];
                 if (back.Width != w || back.Height != h) problem = "size differs";
                 else if (Developer.CodeWorkspace.Sha256(back.Pixels) != (string)ctx.Items["pixels"]) problem = "pixels differ";
@@ -298,7 +315,7 @@ public sealed class TemplateCapability : ICapabilityAdapter
         "Make a NEW text, Markdown, HTML or CSV file from a template: {{name}} inserts a value, {{#list}}…{{/list}} repeats for each row of a list (fields as {{field}}). " +
         "Every placeholder needs a value. The template can be given inline or read from a file in the allowed folders. Nothing in it is run. Never overwrites.",
         Schema.Object(
-            ("folder", Schema.Str("Where to save it (default Documents)", null, 400), false),
+            ("folder", Schema.Str("Where to save it, e.g. 'Documents' or 'Desktop\\\\Reports'", null, 400), true),
             ("name", Schema.Str("File name without extension", @"^[^\\/:*?""<>|]{1,100}$", 100), true),
             ("format", Schema.Str("txt, md, html or csv", null, 4, "txt", "md", "html", "csv"), true),
             ("template", Schema.Str("The template text (or use templatePath)", null, TextTemplate.MaxTemplateChars), false),
@@ -363,8 +380,7 @@ public sealed class TemplateCapability : ICapabilityAdapter
     public ValueTask<CapabilityEffect> RunAsync(JsonObject args, CapabilityContext ctx, CancellationToken ct)
     {
         var text = (string)ctx.Items["text"];
-        var folder = args["folder"]?.GetValue<string>() is { Length: > 0 } f ? f : "Documents";
-        var path = ctx.Files.CreateNew(folder, args["name"]!.GetValue<string>().Trim(), args["format"]!.GetValue<string>(), new System.Text.UTF8Encoding(false).GetBytes(text), ctx.WriteGate, ct);
+        var path = ctx.Files.CreateNew(args["folder"]!.GetValue<string>(), args["name"]!.GetValue<string>().Trim(), args["format"]!.GetValue<string>(), new System.Text.UTF8Encoding(false).GetBytes(text), ctx.WriteGate, ct);
         ctx.Items["path"] = path;
         var unused = (IReadOnlyList<string>)ctx.Items["unused"];
         var state = new JsonObject { ["path"] = path, ["characters"] = text.Length, ["unusedValues"] = new JsonArray(unused.Select(u => (JsonNode)u).ToArray()) };
@@ -374,10 +390,10 @@ public sealed class TemplateCapability : ICapabilityAdapter
     public ValueTask<(bool Verified, string? Problem)> VerifyAsync(JsonObject args, CapabilityEffect effect, CapabilityContext ctx, CancellationToken ct)
     {
         var path = (string)ctx.Items["path"];
-        var info = new FileInfo(path);
-        if (!info.Exists) return ValueTask.FromResult((false, (string?)"the file isn't there"));
-        var back = File.ReadAllText(path);
-        var ok = back == (string)ctx.Items["text"];
+        byte[] bytes;
+        try { bytes = ctx.Files.ReadAllBytes(path); }                       // through the same scoped files as everything else
+        catch (FileNotFoundException) { return ValueTask.FromResult((false, (string?)"the file isn't there")); }
+        var ok = bytes.AsSpan().SequenceEqual(new System.Text.UTF8Encoding(false).GetBytes((string)ctx.Items["text"]));
         return ValueTask.FromResult((ok, ok ? null : (string?)"the file's text isn't what was rendered"));
     }
 

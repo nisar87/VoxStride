@@ -11,7 +11,11 @@ namespace VoxStride.Core.Developer;
 public sealed record FileEditRequest(string Path, string? ExpectedSha256, IReadOnlyList<(string Find, string Replace)> Edits, string? NewContent);
 
 /// <summary>One file of a proposed patch. <see cref="BeforeSha256"/> is null for a new file.</summary>
-public sealed record FileChange(string Relative, string FullPath, string? BeforeSha256, string AfterSha256, byte[] After, string Diff, int Added, int Removed, bool BuildFile, bool ExactDiff);
+public sealed record FileChange(string Relative, string FullPath, string? BeforeSha256, string AfterSha256, byte[] After, string Diff, int Added, int Removed, bool BuildFile, bool ExactDiff)
+{
+    /// <summary>Build/launch/hook files and runnable scripts: shown first and in full in the approval.</summary>
+    public bool RunsCode => BuildFile || CodeWorkspace.IsRunnableScript(Relative);
+}
 
 /// <summary>A reviewed, not yet applied patch. Nothing on disk changes until the user approves its exact digest.</summary>
 public sealed record PatchProposal(string Id, string WorkspaceRoot, IReadOnlyList<FileChange> Files, IReadOnlyList<string> Warnings, DateTimeOffset At)
@@ -87,9 +91,12 @@ public static class PatchPlanner
             List<DiffLine> lines; bool exact;
             if (a.Length + b.Length > lim.MaxDiffLines * 2) { exact = false; lines = WholeFile(a, b); }
             else lines = LineDiff.Compute(a, b, lim.MaxDiffEdits, out exact);
-            var diff = LineDiff.Unified(before is null ? "/dev/null" : "a/" + rel, "b/" + rel, lines);
+            var diffLines = LineDiff.Unified(before is null ? "/dev/null" : "a/" + rel, "b/" + rel, lines).Split('\n');
+            SecretContent.Redact(diffLines);                             // what is shown, not what is written
+            var diff = string.Join('\n', diffLines);
             var build = CodeWorkspace.IsBuildFile(rel);
-            if (build) warnings.Add($"'{rel}' is a build file: its content runs when the project is built.");
+            if (build) warnings.Add($"'{rel}' is a build, launch or package-hook file: its content runs or is obeyed when the project is built, tested, debugged or restored.");
+            else if (CodeWorkspace.IsRunnableScript(rel)) warnings.Add($"'{rel}' is a script that runs when someone executes it.");
             if (CodeSyntax.IsCLike(ext))
             {
                 var wasOk = before is null || CodeSyntax.Balanced(beforeText);
@@ -336,24 +343,34 @@ public static class PatchApplier
         string? failCode = null, failMessage = null;
         foreach (var f in p.Files)
         {
-            try { ensureCanWrite(ct); }
-            catch (OperationCanceledException) { failCode = "cancelled"; failMessage = "Stopped before every file was written."; break; }
-            if (f.BeforeSha256 is null)
+            // a Stop, a pause or a revoked run between files ends the patch; the files already written are put back
+            // below, so a patch is never left half-applied by a cancellation
+            try
             {
-                try
+                ensureCanWrite(ct);
+                if (f.BeforeSha256 is null)
                 {
-                    using (var fs = new FileStream(f.FullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { fs.Write(f.After); fs.Flush(true); }
-                    written.Add(f);
-                    if (CodeWorkspace.Sha256(File.ReadAllBytes(f.FullPath)) != f.AfterSha256) { failCode = "verify_failed"; failMessage = $"'{f.Relative}' didn't read back as written."; break; }
+                    try
+                    {
+                        using (var fs = new FileStream(f.FullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { fs.Write(f.After); fs.Flush(true); }
+                        written.Add(f);
+                        if (CodeWorkspace.Sha256(File.ReadAllBytes(f.FullPath)) != f.AfterSha256) { failCode = "verify_failed"; failMessage = $"'{f.Relative}' didn't read back as written."; break; }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failCode = "io_error"; failMessage = $"Couldn't create '{f.Relative}' ({ex.GetType().Name})."; break; }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failCode = "io_error"; failMessage = $"Couldn't create '{f.Relative}' ({ex.GetType().Name})."; break; }
+                else
+                {
+                    var (ok, code, message) = SafeReplace.Replace(f.FullPath, f.After, f.BeforeSha256,
+                        b => CodeWorkspace.Sha256(b) == f.AfterSha256 ? [] : ["written bytes differ"], ct);
+                    if (!ok) { failCode = code; failMessage = $"'{f.Relative}': {message}"; break; }
+                    written.Add(f);
+                }
             }
-            else
+            catch (OperationCanceledException)
             {
-                var (ok, code, message) = SafeReplace.Replace(f.FullPath, f.After, f.BeforeSha256,
-                    b => CodeWorkspace.Sha256(b) == f.AfterSha256 ? [] : ["written bytes differ"], ct);
-                if (!ok) { failCode = code; failMessage = $"'{f.Relative}': {message}"; break; }
-                written.Add(f);
+                // SafeReplace checks the token only before its swap, so a cancelled file was not replaced
+                failCode = "cancelled"; failMessage = "Stopped before every file was written.";
+                break;
             }
         }
         if (failCode is null)
@@ -361,8 +378,9 @@ public static class PatchApplier
             backups.SetState(rec, "applied");
             return new PatchOutcome(true, "", "", p.Files.Select(f => f.FullPath).ToList(), false);
         }
-        // roll back what was written, newest first; report honestly if that fails too
+        // roll back what was written, newest first (never cancelled: a rollback runs to the end); report exactly what's left
         var rollbackProblems = new List<string>();
+        var stillChanged = new List<string>();
         foreach (var f in Enumerable.Reverse(written))
         {
             var rf = rec.Files.First(x => x.Relative == f.Relative);
@@ -373,58 +391,64 @@ public static class PatchApplier
                 {
                     var orig = backups.Original(rec, rf);
                     var (ok, _, msg) = orig is null ? (false, "", "backup missing") : SafeReplace.Replace(f.FullPath, orig, f.AfterSha256, b => CodeWorkspace.Sha256(b) == f.BeforeSha256 ? [] : ["restore differs"], CancellationToken.None);
-                    if (!ok) rollbackProblems.Add($"{f.Relative}: {msg}");
+                    if (!ok) { rollbackProblems.Add($"{f.Relative}: {msg}"); stillChanged.Add(f.FullPath); }
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { rollbackProblems.Add($"{f.Relative}: {ex.GetType().Name}"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { rollbackProblems.Add($"{f.Relative}: {ex.GetType().Name}"); stillChanged.Add(f.FullPath); }
         }
         if (rollbackProblems.Count == 0) { backups.Forget(rec.PatchId); return new PatchOutcome(false, failCode, failMessage + " The files already written were put back; nothing is changed.", [], true); }
+        // the record stays "partial": code_undo_patch restores exactly the files that are still patched (see UndoConflicts)
         backups.SetState(rec, "partial");
         return new PatchOutcome(false, "partial_rollback_failed", failMessage + " Putting back the files already written failed for: " + string.Join("; ", rollbackProblems) +
-            $". The originals are kept; undo patch {rec.PatchId} or check those files.", written.Select(w => w.FullPath).ToList(), false);
+            $". Their originals are kept: close any program using them, then ask me to undo patch {rec.PatchId} (it restores only the files that are still patched).", stillChanged, false);
     }
 
-    /// <summary>Checks an undo without changing anything: every file must still hold exactly what the patch wrote.</summary>
-    public static List<string> UndoConflicts(PatchRecord rec)
+    /// <summary>The files an undo must restore: those that hold exactly what the patch wrote. In a "partial" record (a
+    /// failed rollback) files already back to their original are skipped. Anything else is a conflict.</summary>
+    public static (List<PatchRecordFile> ToRestore, List<string> Conflicts) UndoPlan(PatchRecord rec)
     {
+        var restore = new List<PatchRecordFile>();
         var conflicts = new List<string>();
         foreach (var f in rec.Files)
         {
-            if (!File.Exists(f.FullPath)) { conflicts.Add($"{f.Relative} is gone"); continue; }
-            if (CodeWorkspace.Sha256(File.ReadAllBytes(f.FullPath)) != f.AfterSha256) conflicts.Add($"{f.Relative} was changed after the patch");
+            var exists = File.Exists(f.FullPath);
+            var sha = exists ? CodeWorkspace.Sha256(File.ReadAllBytes(f.FullPath)) : null;
+            if (sha == f.AfterSha256) restore.Add(f);
+            else if (rec.State == "partial" && sha == f.BeforeSha256) continue;          // never written or already restored (null == null: created file absent)
+            else conflicts.Add(exists ? $"{f.Relative} was changed after the patch" : $"{f.Relative} is gone");
         }
-        return conflicts;
+        return (restore, conflicts);
     }
 
+    public static List<string> UndoConflicts(PatchRecord rec) => UndoPlan(rec).Conflicts;
+
+    /// <summary>Restores the originals. Cancellation is honoured only before the first file is restored; after that the
+    /// undo runs to the end, so it never leaves a project half-undone.</summary>
     public static PatchOutcome Undo(PatchRecord rec, PatchBackups backups, Action<CancellationToken> ensureCanWrite, CancellationToken ct)
     {
-        var conflicts = UndoConflicts(rec);
+        var (toRestore, conflicts) = UndoPlan(rec);
         if (conflicts.Count > 0)
             return new PatchOutcome(false, "changed_since_patch", "I won't undo: " + string.Join("; ", conflicts.Take(5)) + ". Undoing would overwrite those changes. Nothing was changed.", [], false);
-        foreach (var f in rec.Files.Where(f => f.BeforeSha256 is not null))
+        if (toRestore.Count == 0) return new PatchOutcome(false, "nothing_to_undo", "Every file already holds its original content.", [], false);
+        foreach (var f in toRestore.Where(f => f.BeforeSha256 is not null))
             if (backups.Original(rec, f) is null) return new PatchOutcome(false, "backup_missing", $"The backup of '{f.Relative}' is missing or damaged, so I can't undo. Nothing was changed.", [], false);
+        ensureCanWrite(ct);                                               // last point where a Stop or pause takes effect
         var done = new List<string>();
-        foreach (var f in rec.Files)
+        var problems = new List<string>();
+        foreach (var f in toRestore)
         {
-            ensureCanWrite(ct);
-            if (f.BeforeSha256 is null)
+            try
             {
-                try { backups.Quarantine(rec, f); done.Add(f.FullPath); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                { return new PatchOutcome(false, "io_error", $"Couldn't take back '{f.Relative}' ({ex.GetType().Name}); {done.Count} of {rec.Files.Count} files were restored.", done, false); }
+                if (f.BeforeSha256 is null) { backups.Quarantine(rec, f); done.Add(f.FullPath); continue; }
+                backups.KeepPatched(rec, f, File.ReadAllBytes(f.FullPath));
+                var (ok, _, message) = SafeReplace.Replace(f.FullPath, backups.Original(rec, f)!, f.AfterSha256, b => CodeWorkspace.Sha256(b) == f.BeforeSha256 ? [] : ["restored bytes differ"], CancellationToken.None);
+                if (ok) done.Add(f.FullPath); else problems.Add($"{f.Relative}: {message}");
             }
-            else
-            {
-                try { backups.KeepPatched(rec, f, File.ReadAllBytes(f.FullPath)); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                { return new PatchOutcome(false, "io_error", $"Couldn't keep a copy of the patched '{f.Relative}' ({ex.GetType().Name}); {done.Count} of {rec.Files.Count} files were restored.", done, false); }
-                var (ok, code, message) = SafeReplace.Replace(f.FullPath, backups.Original(rec, f)!, f.AfterSha256, b => CodeWorkspace.Sha256(b) == f.BeforeSha256 ? [] : ["restored bytes differ"], ct);
-                if (!ok) return new PatchOutcome(false, code, $"'{f.Relative}': {message} {done.Count} of {rec.Files.Count} files were restored.", done, false);
-                done.Add(f.FullPath);
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problems.Add($"{f.Relative}: {ex.GetType().Name}"); }
         }
-        backups.SetState(rec, "undone");
-        return new PatchOutcome(true, "", "", done, false);
+        if (problems.Count == 0) { backups.SetState(rec, "undone"); return new PatchOutcome(true, "", "", done, false); }
+        backups.SetState(rec, "partial");
+        return new PatchOutcome(false, "partial_undo", $"Restored {done.Count} of {toRestore.Count} files; not restored: {string.Join("; ", problems)}. Ask me to undo again once those files are free; it continues with the rest.", done, false);
     }
 
     /// <summary>Independent read-back: true when every file holds the expected content (after a patch, or the originals

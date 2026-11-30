@@ -52,16 +52,21 @@ public static class BuildPlanner
     private static bool IsProject(string n) =>
         n.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
 
+    // linear-time matching (no backtracking), a timeout, and lines cut to a bounded length: a hostile project file can't
+    // make the scan slow (review finding 7)
+    private const RegexOptions HazardOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
+    private static readonly TimeSpan HazardTimeout = TimeSpan.FromMilliseconds(100);
+    public const int MaxScannedLineChars = 4000;
     private static readonly (Regex Pattern, string Kind, string Detail)[] Hazards =
     [
-        (new(@"<\s*Exec\b", RegexOptions.IgnoreCase), "exec", "runs a command during the build"),
-        (new(@"<\s*UsingTask\b", RegexOptions.IgnoreCase), "custom-task", "loads a custom build task (code)"),
-        (new(@"(RoslynCodeTaskFactory|CodeTaskFactory)", RegexOptions.IgnoreCase), "inline-task", "compiles and runs inline build code"),
-        (new(@"<\s*(PreBuildEvent|PostBuildEvent)\b", RegexOptions.IgnoreCase), "build-event", "runs a command before or after the build"),
-        (new(@"<\s*Import\b[^>]*Project\s*=", RegexOptions.IgnoreCase), "import", "imports other build files"),
-        (new(@"<\s*PackageReference\b", RegexOptions.IgnoreCase), "package", "uses packages, which can bring their own build steps"),
-        (new(@"<\s*Analyzer\b|<\s*ProjectReference\b[^>]*OutputItemType\s*=\s*""Analyzer""", RegexOptions.IgnoreCase), "analyzer", "runs analyzers or source generators (code) during compilation"),
-        (new(@"""(pre|post)?(install|build|test|prepare)""\s*:", RegexOptions.IgnoreCase), "package-script", "package.json script that runs commands"),
+        (new(@"<\s*Exec\b", HazardOptions, HazardTimeout), "exec", "runs a command during the build"),
+        (new(@"<\s*UsingTask\b", HazardOptions, HazardTimeout), "custom-task", "loads a custom build task (code)"),
+        (new(@"(RoslynCodeTaskFactory|CodeTaskFactory)", HazardOptions, HazardTimeout), "inline-task", "compiles and runs inline build code"),
+        (new(@"<\s*(PreBuildEvent|PostBuildEvent)\b", HazardOptions, HazardTimeout), "build-event", "runs a command before or after the build"),
+        (new(@"<\s*Import\b[^>]{0,400}Project\s*=", HazardOptions, HazardTimeout), "import", "imports other build files"),
+        (new(@"<\s*PackageReference\b", HazardOptions, HazardTimeout), "package", "uses packages, which can bring their own build steps"),
+        (new(@"<\s*Analyzer\b|<\s*ProjectReference\b[^>]{0,400}OutputItemType\s*=\s*""Analyzer""", HazardOptions, HazardTimeout), "analyzer", "runs analyzers or source generators (code) during compilation"),
+        (new(@"""(pre|post)?(install|build|test|prepare)""\s*:", HazardOptions, HazardTimeout), "package-script", "package.json script that runs commands"),
     ];
 
     /// <summary>Reads the project's build files (text only, bounded) and lists everything that would run code during a
@@ -77,8 +82,18 @@ public static class BuildPlanner
             catch (CodeRejectedException) { found.Add(new BuildHazard(ws.Relative(f.FullName), 0, "unreadable", "couldn't be checked")); continue; }
             var lines = TextFile.Lines(t.Text);
             for (var i = 0; i < lines.Length && found.Count < 200; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var line = lines[i].Length > MaxScannedLineChars ? lines[i][..MaxScannedLineChars] : lines[i];
+                if (lines[i].Length > MaxScannedLineChars) found.Add(new BuildHazard(ws.Relative(f.FullName), i + 1, "long-line", "a very long line was only partly checked"));
                 foreach (var (pattern, kind, detail) in Hazards)
-                    if (pattern.IsMatch(lines[i])) found.Add(new BuildHazard(ws.Relative(f.FullName), i + 1, kind, detail));
+                {
+                    bool hit;
+                    try { hit = pattern.IsMatch(line); }
+                    catch (RegexMatchTimeoutException) { hit = true; }               // can't tell: flag it
+                    if (hit) found.Add(new BuildHazard(ws.Relative(f.FullName), i + 1, kind, detail));
+                }
+            }
             if (Path.GetFileName(f.FullName).StartsWith("Directory.Build.", StringComparison.OrdinalIgnoreCase))
                 found.Add(new BuildHazard(ws.Relative(f.FullName), 0, "directory-build", "applies to every project below it"));
         }

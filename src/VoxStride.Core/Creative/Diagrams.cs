@@ -306,7 +306,7 @@ public static class SvgInspector
                 if (a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase)) forbidden.Add("handler:" + a.Name.LocalName);
                 if (a.Name.LocalName == "href")
                 {
-                    if (e.Name.LocalName == "image" && Regex.IsMatch(a.Value, "^data:image/(png|jpeg|gif);base64,")) images++;
+                    if (e.Name.LocalName == "image" && Regex.IsMatch(a.Value, "^data:image/(png|jpeg|gif|bmp);base64,")) images++;
                     else forbidden.Add("reference:" + (a.Value.Length > 40 ? a.Value[..40] : a.Value));
                 }
                 if (a.Value.Contains("url(", StringComparison.Ordinal) && !a.Value.StartsWith("url(#", StringComparison.Ordinal)) forbidden.Add("external-url");

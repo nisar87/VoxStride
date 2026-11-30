@@ -49,32 +49,34 @@ public static class LineDiff
         var limit = Math.Min(max, maxD);
         var offset = limit + 1;
         var v = new int[2 * limit + 3];
+        // only the band k ∈ [-d-1, d+1] that backtracking can read is kept per step: memory ~ D², not D·(N+M)
         var trace = new List<int[]>();
         for (var d = 0; d <= limit; d++)
         {
-            trace.Add((int[])v.Clone());
+            trace.Add(v.AsSpan(offset - d - 1, 2 * d + 3).ToArray());
             for (var k = -d; k <= d; k += 2)
             {
                 int x = k == -d || (k != d && v[offset + k - 1] < v[offset + k + 1]) ? v[offset + k + 1] : v[offset + k - 1] + 1;
                 var y = x - k;
                 while (x < n && y < m && a[x] == b[y]) { x++; y++; }
                 v[offset + k] = x;
-                if (x >= n && y >= m) return Backtrack(trace, a, b, offset, d);
+                if (x >= n && y >= m) return Backtrack(trace, a, b, d);
             }
         }
         return null;
     }
 
-    private static List<DiffLine> Backtrack(List<int[]> trace, string[] a, string[] b, int offset, int dFinal)
+    private static List<DiffLine> Backtrack(List<int[]> trace, string[] a, string[] b, int dFinal)
     {
         var ops = new List<DiffLine>();
         int x = a.Length, y = b.Length;
         for (var d = dFinal; d > 0; d--)
         {
             var v = trace[d];
+            var band = d + 1;                                  // index of k = 0 in this step's band
             var k = x - y;
-            var prevK = k == -d || (k != d && v[offset + k - 1] < v[offset + k + 1]) ? k + 1 : k - 1;
-            var prevX = v[offset + prevK];
+            var prevK = k == -d || (k != d && v[band + k - 1] < v[band + k + 1]) ? k + 1 : k - 1;
+            var prevX = v[band + prevK];
             var prevY = prevX - prevK;
             while (x > prevX && y > prevY) { ops.Add(new DiffLine(' ', a[x - 1], x, y)); x--; y--; }
             if (x == prevX) ops.Add(new DiffLine('+', b[y - 1], 0, y));

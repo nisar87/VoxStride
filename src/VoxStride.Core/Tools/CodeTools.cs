@@ -87,6 +87,8 @@ public sealed class CodeListFilesTool(CodeServices s) : CodeToolBase(s)
 /// <summary>code_read_file: numbered lines of a text/source file plus its SHA-256 (the precondition for a patch).</summary>
 public sealed class CodeReadFileTool(CodeServices s) : CodeToolBase(s)
 {
+    /// <summary>At most this much text per call (about 50 k tokens); longer files come in parts.</summary>
+    public const int MaxReturnedChars = 200_000;
     public override ToolDefinition Definition { get; } = new(
         "code_read_file",
         "Read a text or source file of the project with line numbers. Returns sha256, which code_propose_patch can use to make sure the file hasn't changed since. " +
@@ -106,15 +108,24 @@ public sealed class CodeReadFileTool(CodeServices s) : CodeToolBase(s)
             var path = ws.Resolve(Str(args, "path"));
             var t = TextFile.Read(path, ws.Limits.MaxTextBytes);
             var lines = TextFile.Lines(t.Text);
+            var redacted = SecretContent.Redact(lines);
             var start = Int(args, "startLine", 1);
             var max = Int(args, "maxLines", 400);
             var arr = new JsonArray();
-            for (var i = start - 1; i < lines.Length && i < start - 1 + max; i++) arr.Add(new JsonObject { ["n"] = i + 1, ["text"] = lines[i].Length > 2000 ? lines[i][..2000] + "…" : lines[i] });
+            var chars = 0;
+            var i = start - 1;
+            for (; i < lines.Length && i < start - 1 + max && chars < MaxReturnedChars; i++)
+            {
+                var text = lines[i].Length > 2000 ? lines[i][..2000] + "…" : lines[i];
+                chars += text.Length;
+                arr.Add(new JsonObject { ["n"] = i + 1, ["text"] = text });
+            }
             var state = new JsonObject
             {
                 ["path"] = ws.Relative(path), ["sha256"] = t.Sha256, ["totalLines"] = lines.Length, ["lineEnding"] = t.NewLine == "\r\n" ? "CRLF" : "LF", ["lines"] = arr,
             };
-            if (start - 1 + max < lines.Length) state["nextStartLine"] = start + max;
+            if (redacted > 0) state["redactedLines"] = redacted;
+            if (i < lines.Length) state["nextStartLine"] = i + 1;
             return ValueTask.FromResult(Untrusted(state, $"I read {ws.Relative(path)} ({Plural(lines.Length, "line")})."));
         }
         catch (CodeRejectedException ex) { return ValueTask.FromResult(ToolResult.Fail(ex.Code, ex.Message)); }
@@ -157,6 +168,7 @@ public sealed class CodeSearchTool(CodeServices s) : CodeToolBase(s)
                 try { t = TextFile.Read(f.FullName, ws.Limits.MaxTextBytes); }
                 catch (CodeRejectedException) { skipped++; continue; }
                 var lines = TextFile.Lines(t.Text);
+                SecretContent.Redact(lines);                     // secrets are neither shown nor findable by their value
                 for (var i = 0; i < lines.Length && hits.Count < max; i++)
                     if (lines[i].Contains(text, cmp))
                         hits.Add(new JsonObject { ["path"] = ws.Relative(f.FullName), ["line"] = i + 1, ["text"] = lines[i].Length > 400 ? lines[i][..400] + "…" : lines[i] });
@@ -215,6 +227,7 @@ public sealed class CodeFindBuildErrorsTool(CodeServices s) : CodeToolBase(s)
         try
         {
             var lines = TextFile.Lines(TextFile.Read(ws.Resolve(rel), ws.Limits.MaxTextBytes).Text);
+            SecretContent.Redact(lines);
             o["file"] = rel;
             var ctxLines = new JsonArray();
             for (var i = Math.Max(1, line - 2); i <= Math.Min(lines.Length, line + 2); i++) ctxLines.Add(new JsonObject { ["n"] = i, ["text"] = lines[i - 1] });
@@ -277,6 +290,8 @@ public sealed class CodeProposePatchTool(CodeServices s) : CodeToolBase(s)
 public sealed class CodeApplyPatchTool(CodeServices s) : CodeToolBase(s)
 {
     public const string Operation = "code.apply_patch";
+    /// <summary>Longest diff of a build/launch/hook file or script that is put in one approval (shown in full).</summary>
+    public const int MaxBuildDiffLines = 400;
 
     public override ToolDefinition Definition { get; } = new(
         "code_apply_patch",
@@ -298,13 +313,18 @@ public sealed class CodeApplyPatchTool(CodeServices s) : CodeToolBase(s)
         if (!string.Equals(p.WorkspaceRoot, ws.Root, StringComparison.Ordinal)) return Invalid("wrong_workspace", "That patch belongs to another project.");
         var given = new HashSet<string>(args["paths"]!.AsArray().Select(x => (x!.GetValue<string>()).Replace('\\', '/').Trim()), CodeWorkspace.PathComparer);
         if (!given.SetEquals(p.Files.Select(f => f.Relative))) return Invalid("paths_mismatch", "'paths' must list exactly the files of the proposal: " + string.Join(", ", p.Files.Select(f => f.Relative)));
+        var tooLong = p.Files.Where(f => f.RunsCode && f.Diff.Split('\n').Length > MaxBuildDiffLines).Select(f => f.Relative).ToList();
+        if (tooLong.Count > 0) return Invalid("too_large_to_review", $"The change to {string.Join(", ", tooLong)} is too long to review safely in one approval (build and script files are always shown in full). Split it into smaller patches.");
         ctx.Items["ws"] = ws; ctx.Items["proposal"] = p;
         var lines = new List<string> { $"Project: {ws.Root}" };
-        foreach (var f in p.Files) lines.Add($"{(f.BeforeSha256 is null ? "New" : "Change")} {f.Relative}: +{f.Added} −{f.Removed} lines{(f.BuildFile ? " (build file: runs when built)" : "")}");
+        // files that run code (build/launch/package hooks, scripts) first, and their diffs in full: never hidden by a cut
+        var ordered = p.Files.OrderByDescending(f => f.RunsCode).ThenBy(f => f.Relative, StringComparer.Ordinal).ToList();
+        foreach (var f in ordered) lines.Add($"{(f.BeforeSha256 is null ? "New" : "Change")} {f.Relative}: +{f.Added} −{f.Removed} lines{(f.BuildFile ? " (BUILD/LAUNCH FILE: runs or is obeyed when built, tested or debugged)" : f.RunsCode ? " (script: runs when executed)" : "")}");
         lines.AddRange(p.Warnings.Select(w => "Note: " + w));
-        var diffLines = p.Files.SelectMany(f => f.Diff.Split('\n')).Where(l => l.Length > 0).Take(60).ToList();
-        lines.AddRange(diffLines.Select(l => Flat(l, 200)));
-        if (p.Files.Sum(f => f.Diff.Split('\n').Length) > 60) lines.Add("… the full diff was shown in the conversation");
+        foreach (var f in ordered.Where(f => f.RunsCode)) lines.AddRange(f.Diff.Split('\n').Where(l => l.Length > 0).Select(l => Flat(l, 300)));
+        var rest = ordered.Where(f => !f.RunsCode).SelectMany(f => f.Diff.Split('\n')).Where(l => l.Length > 0).ToList();
+        lines.AddRange(rest.Take(60).Select(l => Flat(l, 200)));
+        if (rest.Count > 60) lines.Add($"… {rest.Count - 60} more lines of ordinary source changes were shown in the conversation");
         lines.Add("Nothing else changes. Originals are backed up; you can undo this.");
         return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, Operation, p.Digest,
             $"Change {Plural(p.Files.Count, "file")} in {Path.GetFileName(ws.Root)}", lines, RiskTier.Moderate, ws.Root)));

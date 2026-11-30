@@ -24,6 +24,8 @@ public static class RasterLimits
     public const long MaxPixels = 25_000_000;
     public const int MaxSide = 10_000;
     public const int MaxFileBytes = 40 << 20;
+    /// <summary>All images decoded for one composition together (the canvas included).</summary>
+    public const long MaxPixelsPerCall = 60_000_000;
 }
 
 /// <summary>
@@ -100,11 +102,15 @@ public static class Png
 
     public static (int Width, int Height) ReadSize(ReadOnlySpan<byte> b)
     {
-        if (!IsPng(b) || b.Length < 24) throw new CreativeRejectedException("invalid_image", "That isn't a PNG image.");
+        if (!IsPng(b) || b.Length < 33) throw new CreativeRejectedException("invalid_image", "That isn't a PNG image.");
         return (BinaryPrimitives.ReadInt32BigEndian(b[16..]), BinaryPrimitives.ReadInt32BigEndian(b[20..]));
     }
 
-    public static RgbaImage Decode(byte[] b)
+    public static RgbaImage Decode(byte[] b) => Decode(b, CancellationToken.None);
+
+    /// <summary>Decodes with cancellation checked per row and an optional pixel budget (callers decoding several images
+    /// pass what is left of their total, so many large images can't add up to a decompression bomb).</summary>
+    public static RgbaImage Decode(byte[] b, CancellationToken ct, long maxPixels = RasterLimits.MaxPixels)
     {
         if (!IsPng(b)) throw new CreativeRejectedException("invalid_image", "That isn't a PNG image.");
         int width = 0, height = 0, depth = 0, colorType = -1;
@@ -122,10 +128,11 @@ public static class Png
             switch (type)
             {
                 case "IHDR":
+                    if (len != 13) throw new CreativeRejectedException("invalid_image", "The PNG is damaged (header).");
                     width = BinaryPrimitives.ReadInt32BigEndian(data); height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
                     depth = data[8]; colorType = data[9];
                     if (data[12] != 0) throw new CreativeRejectedException("unsupported_image", "Interlaced PNGs aren't supported; save it again without interlacing.");
-                    if (width <= 0 || height <= 0 || width > RasterLimits.MaxSide || height > RasterLimits.MaxSide || (long)width * height > RasterLimits.MaxPixels)
+                    if (width <= 0 || height <= 0 || width > RasterLimits.MaxSide || height > RasterLimits.MaxSide || (long)width * height > Math.Min(maxPixels, RasterLimits.MaxPixels))
                         throw new CreativeRejectedException("too_large", "That image is too large.");
                     if (depth is not (8 or 16) || colorType is not (0 or 2 or 3 or 4 or 6) || colorType == 3 && depth != 8)
                         throw new CreativeRejectedException("unsupported_image", "That PNG uses a pixel format I don't read (8 or 16 bits per channel only).");
@@ -151,7 +158,7 @@ public static class Png
         using (var z = new ZLibStream(idat, CompressionMode.Decompress))
         {
             var read = 0;
-            while (read < raw.Length) { var n = z.Read(raw, read, raw.Length - read); if (n == 0) break; read += n; }
+            while (read < raw.Length) { ct.ThrowIfCancellationRequested(); var n = z.Read(raw, read, Math.Min(raw.Length - read, 1 << 20)); if (n == 0) break; read += n; }
             if (read != raw.Length) throw new CreativeRejectedException("invalid_image", "The PNG's image data is incomplete.");
         }
         var prev = new byte[stride];
@@ -159,6 +166,7 @@ public static class Png
         var img = new RgbaImage(width, height);
         for (var y = 0; y < height; y++)
         {
+            if ((y & 63) == 0) ct.ThrowIfCancellationRequested();
             var off = y * (stride + 1);
             var filter = raw[off];
             Array.Copy(raw, off + 1, cur, 0, stride);
@@ -212,7 +220,7 @@ public static class Bmp
 {
     public static bool IsBmp(ReadOnlySpan<byte> b) => b.Length >= 54 && b[0] == (byte)'B' && b[1] == (byte)'M';
 
-    public static RgbaImage Decode(byte[] b)
+    public static RgbaImage Decode(byte[] b, CancellationToken ct = default, long maxPixels = RasterLimits.MaxPixels)
     {
         if (!IsBmp(b)) throw new CreativeRejectedException("invalid_image", "That isn't a BMP image.");
         var dataOffset = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(10));
@@ -222,13 +230,14 @@ public static class Bmp
         var compression = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(30));
         if (bits is not (24 or 32) || compression is not (0 or 3)) throw new CreativeRejectedException("unsupported_image", "Only uncompressed 24- or 32-bit BMP images are supported.");
         var height = Math.Abs(rawHeight);
-        if (width <= 0 || height <= 0 || width > RasterLimits.MaxSide || height > RasterLimits.MaxSide) throw new CreativeRejectedException("too_large", "That image is too large or damaged.");
+        if (width <= 0 || height <= 0 || width > RasterLimits.MaxSide || height > RasterLimits.MaxSide || (long)width * height > Math.Min(maxPixels, RasterLimits.MaxPixels)) throw new CreativeRejectedException("too_large", "That image is too large or damaged.");
         var bpp = bits / 8;
         var stride = (width * bpp + 3) & ~3;
         if (dataOffset < 54 || dataOffset + (long)stride * height > b.Length) throw new CreativeRejectedException("invalid_image", "The BMP is damaged.");
         var img = new RgbaImage(width, height);
         for (var y = 0; y < height; y++)
         {
+            if ((y & 63) == 0) ct.ThrowIfCancellationRequested();
             var srcRow = dataOffset + (rawHeight > 0 ? height - 1 - y : y) * stride;
             for (var x = 0; x < width; x++)
             {

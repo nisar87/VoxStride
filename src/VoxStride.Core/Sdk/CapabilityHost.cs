@@ -18,7 +18,7 @@ public sealed class CapabilityScopeException(string scope, string message) : Exc
 /// File access for adapters, limited to the scopes in their manifest and to the user's allowed folders. There is no
 /// overwrite, delete, move, process, network or registry method: an adapter cannot reach them through the SDK.
 /// </summary>
-public sealed class ScopedFiles(FileScope scope, IReadOnlySet<string> granted, int maxReadBytes = 8 << 20)
+public sealed class ScopedFiles(FileScope scope, IReadOnlySet<string> granted, bool mutates, int maxReadBytes = 8 << 20)
 {
     private readonly List<string> _created = [];
     public IReadOnlyList<string> Created => _created;
@@ -32,6 +32,7 @@ public sealed class ScopedFiles(FileScope scope, IReadOnlySet<string> granted, i
     {
         Require("files:read");
         if (!scope.TryResolve(path, out var full, out var err)) throw new CapabilityScopeException("files:read", err);
+        if (Developer.CodeWorkspace.IsSecretLike(full)) throw new CapabilityScopeException("files:read", "That looks like a credentials or key file, so capabilities can't read it.");
         return full;
     }
 
@@ -48,12 +49,14 @@ public sealed class ScopedFiles(FileScope scope, IReadOnlySet<string> granted, i
     public string CreateNew(string folder, string name, string extension, byte[] content, Action<CancellationToken> ensureCanWrite, CancellationToken ct)
     {
         Require("files:create");
+        if (!mutates) throw new CapabilityScopeException("files:create", "This capability is declared read-only, so it can't create files.");
         if (!scope.TryResolve(folder, out var dir, out var err)) throw new CapabilityScopeException("files:create", err);
         if (!Directory.Exists(dir)) throw new CapabilityScopeException("files:create", "That folder doesn't exist.");
-        if (name.Length is 0 or > 100 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0 || name.Trim('.', ' ').Length == 0)
+        if (name.Length is 0 or > 100 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0 || name.Trim('.', ' ').Length == 0 || name.StartsWith('.') || name.EndsWith('.') || name.EndsWith(' ') || Tools.CreateFolderTool.IsReservedName(name))
             throw new CapabilityScopeException("files:create", "That isn't a valid file name.");
         if (!System.Text.RegularExpressions.Regex.IsMatch(extension, "^[a-z0-9]{1,8}$") || Developer.CodeWorkspace.NeverWrittenExtensions.Contains("." + extension))
             throw new CapabilityScopeException("files:create", $"Capabilities can't create .{extension} files.");
+        if (Developer.CodeWorkspace.IsSecretLike($"{name}.{extension}")) throw new CapabilityScopeException("files:create", "Capabilities can't create files named like credentials or settings files.");
         var path = Path.Combine(dir, $"{name}.{extension}");
         for (var i = 2; File.Exists(path) || Directory.Exists(path); i++) path = Path.Combine(dir, $"{name} ({i}).{extension}");
         if (!scope.TryResolve(path, out path, out err)) throw new CapabilityScopeException("files:create", err);
@@ -120,7 +123,7 @@ public sealed class CapabilityTool : ITool
     private CapabilityContext Context(ToolContext ctx)
     {
         if (ctx.Items.TryGetValue("cap.ctx", out var o)) return (CapabilityContext)o;
-        var c = new CapabilityContext(ctx, new ScopedFiles(_scope, new HashSet<string>(Manifest.Scopes, StringComparer.Ordinal)));
+        var c = new CapabilityContext(ctx, new ScopedFiles(_scope, new HashSet<string>(Manifest.Scopes, StringComparer.Ordinal), Manifest.Mutates));
         ctx.Items["cap.ctx"] = c;
         return c;
     }
@@ -146,7 +149,10 @@ public sealed class CapabilityTool : ITool
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(Manifest.TimeoutSeconds));
         CapabilityEffect effect;
-        try { effect = await _adapter.RunAsync(args, c, timeout.Token); }
+        // WaitAsync: the host stops waiting at the manifest timeout even if an adapter ignores its token. Any write it
+        // attempts later still passes ctx.EnsureCanWrite and the scoped files (bundled adapters only: they are reviewed
+        // to honour the token).
+        try { effect = await _adapter.RunAsync(args, c, timeout.Token).AsTask().WaitAsync(timeout.Token); }
         catch (CapabilityScopeException ex) { return Undeclared(c, "scope_denied", ex.Message); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Undeclared(c, "timeout", $"The capability took longer than its {Manifest.TimeoutSeconds} s limit and was stopped."); }
         // created files the adapter didn't report still count as changes

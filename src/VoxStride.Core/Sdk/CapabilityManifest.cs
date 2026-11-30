@@ -113,6 +113,7 @@ public static class CapabilityValidator
         if (m.Scopes.Distinct(StringComparer.Ordinal).Count() != m.Scopes.Count) e.Add("scopes: duplicates");
         if (m.Data.LeavesDevice) e.Add("data: sending data off the device isn't allowed for adapters in this SDK version");
         if (m.Data.Writes.Count > 0 && !m.Mutates) e.Add("data: declares writes but mutates=false");
+        if (m.Scopes.Contains("files:create") && (!m.Mutates || m.Risk == RiskTier.Read)) e.Add("scopes: 'files:create' changes the computer, so mutates must be true and risk above Read");
         if (m.Mutates && m.Data.Writes.Count == 0) e.Add("data: mutates=true must declare what it writes");
         if (!native && m.Data.Writes.Count > 0 && !m.Scopes.Contains("files:create")) e.Add("scopes: writes need 'files:create'");
         if (!native && m.Data.Reads.Contains("user-files") && !m.Scopes.Contains("files:read")) e.Add("scopes: reading user files needs 'files:read'");
