@@ -105,6 +105,7 @@ public partial class App : Application
         try { Log.Info("app", "environment\n" + DiagnosticsReport.Environment(Settings, Host)); } catch (Exception ex) { Log.Warn("app", "environment report failed", ex); }
         Log.Info("app", $"startup complete in {startup.ElapsedMilliseconds} ms");
         StartHealthLog();
+        if (MemoryReport.RequestedDelay(e.Args) is { } reportAt) MemoryReport.Schedule(reportAt, DescribeWindows); // G-02 diagnostics, off by default
         SetUpCompanion();
 
         var background = e.Args.Contains("--background") && Settings.FirstRunCompleted;
@@ -172,6 +173,10 @@ public partial class App : Application
         _healthTimer.Tick += (_, _) => Write();
         _healthTimer.Start();
     }
+
+    /// <summary>Open windows for the memory report (UI thread).</summary>
+    private string DescribeWindows() =>
+        string.Join(", ", Windows.OfType<Window>().Select(w => w.GetType().Name + (w.IsVisible ? "" : "(hidden)"))) + $" controlCenterBuilt={_main is not null}";
 
     private async void OnStateChanged(AgentState s)
     {
