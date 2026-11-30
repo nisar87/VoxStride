@@ -192,13 +192,18 @@ try {
   $result.modes = @{ samples = $modes; note = 'companion visible and idle; CI runner without GPU (Cinematic = WARP software rendering) and without microphone' }
   Remove-Item $settingsFile -ErrorAction SilentlyContinue
 
+  # U12 IU-01: "Start with Windows" in VoxStride's own settings writes this Run value (AppHost.ApplyStartup), not the
+  # installer's startup task; uninstall must still remove it, or Windows keeps trying to start a deleted program.
+  $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  Set-ItemProperty -Path $runKey -Name 'VoxStride' -Value "`"$exe`" --background"
   $uninstaller = Join-Path $appDir 'unins000.exe'
   $p = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
   Start-Sleep -Seconds 3
   Step 'uninstall-exit-code' ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
   Step 'app-removed' (-not (Test-Path $exe)) $exe
   Step 'browser-host-unregistered' (-not (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.voxstride.bridge')) 'native host key removed'
-  Step 'data-removed' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'VoxStride'))) 'user data folder removed on silent uninstall'
+  Step 'startup-entry-removed' ($null -eq (Get-ItemProperty -Path $runKey -Name 'VoxStride' -ErrorAction SilentlyContinue)) 'Run value set by the app setting removed on uninstall'
+  Step 'data-removed'(-not (Test-Path (Join-Path $env:LOCALAPPDATA 'VoxStride'))) 'user data folder removed on silent uninstall'
   $result.status = 'passed'
 }
 catch {
