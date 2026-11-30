@@ -50,7 +50,12 @@ try {
   # development-character folder for the self-test and mode measurements. Uninstall removes that folder.
   $devChars = Join-Path $env:LOCALAPPDATA 'VoxStride\Characters2D'
   New-Item -ItemType Directory -Force -Path $devChars | Out-Null
-  Copy-Item (Join-Path $PSScriptRoot '..\tests\fixtures\artistic\nova-fixture.vxart') (Join-Path $devChars 'nova.vxart') -Force
+  # Nova's production art (approved master + blink, mouth shapes still review candidates) when its build is in the repo,
+  # so the self-test, the mode measurements and the desktop recording run on the real art; otherwise the technical fixture.
+  $novaReview = Join-Path $PSScriptRoot '..\art\characters\nova\build\nova_review.vxart'
+  $devPackage = if (Test-Path $novaReview) { $novaReview } else { Join-Path $PSScriptRoot '..\tests\fixtures\artistic\nova-fixture.vxart' }
+  Copy-Item $devPackage (Join-Path $devChars 'nova.vxart') -Force
+  $result.characterPackage = (Split-Path $devPackage -Leaf)
   Step 'artistic-fixture-not-installed' (-not (Test-Path (Join-Path $appDir 'Assets\Characters2D\nova.vxart'))) 'technical fixture kept out of the installer'
   $selfDir = Join-Path $env:TEMP 'voxstride-companion'
   $p = Start-Process -FilePath $exe -ArgumentList '--companion-selftest', '--out', $selfDir -Wait -PassThru
