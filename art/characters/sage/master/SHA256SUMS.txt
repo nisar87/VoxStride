@@ -1,0 +1,1 @@
+8c3173f6228e9d635294e0f8d30fe9cd78bf92ae4eff2108ea90a5ebc2966857  sage_master_neutral.png

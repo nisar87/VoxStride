@@ -1,0 +1,14 @@
+{
+ "delivery": "VoxStride_Premium_Five_Character_Masters.zip",
+ "received": "2026-11-30",
+ "status": "received_candidate",
+ "file": "ayaan_master_neutral.png",
+ "sha256": "f0ea96074e5d7638de44991be19a78ba4306cd441a6e296371a09026ce5eab89",
+ "source_filename": "futuristic_teal_clad_character_cutout.png",
+ "verified_sha256": "f0ea96074e5d7638de44991be19a78ba4306cd441a6e296371a09026ce5eab89",
+ "checks": {
+  "charkit_check": "OK",
+  "animation_qa_master_only": "female 8/8, male 8/8 (timing only; no face artwork yet)"
+ },
+ "notes": "Generation tool reported as ChatGPT image generation; exact prompt and model not supplied (licensing record open)."
+}
