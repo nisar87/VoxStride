@@ -96,18 +96,57 @@ begin
   end;
 end;
 
+function GetLongPathName(lpszShortPath: string; lpszLongPath: string; cchBuffer: DWORD): DWORD;
+  external 'GetLongPathNameW@kernel32.dll stdcall';
+
+// Long, lower-case form of an existing path (8.3 short names expanded); the input unchanged if Windows can't expand it.
+function LongPathLower(Path: string): string;
+var
+  Buf: string;
+  N: DWORD;
+begin
+  Result := Lowercase(Path);
+  SetLength(Buf, 1024);
+  N := GetLongPathName(Path, Buf, 1024);
+  if (N > 0) and (N < 1024) then Result := Lowercase(Copy(Buf, 1, N));
+end;
+
+// "Start with Windows" in VoxStride's own settings writes HKCU Run\VoxStride (AppHost.ApplyStartup), not the [Tasks]
+// entry, so the [Registry] uninsdeletevalue flag does not cover it (U12 IU-01). Runs at usUninstall, while the exe still
+// exists, so 8.3 short and long spellings of {app}\VoxStride.exe compare equal. Only the VoxStride value is touched,
+// and only when it starts this install's exe.
+procedure RemoveOwnRunValue;
+var
+  RunKey, RunValue, Target, Ours: string;
+  P: Integer;
+begin
+  RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  if not RegQueryStringValue(HKCU, RunKey, 'VoxStride', RunValue) then exit;
+  Target := Trim(RunValue);
+  if Copy(Target, 1, 1) = '"' then
+  begin
+    Delete(Target, 1, 1);
+    P := Pos('"', Target);
+    if P > 0 then Target := Copy(Target, 1, P - 1);
+  end
+  else
+  begin
+    P := Pos(' ', Target);
+    if P > 0 then Target := Copy(Target, 1, P - 1);
+  end;
+  Ours := ExpandConstant('{app}\VoxStride.exe');
+  if (LongPathLower(Target) = LongPathLower(Ours)) or (Pos(Lowercase(Ours), Lowercase(RunValue)) > 0) then
+    RegDeleteValue(HKCU, RunKey, 'VoxStride');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  DataDir, RunValue: string;
+  DataDir: string;
   RC: Integer;
 begin
+  if CurUninstallStep = usUninstall then RemoveOwnRunValue;
   if CurUninstallStep = usPostUninstall then
   begin
-    // "Start with Windows" in VoxStride's own settings writes this value (AppHost.ApplyStartup), not the [Tasks] entry,
-    // so the [Registry] uninsdeletevalue flag does not cover it. Remove it when it points at this install (U12 IU-01).
-    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'VoxStride', RunValue) then
-      if Pos(Lowercase(ExpandConstant('{app}\VoxStride.exe')), Lowercase(RunValue)) > 0 then
-        RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'VoxStride');
     DataDir := ExpandConstant('{localappdata}\VoxStride');
     if DirExists(DataDir) then
     begin

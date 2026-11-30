@@ -195,7 +195,12 @@ try {
   # U12 IU-01: "Start with Windows" in VoxStride's own settings writes this Run value (AppHost.ApplyStartup), not the
   # installer's startup task; uninstall must still remove it, or Windows keeps trying to start a deleted program.
   $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-  Set-ItemProperty -Path $runKey -Name 'VoxStride' -Value "`"$exe`" --background"
+  # Written with the 8.3 short spelling of the path when Windows has one (review: short/long variants must both match).
+  $runExe = try { (New-Object -ComObject Scripting.FileSystemObject).GetFile($exe).ShortPath } catch { $exe }
+  Write-Host "IU-01 Run value uses $(if ($runExe -ne $exe) { 'the 8.3 short path' } else { 'the long path (no 8.3 name on this volume)' })"
+  Set-ItemProperty -Path $runKey -Name 'VoxStride' -Value "`"$runExe`" --background"
+  # A Run value for another program under a different name must survive.
+  Set-ItemProperty -Path $runKey -Name 'VoxStrideTestOther' -Value '"C:\Windows\notepad.exe"'
   $uninstaller = Join-Path $appDir 'unins000.exe'
   $p = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
   Start-Sleep -Seconds 3
@@ -203,6 +208,9 @@ try {
   Step 'app-removed' (-not (Test-Path $exe)) $exe
   Step 'browser-host-unregistered' (-not (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.voxstride.bridge')) 'native host key removed'
   Step 'startup-entry-removed' ($null -eq (Get-ItemProperty -Path $runKey -Name 'VoxStride' -ErrorAction SilentlyContinue)) 'Run value set by the app setting removed on uninstall'
+  $other = (Get-ItemProperty -Path $runKey -Name 'VoxStrideTestOther' -ErrorAction SilentlyContinue).VoxStrideTestOther
+  Remove-ItemProperty -Path $runKey -Name 'VoxStrideTestOther' -ErrorAction SilentlyContinue
+  Step 'other-startup-entries-kept' ($null -ne $other) 'uninstall touched only the VoxStride Run value'
   Step 'data-removed' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'VoxStride'))) 'user data folder removed on silent uninstall'
   $result.status = 'passed'
 }
