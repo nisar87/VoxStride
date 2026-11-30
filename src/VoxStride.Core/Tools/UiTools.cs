@@ -215,7 +215,25 @@ public abstract class UiToolBase(UiSession session) : ToolBase
         var snap = snapshot = Session.FreshSnapshot(Scope(ctx), windowId);
         if (snap is null) return ToolValidation.Invalid("observe_first", "Observe the window with ui_observe first (observations expire after 2 minutes).");
         element = snap.Elements.FirstOrDefault(e => e.Id == elementId);
+        if (element is not null) ctx.Items["el:" + elementId] = element;
         return element is null ? ToolValidation.Invalid("element_unknown", $"{elementId} isn't in the latest observation of that window. Observe again.") : null;
+    }
+
+    /// <summary>
+    /// A04 (deceptive or changed UI): right before input, reads the element again and refuses if it no longer is what the
+    /// run observed (other name, or disabled). Returns a failure to report, or null to go ahead. When the implementation
+    /// cannot read the element back, its own stale-reference checks still apply.
+    /// </summary>
+    protected async Task<ToolResult?> ChangedSinceObservedAsync(ToolContext ctx, string windowId, string elementId, CancellationToken ct)
+    {
+        if (!ctx.Items.TryGetValue("el:" + elementId, out var o) || o is not UiElement seen) return null;
+        var now = await Session.Ui.ReadElementAsync(Scope(ctx), windowId, elementId, ct);
+        if (now is null) return null;
+        var name = now.Name.Length > 120 ? now.Name[..120] + "…" : now.Name;
+        if (!string.Equals(name, seen.Name, StringComparison.Ordinal))
+            return ToolResult.Fail("element_changed", $"That control changed since I looked (it now reads \"{(name.Length > 60 ? name[..60] + "…" : name)}\"), so I didn't touch it. Observe the window again.");
+        if (!now.Enabled) return ToolResult.Fail("element_disabled", $"{Label(seen)} is disabled now, so I didn't touch it.");
+        return null;
     }
 
     protected static string Label(UiElement e) => e.Name.Length > 0 ? $"\"{e.Name}\" ({e.Role})" : $"the {e.Role}";
@@ -324,6 +342,7 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.InvokeAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "action", "invoke"), ct);
         return r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue }, null, r.Message ?? "Pressed.", r.Verified, false, [], null, TimeSpan.Zero)
@@ -357,6 +376,7 @@ public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var text = Str(args, "text");
         var r = await Session.Ui.SetValueAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), text, ct);
@@ -398,6 +418,7 @@ public sealed class TypeTextUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.TypeTextAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "text"), ct);
         return r.Ok ? new ToolResult(r.Verified ? ToolOutcome.Success : ToolOutcome.Partial, new JsonObject { ["verified"] = r.Verified }, null, r.Message ?? "Typed.", r.Verified, false, [], null, TimeSpan.Zero)

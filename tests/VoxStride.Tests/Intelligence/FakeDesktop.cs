@@ -50,6 +50,13 @@ public sealed class FakeDesktop : IUiAutomation
     public List<Win> Windows { get; } = [];
     public List<UiMonitor> Monitors { get; } = [new("DISPLAY1", new UiRect(0, 0, 1920, 1080), new UiRect(0, 0, 1920, 1040), 96, true)];
     public ConcurrentQueue<string> Inputs { get; } = new();
+    /// <summary>The window every input went to (same order as <see cref="Inputs"/>).</summary>
+    public ConcurrentQueue<string> InputWindows { get; } = new();
+    /// <summary>App behaviour when a control is pressed (e.g. Save writes the form to a file).</summary>
+    public Action<Win, Ctl>? OnInvoke { get; set; }
+    /// <summary>App behaviour after a state change (e.g. expanding a section shows its settings).</summary>
+    public Action<Win, Ctl, string>? OnState { get; set; }
+    private void Input(string windowId, string what) { Inputs.Enqueue(what); InputWindows.Enqueue(windowId); }
     public string? Foreground { get; set; }
     /// <summary>App behaviour for a key chord on a window/control (e.g. ctrl+b makes the text bold).</summary>
     public Action<Win, Ctl?, KeyChord>? OnKeys { get; set; }
@@ -75,8 +82,15 @@ public sealed class FakeDesktop : IUiAutomation
     public Task<IReadOnlyList<UiWindow>> ListWindowsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<UiWindow>>(Windows.Where(w => !w.Gone).Select(Describe).ToList());
     public Task<UiWindow?> GetWindowAsync(string id, CancellationToken ct) => Task.FromResult(Find(id) is { } w ? Describe(w) : null);
     public Task<UiActionResult> FocusAsync(string id, CancellationToken ct) { if (Find(id) is null) return Task.FromResult(new UiActionResult(false, "window_gone")); Foreground = id; return Task.FromResult(new UiActionResult(true, Verified: true)); }
-    public Task<UiCapture?> CaptureAsync(string id, CancellationToken ct) => Task.FromResult<UiCapture?>(null);
-    public Task<UiActionResult> ClickAsync(string w, UiCapture c, int x, int y, CancellationToken ct) => Task.FromResult(new UiActionResult(false, "unsupported"));
+    public Task<UiCapture?> CaptureAsync(string id, CancellationToken ct) =>
+        Task.FromResult<UiCapture?>(Find(id) is { } w ? new UiCapture("cap-" + Guid.NewGuid().ToString("N")[..12], id, [0x89, 0x50], w.Frame.Width, w.Frame.Height, DateTimeOffset.UtcNow) : null);
+    public Task<UiActionResult> ClickAsync(string w, UiCapture c, int x, int y, CancellationToken ct)
+    {
+        if (Find(w) is null) return Task.FromResult(new UiActionResult(false, "window_gone"));
+        BeforeInput?.Invoke();
+        Input(w, $"click {x},{y}");
+        return Task.FromResult(new UiActionResult(true));
+    }
 
     public Task<UiSnapshot?> ObserveAsync(string id, string? f, int max, CancellationToken ct) => ObserveAsync(ElementScopes.Conversation, id, f, max, ct);
     public Task<UiActionResult> InvokeAsync(string w, string e, string a, CancellationToken ct) => InvokeAsync(ElementScopes.Conversation, w, e, a, ct);
@@ -115,7 +129,8 @@ public sealed class FakeDesktop : IUiAutomation
     {
         if (C(scope, w, e) is not { } c) return Task.FromResult(new UiActionResult(false, "element_stale"));
         BeforeInput?.Invoke();
-        Inputs.Enqueue($"invoke {c.Name}");
+        Input(w, $"invoke {c.Name}");
+        OnInvoke?.Invoke(Find(w)!, c);
         return Task.FromResult(new UiActionResult(true, Verified: true));
     }
 
@@ -123,7 +138,7 @@ public sealed class FakeDesktop : IUiAutomation
     {
         if (C(scope, w, e) is not { } c) return Task.FromResult(new UiActionResult(false, "element_stale"));
         BeforeInput?.Invoke();
-        Inputs.Enqueue($"set {c.Name}={text}");
+        Input(w, $"set {c.Name}={text}");
         c.Value = text;
         return Task.FromResult(new UiActionResult(true, NewValue: text));
     }
@@ -134,7 +149,7 @@ public sealed class FakeDesktop : IUiAutomation
     {
         if (C(scope, w, e) is not { } c) return Task.FromResult(new UiActionResult(false, "element_stale"));
         BeforeInput?.Invoke();
-        Inputs.Enqueue($"scroll {c.Name} {s.Direction}");
+        Input(w, $"scroll {c.Name} {s.Direction}");
         var step = (s.Large ? 25 : 5) * s.Times;
         switch (s.Direction)
         {
@@ -152,7 +167,7 @@ public sealed class FakeDesktop : IUiAutomation
         if (C(scope, w, e) is not { } c) return Task.FromResult(new UiActionResult(false, "element_stale"));
         var old = c.Toggle ?? c.Expand ?? (c.Selected == true ? "Selected" : "Unselected");
         BeforeInput?.Invoke();
-        Inputs.Enqueue($"state {c.Name} {state}");
+        Input(w, $"state {c.Name} {state}");
         if (!c.StickyState)
             switch (state)
             {
@@ -162,6 +177,7 @@ public sealed class FakeDesktop : IUiAutomation
                 case "collapsed": c.Expand = "Collapsed"; break;
                 case "selected": c.Selected = true; break;
             }
+        OnState?.Invoke(Find(w)!, c, state);
         return Task.FromResult(new UiActionResult(true, OldValue: old));
     }
 
@@ -172,7 +188,7 @@ public sealed class FakeDesktop : IUiAutomation
         if (match is null) return Task.FromResult(new UiActionResult(false, "no_such_option", $"There's no \"{option}\" in that list."));
         var old = c.Value;
         BeforeInput?.Invoke();
-        Inputs.Enqueue($"select {c.Name}={match}");
+        Input(w, $"select {c.Name}={match}");
         if (!c.StickyState) c.Value = match;
         return Task.FromResult(new UiActionResult(true, OldValue: old));
     }
@@ -186,7 +202,7 @@ public sealed class FakeDesktop : IUiAutomation
         if (Foreground != w) Foreground = w;                                 // the implementation focuses the window first
         BeforeInput?.Invoke();
         if (Foreground != w) return Task.FromResult(new UiActionResult(false, "focus_changed", "You switched windows, so I stopped.")); // the guard the real implementation applies
-        Inputs.Enqueue($"keys {win.Process} {chord}");
+        Input(w, $"keys {win.Process} {chord}");
         OnKeys?.Invoke(win, c, chord);
         return Task.FromResult(new UiActionResult(true));
     }
@@ -199,7 +215,7 @@ public sealed class FakeDesktop : IUiAutomation
         Foreground = w;                                                      // the implementation focuses the window first
         BeforeInput?.Invoke();
         if (Foreground != w) return Task.FromResult(new UiActionResult(false, "focus_changed", "You switched windows, so I stopped (button released)."));
-        Inputs.Enqueue($"drag {src.Name}->{dst.Name}");
+        Input(w, $"drag {src.Name}->{dst.Name}");
         if (dst.Actions.Contains("droptarget")) src.Rect = new UiRect(dst.Rect.X + 4, dst.Rect.Y + 4, src.Rect.Width, src.Rect.Height);
         return Task.FromResult(new UiActionResult(true));
     }
@@ -213,7 +229,7 @@ public sealed class FakeDesktop : IUiAutomation
     {
         if (Find(id) is not { } w) return Task.FromResult(new UiActionResult(false, "window_gone"));
         BeforeInput?.Invoke();
-        Inputs.Enqueue($"place {w.Process} {t.State} {t.Frame}");
+        Input(id, $"place {w.Process} {t.State} {t.Frame}");
         w.State = t.State;
         if (t.State == WindowShowState.Normal && t.Frame is { } f) w.Frame = f with { Width = Math.Max(f.Width, w.MinSize.W), Height = Math.Max(f.Height, w.MinSize.H) };
         if (t.State == WindowShowState.Maximized) w.Frame = MonitorOf(w).WorkArea;

@@ -116,6 +116,7 @@ public sealed class SetStateUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.SetStateAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "state"), ct);
         return Operator.Acted(r, "Done.", new JsonObject { ["oldState"] = r.OldValue, ["requested"] = Str(args, "state") });
@@ -176,6 +177,7 @@ public sealed class SelectOptionUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.SelectOptionAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "option").Trim(), ct);
         return Operator.Acted(r, "Selected.", new JsonObject { ["oldValue"] = r.OldValue });
@@ -238,7 +240,11 @@ public sealed class PressKeysUiTool(UiSession session) : UiToolBase(session)
         var now = await Session.Ui.GetWindowAsync(win, ct);
         if (now is null || now.ProcessId != seen.ProcessId || now.ProcessStartUtc != seen.ProcessStartUtc || Session.Refusal(now) is not null)
             return ToolResult.Fail("window_changed", "That window changed or closed, so I didn't press anything. Observe it again.");
-        if (elementId is not null) ctx.Items["before"] = await Session.Ui.ReadElementAsync(scope, win, elementId, ct) is { } b ? b : "none";
+        if (elementId is not null)
+        {
+            if (await ChangedSinceObservedAsync(ctx, win, elementId, ct) is { } changed) return changed;
+            ctx.Items["before"] = await Session.Ui.ReadElementAsync(scope, win, elementId, ct) is { } b ? b : "none";
+        }
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.PressKeysAsync(scope, win, elementId, (KeyChord)ctx.Items["chord"], ct);
         return Operator.Acted(r, $"Pressed {(KeyChord)ctx.Items["chord"]}.");
@@ -299,6 +305,8 @@ public sealed class DragUiTool(UiSession session) : UiToolBase(session)
         var dst = snap.Elements.First(x => x.Id == Str(args, "targetElementId"));
         var refused = DragGuard.Check(w!, snap, src, dst) ?? await DragGuard.ScalingChangedAsync(Session.Ui, w!, snap, ct);
         if (refused is not null) return ToolResult.Fail(refused.ErrorCode!, refused.Message!);
+        var changed = await ChangedSinceObservedAsync(ctx, w!.Id, src.Id, ct) ?? await ChangedSinceObservedAsync(ctx, w.Id, dst.Id, ct);
+        if (changed is not null) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.DragAsync(Scope(ctx), w!.Id, src.Id, dst.Id, ct);
         return Operator.Acted(r, "Dragged.");

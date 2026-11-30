@@ -283,7 +283,8 @@ public sealed partial class WindowsUiAutomation
                 Native.ShowWindow(h, UiNative.SW_MAXIMIZE);
                 break;
             default:
-                if (UiNative.IsIconic(h) || UiNative.IsZoomed(h)) { Native.ShowWindow(h, SW_RESTORE_CMD); await Task.Delay(80, ct).ConfigureAwait(false); }
+                // a minimized window that was maximized restores to maximized first: restore until it is a normal window
+                for (var i = 0; i < 3 && (UiNative.IsIconic(h) || UiNative.IsZoomed(h)); i++) { Native.ShowWindow(h, SW_RESTORE_CMD); await Task.Delay(80, ct).ConfigureAwait(false); }
                 if (target.Frame is { } f)
                 {
                     // twice at most: moving to a display with other scaling makes the app resize itself once (WM_DPICHANGED)
