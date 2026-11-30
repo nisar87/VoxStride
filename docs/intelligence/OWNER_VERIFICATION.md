@@ -20,7 +20,7 @@ These items cannot be verified in CI or in the development sandbox. They need yo
 | OV-U3-2 | Two displays with different scaling (e.g. 100 % + 150 %): arrange a window onto each display; unplug one and restore a workspace | Runner has one 96-DPI display | U3 | open |
 | OV-U3-3 | A background task that operates an app window ("in the background, tick X in app Y") while you keep talking: confirmation prompts appear; your own UI commands keep working | Needs a real AI provider and desktop | U3 | open |
 | OV-U3-4 | Refusals in real apps: Ctrl+L in Edge, Win+R, keys into Windows Terminal are refused with zero input; also check key chords with your Urdu keyboard layout / IME | Real apps and your keyboard layouts | U3 | open |
-| OV-U3-5 | Extension 1.1.0 in your own browser: observe a page, then click; the right element is clicked (an older extension must ask to be updated) | Your browser profile | U3 | open |
+| OV-U3-5 | Extension 1.2.0 (page script 3) in your own browser: observe a page, then click; the right element is clicked; a draft form can be submitted after approval (an older extension must ask to be updated) | Your browser profile | U3 | open |
 | OV-U4-1 | Real Edge private reader: the first research call starts headless Edge; nothing appears on screen | Your PC and Edge install | U4 | open |
 | OV-U4-2 | `mail_draft_open` with your default mail app (Outlook/Mail/Thunderbird) and `calendar_create_event` opening in your calendar app | Your mail and calendar apps | U4 | open |
 | OV-U4-3 | Real form fill and submit on a test form you control (not a live account) | Live site with your permission (with OV-09) | U4 | open |

@@ -91,6 +91,7 @@ public sealed class U3OperatorTests : IDisposable
         Assert.Equal(ExecutionStatus.Verified, S(on));
         Assert.Contains("it was off", on.Message);
         Assert.Equal("On", dark.Toggle);
+        Assert.True(WebSafety.CarriesUntrustedContent(on));                                                       // old state read from the app
         var back = await Call("ui_set_state", A(w, ("elementId", await Id(w, "Dark mode")), ("state", "off")));     // put back on request
         Assert.Equal(ExecutionStatus.Verified, S(back));
         Assert.Equal("Off", dark.Toggle);
@@ -121,6 +122,9 @@ public sealed class U3OperatorTests : IDisposable
         var r = await Call("ui_select_option", A(w, ("elementId", await Id(w, "Font size")), ("option", "14")));
         Assert.Equal(ExecutionStatus.Verified, S(r));
         Assert.Equal("14", size.Value);
+        // the old value is the app's own text: marked untrusted, so careful mode follows (integration review)
+        Assert.Equal("11", r.ObservedState!["oldValue"]!.GetValue<string>());
+        Assert.True(WebSafety.CarriesUntrustedContent(r));
         Assert.Equal("no_such_option", (await Call("ui_select_option", A(w, ("elementId", await Id(w, "Font size")), ("option", "99")))).ErrorCode);
         Assert.Equal("not_a_list", (await Call("ui_select_option", A(w, ("elementId", await Id(w, "Apply")), ("option", "x")))).ErrorCode);
         _h.Approvals.Approve = false;

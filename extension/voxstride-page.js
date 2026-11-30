@@ -2,7 +2,7 @@
 // Reads only what is needed to describe interactive elements; never reads cookies, storage or password values.
 // Everything it returns is untrusted page content.
 (() => {
-  if (window.__voxstride && window.__voxstride.version === 2) return;
+  if (window.__voxstride && window.__voxstride.version === 3) return;
   const SENSITIVE = /(cc-|card.?num|credit.?card|cvv|cvc|security.?code|expir|iban|swift|ssn|social.?security|routing|account.?num|one-time|otp|2fa|passcode|\bpin\b)/i;
   const SEARCH = /(search|query|^q$|^s$|find)/i;
   const SELECTOR = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=textbox],[role=searchbox],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[contenteditable=""],[contenteditable=true]';
@@ -128,5 +128,5 @@
     return { ok: true, value: read };
   }
 
-  window.__voxstride = { version: 2, observe, click, fill };
+  window.__voxstride = { version: 3, observe, click, fill }; // 3: U3 nonces (multi-tag) + U4 checked/formState in one script
 })();

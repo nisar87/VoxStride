@@ -158,6 +158,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs"
       ],
@@ -180,7 +181,8 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/AuditFixTests.cs",
-        "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs"
+        "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs"
       ],
       "status": "verified_fixture",
       "description": "Open an https URL in VoxStride's visible browser window.",
@@ -206,6 +208,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs"
       ],
@@ -249,8 +252,10 @@
       "ownValidation": false,
       "separateVerifyStep": true,
       "registeredInApp": true,
-      "tests": [],
-      "status": "implemented_unverified",
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs"
+      ],
+      "status": "verified_fixture",
       "description": "Open chatgpt.com in VoxStride's browser and type a prompt into the message box WITHOUT sending it. The user reviews and sends it themselves. The user handles sign-in.",
       "inspectionError": null
     },
@@ -355,6 +360,7 @@
         "tests/VoxStride.Tests/Intelligence/DocumentReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/DocumentToolTests.cs",
         "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/TaskRunnerTests.cs",
         "tests/VoxStride.Tests/Intelligence/TaskServiceTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
@@ -402,6 +408,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs"
       ],
@@ -424,7 +431,8 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
-        "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs"
+        "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs"
       ],
       "status": "verified_fixture",
       "description": "Open a NEW, empty document in Notepad or Notepad++ and type the given text into it, then read it back to verify. Never modifies existing documents. Does not save.",
@@ -468,6 +476,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
@@ -566,6 +575,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs"
       ],
       "status": "verified_windows",
@@ -667,6 +677,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs"
       ],
@@ -691,6 +702,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs"
@@ -947,6 +959,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/PcDiagnosticsTests.cs",
         "tests/VoxStride.Tests/Intelligence/PcFakes.cs",
         "tests/VoxStride.Tests/Intelligence/PcManagementTests.cs"
@@ -988,6 +1001,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/PcDiagnosticsTests.cs",
         "tests/VoxStride.Tests/Intelligence/PcFakes.cs",
         "tests/VoxStride.Tests/Intelligence/PcManagementTests.cs",
@@ -1014,6 +1028,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs"
@@ -1177,6 +1192,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs"
@@ -1200,6 +1216,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs"
       ],
@@ -1247,6 +1264,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs"
@@ -1297,6 +1315,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs"
       ],
@@ -1320,6 +1339,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs"
       ],
@@ -1580,6 +1600,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs"
@@ -1626,6 +1647,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ScopedSessionTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs",
@@ -1673,6 +1695,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/WebToolsTests.cs"
       ],
       "status": "verified_fixture",
@@ -1694,6 +1717,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs"
@@ -1718,6 +1742,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/RunCoordinatorTests.cs"
       ],
       "status": "verified_fixture",

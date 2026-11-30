@@ -160,6 +160,8 @@ public sealed class WebFillFormTool(WebSession session) : WebToolBase(session)
 public sealed class WebSubmitFormTool(WebSession session) : WebToolBase(session)
 {
     public const string Operation = "web.submit_form";
+    public const string NoChangeDetector = "form_check_unavailable";
+    private const string NoChangeDetectorMessage = "I can't check this form for changes (the page has an older VoxStride page helper; reload the page or update the extension), so I didn't submit it. Please review it and press the button yourself.";
 
     public override ToolDefinition Definition { get; } = new(
         "browser_submit_form",
@@ -184,6 +186,9 @@ public sealed class WebSubmitFormTool(WebSession session) : WebToolBase(session)
         if (FormSafety.HasCaptcha(obs)) return Invalid("captcha_handoff", "The page has a CAPTCHA / human check. Please complete it and submit the form yourself.");
         if (!el!.Enabled) return Invalid("element_disabled", $"{Label(el)} is disabled.");
         if (el.Role != "button") return Invalid("not_a_submit_button", $"{Label(el)} isn't a button that submits a form.");
+        // the approval is bound to the page's change detector; a page without one (an older page script still loaded in the
+        // tab, an older extension) could change hidden fields unnoticed, so the user submits it (integration review)
+        if (obs.FormState is null) return Invalid(NoChangeDetector, NoChangeDetectorMessage);
         ctx.Items["obs"] = obs;
         var lines = new List<string> { $"Page: {Trim(obs.Title, 80)}", $"Site: {obs.Origin}", $"Button: {Label(el)}" };
         lines.AddRange(FormSafety.Payload(obs).Select(p => "• " + p));
@@ -206,6 +211,7 @@ public sealed class WebSubmitFormTool(WebSession session) : WebToolBase(session)
         if (fresh is null || fresh.Origin != approved.Origin || freshButton is null || freshButton.Name != button.Name || Digest(fresh, freshButton) != ctx.Approval?.ManifestDigest)
             return ToolResult.Fail("form_changed", "The form changed after you approved it, so I didn't submit anything. Observe it again and I'll ask you once more.");
         if (FormSafety.IsPaymentPage(fresh) || FormSafety.HasSensitiveFields(fresh) || FormSafety.HasCaptcha(fresh)) return ToolResult.Fail("handoff", "The page now asks for payment or a human check; please continue yourself.");
+        if (fresh.FormState is null) return ToolResult.Fail(NoChangeDetector, NoChangeDetectorMessage);
         Session.Remember(Session.Scopes.Of(ctx), fresh);
         ctx.EnsureCanWrite(ct);
         var r = await web.ClickAsync(fresh, id, ct).ConfigureAwait(false);

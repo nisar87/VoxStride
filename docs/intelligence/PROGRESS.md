@@ -6,7 +6,8 @@
 | Latest verified SHA | `2f0978a` on `main` (U0 + U1), CI 46443295754 green on every job. Idle after setup 142.6 MB working set / 48.6 MB private (gate 180 MB): 37 MB headroom, so the task engine's 25 MB idle budget fits (G-02 resolved by measurement) |
 | Character track | Separate: `feature/cinematic` and `feature/character-profiles`. Visual gate open (Nova body kit, five masters) |
 | Releases | None (the master plan suspends the standing release permission) |
-| Integration | `integration/u3-u6` = `main` `fe0de35` + U2 record + TaskRunner shutdown fix + U3, U4, U5, U6 merged in master-plan order. Offline harness 1035/1035. Not merged to `main` (coordinator decision after CI) |
+| Integration | `integration/u3-u6` = `main` `fe0de35` + U2 record + TaskRunner shutdown fix + U3, U4, U5, U6 merged in master-plan order + independent-review fixes. Offline harness 1043/1043. Not merged to `main` (coordinator decision after CI) |
+| Integration CI | Run 46495836551 at `d422cb1` (workflow_dispatch). Attempt 1: Linux core + persistence, secret scan, renderers green; Windows tests 6 + 1035 + 47 passed; installed-app gate `idle-working-set-below-180mb` (first-run state: `FirstRunCompleted=False`, classic, companion visible) **failed at 180.3 MB** (limit 180 MB, not changed). Attempt 2 (failed job rerun): **all jobs green**; pre-setup gate 179 MB, CPU 1.13 %; `IDLE-AFTER-SETUP cpu=0.9% ws=147.4 MB private=53.2 MB`; `MODE-RESOURCES` classic 0.46 % / 139.8 MB / 55.5 MB private, premium 0.48 % / 138.3 / 53.7, cinematic 10.49 % / 239.6 / 148.3, artistic 3.61 % / 263.2 / 181.4. The pre-setup gate is marginal on `main` too (separate memory work). Review-fix commit: see the next run on the branch (`gh run list --branch integration/u3-u6`) |
 
 ## Phase status
 
@@ -24,9 +25,9 @@
 
 ## Restart checklist (for a new session)
 
-1. Run `cd /home/claude/voxstride && git fetch origin`. If the worktree is gone: `git worktree add /home/claude/vs-udi feature/universal-desktop-intelligence`.
+1. Run `cd /home/claude/voxstride && git fetch origin integration/u3-u6:refs/remotes/origin/integration/u3-u6`. The U3–U6 batch lives on `integration/u3-u6` (worktree `/home/claude/vs-integration`; recreate with `git worktree add /home/claude/vs-integration integration/u3-u6`). It goes to `main` only by the coordinator's decision; after that, work continues from `main`.
 2. Read this file, `MASTER_PLAN.md` §5–§6, `GAP_REGISTER.md` and `THREAT_MODEL.md`.
-3. Check CI for the branch head: `gh run list --repo nisar87/VoxStride --branch feature/universal-desktop-intelligence --limit 3`.
+3. Check CI for the branch head: `gh run list --repo nisar87/VoxStride --branch integration/u3-u6 --limit 3`. Pushes to `integration/**` do not start CI (the workflow runs on `main` and `feature/**`): start it with `gh workflow run ci.yml --repo nisar87/VoxStride --ref integration/u3-u6`.
 4. Run the offline tests: `dotnet run --project tools/LocalTestHarness` (NuGet is blocked in the sandbox; CI runs real xUnit on Linux and Windows).
 5. Continue with the "Next action" of the first phase that is not complete. Never mark owner, hardware or art gates as passed.
 
@@ -48,7 +49,8 @@
 | Real apps, multi-monitor, mixed DPI, IME and the extension in the owner's browser not run (CI has one 96-DPI display) | U3 | OV-04, OV-U3-1..5 |
 | Canvas strokes, raw mouse move, clipboard/selected text, vision fusion, OCR, app capability catalog not built | U3 | Later U3 slice (B09, B16, B18) |
 | Benchmark web flows run in Core with a fake reader; real Edge only renders offline in Windows CI; JS-only pages are not read; no automated web search (account/paid API = owner decision) | U4 | In-process fixture handler through `PlaywrightWebReader`; owner decision for search |
-| `browser_fill_form`/`browser_submit_form` stay excluded from tasks although U3 now gives tasks their own browser observations | U4/U3 | Re-enable deliberately with a test (needs the user present for submit approvals anyway) |
+| `browser_fill_form`/`browser_submit_form` stay excluded from tasks although U3 now gives tasks their own browser observations (tested: a task can never use the conversation's observation) | U4/U3 | Re-enable deliberately with a test (needs the user present for submit approvals anyway) |
+| `browser_submit_form` refuses pages whose page helper reports no change detector (older extension or page script); the user submits those | U4 | Update the extension to 1.2.0 (OV-U3-5) |
 | No PDF writer (B31), OCR, workbook charts, invoice extraction (B32); built-in PDF reader is conservative | U5 | Package decision (PdfPig/PDFsharp, CI-only project); Windows OCR slice |
 | winget adapter not started; Windows diagnosis adapters unverified on real hardware; no startup-impact rating; MSIX apps not uninstallable | U6 | Next U6 slice; OV-07, OV-11, OV-12 |
 | Installed-app idle gate before setup (`idle-working-set-below-180mb`) sits at 179–181 MB on `main` and every branch | all | Separate memory-reduction work; the limit is not raised |

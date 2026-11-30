@@ -297,9 +297,9 @@ public sealed class DocumentToolTests : IDisposable
             Assert.Equal((DesktopResources.UserFiles, ResourceAccess.Read), (c.Key, c.Access));
             Assert.False(TaskRunner.NeverInTasks(t));
         }
-        foreach (var t in new[] { "files_edit_workbook", "files_undo_document_edit", "files_create_document" })
+        foreach (var (t, args) in new[] { ("files_edit_workbook", new JsonObject()), ("files_undo_document_edit", new JsonObject()), ("files_create_document", new JsonObject { ["open"] = false }) })
         {
-            var c = Assert.Single(DesktopResources.ClaimsFor(t, [], true));
+            var c = Assert.Single(DesktopResources.ClaimsFor(t, args, true));   // a created document that is opened also takes the foreground (integration review)
             Assert.Equal((DesktopResources.UserFiles, ResourceAccess.Write), (c.Key, c.Access));
             Assert.False(TaskRunner.NeverInTasks(t));     // allowed: their targets are explicit paths the task grant checks
         }

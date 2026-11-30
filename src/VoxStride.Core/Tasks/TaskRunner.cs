@@ -100,8 +100,9 @@ public sealed class TaskRunner : IAsyncDisposable
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
-        // U4: filling, submitting, downloading and handing drafts to other apps need the user present and (for the
-        // visible browser) per-run browser sessions, which don't exist yet. Research reads (web_research, web_extract,
+        // U4: filling, submitting, downloading and handing drafts to other apps stay conversation-only: they need the user
+        // present (on-screen approvals, an app the user finishes in). Per-run browser observations exist since U3, but form
+        // filling and submitting in tasks has not been enabled or tested. Research reads (web_research, web_extract,
         // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
         || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
         || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page"; // U6: manifest cleanup, uninstallers and Settings windows only in the conversation

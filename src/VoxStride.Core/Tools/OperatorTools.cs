@@ -119,7 +119,7 @@ public sealed class SetStateUiTool(UiSession session) : UiToolBase(session)
         if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.SetStateAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "state"), ct);
-        return Operator.Acted(r, "Done.", new JsonObject { ["oldState"] = r.OldValue, ["requested"] = Str(args, "state") });
+        return Operator.Acted(r, "Done.", new JsonObject { ["oldState"] = r.OldValue, ["requested"] = Str(args, "state"), ["untrusted"] = true /* read from the app */ });
     }
 
     /// <summary>Does a fresh read show the requested state?</summary>
@@ -180,7 +180,7 @@ public sealed class SelectOptionUiTool(UiSession session) : UiToolBase(session)
         if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.SelectOptionAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "option").Trim(), ct);
-        return Operator.Acted(r, "Selected.", new JsonObject { ["oldValue"] = r.OldValue });
+        return Operator.Acted(r, "Selected.", new JsonObject { ["oldValue"] = r.OldValue, ["untrusted"] = true /* the app's own text */ });
     }
 
     public override async ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)

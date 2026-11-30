@@ -35,6 +35,7 @@ public static class DesktopResources
     {
         "ui_click", "ui_invoke", "ui_set_value", "ui_type_text", "apps_focus_window", "apps_launch", "editor_write_new_document",
         "browser_open_url", "browser_youtube_play", "browser_chatgpt_draft",
+        "browser_search", // navigates VoxStride's own browser window, which comes to the front (or starts) first
         // U3: keys and mouse; state changes and option lists can open popups that take keyboard focus; arranging and
         // restoring windows changes what is under the mouse for everyone else
         "ui_press_keys", "ui_drag", "ui_set_state", "ui_select_option", "apps_arrange_windows", "workspace_restore",
@@ -49,6 +50,20 @@ public static class DesktopResources
     };
     /// <summary>U6 tools that read or change user files (scoped by FileScope; claims files:user like the file tools).</summary>
     private static readonly HashSet<string> PcUserFiles = new(StringComparer.Ordinal) { "pc_folder_sizes", "pc_cleanup_preview", "pc_cleanup_apply" };
+
+    /// <summary>Tools that hand a file or draft to another app, which then comes to the front: the mail draft always; a
+    /// calendar event and a created document unless <c>open</c> is false (HTML documents are never opened, audit F-11).</summary>
+    private static bool OpensApp(string tool, JsonObject args)
+    {
+        var open = !(args["open"] is JsonValue ov && ov.TryGetValue<bool>(out var o) && !o);
+        return tool switch
+        {
+            "mail_draft_open" => true,
+            "calendar_create_event" => open,
+            "files_create_document" => open && !(args["format"] is JsonValue fv && fv.TryGetValue<string>(out var f) && f == "html"),
+            _ => false,
+        };
+    }
 
     public static IReadOnlyList<ResourceClaim> ClaimsFor(string tool, JsonObject args, bool mutates)
     {
@@ -70,8 +85,7 @@ public static class DesktopResources
         // and opening a calendar file bring another app to the front
         if (tool is "web_research" or "web_extract" or "web_compare") claims.Add(new ResourceClaim(WebReader, ResourceAccess.Read));
         if (tool is "web_download" or "calendar_create_event") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write));
-        var opensApp = tool == "mail_draft_open" || tool == "calendar_create_event" && !(args["open"] is JsonValue ov && ov.TryGetValue<bool>(out var open) && !open);
-        if (opensApp) claims.Add(ResourceClaim.Foreground());
+        if (OpensApp(tool, args)) claims.Add(ResourceClaim.Foreground());
         if (tool.StartsWith("task_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(TaskList, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // task bookkeeping, not the desktop
         if (claims.Count == 0 && mutates && !ReadOnlyNoDesktop.Contains(tool)) claims.Add(ResourceClaim.Foreground()); // unknown change: strictest
         return claims;
