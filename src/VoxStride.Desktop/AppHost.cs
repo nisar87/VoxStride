@@ -15,6 +15,7 @@ using VoxStride.Core.Live;
 using VoxStride.Core.Policy;
 using VoxStride.Core.Routing;
 using VoxStride.Core.Tools;
+using VoxStride.Core.Tasks;
 using VoxStride.Core.Voice;
 using VoxStride.Persistence;
 using VoxStride.Providers;
@@ -100,6 +101,21 @@ public sealed class AppHost : IAsyncDisposable
     public ToolRegistry Registry { get; } = new();
     /// <summary>One set of desktop locks for the whole app: live commands, classic runs and background tasks share it.</summary>
     public VoxStride.Core.Tasks.ResourceLocks DesktopLocks { get; } = new();
+    public TaskService Tasks { get; }
+    public TaskGrantIssuer TaskGrants { get; }
+    public TaskRunner TaskRunner { get; }
+
+    /// <summary>Paths a task step would write, resolved inside the allowed folders, for the grant's write-root check.</summary>
+    private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args)
+    {
+        foreach (var (_, v) in args)
+        {
+            IEnumerable<System.Text.Json.Nodes.JsonNode?> values = v is System.Text.Json.Nodes.JsonArray a ? a : [v];
+            foreach (var n in values)
+                if (n is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<string>(out var s) && s.Length is > 0 and < 400 && Scope.TryResolve(s, out var p, out _))
+                    yield return p;
+        }
+    }
     public ToolBroker Broker { get; }
     public ProviderSelector Providers { get; }
     public RunCoordinator Runs { get; }
@@ -183,6 +199,26 @@ public sealed class AppHost : IAsyncDisposable
 
         Runs = new RunCoordinator(new IntentRouter(Apps), Registry, Broker, Authority, Providers, Events, Speech, Store,
             new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults }, time);
+
+        // Background tasks (U2): their own non-exclusive authority (a new conversation turn never revokes a task), a broker
+        // gated by each task's grant, the same registry, journal, approvals and desktop locks, and a planner per attempt
+        // that never speaks (the voice stays with the conversation).
+        var taskAuthority = new RunAuthority(time) { Exclusive = false };
+        TaskGrants = new TaskGrantIssuer(time);
+        Tasks = new TaskService(new JsonFileTaskStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "tasks.json")), TaskGrants, time);
+        TaskRunner? runner = null;
+        var taskBroker = new ToolBroker(Registry, taskAuthority, Store, LiveApprovals, Rules, Events, time)
+        {
+            Locks = DesktopLocks,
+            Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, TaskWritePaths),
+        };
+        var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false };
+        runner = new TaskRunner(Tasks, taskAuthority,
+            new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, Events, null, Store, taskOptions, time)), time);
+        taskBroker.Completed += runner.OnStepCompleted;
+        TaskRunner = runner;
+        var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
+        Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));
 
         var control = new ControlPhraseDetector(new ControlPhraseOptions { AllowPlainProceed = settings.AllowPlainProceed });
         Microphone = new AudioHub(() => OpenMicrophone(Settings.MicrophoneName), m => Log.Info("mic", m));
@@ -404,6 +440,15 @@ public sealed class AppHost : IAsyncDisposable
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("recovery", "reconciliation failed; startup continues", ex); }
+        // background tasks: nothing resumes or repeats on its own after a restart; writes need the user's fresh OK
+        try
+        {
+            var waiting = Tasks.RecoverAfterRestart();
+            if (waiting.Count > 0)
+                Events.Publish(Guid.Empty, AgentState.Standby, "recovery", $"{waiting.Count} background task(s) were interrupted when VoxStride closed. Nothing was repeated; say \"continue\" to resume.", canCancel: false);
+            TaskRunner.Start();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("tasks", "task recovery failed; tasks are unavailable this session", ex); }
         Bridge.Start();
         Log.Info("http", $"browser bridge listening on pipe {Bridge.PipeName} for extension {ExtensionId}");
         StartMicWatch();

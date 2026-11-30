@@ -76,11 +76,11 @@ public sealed class TaskService
     }
 
     /// <summary>The highest-priority queued task (oldest first among equals), moved to Running.</summary>
-    public TaskRecord? StartNext()
+    public TaskRecord? StartNext(Func<Guid, bool>? eligible = null)
     {
         var t = Atomic(() =>
         {
-            var next = _tasks.Where(x => x.State == TaskState.Queued).OrderByDescending(x => x.Priority).ThenBy(x => x.CreatedAt).FirstOrDefault();
+            var next = _tasks.Where(x => x.State == TaskState.Queued && (eligible?.Invoke(x.Id) ?? true)).OrderByDescending(x => x.Priority).ThenBy(x => x.CreatedAt).FirstOrDefault();
             return next is null ? null : Move(next, TaskState.Running, "Working on it.");
         });
         if (t is not null) Raise(t);
@@ -100,7 +100,33 @@ public sealed class TaskService
         return t;
     }
 
+    /// <summary>Adds an instruction in the user's own committed words; progress so far is kept.</summary>
+    public TaskRecord AddInstruction(Guid taskId, CommandEnvelope userCommand)
+    {
+        if (userCommand.TranscriptHash != Execution.RunAuthority.HashTranscript(userCommand.FinalizedTranscript))
+            throw new InvalidOperationException("An instruction must be the user's committed words.");
+        var t = Atomic(() =>
+        {
+            var cur = Require(taskId);
+            if (TaskStates.IsTerminal(cur.State)) throw new InvalidOperationException("The task has finished.");
+            return Replace(cur with { Instructions = [.. cur.AllInstructions, userCommand.FinalizedTranscript], UpdatedAt = _time.GetUtcNow() });
+        });
+        Raise(t);
+        return t;
+    }
+
+    public bool SetPriority(Guid taskId, int priority)
+    {
+        var t = Atomic(() => _tasks.FirstOrDefault(x => x.Id == taskId) is { } cur && !TaskStates.IsTerminal(cur.State)
+            ? Replace(cur with { Priority = Math.Clamp(priority, -10, 10), UpdatedAt = _time.GetUtcNow() }) : null);
+        if (t is null) return false;
+        Raise(t);
+        return true;
+    }
+
     public bool Pause(Guid taskId, string why = "Paused.") => TryMove(taskId, TaskState.Paused, why);
+    /// <summary>A running task goes back to the queue (new instruction); its receipts and grant are kept.</summary>
+    public bool Requeue(Guid taskId, string why) => Get(taskId)?.State == TaskState.Running && TryMove(taskId, TaskState.Queued, why);
     public bool Cancel(Guid taskId, string why = "Cancelled.") => TryMove(taskId, TaskState.Cancelled, why);
 
     /// <summary>Resumes a paused task. Without a grant that is still valid it needs the user's OK first.</summary>

@@ -34,7 +34,19 @@ public sealed class RunAuthority(TimeProvider time)
 {
     public const string PolicyVersion = "2026.11.1";
     private readonly ConcurrentDictionary<Guid, RunAuthorization> _active = new();
+    private readonly ConcurrentDictionary<Guid, CommandEnvelope> _commands = new();
     private long _generation;
+
+    /// <summary>
+    /// True (default, conversation turns): minting a run revokes every other run and only the newest generation is valid
+    /// — one side-effecting conversation run at a time. False (background tasks): runs coexist, each valid until it is
+    /// revoked or expires; desktop locks keep them from interfering. A task authority is a separate instance, so a new
+    /// conversation turn never revokes a task and a task never revokes a turn.
+    /// </summary>
+    public bool Exclusive { get; init; } = true;
+
+    /// <summary>The committed command a run was minted from (user words), for code that must act on them, never on model text.</summary>
+    public CommandEnvelope? CommandOf(Guid runId) => _active.ContainsKey(runId) && _commands.TryGetValue(runId, out var c) ? c : null;
 
     public long CurrentGeneration => Interlocked.Read(ref _generation);
 
@@ -44,11 +56,13 @@ public sealed class RunAuthority(TimeProvider time)
         if (command.TranscriptHash != HashTranscript(command.FinalizedTranscript))
             throw new InvalidOperationException("Transcript hash mismatch: command was modified after commit.");
         var gen = Interlocked.Increment(ref _generation);
-        foreach (var k in _active.Keys) _active.TryRemove(k, out _); // one side-effecting run per desktop in v1
+        if (Exclusive)
+            foreach (var k in _active.Keys) { _active.TryRemove(k, out _); _commands.TryRemove(k, out _); } // one side-effecting conversation run at a time
         var auth = new RunAuthorization(Guid.NewGuid(), command.SessionId, command.TranscriptHash,
             new HashSet<string>(allowedTools, StringComparer.Ordinal), time.GetUtcNow() + lifetime, gen,
             Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
         _active[auth.RunId] = auth;
+        _commands[auth.RunId] = command;
         return auth;
     }
 
@@ -58,7 +72,7 @@ public sealed class RunAuthority(TimeProvider time)
         if (!_active.TryGetValue(auth.RunId, out var known)) return AuthorizationStatus.Revoked;
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(known.Token), Encoding.ASCII.GetBytes(auth.Token)))
             return AuthorizationStatus.Unknown;
-        if (auth.Generation != CurrentGeneration) return AuthorizationStatus.StaleGeneration;
+        if (Exclusive && auth.Generation != CurrentGeneration) return AuthorizationStatus.StaleGeneration;
         if (time.GetUtcNow() > auth.ExpiresAt) return AuthorizationStatus.Expired;
         return AuthorizationStatus.Valid;
     }
@@ -66,6 +80,7 @@ public sealed class RunAuthority(TimeProvider time)
     public void Revoke(Guid runId)
     {
         _active.TryRemove(runId, out _);
+        _commands.TryRemove(runId, out _);
         if (_paused.TryRemove(runId, out var gate)) gate.Set(); // a paused run that is stopped must wake up and see the revocation
     }
 
@@ -93,6 +108,7 @@ public sealed class RunAuthority(TimeProvider time)
     {
         Interlocked.Increment(ref _generation);
         _active.Clear();
+        _commands.Clear();
     }
 
     public static string HashTranscript(string transcript) =>

@@ -15,7 +15,7 @@ public static class TaskStates
     public static bool CanMove(TaskState from, TaskState to) => (from, to) switch
     {
         (TaskState.Queued, TaskState.Running or TaskState.Paused or TaskState.NeedsAttention or TaskState.Cancelled) => true,
-        (TaskState.Running, TaskState.Paused or TaskState.NeedsAttention or TaskState.Completed or TaskState.Failed or TaskState.Cancelled) => true,
+        (TaskState.Running, TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention or TaskState.Completed or TaskState.Failed or TaskState.Cancelled) => true,
         (TaskState.Paused, TaskState.Queued or TaskState.NeedsAttention or TaskState.Cancelled) => true,
         (TaskState.NeedsAttention, TaskState.Queued or TaskState.Cancelled or TaskState.Failed) => true,
         _ => false,
@@ -83,8 +83,12 @@ public sealed record TaskRecord(
     IReadOnlyList<StepReceipt> Receipts,
     string? StatusNote = null,
     Guid? GrantId = null,
-    string? SuccessPredicate = null)
+    string? SuccessPredicate = null,
+    IReadOnlyList<string>? Instructions = null)
 {
+    /// <summary>Later instructions, each in the user's own committed words, in the order given.</summary>
+    public IReadOnlyList<string> AllInstructions => Instructions ?? [];
+
     public static string Hash(string goal) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(goal))).ToLowerInvariant();
 
     /// <summary>Meaningful partial output: what was verifiably done so far (verified changes and completed reads).</summary>

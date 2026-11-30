@@ -55,6 +55,13 @@ public sealed class ToolBroker(
     /// <summary>A step waits at most this long for the desktop; then it is refused (nothing done), never left hanging.</summary>
     public TimeSpan LockWaitTimeout { get; init; } = TimeSpan.FromSeconds(30);
     public Func<string, JsonObject, bool, IReadOnlyList<ResourceClaim>> ClaimsFor { get; init; } = DesktopResources.ClaimsFor;
+
+    /// <summary>Extra permission check for this broker (background tasks: the task's grant). Returns a refusal code and
+    /// message, or null to allow. Runs after validation and before any approval prompt or effect.</summary>
+    public Func<RunAuthorization, string, JsonObject, bool, (string Code, string Message)?>? Gate { get; init; }
+
+    /// <summary>Raised after every dispatched step is journaled (blocked steps included), so a task can checkpoint it.</summary>
+    public event Action<RunAuthorization, ToolRequest, ToolResult, bool>? Completed;
     internal int RecentKeyCount => _recentKeys.Count;
 
     private bool Remember(string key)
@@ -71,6 +78,18 @@ public sealed class ToolBroker(
     public event Action<string, string>? Blocked; // (tool, reason) redacted audit
 
     public async Task<ToolResult> DispatchAsync(ToolRequest request, RunAuthorization auth, CancellationToken ct)
+    {
+        var result = await DispatchCoreAsync(request, auth, ct);
+        if (Completed is { } done)
+        {
+            var mutates = registry.TryGet(request.ToolName, out var t) && t.Definition.Mutates;
+            try { done(auth, request, result, mutates); }
+            catch (Exception ex) { Log.Warn("tool", "a step listener failed", ex); }
+        }
+        return result;
+    }
+
+    private async Task<ToolResult> DispatchCoreAsync(ToolRequest request, RunAuthorization auth, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         var status = authority.Check(auth);
@@ -107,6 +126,9 @@ public sealed class ToolBroker(
             Log.Warn("tool", $"{request.StepId} {request.ToolName} validation failed code={validation.ErrorCode ?? "invalid"} message={validation.Message}");
             return Finish(ToolResult.Fail(validation.ErrorCode ?? "invalid", validation.Message ?? "Invalid request."), sw);
         }
+
+        if (Gate?.Invoke(auth, request.ToolName, request.Arguments, tool.Definition.Mutates) is { } refusal)
+            return await BlockAsync(request, auth, refusal.Code, refusal.Message, ct);
 
         // Local risk policy: Moderate/High mutating tools require manifest-bound approval unless a narrow standing rule covers it.
         var needsApproval = validation.ApprovalNeeded is not null ||
