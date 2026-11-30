@@ -3,6 +3,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only the companion self-test uses Windows Forms' System.Drawing (PNG output); the app itself no longer loads
+         Windows Forms (G-02: the tray icon is TrayIcon.cs on Shell_NotifyIcon). -->
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>VoxStride</AssemblyName>
     <RootNamespace>VoxStride.Desktop</RootNamespace>
@@ -10,7 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF0001: Fluent ThemeMode is an evaluation API in .NET 10. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <!-- Avoid WinForms/WPF type-name ambiguity: only System.Windows.Forms.NotifyIcon is used, fully qualified. -->
+    <!-- Avoid WinForms/WPF type-name ambiguity (Windows Forms types are only used fully qualified, in the self-test). -->
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>

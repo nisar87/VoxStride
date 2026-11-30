@@ -66,8 +66,6 @@ public partial class App
         h.LiveApprovals.Asking += q => Dispatcher.BeginInvoke(() => _companionWindow?.ShowQuestion(q.Title + " Say yes or no."));
         h.LiveApprovals.Answered += _ => Dispatcher.BeginInvoke(() => _companionWindow?.ClearQuestion());
         if (!Settings.LiveMode) { Log.Info("live", "live mode is off in settings"); return; }
-        _companionWindow = new CompanionWindow(this);
-        if (Settings.CompanionVisible) _companionWindow.Show();
         h.WakeToLive = said =>
         {
             if (!Settings.LiveMode || !h.CanTalkLive) return false;
@@ -80,8 +78,36 @@ public partial class App
             if (other is not null && !c.MicMuted) { _yieldMuted = true; c.SetMicMuted(true); _companionWindow?.Attach(c); _vm.AddActivity($"{other} is using the microphone, so I muted myself until it's done."); }
             else if (other is null && _yieldMuted) { _yieldMuted = false; c.SetMicMuted(false); _companionWindow?.Attach(c); }
         });
+        // G-02: before setup is finished the (modal) setup wizard is the only thing the user can use, so the character
+        // and its renderer are not built yet; the companion appears when the wizard closes (see ShowSetup).
+        if (!Settings.FirstRunCompleted) { _companionAfterSetup = true; Log.Info("live", "companion appears after setup"); return; }
+        OpenCompanionAtStart();
+    }
+
+    private bool _companionAfterSetup;
+
+    /// <summary>Builds the companion window (shown if visible in settings) and starts talking if the settings say so.</summary>
+    private void OpenCompanionAtStart()
+    {
+        var h = Host!;
+        _companionWindow ??= new CompanionWindow(this);
+        if (Settings.CompanionVisible) _companionWindow.Show();
         if (h.CanTalkLive && Settings.LiveStartListening && Settings.MicrophoneConsent && !_muted) _ = StartCompanionAsync();
         else if (!h.CanTalkLive && Settings.ActiveProvider is not null) _companionWindow.ShowClassic(_muted ? AgentState.Muted : AgentState.Standby, null);
+    }
+
+    /// <summary>
+    /// After the first-run setup closes (finished, skipped or closed): the companion deferred at startup appears, with
+    /// the same rules as a normal start. The live conversation (microphone to Gemini) starts only if a Gemini key exists
+    /// AND the user ticked microphone consent in the wizard (closing the wizard without saving leaves consent off) AND
+    /// "start listening" is on and the microphone is not muted — exactly what the next launch would do.
+    /// </summary>
+    private void OpenCompanionDeferredBySetup()
+    {
+        if (!_companionAfterSetup) return;
+        _companionAfterSetup = false;
+        try { if (Settings.LiveMode && Host is not null) OpenCompanionAtStart(); }
+        catch (Exception ex) { Log.Error("live", "showing the companion after setup failed", ex); }
     }
 
     public async Task StartCompanionAsync()

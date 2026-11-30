@@ -89,6 +89,22 @@ try {
   }
   Step 'companion-selftest' ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
 
+  # G-02 attribution (logging only, never part of a gate): the app writes logs\memory-report.txt at the given second
+  # after it started, which is AFTER each measurement below; the report is printed with a MEMORY-REPORT prefix.
+  function Show-MemoryReport([int]$appPid, [string]$label, [int]$waitSeconds) {
+    $rep = Join-Path $env:LOCALAPPDATA 'VoxStride\logs\memory-report.txt'
+    $deadline = (Get-Date).AddSeconds($waitSeconds)
+    while ((Get-Date) -lt $deadline) {
+      if ((Test-Path $rep) -and ((Get-Content $rep -TotalCount 1) -match "pid=$appPid ")) { Get-Content $rep | ForEach-Object { Write-Host "MEMORY-REPORT [$label] $_" }; Remove-Item $rep -ErrorAction SilentlyContinue
+        $log = Join-Path $env:LOCALAPPDATA 'VoxStride\logs\voxstride.log'
+        if (Test-Path $log) { Select-String -Path $log -Pattern 'startup complete in' | Select-Object -Last 1 | ForEach-Object { Write-Host "MEMORY-REPORT [$label] $($_.Line)" } }
+        return }
+      Start-Sleep -Seconds 1
+    }
+    Write-Host "MEMORY-REPORT [$label] not written within $waitSeconds s"
+  }
+  $env:VOXSTRIDE_MEMORY_REPORT = '88'
+
   # Section 11 idle resources: run the installed app in the background for 60 s and measure CPU and memory.
   # The starting state is logged (U0 finding: this gate inherits settings from the self-test and demo steps).
   $idleSettings = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
@@ -110,6 +126,8 @@ try {
   $wsMb = [math]::Round($p1.WorkingSet64 / 1MB, 1)
   $privMb = [math]::Round($p1.PrivateMemorySize64 / 1MB, 1)
   $result.idle = @{ cpuPercentAvg = $cpuPct; workingSetMb = $wsMb; privateMb = $privMb; startState = $idleState; cores = [Environment]::ProcessorCount; seconds = 60; note = 'CI runner: no microphone, so wake-word listening is inactive' }
+  Write-Host "IDLE-FIRST-RUN cpu=$cpuPct% ws=$wsMb MB private=$privMb MB"
+  if ($null -ne $p1) { Show-MemoryReport $app.Id 'first-run' 30 }   # printed before the gates so a failing gate still shows it
   Step 'idle-cpu-below-2pct' ($cpuPct -lt 2) "$cpuPct %"
   Step 'idle-working-set-below-180mb' ($wsMb -lt 180) "$wsMb MB"
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
@@ -137,6 +155,7 @@ try {
       $result.idleAfterSetup = @{ cpuPercentAvg = $bCpu; workingSetMb = $bWs; privateMb = $bPriv; startState = $setState; cores = [Environment]::ProcessorCount; seconds = 60 }
       Write-Host "IDLE-AFTER-SETUP cpu=$bCpu% ws=$bWs MB private=$bPriv MB"
     }
+    if ($null -ne $b1) { Show-MemoryReport $bg.Id 'after-setup' 30 }
     Step 'idle-after-setup-app-running' ($null -ne $b0 -and $null -ne $b1) "pid $($bg.Id)"
     Step 'idle-after-setup-cpu-below-2pct' ($bCpu -lt 2) "$bCpu %"
     Step 'idle-after-setup-working-set-below-180mb' ($bWs -lt 180) "$bWs MB"
@@ -150,6 +169,7 @@ try {
   # Measured separately so Classic numbers are never presented as Cinematic ones. CI has no GPU: Cinematic runs on WARP (software).
   $settingsFile = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
   $modes = @{}
+  $env:VOXSTRIDE_MEMORY_REPORT = '56'
   foreach ($mode in @('classic', 'premium', 'cinematic', 'artistic')) {
     New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null
     @{ FirstRunCompleted = $true; CompanionVisible = $true; CharacterMode = $mode; CinematicQuality = 'auto'; WakeWordEnabled = $false } | ConvertTo-Json | Set-Content -Path $settingsFile -Encoding utf8
@@ -162,11 +182,13 @@ try {
       $cpu = [math]::Round((($q1.TotalProcessorTime.TotalSeconds - $c0) / 30.0) / [Environment]::ProcessorCount * 100, 2)
       $modes[$mode] = @{ cpuPercentAvg = $cpu; workingSetMb = [math]::Round($q1.WorkingSet64 / 1MB, 1); privateMb = [math]::Round($q1.PrivateMemorySize64 / 1MB, 1); seconds = 30 }
       Write-Host "MODE-RESOURCES $mode cpu=$cpu% ws=$([math]::Round($q1.WorkingSet64 / 1MB, 1))MB private=$([math]::Round($q1.PrivateMemorySize64 / 1MB, 1))MB"
+      if ($mode -eq 'classic') { Show-MemoryReport $m.Id "mode-$mode" 20 }
     }
     Step "mode-$mode-runs" ($null -ne $q1) "pid $($m.Id)"
     Stop-Process -Id $m.Id -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
   }
+  Remove-Item Env:\VOXSTRIDE_MEMORY_REPORT -ErrorAction SilentlyContinue
   $result.modes = @{ samples = $modes; note = 'companion visible and idle; CI runner without GPU (Cinematic = WARP software rendering) and without microphone' }
   Remove-Item $settingsFile -ErrorAction SilentlyContinue
 
