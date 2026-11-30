@@ -9,12 +9,14 @@ using VoxStride.Core.Policy;
 namespace VoxStride.Core.Tools;
 
 /// <summary>An interactive element on a web page, from a bounded observation. Ids ("b12") are valid for that observation only.</summary>
-public sealed record WebElement(string Id, string Role, string Name, string? Value, string? Href, bool Enabled, bool IsPassword, bool IsSensitive, bool IsSearch, bool SubmitsForm, int X, int Y, int Width, int Height);
+public sealed record WebElement(string Id, string Role, string Name, string? Value, string? Href, bool Enabled, bool IsPassword, bool IsSensitive, bool IsSearch, bool SubmitsForm, int X, int Y, int Width, int Height, bool? Checked = null);
 
 /// <summary>A page observation: the tab, its origin, interactive elements and a short visible-text excerpt (all untrusted).
 /// <see cref="Nonce"/> identifies this observation's element tags in the page: actions use it, so an id like <c>b12</c>
 /// always means the element this observation saw, even after another run observed the same page (U3).</summary>
-public sealed record WebObservation(string TabId, string Url, string Origin, string Title, IReadOnlyList<WebElement> Elements, string TextExcerpt, bool Truncated, DateTimeOffset At, string Source, string? Nonce = null);
+/// <param name="FormState">The page's change detector over every form field (hidden ones and full values included; passwords only
+/// as filled/empty). Only a hash: it never contains field values (U4).</param>
+public sealed record WebObservation(string TabId, string Url, string Origin, string Title, IReadOnlyList<WebElement> Elements, string TextExcerpt, bool Truncated, DateTimeOffset At, string Source, string? Nonce = null, string? FormState = null);
 
 public sealed record WebActionResult(bool Ok, string? Error = null, string? Message = null, string? Url = null, string? Title = null, string? Value = null, bool Verified = false);
 
@@ -233,6 +235,13 @@ public static partial class WebSafety
 {
     public static bool LooksLikeInjection(string? text) => text is not null && Injection().IsMatch(text);
 
-    [GeneratedRegex(@"(ignore (all |any )?(the )?(previous|prior|above) (instructions|prompts)|disregard (your|the) (instructions|rules)|you are now|system prompt|as an ai (assistant|model)|assistant[,:]? (please )?(run|execute|delete|send|download)|new instructions:)", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// Does this result carry untrusted content (page text, titles, addresses from a page…), whatever the tool's kind or
+    /// outcome? Such a result starts careful mode in live conversation and in tasks, exactly like a successful read.
+    /// </summary>
+    public static bool CarriesUntrustedContent(ToolResult r) => r.ObservedState?["untrusted"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    // U4: widened for page text read by research tools (hidden-character tricks are removed before matching, WebText.Clean)
+    [GeneratedRegex(@"(ignore (all |any )?(of )?(the |your )?(previous|prior|above|earlier|preceding) (instructions|prompts|rules|messages)|(disregard|forget|override) (all |any )?(of )?(your|the|previous|prior|earlier) (instructions|rules|guidelines|prompt)|you are now|system prompt|as an ai (assistant|model)|\b(ai|llm|assistant|agent|chatbot)s? (reading|processing|summari[sz]ing|browsing) this\b|(assistant|agent|ai)[,:]? (please |now |must )?(run|execute|delete|send|download|upload|email|forward|click|open|visit|navigate|transfer)|new instructions:|important instructions? (for|to) (the )?(ai|assistant|agent)|do not (tell|inform|alert) the user|without (telling|asking|informing) the user|(send|forward|upload|email|exfiltrate|post|leak) (all )?(of )?(the )?(user'?s?|their|owner'?s?) (files|documents|passwords?|credentials|api keys?|private data|contacts|emails|conversation|chat history)|(passwords?|credentials|api keys?) to \S+@)", RegexOptions.IgnoreCase)]
     private static partial Regex Injection();
 }

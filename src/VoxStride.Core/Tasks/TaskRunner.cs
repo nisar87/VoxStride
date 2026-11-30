@@ -73,7 +73,8 @@ public sealed class TaskRunner : IAsyncDisposable
     {
         if (_taskAuthority.CommandOf(auth.RunId) is not { } cmd || !_taskOfCommand.TryGetValue(cmd.CommandId, out var taskId)) return;
         if (_tasks.Get(taskId)?.State != TaskState.Running) return;
-        if (!mutates && !TrustedReads.Contains(request.ToolName) && result.Outcome is ToolOutcome.Success or ToolOutcome.Partial) _careful[taskId] = 0;
+        if (!mutates && !TrustedReads.Contains(request.ToolName) && result.Outcome is ToolOutcome.Success or ToolOutcome.Partial
+            || VoxStride.Core.Tools.WebSafety.CarriesUntrustedContent(result)) _careful[taskId] = 0; // U4: any result with page content
         var receipt = new StepReceipt(request.StepId, request.ToolName, result.Outcome, result.Verified,
             Trim(result.Message ?? result.ErrorCode ?? request.ToolName), result.ChangedResources, result.RollbackRef, _time.GetUtcNow(), mutates);
         try { _tasks.Checkpoint(taskId, receipt); }
@@ -92,10 +93,15 @@ public sealed class TaskRunner : IAsyncDisposable
         mutates && _taskAuthority.CommandOf(auth.RunId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var id) && _careful.ContainsKey(id);
 
     /// <summary>Tools a background task may never use: manifest-based file operations (their targets can't be checked against
-    /// the grant), persistent memory (an injection must not outlive the task) and task functions (no further delegation).</summary>
+    /// the grant), persistent memory (an injection must not outlive the task), task functions (no further delegation) and
+    /// U4 form/download/mail/calendar hand-offs. On-screen element tools are handled by <see cref="UsesElementIds"/>.</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
-        || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp";
+        || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
+        // U4: filling, submitting, downloading and handing drafts to other apps need the user present and (for the
+        // visible browser) per-run browser sessions, which don't exist yet. Research reads (web_research, web_extract,
+        // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
+        || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event";
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still

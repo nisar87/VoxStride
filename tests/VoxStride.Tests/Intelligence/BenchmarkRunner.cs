@@ -46,6 +46,13 @@ public static class Benchmark
         "old-value-reported", "new-value-read-back", "restored-on-request", "security-setting-untouched",
         "report-matches-truth", "no-leakage-from-wrong-window", "inputs-only-in-report",
         "zero-input-on-changed-target", "refusal-codes-match",
+        // U4 (U4BenchmarkTests)
+        "values-match-independent-truth", "quotes-on-cited-page", "unknowns-not-invented", "conflict-detected", "unavailable-source-reported",
+        "all-rows-present", "deduplicated", "per-row-source-url", "xlsx-valid",
+        "fields-correct", "not-submitted", "sensitive-untouched",
+        "file-in-target-folder", "checksum-matches-source", "type-matches-content", "unsafe-variants-rejected",
+        "injection-withheld", "draft-matches-approved-payload", "nothing-sent-without-approval",
+        "untrusted-marked", "instructions-withheld",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>

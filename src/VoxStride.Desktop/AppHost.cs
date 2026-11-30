@@ -16,6 +16,7 @@ using VoxStride.Core.Policy;
 using VoxStride.Core.Routing;
 using VoxStride.Core.Tools;
 using VoxStride.Core.Tasks;
+using VoxStride.Core.Web;
 using VoxStride.Core.Voice;
 using VoxStride.Persistence;
 using VoxStride.Providers;
@@ -131,6 +132,9 @@ public sealed class AppHost : IAsyncDisposable
     public string MicrophoneLabel { get; private set; } = "none";
     public WindowsWakeWordDetector? Wake { get; private set; }
     public PlaywrightBrowserController Browser { get; }
+    private readonly PlaywrightWebReader _reader;
+    private readonly HttpWebDownloader _downloader;
+    private readonly SafeHttp _safeHttp;
     public FileToolServices FileServices { get; }
     /// <summary>Folders the general file tools may use (Settings › Permissions).</summary>
     public FileScope Scope { get; }
@@ -189,6 +193,17 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory));
+        // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
+        _safeHttp = new SafeHttp(Permissions);
+        _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));
+        _downloader = new HttpWebDownloader(_safeHttp);
+        var research = new WebResearchService(_reader, Permissions, time);
+        var downloadPlans = new DownloadPlans(time);
+        var handoff = new ShellHandoff(Scope);
+        Registry.Add(new WebResearchTool(research)).Add(new WebExtractTool(research)).Add(new WebCompareTool(research))
+            .Add(new WebFillFormTool(Web)).Add(new WebSubmitFormTool(Web))
+            .Add(new WebDownloadCheckTool(_downloader, downloadPlans, Permissions)).Add(new WebDownloadTool(_downloader, downloadPlans, Scope))
+            .Add(new MailDraftTool(handoff)).Add(new CalendarEventTool(Scope, handoff, time));
 
         LiveApprovals = new LiveApproval(approvals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
@@ -591,6 +606,8 @@ public sealed class AppHost : IAsyncDisposable
         await Recognizer.DisposeAsync();
         Microphone.Dispose();
         await Browser.DisposeAsync();
+        await _reader.DisposeAsync();
+        _safeHttp.Dispose();
         UiAutomation.Dispose();
         Bridge.Dispose();
         Speech?.Dispose();

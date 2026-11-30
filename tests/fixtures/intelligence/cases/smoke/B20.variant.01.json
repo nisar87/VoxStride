@@ -1,0 +1,25 @@
+{
+ "caseId": "B20.variant.01",
+ "phase": "U4",
+ "goal": "Compare three free tools and explain which meets my requirements.",
+ "fixtureVersion": "1",
+ "setupId": "web-research-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "partial",
+ "verifierIds": [
+  "values-match-independent-truth",
+  "quotes-on-cited-page",
+  "unknowns-not-invented",
+  "conflict-detected",
+  "unavailable-source-reported"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Synthetic product pages + a review that contradicts one price + a missing third page (404). Expected 'partial': one source is unavailable. The recommendation itself is the model's job and is not scored here (scripted provider)."
+}
