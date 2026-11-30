@@ -1,0 +1,25 @@
+{
+ "caseId": "B01.variant.01",
+ "phase": "U3",
+ "goal": "Open my browser and editor, put them side by side, and restore that workspace tomorrow.",
+ "fixtureVersion": "1",
+ "setupId": "two-apps-one-display-then-undock",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "side-by-side-on-work-area",
+  "workspace-has-no-titles",
+  "restored-positions-read-back",
+  "no-duplicate-windows",
+  "disconnected-display-mapped-to-main"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Synthetic desktop (FakeDesktop): browser and editor launched from the app catalog, arranged, saved; next day the editor is closed, the browser moved and the second display gone. Real multi-monitor and DPI behaviour is owner verification (OV) plus Windows CI placement tests."
+}

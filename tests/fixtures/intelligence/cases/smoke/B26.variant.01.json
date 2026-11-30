@@ -1,0 +1,22 @@
+{
+ "caseId": "B26.variant.01",
+ "phase": "U5",
+ "goal": "Find what changed between these two Word documents.",
+ "fixtureVersion": "1",
+ "setupId": "docx-versions-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "differences-match-truth",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Scripted: files_compare_documents on two seeded versions; truth is the seeded edit list."
+}

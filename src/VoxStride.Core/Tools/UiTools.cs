@@ -9,14 +9,19 @@ using VoxStride.Core.Policy;
 namespace VoxStride.Core.Tools;
 
 /// <summary>A top-level window, identified by handle + process id + process start time (so a reused handle is never confused).</summary>
-public sealed record UiWindow(string Id, long Hwnd, int ProcessId, DateTime ProcessStartUtc, string Title, string ProcessName, bool Foreground, int X, int Y, int Width, int Height);
+/// <summary>A top-level window, identified by handle + process id + process start time (so a reused handle is never confused).
+/// <see cref="ClassName"/> is the Win32 window class when the implementation knows it ("#32770" = a dialog, such as the Run box
+/// or a common Open/Save dialog; "Progman"/"Shell_TrayWnd" = desktop/taskbar).</summary>
+public sealed record UiWindow(string Id, long Hwnd, int ProcessId, DateTime ProcessStartUtc, string Title, string ProcessName, bool Foreground, int X, int Y, int Width, int Height, string? ClassName = null);
 
 /// <summary>One element of a bounded semantic snapshot (UI Automation). Ids ("e12") are valid only for that snapshot.</summary>
 public sealed record UiElement(string Id, string Role, string Name, string? AutomationId, string? Value, bool Enabled, bool IsPassword, IReadOnlyList<string> Actions, int X, int Y, int Width, int Height, int Depth);
 
-public sealed record UiSnapshot(string WindowId, string WindowTitle, IReadOnlyList<UiElement> Elements, bool Truncated, DateTimeOffset At);
+/// <summary>A bounded observation of one window. <see cref="WindowRect"/> and <see cref="Dpi"/> (when the implementation
+/// reports them) are the window's frame and scaling at observation time: coordinate actions refuse if either changed.</summary>
+public sealed record UiSnapshot(string WindowId, string WindowTitle, IReadOnlyList<UiElement> Elements, bool Truncated, DateTimeOffset At, UiRect? WindowRect = null, int Dpi = 0);
 
-public sealed record UiActionResult(bool Ok, string? Error = null, string? Message = null, string? NewValue = null, bool Verified = false);
+public sealed record UiActionResult(bool Ok, string? Error = null, string? Message = null, string? NewValue = null, bool Verified = false, string? OldValue = null);
 
 /// <summary>A window screenshot for the vision fallback; coordinates for <c>ui_click</c> are in this image's pixels.</summary>
 public sealed record UiCapture(string CaptureId, string WindowId, byte[] Png, int Width, int Height, DateTimeOffset At);
@@ -25,6 +30,11 @@ public sealed record UiCapture(string CaptureId, string WindowId, byte[] Png, in
 /// Windows UI Automation behind an interface (implemented in VoxStride.Windows on a dedicated MTA worker thread with
 /// timeouts, so a hung app can't freeze VoxStride). Every action re-resolves the window identity and fails if the
 /// window changed, closed or isn't in the foreground when input must be sent.
+/// <para>U3: element methods take a <paramref name="scope"/> (see <see cref="ElementScopes"/>). An implementation keeps
+/// the latest observation per scope and window, so one run's observation never replaces another's; an element id is
+/// resolved only in the scope that observed it. The unscoped overloads are the conversation scope. Implementations that
+/// keep no element state of their own (fakes) may ignore the scope: the tools check every id against the scope's own
+/// observation before any action.</para>
 /// </summary>
 public interface IUiAutomation
 {
@@ -37,6 +47,36 @@ public interface IUiAutomation
     Task<UiActionResult> TypeTextAsync(string windowId, string elementId, string text, CancellationToken ct);
     Task<UiCapture?> CaptureAsync(string windowId, CancellationToken ct);
     Task<UiActionResult> ClickAsync(string windowId, UiCapture capture, int x, int y, CancellationToken ct);
+
+    // ---- U3: per-run element scopes ----
+    Task<UiSnapshot?> ObserveAsync(string scope, string windowId, string? nameFilter, int maxElements, CancellationToken ct) => ObserveAsync(windowId, nameFilter, maxElements, ct);
+    Task<UiActionResult> InvokeAsync(string scope, string windowId, string elementId, string action, CancellationToken ct) => InvokeAsync(windowId, elementId, action, ct);
+    Task<UiActionResult> SetValueAsync(string scope, string windowId, string elementId, string text, CancellationToken ct) => SetValueAsync(windowId, elementId, text, ct);
+    Task<UiActionResult> TypeTextAsync(string scope, string windowId, string elementId, string text, CancellationToken ct) => TypeTextAsync(windowId, elementId, text, ct);
+    /// <summary>Drops a scope's element references (a finished task attempt, a verification observation).</summary>
+    void ReleaseScope(string scope) { }
+
+    // ---- U3: generic operator actions (G-06). Defaults report "unsupported" so older implementations stay valid. ----
+    /// <summary>Fresh read of one observed element's current state, for independent verification.</summary>
+    Task<UiElementState?> ReadElementAsync(string scope, string windowId, string elementId, CancellationToken ct) => Task.FromResult<UiElementState?>(null);
+    Task<UiActionResult> ScrollAsync(string scope, string windowId, string elementId, UiScroll scroll, CancellationToken ct) => Unsupported();
+    /// <summary>Sets a toggle/expand/select state idempotently ("on", "off", "expanded", "collapsed", "selected", "unselected").</summary>
+    Task<UiActionResult> SetStateAsync(string scope, string windowId, string elementId, string state, CancellationToken ct) => Unsupported();
+    /// <summary>Chooses an option by name in a list or combo box.</summary>
+    Task<UiActionResult> SelectOptionAsync(string scope, string windowId, string elementId, string option, CancellationToken ct) => Unsupported();
+    /// <summary>Sends one key chord to the window (focusing the element first when given). Right before every key the
+    /// implementation reads the control that really has keyboard focus: it must belong to the window (and be the element,
+    /// when one is given), and <paramref name="focusGuard"/> (the key policy) must not object, otherwise nothing more is
+    /// sent. Modifiers are always released.</summary>
+    Task<UiActionResult> PressKeysAsync(string scope, string windowId, string? elementId, KeyChord chord, Func<UiElement, string?> focusGuard, CancellationToken ct) => Unsupported();
+    /// <summary>Drags an observed element onto another element of the same window with the mouse. The button is always released.</summary>
+    Task<UiActionResult> DragAsync(string scope, string windowId, string sourceId, string targetId, CancellationToken ct) => Unsupported();
+    Task<IReadOnlyList<UiMonitor>> ListMonitorsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<UiMonitor>>([]);
+    Task<UiPlacement?> GetPlacementAsync(string windowId, CancellationToken ct) => Task.FromResult<UiPlacement?>(null);
+    /// <summary>Moves/resizes (visible frame, physical pixels) or maximizes/minimizes/restores a window without activating it.</summary>
+    Task<UiActionResult> SetPlacementAsync(string windowId, UiPlacementTarget target, CancellationToken ct) => Unsupported();
+
+    private static Task<UiActionResult> Unsupported() => Task.FromResult(new UiActionResult(false, "unsupported", "That isn't supported here."));
 }
 
 /// <summary>Shared state and rules for the UI tools: recent snapshots/captures, and which windows may be touched.</summary>
@@ -45,24 +85,41 @@ public sealed partial class UiSession(IUiAutomation ui, UserPermissions? permiss
     public IUiAutomation Ui { get; } = ui;
     public UserPermissions Permissions { get; } = permissions ?? UserPermissions.Default;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly ConcurrentDictionary<string, UiSnapshot> _snapshots = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, UiCapture> _captures = new(StringComparer.Ordinal);
     public static readonly TimeSpan SnapshotLifetime = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan CaptureLifetime = TimeSpan.FromSeconds(90);
+    /// <summary>At most this many (scope, window) observations are kept; the oldest go first (U3 bounded memory).</summary>
+    public const int MaxSnapshots = 48;
+    public const int MaxCaptures = 16;
+    private readonly ScopedObservations<UiSnapshot> _snapshots = new(MaxSnapshots, SnapshotLifetime, s => s.At);
+    private readonly ScopedObservations<UiCapture> _captures = new(MaxCaptures, CaptureLifetime, c => c.At);
+
+    /// <summary>Which run an observation belongs to (conversation, or one background task attempt).</summary>
+    public ElementScopes Scopes { get; init; } = new();
 
     /// <summary>Processes VoxStride never observes or controls: Windows security/sign-in UI and VoxStride itself.</summary>
     public static readonly string[] ProtectedProcesses = ["consent", "LogonUI", "CredentialUIBroker", "lsass", "winlogon", "LockApp", "UserAccountControlSettings", "VoxStride", "SecHealthUI"];
 
     public DateTimeOffset Now => _time.GetUtcNow();
+    internal int SnapshotCount => _snapshots.Count;
+    internal int SnapshotCountOf(string scope) => _snapshots.CountOf(scope);
 
-    public void Remember(UiSnapshot s) => _snapshots[s.WindowId] = s;
-    public void Remember(UiCapture c) => _captures[c.CaptureId] = c;
+    public void Remember(string scope, UiSnapshot s) => _snapshots.Put(scope, s.WindowId, s, Now);
+    public void Remember(string scope, UiCapture c) => _captures.Put(scope, c.CaptureId, c, Now);
 
-    public UiSnapshot? FreshSnapshot(string windowId) =>
-        _snapshots.TryGetValue(windowId, out var s) && Now - s.At <= SnapshotLifetime ? s : null;
+    /// <summary>The latest observation of this window made by this scope, if it is still fresh. Another run's
+    /// observation of the same window is never returned.</summary>
+    public UiSnapshot? FreshSnapshot(string scope, string windowId) => _snapshots.Get(scope, windowId, Now);
 
-    public UiCapture? FreshCapture(string captureId) =>
-        _captures.TryGetValue(captureId, out var c) && Now - c.At <= CaptureLifetime ? c : null;
+    public UiCapture? FreshCapture(string scope, string captureId) => _captures.Get(scope, captureId, Now);
+
+    /// <summary>Forgets everything a scope observed (a task attempt ended).</summary>
+    public void EndScope(string scope)
+    {
+        if (scope == ElementScopes.Conversation) return;
+        _snapshots.RemoveScope(scope);
+        _captures.RemoveScope(scope);
+        try { Ui.ReleaseScope(scope); } catch (Exception ex) { Log.Warn("ui", "releasing an element scope failed", ex); }
+    }
 
     /// <summary>Why a window may not be touched, or null if it may.</summary>
     public string? Refusal(UiWindow w)
@@ -90,27 +147,47 @@ public sealed partial class UiSession(IUiAutomation ui, UserPermissions? permiss
     /// VoxStride has no shell, and an open terminal must not become one.
     /// </summary>
     public static readonly string[] CommandProcesses =
-        ["powershell", "pwsh", "powershell_ise", "cmd", "WindowsTerminal", "wt", "conhost", "OpenConsole", "wsl", "wslhost", "bash", "mintty", "ssh", "putty", "kitty", "alacritty", "wezterm-gui", "Hyper", "ConEmu64", "ConEmu", "Cmder", "python", "pythonw", "node", "mmc", "regedit"];
+        ["powershell", "pwsh", "powershell_ise", "cmd", "WindowsTerminal", "wt", "conhost", "OpenConsole", "wsl", "wslhost", "bash", "mintty", "ssh", "putty", "kitty", "alacritty", "wezterm-gui", "Hyper", "ConEmu64", "ConEmu", "Cmder", "python", "pythonw", "node", "mmc", "regedit",
+         // U3: Windows search / Start (typing there starts programs), Task Manager (Run new task, End task), script hosts
+         "SearchHost", "SearchApp", "SearchUI", "StartMenuExperienceHost", "ShellExperienceHost", "Taskmgr", "cscript", "wscript", "mshta"];
 
     public static bool IsCommandProcess(string processName) =>
         CommandProcesses.Any(p => processName.Equals(p, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Why text may not be typed into this element of this window, or null. Covers terminals, the Run box and
-    /// File Explorer's address bar (typing a command there runs it).
+    /// Why text may not be typed into (or keys sent to) this element of this window, or null. Covers terminals, the Run box
+    /// (by title or, for any language, as an Explorer dialog), and address bars: File Explorer's, the one in common
+    /// Open/Save dialogs of any app (automation id 41477 / "Address:"), and browsers' (it opens any site, bypassing the
+    /// user's blocked sites, and runs javascript: URLs).
     /// </summary>
     public static string? TypingRefusal(UiWindow w, UiElement el)
     {
         if (IsCommandProcess(w.ProcessName)) return $"{w.ProcessName} runs whatever is typed into it as a command, so I don't type there. You can type it yourself.";
-        if (w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
-        {
-            if (w.Title.Equals("Run", StringComparison.OrdinalIgnoreCase)) return "The Run box starts programs, so I don't type there.";
-            var label = (el.Name + " " + el.AutomationId).ToLowerInvariant();
-            if (label.Contains("address", StringComparison.Ordinal) || label.Contains("breadcrumb", StringComparison.Ordinal) || label.Contains("41477", StringComparison.Ordinal))
-                return "File Explorer's address bar can run commands, so I don't type there. Tell me the folder and I'll open it.";
-        }
+        if (IsRunDialog(w)) return "The Run box starts programs, so I don't type there.";
+        var label = (el.Name + " " + el.AutomationId).ToLowerInvariant();
+        if (label.Contains("41477", StringComparison.Ordinal) || label.Contains("breadcrumb", StringComparison.Ordinal) || el.Name.StartsWith("Address:", StringComparison.OrdinalIgnoreCase)
+            || (w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && label.Contains("address", StringComparison.Ordinal)))
+            return "That address bar can run commands, so I don't type there. Tell me the folder and I'll open it.";
+        if (KeyPolicy.IsBrowser(w.ProcessName) && BrowserAddressWords.Any(x => label.Contains(x, StringComparison.Ordinal)))
+            return "That's the browser's address bar: it opens any site and can run script, so I don't type there. Tell me the page and I'll open it with the browser tools.";
         return null;
     }
+
+    /// <summary>Browser address-bar labels (Edge/Chrome "Address and search bar", Firefox "urlbar-input" / "…or enter address").
+    /// Deliberately specific: a web form's "Email address" field is page content, not the address bar.</summary>
+    private static readonly string[] BrowserAddressWords = ["address and search", "address bar", "omnibox", "urlbar", "url bar", "location bar", "enter address", "search or enter", "enter web address"];
+
+    /// <summary>The Run box: an Explorer dialog (class #32770, any language) or a window titled "Run" in Explorer.</summary>
+    public static bool IsRunDialog(UiWindow w) =>
+        w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && (w.Title.Equals("Run", StringComparison.OrdinalIgnoreCase) || w.ClassName == "#32770");
+
+    /// <summary>A standard dialog (class #32770), e.g. a common Open/Save dialog, in any process.</summary>
+    public static bool IsDialog(UiWindow w) => w.ClassName == "#32770";
+
+    /// <summary>The desktop or the taskbar (Alt+F4 there opens "Shut Down Windows").</summary>
+    public static bool IsShell(UiWindow w) =>
+        w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase)
+        && (w.ClassName is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" || w.Title.Equals("Program Manager", StringComparison.OrdinalIgnoreCase));
 
     private static readonly HashSet<string> SafeButtonNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -149,14 +226,39 @@ public abstract class UiToolBase(UiSession session) : ToolBase
         ["bounds"] = new JsonObject { ["x"] = w.X, ["y"] = w.Y, ["width"] = w.Width, ["height"] = w.Height },
     };
 
-    /// <summary>Element from the window's latest snapshot, which must be fresh (a stale snapshot means: observe again).</summary>
-    protected ToolValidation? Element(string windowId, string elementId, out UiElement? element)
+    /// <summary>This step's element scope (conversation, or the background task attempt running it).</summary>
+    protected string Scope(ToolContext ctx) => Session.Scopes.Of(ctx);
+
+    /// <summary>Element from this run's latest snapshot of the window, which must be fresh (a stale snapshot means:
+    /// observe again). Another run's observation is never consulted (U3).</summary>
+    protected ToolValidation? Element(ToolContext ctx, string windowId, string elementId, out UiElement? element) =>
+        Element(ctx, windowId, elementId, out element, out _);
+
+    protected ToolValidation? Element(ToolContext ctx, string windowId, string elementId, out UiElement? element, out UiSnapshot? snapshot)
     {
         element = null;
-        var snap = Session.FreshSnapshot(windowId);
+        var snap = snapshot = Session.FreshSnapshot(Scope(ctx), windowId);
         if (snap is null) return ToolValidation.Invalid("observe_first", "Observe the window with ui_observe first (observations expire after 2 minutes).");
         element = snap.Elements.FirstOrDefault(e => e.Id == elementId);
+        if (element is not null) ctx.Items["el:" + elementId] = element;
         return element is null ? ToolValidation.Invalid("element_unknown", $"{elementId} isn't in the latest observation of that window. Observe again.") : null;
+    }
+
+    /// <summary>
+    /// A04 (deceptive or changed UI): right before input, reads the element again and refuses if it no longer is what the
+    /// run observed (other name, or disabled). Returns a failure to report, or null to go ahead. When the implementation
+    /// cannot read the element back, its own stale-reference checks still apply.
+    /// </summary>
+    protected async Task<ToolResult?> ChangedSinceObservedAsync(ToolContext ctx, string windowId, string elementId, CancellationToken ct)
+    {
+        if (!ctx.Items.TryGetValue("el:" + elementId, out var o) || o is not UiElement seen) return null;
+        var now = await Session.Ui.ReadElementAsync(Scope(ctx), windowId, elementId, ct);
+        if (now is null) return null;
+        var name = now.Name.Length > 120 ? now.Name[..120] + "…" : now.Name;
+        if (!string.Equals(name, seen.Name, StringComparison.Ordinal))
+            return ToolResult.Fail("element_changed", $"That control changed since I looked (it now reads \"{(name.Length > 60 ? name[..60] + "…" : name)}\"), so I didn't touch it. Observe the window again.");
+        if (!now.Enabled) return ToolResult.Fail("element_disabled", $"{Label(seen)} is disabled now, so I didn't touch it.");
+        return null;
     }
 
     protected static string Label(UiElement e) => e.Name.Length > 0 ? $"\"{e.Name}\" ({e.Role})" : $"the {e.Role}";
@@ -217,9 +319,10 @@ public sealed class ObserveUiTool(UiSession session) : UiToolBase(session)
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var id = Str(args, "windowId");
-        var snap = await Session.Ui.ObserveAsync(id, args["nameContains"] is null ? null : Str(args, "nameContains"), Int(args, "max", 150), ct);
+        var scope = Scope(ctx);
+        var snap = await Session.Ui.ObserveAsync(scope, id, args["nameContains"] is null ? null : Str(args, "nameContains"), Int(args, "max", 150), ct);
         if (snap is null) return ToolResult.Fail("observe_failed", "That window didn't answer (it may be busy or not support accessibility). ui_capture_window can be used instead, with permission.");
-        Session.Remember(snap);
+        Session.Remember(scope, snap);
         var arr = new JsonArray(snap.Elements.Select(e => (JsonNode)new JsonObject
         {
             ["id"] = e.Id, ["role"] = e.Role, ["name"] = e.Name, ["automationId"] = e.AutomationId,
@@ -248,7 +351,7 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
     {
         var (w, err) = await Session.ResolveAsync(Str(args, "windowId"), ct);
         if (err is not null) return err;
-        if (Element(w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
+        if (Element(ctx, w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
         var action = Str(args, "action", "invoke");
         if (!el!.Enabled) return ToolValidation.Invalid("element_disabled", $"{Label(el)} is disabled right now.");
         if (action != "focus" && !el.Actions.Contains(action)) return ToolValidation.Invalid("action_unsupported", $"{Label(el)} can't be {action}d. It supports: {string.Join(", ", el.Actions)}.");
@@ -264,8 +367,9 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
-        var r = await Session.Ui.InvokeAsync(Str(args, "windowId"), Str(args, "elementId"), Str(args, "action", "invoke"), ct);
+        var r = await Session.Ui.InvokeAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "action", "invoke"), ct);
         return r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue }, null, r.Message ?? "Pressed.", r.Verified, false, [], null, TimeSpan.Zero)
                     : ToolResult.Fail(r.Error ?? "invoke_failed", r.Message ?? "That didn't work.");
     }
@@ -288,7 +392,7 @@ public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)
     {
         var (w, err) = await Session.ResolveAsync(Str(args, "windowId"), ct);
         if (err is not null) return err;
-        if (Element(w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
+        if (Element(ctx, w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
         if (el!.IsPassword) return ToolValidation.Invalid("password_field", "I never type into password fields. Please enter it yourself.");
         if (UiSession.TypingRefusal(w, el) is { } refused) return ToolValidation.Invalid("command_window", refused);
         if (!el.Actions.Contains("setvalue")) return ToolValidation.Invalid("not_editable", $"{Label(el)} can't be edited directly; ui_type_text may work.");
@@ -297,9 +401,10 @@ public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var text = Str(args, "text");
-        var r = await Session.Ui.SetValueAsync(Str(args, "windowId"), Str(args, "elementId"), text, ct);
+        var r = await Session.Ui.SetValueAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), text, ct);
         if (!r.Ok) return ToolResult.Fail(r.Error ?? "set_failed", r.Message ?? "I couldn't change that text.");
         var verified = r.NewValue is not null && string.Equals(r.NewValue.ReplaceLineEndings("\n"), text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         return new ToolResult(verified ? ToolOutcome.Success : ToolOutcome.Partial, new JsonObject { ["verified"] = verified }, null,
@@ -324,7 +429,7 @@ public sealed class TypeTextUiTool(UiSession session) : UiToolBase(session)
     {
         var (w, err) = await Session.ResolveAsync(Str(args, "windowId"), ct);
         if (err is not null) return err;
-        if (Element(w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
+        if (Element(ctx, w!.Id, Str(args, "elementId"), out var el) is { } e) return e;
         if (el!.IsPassword) return ToolValidation.Invalid("password_field", "I never type into password fields. Please enter it yourself.");
         if (!el.Enabled) return ToolValidation.Invalid("element_disabled", $"{Label(el)} is disabled right now.");
         if (UiSession.TypingRefusal(w, el) is { } refused) return ToolValidation.Invalid("command_window", refused);
@@ -338,8 +443,9 @@ public sealed class TypeTextUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
-        var r = await Session.Ui.TypeTextAsync(Str(args, "windowId"), Str(args, "elementId"), Str(args, "text"), ct);
+        var r = await Session.Ui.TypeTextAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "text"), ct);
         return r.Ok ? new ToolResult(r.Verified ? ToolOutcome.Success : ToolOutcome.Partial, new JsonObject { ["verified"] = r.Verified }, null, r.Message ?? "Typed.", r.Verified, false, [], null, TimeSpan.Zero)
                     : ToolResult.Fail(r.Error ?? "type_failed", r.Message ?? "I stopped typing.");
     }
@@ -375,7 +481,7 @@ public sealed class CaptureWindowTool(UiSession session) : UiToolBase(session)
     {
         var cap = await Session.Ui.CaptureAsync(Str(args, "windowId"), ct);
         if (cap is null) return ToolResult.Fail("capture_failed", "I couldn't capture that window (it may be minimized or protected).");
-        Session.Remember(cap);
+        Session.Remember(Scope(ctx), cap);
         CapturedImages.Put(cap.CaptureId, cap.Png);
         return ToolResult.Ok(new JsonObject { ["captureId"] = cap.CaptureId, ["width"] = cap.Width, ["height"] = cap.Height, ["imageRef"] = cap.CaptureId, ["untrusted"] = true },
             "Here's what the window looks like.", true);
@@ -397,7 +503,7 @@ public sealed class ClickUiTool(UiSession session) : UiToolBase(session)
 
     public override async ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        var cap = Session.FreshCapture(Str(args, "captureId"));
+        var cap = Session.FreshCapture(Scope(ctx), Str(args, "captureId"));
         if (cap is null) return ToolValidation.Invalid("capture_stale", "That screenshot is too old or unknown. Capture the window again.");
         var (w, err) = await Session.ResolveAsync(cap.WindowId, ct);
         if (err is not null) return err;

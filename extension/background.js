@@ -3,7 +3,7 @@
 // Acts only on the ACTIVE tab, only on sites the user explicitly allowed (popup), and refuses if the tab's
 // origin changed since VoxStride looked at it. Never reads cookies, passwords, storage or other tabs.
 const HOST = 'com.voxstride.bridge';
-const PROTOCOL = 1;
+const PROTOCOL = 2; // 2: actions name the observation (nonce) they come from
 let port = null;
 let connected = false;
 
@@ -61,10 +61,16 @@ async function handle(op, a) {
   try {
     if (op === 'observe') {
       const page = await inPage(tab.id, m => window.__voxstride.observe(m), [Math.min(Number(a.max) || 120, 300)]);
-      await chrome.storage.session.set({ ['nonce:' + tab.id]: page.nonce });
+      // keep the last few observation nonces of this tab: VoxStride may hold several observations at once (the
+      // conversation and a background task), and each action names the observation it came from (U3)
+      const key = 'nonces:' + tab.id;
+      const prev = (await chrome.storage.session.get(key))[key] || [];
+      await chrome.storage.session.set({ [key]: [page.nonce].concat(prev.filter(n => n !== page.nonce)).slice(0, 4) });
       return { ok: true, tabId: String(tab.id), page };
     }
-    const nonce = (await chrome.storage.session.get('nonce:' + tab.id))['nonce:' + tab.id];
+    const known = (await chrome.storage.session.get('nonces:' + tab.id))['nonces:' + tab.id] || [];
+    // an action must name one of this tab's recent observations; without one it would guess, so it is refused
+    const nonce = typeof a.nonce === 'string' && known.includes(a.nonce) ? a.nonce : null;
     if (!nonce) return { ok: false, error: 'element_gone' };
     if (op === 'click') {
       const before = tab.url;

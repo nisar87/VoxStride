@@ -159,7 +159,6 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     public bool IsAvailable => true;
 
     public static readonly string PageScript = LoadScript();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _nonces = new(StringComparer.Ordinal);
 
     private static string LoadScript()
     {
@@ -187,7 +186,6 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         await page.EvaluateAsync(PageScript).ConfigureAwait(false);
         var o = await page.EvaluateAsync<JsonElement>("m => window.__voxstride.observe(m)", maxElements).ConfigureAwait(false);
         var tab = TabIdOf(page);
-        _nonces[tab] = o.GetProperty("nonce").GetString()!;
         return NativeMessaging.ParseObservation(System.Text.Json.Nodes.JsonNode.Parse(o.GetRawText())!, tab, Name); // same parser as the extension bridge
     }
 
@@ -196,7 +194,8 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         var page = Tab(obs.TabId);
         if (page is null) return (null, null, new WebActionResult(false, "tab_gone", "That tab was closed."));
         if (OriginOf(page.Url) != obs.Origin) return (null, null, new WebActionResult(false, "origin_changed", $"The tab is now on {OriginOf(page.Url)}, not {obs.Origin}. Observe again."));
-        if (!_nonces.TryGetValue(obs.TabId, out var nonce)) return (null, null, new WebActionResult(false, "observe_first", "Observe the page again."));
+        // U3: the observation's own nonce, never "the tab's latest" (another run may have observed the tab since)
+        if (obs.Nonce is not { } nonce) return (null, null, new WebActionResult(false, "observe_first", "Observe the page again."));
         return (page, nonce, null);
     }
 
@@ -212,7 +211,7 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     {
         var (page, nonce, err) = Target(obs);
         if (err is not null) return err;
-        var loc = page!.Locator($"[data-voxstride=\"{nonce}:{elementId}\"]");
+        var loc = page!.Locator($"[data-voxstride~=\"{nonce}:{elementId}\"]");
         if (await loc.CountAsync().ConfigureAwait(false) == 0) return new WebActionResult(false, "element_gone", "That element is gone (the page changed). Observe again.");
         var before = page.Url;
         try { await loc.First.ClickAsync(new LocatorClickOptions { Timeout = 10000 }).ConfigureAwait(false); }
@@ -234,7 +233,7 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     {
         var (page, nonce, err) = Target(obs);
         if (err is not null) return err;
-        var loc = page!.Locator($"[data-voxstride=\"{nonce}:{elementId}\"]").First;
+        var loc = page!.Locator($"[data-voxstride~=\"{nonce}:{elementId}\"]").First;
         if (await loc.CountAsync().ConfigureAwait(false) == 0) return new WebActionResult(false, "element_gone", "That field is gone (the page changed). Observe again.");
         if (await loc.GetAttributeAsync("type").ConfigureAwait(false) is "password") return new WebActionResult(false, "sensitive_field", "I never fill in password fields.");
         await loc.FillAsync(text, new LocatorFillOptions { Timeout = 10000 }).ConfigureAwait(false);

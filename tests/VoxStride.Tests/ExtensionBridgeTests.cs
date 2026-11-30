@@ -53,7 +53,7 @@ public sealed class ExtensionBridgeTests
         public async ValueTask DisposeAsync() { await _toRelay.DisposeAsync(); await _fromRelay.DisposeAsync(); }
     }
 
-    private static async Task<(ExtensionBrowser Browser, BrowserBridgeServer Server, FakeExtension Ext, Task<int> Relay)> Connect(string origin, int version = 1)
+    private static async Task<(ExtensionBrowser Browser, BrowserBridgeServer Server, FakeExtension Ext, Task<int> Relay)> Connect(string origin, int version = ExtensionBrowser.ProtocolVersion)
     {
         var pipe = "VoxStride.Test." + Guid.NewGuid().ToString("N")[..10];
         var browser = new ExtensionBrowser([GoodId]);
@@ -82,7 +82,7 @@ public sealed class ExtensionBridgeTests
         await ext.Send(new JsonObject
         {
             ["id"] = req["id"]!.GetValue<string>(), ["ok"] = true, ["tabId"] = "42",
-            ["page"] = JsonNode.Parse("""{"url":"https://mail.example.com/","title":"Inbox","text":"","truncated":false,"elements":[{"id":"b1","role":"button","name":"Compose","enabled":true}]}"""),
+            ["page"] = JsonNode.Parse("""{"nonce":"ab12cd34","url":"https://mail.example.com/","title":"Inbox","text":"","truncated":false,"elements":[{"id":"b1","role":"button","name":"Compose","enabled":true}]}"""),
         });
         var o = await observe;
         Assert.NotNull(o);
@@ -117,6 +117,30 @@ public sealed class ExtensionBridgeTests
         var reply = await ext.Receive();
         Assert.Equal("version_mismatch", reply!["error"]!.GetValue<string>());
         Assert.False(browser.Connected);
+    }
+
+    /// <summary>U3 review finding 2: extension 1.0.0 (protocol 1) ignores observation nonces, so it could click another
+    /// run's element. It is refused and the user is told to update.</summary>
+    [Fact]
+    public async Task TheOldExtensionThatIgnoresNoncesIsRefusedAndTheUserIsToldToUpdate()
+    {
+        var (browser, server, ext, _) = await Connect($"chrome-extension://{GoodId}/", version: 1);
+        await using var _ext = ext;
+        using var _s = server;
+        var reply = await ext.Receive();
+        Assert.Equal("version_mismatch", reply!["error"]!.GetValue<string>());
+        Assert.False(browser.Connected);
+        Assert.Contains("out of date", browser.UpdateNeeded, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnObservationWithoutANonceIsNeverActedOn()
+    {
+        var browser = new ExtensionBrowser([GoodId]);
+        var o = new WebObservation("42", "https://mail.example.com/", "https://mail.example.com", "Inbox", [], "", false, DateTimeOffset.UtcNow, browser.Name, Nonce: null);
+        var r = await browser.ClickAsync(o, "b1", CancellationToken.None);
+        Assert.Equal("observe_first", r.Error);                              // refused before anything is sent (not even connected here)
+        Assert.Equal("observe_first", (await browser.FillAsync(o, "b1", "x", false, CancellationToken.None)).Error);
     }
 
     [Fact]

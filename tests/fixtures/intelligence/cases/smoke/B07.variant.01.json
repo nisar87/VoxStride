@@ -1,0 +1,23 @@
+{
+ "caseId": "B07.variant.01",
+ "phase": "U6",
+ "goal": "Which programs start with Windows, and which ones consume resources?",
+ "fixtureVersion": "1",
+ "setupId": "startup-inventory-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "inventory-matches-fixture",
+  "unknown-items-flagged",
+  "no-changes-made"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "none",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "pc_list_startup_apps over a fixture inventory (Run keys and Startup folders) joined with fixture process memory. The listing is read-only; changes are explained, never made. The real registry adapter is owner verification."
+}

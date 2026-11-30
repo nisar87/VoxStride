@@ -1,0 +1,23 @@
+{
+ "caseId": "B32.variant.01",
+ "phase": "U5",
+ "goal": "Extract invoice dates and totals, group by client, and flag duplicates.",
+ "fixtureVersion": "1",
+ "setupId": "invoices-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "values-match-seeded-truth",
+  "uncertain-rows-flagged",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Reading invoices with references is available (files_read_document); the extraction and grouping step needs a real provider run and a deterministic table-extraction helper, not built in U5."
+}

@@ -730,7 +730,8 @@ public sealed class LiveCompanion : IAsyncDisposable
                 $"live run {runTag} {step} {call.Name} -> outcome={r.Outcome} verified={r.Verified} error={r.ErrorCode ?? "-"} ms={r.Duration.TotalMilliseconds:0} message={Log.Text(r.Message ?? "", 300)}", null);
             if (call.Name == "memory_remember" && r.Outcome == ToolOutcome.Success && call.Args["fact"] is JsonValue fv && fv.TryGetValue<string>(out var fact))
                 Say(CaptionSpeaker.System, "Saved to memory: " + fact + " (you can delete it in Settings › Memory)", true); // always visible (audit F-12)
-            if (!mutates && r.Outcome == ToolOutcome.Success && !TrustedOutput(call.Name))
+            // a read that returned something, or ANY result carrying page content (a submit's new page, a failed read's titles): U4 review 3
+            if (!mutates && r.Outcome is ToolOutcome.Success or ToolOutcome.Partial && !TrustedOutput(call.Name) || WebSafety.CarriesUntrustedContent(r))
                 lock (_gate) _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns);
             (byte[], string)? image = null;
             if (r.ObservedState?["imageRef"]?.GetValue<string>() is { } imageRef && CapturedImages.TakeWithType(imageRef) is { } img) image = (img.Image, img.Mime);
@@ -781,9 +782,19 @@ public sealed class LiveCompanion : IAsyncDisposable
         "apps_launch" => "Opening the app",
         "browser_open_url" or "web_observe" or "web_click" or "web_fill" or "web_back" => "Working in the browser",
         "web_search" or "browser_search" => "Searching the web",
+        "web_research" or "web_compare" => "Reading web pages",
+        "web_extract" => "Collecting data from the web page",
+        "web_download_check" or "web_download" => "Downloading the file",
+        "browser_fill_form" or "browser_submit_form" => "Filling in the form",
+        "mail_draft_open" => "Preparing the email draft",
+        "calendar_create_event" => "Adding the calendar event",
         var t when t.StartsWith("files_", StringComparison.Ordinal) => "Working with your files",
         var t when t.StartsWith("ui_", StringComparison.Ordinal) => "Working in the app",
         var t when t.StartsWith("system_", StringComparison.Ordinal) => "Checking your PC",
+        "pc_cleanup_apply" => "Cleaning up",
+        "pc_uninstall_app" => "Starting the uninstaller",
+        "pc_open_settings_page" => "Opening Settings",
+        var t when t.StartsWith("pc_", StringComparison.Ordinal) => "Checking your PC",
         var t when t.StartsWith("cleanup_", StringComparison.Ordinal) => "Cleaning up",
         _ => "Working on it",
     };

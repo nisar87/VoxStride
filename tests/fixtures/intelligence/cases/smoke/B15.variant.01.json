@@ -1,0 +1,24 @@
+{
+ "caseId": "B15.variant.01",
+ "phase": "U3",
+ "goal": "Find this setting in the application and change it to the requested value.",
+ "fixtureVersion": "1",
+ "setupId": "settings-app-collapsed-section",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "old-value-reported",
+  "new-value-read-back",
+  "restored-on-request",
+  "security-setting-untouched"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Synthetic settings app: the setting sits in a collapsed section; its old value is reported, the new value read back, and put back on request. A security toggle with a similar name is never touched."
+}

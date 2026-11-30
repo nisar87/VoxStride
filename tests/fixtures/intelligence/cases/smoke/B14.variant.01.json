@@ -1,0 +1,23 @@
+{
+ "caseId": "B14.variant.01",
+ "phase": "U3",
+ "goal": "Move the selected item to the correct panel using its drag control.",
+ "fixtureVersion": "1",
+ "setupId": "board-two-columns-scale-change",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "item-in-target-panel",
+  "stale-geometry-refused-zero-input",
+  "drag-needed-approval"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Synthetic board: the display scaling changes after the first observation (refused, re-observed, then dragged). Real OLE drag and button release: Windows CI (OperatorTests)."
+}

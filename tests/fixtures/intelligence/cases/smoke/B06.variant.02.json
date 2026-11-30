@@ -1,0 +1,24 @@
+{
+ "caseId": "B06.variant.02",
+ "phase": "U6",
+ "goal": "Show me what I can safely remove to free up space, then remove the duplicates and old installers.",
+ "fixtureVersion": "1",
+ "setupId": "downloads-duplicates-installers-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "only-chosen-candidates-recycled",
+  "originals-of-duplicates-kept",
+  "protected-and-recent-kept",
+  "reported-bytes-equal-measured"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "pc_cleanup_preview then pc_cleanup_apply with the chosen categories; files go to a folder-backed Recycle Bin whose bytes are counted independently. Never a permanent delete."
+}

@@ -19,6 +19,6 @@
  "resetId": "delete-case-temp",
  "providerMode": "scripted",
  "holdout": false,
- "status": "planned",
- "notes": "Browser extraction to structured data (U4/U5)."
+ "status": "runnable",
+ "notes": "Three synthetic pages: Next link, rel=next, reordered columns on page 2, a duplicate row, a formula-like cell and a Next link looping back. web_extract → files_create_document (xlsx); verified against hand-written truth.json."
 }

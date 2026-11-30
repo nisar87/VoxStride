@@ -16,6 +16,7 @@ using VoxStride.Core.Policy;
 using VoxStride.Core.Routing;
 using VoxStride.Core.Tools;
 using VoxStride.Core.Tasks;
+using VoxStride.Core.Web;
 using VoxStride.Core.Voice;
 using VoxStride.Persistence;
 using VoxStride.Providers;
@@ -131,6 +132,9 @@ public sealed class AppHost : IAsyncDisposable
     public string MicrophoneLabel { get; private set; } = "none";
     public WindowsWakeWordDetector? Wake { get; private set; }
     public PlaywrightBrowserController Browser { get; }
+    private readonly PlaywrightWebReader _reader;
+    private readonly HttpWebDownloader _downloader;
+    private readonly SafeHttp _safeHttp;
     public FileToolServices FileServices { get; }
     /// <summary>Folders the general file tools may use (Settings › Permissions).</summary>
     public FileScope Scope { get; }
@@ -165,9 +169,11 @@ public sealed class AppHost : IAsyncDisposable
         Permissions = new UserPermissions(() => settings.BlockedApps, () => settings.BlockedSites, () => settings.ScreenCapture);
         Extension = new ExtensionBrowser([ExtensionId], () => settings.UseMyBrowser);
         Bridge = new BrowserBridgeServer(Extension);
-        Web = new WebSession(Browser, () => Extension, Permissions);
+        var elementScopes = new ElementScopes();   // U3: conversation and each task attempt observe screens and pages separately
+        Web = new WebSession(Browser, () => Extension, Permissions) { Scopes = elementScopes };
         UiAutomation = new WindowsUiAutomation();
-        Ui = new UiSession(UiAutomation, Permissions);
+        Ui = new UiSession(UiAutomation, Permissions) { Scopes = elementScopes };
+        var workspaces = new JsonFileWorkspaceStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workspaces.json"));
         Scope = new FileScope(new WindowsKnownFolders(), () => settings.AllowedFolders,
             () => settings.DisabledKnownFolders.Select(n => Enum.TryParse<KnownFolder>(n, true, out var k) ? (KnownFolder?)k : null).OfType<KnownFolder>().ToList());
         Registry
@@ -180,10 +186,37 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps))
             .Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
             .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
+            // U3 generic operator: scroll, state, options, key chords, drag, window arrangement and workspaces
+            .Add(new ScrollUiTool(Ui)).Add(new SetStateUiTool(Ui)).Add(new SelectOptionUiTool(Ui)).Add(new PressKeysUiTool(Ui)).Add(new DragUiTool(Ui))
+            .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
             .Add(new WebObserveTool(Web)).Add(new WebSearchTool(Web)).Add(new WebClickTool(Web)).Add(new WebFillTool(Web)).Add(new WebBackTool(Web))
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory));
+        // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
+        _safeHttp = new SafeHttp(Permissions);
+        _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));
+        _downloader = new HttpWebDownloader(_safeHttp);
+        var research = new WebResearchService(_reader, Permissions, time);
+        var downloadPlans = new DownloadPlans(time);
+        var handoff = new ShellHandoff(Scope);
+        Registry.Add(new WebResearchTool(research)).Add(new WebExtractTool(research)).Add(new WebCompareTool(research))
+            .Add(new WebFillFormTool(Web)).Add(new WebSubmitFormTool(Web))
+            .Add(new WebDownloadCheckTool(_downloader, downloadPlans, Permissions)).Add(new WebDownloadTool(_downloader, downloadPlans, Scope))
+            .Add(new MailDraftTool(handoff)).Add(new CalendarEventTool(Scope, handoff, time));
+        // U5 documents: read/compare (bounded, untrusted content), workbook edits with an app-owned backup folder for undo
+        var documentBackups = new VoxStride.Core.Documents.DocumentBackups(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "document-backups"), time);
+        Registry.Add(new ReadDocumentTool(Scope)).Add(new CompareDocumentsTool(Scope)).Add(new EditWorkbookTool(Scope, documentBackups)).Add(new UndoDocumentEditTool(Scope, documentBackups));
+        // U6: PC diagnosis (read-only, runs only when asked), Recycle-Bin-only cleanup and user hand-offs (Settings, uninstallers)
+        var pcRegistry = new ReadOnlyRegistry();
+        var pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
+            new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time)
+        { Uninstall = WindowsUninstallEnvironment.Create(), MsiProductName = WindowsUninstallEnvironment.MsiProductName };
+        Registry
+            .Add(new PcCheckPerformanceTool(pc)).Add(new PcFolderSizesTool(Scope, time)).Add(new PcListStartupAppsTool(pc)).Add(new PcListInstalledAppsTool(pc))
+            .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))
+            .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
+            .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
 
         LiveApprovals = new LiveApproval(approvals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
@@ -224,6 +257,8 @@ public sealed class AppHost : IAsyncDisposable
         runner = new TaskRunner(Tasks, taskAuthority,
             new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time);
         taskBroker.Completed += runner.OnStepCompleted;
+        runner.IsolateElementSessions(elementScopes, Authority);
+        runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };
         TaskRunner = runner;
         var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
         Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));
@@ -584,6 +619,8 @@ public sealed class AppHost : IAsyncDisposable
         await Recognizer.DisposeAsync();
         Microphone.Dispose();
         await Browser.DisposeAsync();
+        await _reader.DisposeAsync();
+        _safeHttp.Dispose();
         UiAutomation.Dispose();
         Bridge.Dispose();
         Speech?.Dispose();

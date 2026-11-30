@@ -51,7 +51,7 @@ public sealed class TaskRunner : IAsyncDisposable
     {
         if (_taskAuthority.CommandOf(auth.RunId) is not { } cmd || !_taskOfCommand.TryGetValue(cmd.CommandId, out var taskId))
             return ("task_unknown", "This step doesn't belong to a running task.");
-        if (NeverInTasks(tool)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
+        if (NeverInTasks(tool) || (UsesElementIds(tool) && !_elementsIsolated)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
         var paths = mutates ? writePaths(tool, args).ToList() : [];
         if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)))
             return ("task_grant_unknown_target", "I couldn't tell which files this would change, so a background task won't do it.");
@@ -73,7 +73,8 @@ public sealed class TaskRunner : IAsyncDisposable
     {
         if (_taskAuthority.CommandOf(auth.RunId) is not { } cmd || !_taskOfCommand.TryGetValue(cmd.CommandId, out var taskId)) return;
         if (_tasks.Get(taskId)?.State != TaskState.Running) return;
-        if (!mutates && !TrustedReads.Contains(request.ToolName) && result.Outcome is ToolOutcome.Success or ToolOutcome.Partial) _careful[taskId] = 0;
+        if (!mutates && !TrustedReads.Contains(request.ToolName) && result.Outcome is ToolOutcome.Success or ToolOutcome.Partial
+            || VoxStride.Core.Tools.WebSafety.CarriesUntrustedContent(result)) _careful[taskId] = 0; // U4: any result with page content
         var receipt = new StepReceipt(request.StepId, request.ToolName, result.Outcome, result.Verified,
             Trim(result.Message ?? result.ErrorCode ?? request.ToolName), result.ChangedResources, result.RollbackRef, _time.GetUtcNow(), mutates);
         try { _tasks.Checkpoint(taskId, receipt); }
@@ -93,12 +94,43 @@ public sealed class TaskRunner : IAsyncDisposable
 
     /// <summary>Tools a background task may never use: manifest-based file operations (their targets can't be checked against
     /// the grant), persistent memory (an injection must not outlive the task), task functions (no further delegation) and
-    /// on-screen element tools whose element ids are shared with the conversation until U3 gives each task its own session.</summary>
+    /// U4 form/download/mail/calendar hand-offs. U6: read-only PC diagnosis is allowed in tasks; cleanup, uninstall and opening
+    /// Settings are not (they need the user present: an exact file manifest, an interactive uninstaller, a window the user acts in).
+    /// On-screen element tools are handled by <see cref="UsesElementIds"/>.</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
-        || tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
+        // U4: filling, submitting, downloading and handing drafts to other apps stay conversation-only: they need the user
+        // present (on-screen approvals, an app the user finishes in). Per-run browser observations exist since U3, but form
+        // filling and submitting in tasks has not been enabled or tested. Research reads (web_research, web_extract,
+        // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
+        || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
+        || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page"; // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
+
+    /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
+    /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still
+    /// makes every change after such a read wait for the user's confirmation.</summary>
+    public static bool UsesElementIds(string tool) =>
+        tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
+                or "ui_scroll" or "ui_set_state" or "ui_select_option" or "ui_press_keys" or "ui_drag"
         || tool is "browser_observe" or "browser_click" or "browser_fill" or "browser_back";
+
+    private volatile bool _elementsIsolated;
+
+    /// <summary>Gives each task attempt its own element scope (UI and web observations) and only then lets tasks use
+    /// on-screen element tools. Without this call they stay excluded from tasks.</summary>
+    public void IsolateElementSessions(VoxStride.Core.Tools.ElementScopes scopes, RunAuthority conversation)
+    {
+        scopes.UseBackgroundScopes(ElementScopeOf, auth => conversation.CommandOf(auth.RunId) is not null);
+        _elementsIsolated = scopes.Isolated;
+    }
+
+    /// <summary>The element scope of a task attempt ("task:&lt;task&gt;:&lt;attempt&gt;"), or null for runs that aren't task attempts.</summary>
+    public string? ElementScopeOf(RunAuthorization auth) =>
+        _taskAuthority.CommandOf(auth.RunId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var taskId) ? $"task:{taskId:N}:{cmd.CommandId:N}" : null;
+
+    /// <summary>Raised when an attempt ends with its element scope, so its observations can be dropped.</summary>
+    public event Action<string>? AttemptEnded;
 
     /// <summary>Applies a new instruction to a running task: stops the current attempt and starts again from the evidence.</summary>
     public void RestartWithInstruction(Guid taskId)
@@ -156,6 +188,7 @@ public sealed class TaskRunner : IAsyncDisposable
         finally
         {
             _taskOfCommand.TryRemove(cmd.CommandId, out _);
+            try { AttemptEnded?.Invoke($"task:{task.Id:N}:{cmd.CommandId:N}"); } catch (Exception ex) { Log.Warn("tasks", "attempt-ended listener failed", ex); }
             _requeueAfterStop.TryRemove(task.Id, out _);
             if (_running.TryRemove(task.Id, out var r)) r.Cts.Dispose();
             _wake.Release();
@@ -219,8 +252,11 @@ public sealed class TaskRunner : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel();
-        foreach (var r in _running.Values) r.Cts.Cancel();
+        // an attempt may finish and dispose its token source at the same moment: stopping it then is simply a no-op
+        foreach (var r in _running.Values) try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }
         if (_loop is not null) try { await _loop.WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { }
+        var attempts = _running.Values.Select(r => r.Run).ToArray();
+        try { await Task.WhenAll(attempts).WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { /* each attempt reports its own outcome */ }
     }
 }
 

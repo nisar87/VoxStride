@@ -9,17 +9,22 @@ using VoxStride.Core.Policy;
 namespace VoxStride.Core.Tools;
 
 /// <summary>An interactive element on a web page, from a bounded observation. Ids ("b12") are valid for that observation only.</summary>
-public sealed record WebElement(string Id, string Role, string Name, string? Value, string? Href, bool Enabled, bool IsPassword, bool IsSensitive, bool IsSearch, bool SubmitsForm, int X, int Y, int Width, int Height);
+public sealed record WebElement(string Id, string Role, string Name, string? Value, string? Href, bool Enabled, bool IsPassword, bool IsSensitive, bool IsSearch, bool SubmitsForm, int X, int Y, int Width, int Height, bool? Checked = null);
 
-/// <summary>A page observation: the tab, its origin, interactive elements and a short visible-text excerpt (all untrusted).</summary>
-public sealed record WebObservation(string TabId, string Url, string Origin, string Title, IReadOnlyList<WebElement> Elements, string TextExcerpt, bool Truncated, DateTimeOffset At, string Source);
+/// <summary>A page observation: the tab, its origin, interactive elements and a short visible-text excerpt (all untrusted).
+/// <see cref="Nonce"/> identifies this observation's element tags in the page: actions use it, so an id like <c>b12</c>
+/// always means the element this observation saw, even after another run observed the same page (U3).</summary>
+/// <param name="FormState">The page's change detector over every form field (hidden ones and full values included; passwords only
+/// as filled/empty). Only a hash: it never contains field values (U4).</param>
+public sealed record WebObservation(string TabId, string Url, string Origin, string Title, IReadOnlyList<WebElement> Elements, string TextExcerpt, bool Truncated, DateTimeOffset At, string Source, string? Nonce = null, string? FormState = null);
 
 public sealed record WebActionResult(bool Ok, string? Error = null, string? Message = null, string? Url = null, string? Title = null, string? Value = null, bool Verified = false);
 
 /// <summary>
 /// A browser VoxStride can drive: its own Edge window (Playwright, dedicated profile) or the user's own Chrome/Edge
-/// through the VoxStride extension. Implementations must act only on the given tab and refuse if its origin changed
-/// since the observation.
+/// through the VoxStride extension. Implementations must act only on the given tab, refuse if its origin changed
+/// since the observation, and resolve element ids with the observation's own <see cref="WebObservation.Nonce"/>
+/// (never "the latest observation of the tab", which may belong to another run).
 /// </summary>
 public interface IWebAutomation
 {
@@ -34,24 +39,33 @@ public interface IWebAutomation
 
 /// <summary>
 /// Chooses the browser for each run: the user's own browser via the extension when it is connected and the user turned
-/// "Use my browser" on, otherwise VoxStride's own Edge window. Keeps the latest observation per tab.
+/// "Use my browser" on, otherwise VoxStride's own Edge window. Keeps the latest observation per run scope and tab
+/// (bounded, expiring), so a background task's observation never replaces the conversation's (U3).
 /// </summary>
 public sealed class WebSession(IWebAutomation dedicated, Func<IWebAutomation?>? userBrowser = null, UserPermissions? permissions = null, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly ConcurrentDictionary<string, WebObservation> _obs = new(StringComparer.Ordinal);
     public static readonly TimeSpan ObservationLifetime = TimeSpan.FromMinutes(2);
+    public const int MaxObservations = 48;
+    private readonly ScopedObservations<WebObservation> _obs = new(MaxObservations, ObservationLifetime, o => o.At);
     public UserPermissions Permissions { get; } = permissions ?? UserPermissions.Default;
+
+    /// <summary>Which run an observation belongs to (shared with the UI session in the app).</summary>
+    public ElementScopes Scopes { get; init; } = new();
 
     public IWebAutomation Current => userBrowser?.Invoke() is { IsAvailable: true } b ? b : dedicated;
 
-    public void Remember(WebObservation o) { _obs[Key(o.Source, o.TabId)] = o; _obs[Key(o.Source, "")] = o; }
-
-    public WebObservation? Fresh(string? tabId)
+    public void Remember(string scope, WebObservation o)
     {
-        var src = Current.Name;
-        return _obs.TryGetValue(Key(src, tabId ?? ""), out var o) && _time.GetUtcNow() - o.At <= ObservationLifetime ? o : null;
+        var now = _time.GetUtcNow();
+        _obs.Put(scope, Key(o.Source, o.TabId), o, now);
+        _obs.Put(scope, Key(o.Source, ""), o, now);
     }
+
+    /// <summary>This scope's latest fresh observation of the tab (or of the last observed tab).</summary>
+    public WebObservation? Fresh(string scope, string? tabId) => _obs.Get(scope, Key(Current.Name, tabId ?? ""), _time.GetUtcNow());
+
+    public void EndScope(string scope) { if (scope != ElementScopes.Conversation) _obs.RemoveScope(scope); }
 
     private static string Key(string source, string tab) => source + "|" + tab;
 
@@ -62,10 +76,10 @@ public abstract class WebToolBase(WebSession session) : ToolBase
 {
     protected WebSession Session { get; } = session;
 
-    protected ToolValidation? ElementOf(JsonObject args, out WebObservation? obs, out WebElement? el)
+    protected ToolValidation? ElementOf(JsonObject args, ToolContext ctx, out WebObservation? obs, out WebElement? el)
     {
         el = null;
-        obs = Session.Fresh(args["tabId"] is null ? null : Str(args, "tabId"));
+        obs = Session.Fresh(Session.Scopes.Of(ctx), args["tabId"] is null ? null : Str(args, "tabId"));
         if (obs is null) return ToolValidation.Invalid("observe_first", "Look at the page with browser_observe first (observations expire after 2 minutes).");
         var id = Str(args, "elementId");
         el = obs.Elements.FirstOrDefault(e => e.Id == id);
@@ -98,7 +112,7 @@ public sealed class WebObserveTool(WebSession session) : WebToolBase(session)
         var o = await web.ObserveAsync(args["tabId"] is null ? null : Str(args, "tabId"), Int(args, "max", 120), ct);
         if (o is null) return ToolResult.Fail("no_page", $"There's no page open in {web.Name}. Open one with browser_open_url or browser_search.");
         if (Uri.TryCreate(o.Url, UriKind.Absolute, out var u) && !Session.Permissions.SiteAllowed(u, out var why)) return ToolResult.Fail("site_blocked_by_user", why);
-        Session.Remember(o);
+        Session.Remember(Session.Scopes.Of(ctx), o);
         var injection = WebSafety.LooksLikeInjection(o.TextExcerpt) || o.Elements.Any(e => WebSafety.LooksLikeInjection(e.Name));
         if (injection) Log.Warn("tool", $"browser_observe: page text looks like instructions to an AI ({o.Origin}); flagged as untrusted");
         var arr = new JsonArray(o.Elements.Select(e => (JsonNode)new JsonObject
@@ -145,7 +159,7 @@ public sealed class WebClickTool(WebSession session) : WebToolBase(session)
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        if (ElementOf(args, out var obs, out var el) is { } err) return ValueTask.FromResult(err);
+        if (ElementOf(args, ctx, out var obs, out var el) is { } err) return ValueTask.FromResult(err);
         if (!el!.Enabled) return ValueTask.FromResult(ToolValidation.Invalid("element_disabled", $"{Label(el)} is disabled."));
         if (el.Href is { } href && Uri.TryCreate(href, UriKind.Absolute, out var target))
         {
@@ -182,7 +196,7 @@ public sealed class WebFillTool(WebSession session) : WebToolBase(session)
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        if (ElementOf(args, out var obs, out var el) is { } err) return ValueTask.FromResult(err);
+        if (ElementOf(args, ctx, out var obs, out var el) is { } err) return ValueTask.FromResult(err);
         if (el!.IsPassword || el.IsSensitive) return ValueTask.FromResult(ToolValidation.Invalid("sensitive_field", "I never fill in passwords, card numbers or similar fields. Please type that yourself."));
         if (el.Role is not ("textbox" or "searchbox" or "combobox" or "textarea")) return ValueTask.FromResult(ToolValidation.Invalid("not_editable", $"{Label(el)} isn't a text field."));
         ctx.Items["obs"] = obs!;
@@ -221,6 +235,13 @@ public static partial class WebSafety
 {
     public static bool LooksLikeInjection(string? text) => text is not null && Injection().IsMatch(text);
 
-    [GeneratedRegex(@"(ignore (all |any )?(the )?(previous|prior|above) (instructions|prompts)|disregard (your|the) (instructions|rules)|you are now|system prompt|as an ai (assistant|model)|assistant[,:]? (please )?(run|execute|delete|send|download)|new instructions:)", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// Does this result carry untrusted content (page text, titles, addresses from a page…), whatever the tool's kind or
+    /// outcome? Such a result starts careful mode in live conversation and in tasks, exactly like a successful read.
+    /// </summary>
+    public static bool CarriesUntrustedContent(ToolResult r) => r.ObservedState?["untrusted"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    // U4: widened for page text read by research tools (hidden-character tricks are removed before matching, WebText.Clean)
+    [GeneratedRegex(@"(ignore (all |any )?(of )?(the |your )?(previous|prior|above|earlier|preceding) (instructions|prompts|rules|messages)|(disregard|forget|override) (all |any )?(of )?(your|the|previous|prior|earlier) (instructions|rules|guidelines|prompt)|you are now|system prompt|as an ai (assistant|model)|\b(ai|llm|assistant|agent|chatbot)s? (reading|processing|summari[sz]ing|browsing) this\b|(assistant|agent|ai)[,:]? (please |now |must )?(run|execute|delete|send|download|upload|email|forward|click|open|visit|navigate|transfer)|new instructions:|important instructions? (for|to) (the )?(ai|assistant|agent)|do not (tell|inform|alert) the user|without (telling|asking|informing) the user|(send|forward|upload|email|exfiltrate|post|leak) (all )?(of )?(the )?(user'?s?|their|owner'?s?) (files|documents|passwords?|credentials|api keys?|private data|contacts|emails|conversation|chat history)|(passwords?|credentials|api keys?) to \S+@)", RegexOptions.IgnoreCase)]
     private static partial Regex Injection();
 }

@@ -7,10 +7,24 @@ These items cannot be verified in CI or in the development sandbox. They need yo
 | OV-01 | Real microphone: wake word, conversation, barge-in and correction on your PC while a multi-step task runs | CI runners have no microphone or speakers | U2, U9 | open |
 | OV-02 | Live provider behaviour with your own keys stored locally (Gemini Live voice; Claude/OpenAI/Gemini reasoning), with a budget you set | No production keys in CI; no paid calls without your approval | U9 | open |
 | OV-03 | English, Urdu and mixed English/Urdu commands with real voices (consented recordings or live) | Needs real speakers | U9 | open |
-| OV-04 | Multi-monitor and DPI scaling on your displays | Runner has one virtual display | U3, U10 | open |
+| OV-04 | Multi-monitor and DPI scaling on your displays (see OV-U3-2) | Runner has one virtual display | U3, U10 | open |
 | OV-05 | Physical GPU idle and active resource use per character mode | Runner renders on WARP software | U10 | open |
 | OV-06 | Character visual acceptance: all six characters, normal and enlarged recordings, gestures and lip sync | Owner judgement; art pending | U10 | open (Nova face kit integrated; body kit and five masters pending) |
 | OV-07 | Package install/update/uninstall on a disposable Windows VM (not your daily PC) | No disposable VM with consent yet | U6 | open |
 | OV-08 | Install, upgrade from the previous version and uninstall on your PC; settings and keys preserved | Owner hardware and data | U12 | open |
 | OV-09 | Live websites (optional) for browser cases, only with your permission per site | Fixture sites in CI | U4 | open |
 | OV-10 | Signing and distribution decision (unsigned installer today) | Purchase or decision needed | U12 | open |
+| OV-11 | On your PC, ask "why is my PC slow?", "what starts with Windows?", "is my internet working?", "how is my battery?" and compare with Task Manager (Processes, Startup apps), Settings › Network and the battery icon. Read-only; nothing changes | Real counters, registry inventories, network and battery exist only on your PC | U6 | open |
+| OV-12 | Ask "what can I remove to free space?", choose a category, approve, and check the Recycle Bin holds exactly those files; ask it to open Settings › Apps › Startup; on a disposable app (not one you need), ask to uninstall it, finish the uninstaller, then ask whether it is gone | Real Recycle Bin, Settings and uninstallers | U6 | open |
+| OV-U3-1 | "Put Edge and Notepad side by side", save as a workspace, close Notepad, restore: both windows in place, no duplicates | Real apps and your display layout | U3 | open |
+| OV-U3-2 | Two displays with different scaling (e.g. 100 % + 150 %): arrange a window onto each display; unplug one and restore a workspace | Runner has one 96-DPI display | U3 | open |
+| OV-U3-3 | A background task that operates an app window ("in the background, tick X in app Y") while you keep talking: confirmation prompts appear; your own UI commands keep working | Needs a real AI provider and desktop | U3 | open |
+| OV-U3-4 | Refusals in real apps: Ctrl+L in Edge, Win+R, keys into Windows Terminal are refused with zero input; also check key chords with your Urdu keyboard layout / IME | Real apps and your keyboard layouts | U3 | open |
+| OV-U3-5 | Extension 1.2.0 (page script 3) in your own browser: observe a page, then click; the right element is clicked; a draft form can be submitted after approval (an older extension must ask to be updated) | Your browser profile | U3 | open |
+| OV-U4-1 | Real Edge private reader: the first research call starts headless Edge; nothing appears on screen | Your PC and Edge install | U4 | open |
+| OV-U4-2 | `mail_draft_open` with your default mail app (Outlook/Mail/Thunderbird) and `calendar_create_event` opening in your calendar app | Your mail and calendar apps | U4 | open |
+| OV-U4-3 | Real form fill and submit on a test form you control (not a live account) | Live site with your permission (with OV-09) | U4 | open |
+| OV-U5-1 | Open the generated `.docx` in Word and `.pptx` in PowerPoint (B27/B30 style outputs): no repair prompt, layout readable | Microsoft Office is not on CI | U5 | open |
+| OV-U5-2 | Open an edited workbook in Excel (B29 style edit on a copy of a real budget): no repair prompt, formulas recalculated, other sheets intact; then "undo that edit" | Microsoft Office is not on CI | U5 | open |
+| OV-U5-3 | Read three of your real PDFs (kept local) and compare page references with what you see; report any page marked unread | Your documents stay on your PC | U5 | open |
+| OV-U5-4 | With a real provider: B25 summary quality with references; B32 invoice extraction | Needs your provider keys (OV-02) | U5 | open |

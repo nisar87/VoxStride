@@ -61,13 +61,16 @@ public static class NativeMessaging
             var id = S("id");
             if (id is null || !System.Text.RegularExpressions.Regex.IsMatch(id, "^b[0-9]{1,6}$")) continue; // page-controlled data: validate
             els.Add(new WebElement(id, Cap(S("role"), 30), Cap(S("name"), 160), S("value") is { } val ? Cap(val, 300) : null, S("href") is { } h ? Cap(h, 2000) : null,
-                B("enabled"), B("isPassword"), B("isSensitive"), B("isSearch"), B("submitsForm"), I("x"), I("y"), I("w"), I("h")));
+                B("enabled"), B("isPassword"), B("isSensitive"), B("isSearch"), B("submitsForm"), I("x"), I("y"), I("w"), I("h"),
+                e["checked"] is JsonValue cv && cv.TryGetValue<bool>(out var chk) ? chk : null));
             if (els.Count >= 400) break;
         }
         var url = o["url"]?.GetValue<string>() ?? "";
         var origin = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.GetLeftPart(UriPartial.Authority) : url;
+        var nonce = o["nonce"] is JsonValue nv && nv.TryGetValue<string>(out var n) && System.Text.RegularExpressions.Regex.IsMatch(n, "^[a-z0-9]{4,16}$") ? n : null;
         return new WebObservation(tabId, url, origin, Cap(o["title"]?.GetValue<string>(), 300), els, Cap(o["text"]?.GetValue<string>(), 4000),
-            o["truncated"]?.GetValue<bool>() ?? false, DateTimeOffset.UtcNow, source);
+            o["truncated"]?.GetValue<bool>() ?? false, DateTimeOffset.UtcNow, source, nonce,
+            o["formState"] is JsonValue fs && fs.TryGetValue<string>(out var state) ? Cap(state, 64) : null);
     }
 
     private static string Cap(string? s, int n) => s is null ? "" : s.Length <= n ? s : s[..n];
@@ -86,7 +89,11 @@ public static class NativeMessaging
 /// </summary>
 public sealed class ExtensionBrowser(IReadOnlyCollection<string> allowedExtensionIds, Func<bool>? enabled = null) : IWebAutomation, IDisposable
 {
-    public const int ProtocolVersion = 1;
+    /// <summary>2 (U3): actions carry the observation's nonce and the extension resolves ids with it. Extension 1.0.0
+    /// (protocol 1) ignores the nonce and could act on another run's element, so it is refused and asked to update.</summary>
+    public const int ProtocolVersion = 2;
+    /// <summary>Set when an outdated extension tried to connect (shown to the user; cleared on a good connection).</summary>
+    public string? UpdateNeeded { get; private set; }
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonNode>> _pending = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _write = new(1, 1);
@@ -120,11 +127,13 @@ public sealed class ExtensionBrowser(IReadOnlyCollection<string> allowedExtensio
             if (hello?["type"]?.GetValue<string>() != "hello" || hello["version"]?.GetValue<int>() != ProtocolVersion)
             {
                 Log.Warn("http", $"browser bridge: protocol mismatch (got {hello?["version"]?.ToJsonString() ?? "none"}, need {ProtocolVersion})");
+                UpdateNeeded = "Your VoxStride browser extension is out of date. Update it (reload it from VoxStride's extension folder), then click Reconnect. Until then I use VoxStride's own browser window.";
                 await NativeMessaging.WriteAsync(connection, new JsonObject { ["type"] = "error", ["error"] = "version_mismatch", ["need"] = ProtocolVersion }, ct).ConfigureAwait(false);
                 await connection.DisposeAsync().ConfigureAwait(false);
                 return false;
             }
             BrowserVersion = Cap(hello["browser"]?.GetValue<string>(), 80);
+            UpdateNeeded = null;
             await NativeMessaging.WriteAsync(connection, new JsonObject { ["type"] = "welcome", ["version"] = ProtocolVersion }, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OperationCanceledException or InvalidDataException or IOException or System.Text.Json.JsonException)
@@ -218,11 +227,13 @@ public sealed class ExtensionBrowser(IReadOnlyCollection<string> allowedExtensio
     public async Task<WebActionResult> NavigateAsync(string? tabId, Uri url, CancellationToken ct) =>
         Result(await RequestAsync("navigate", new JsonObject { ["tabId"] = tabId, ["url"] = url.ToString() }, ct).ConfigureAwait(false));
 
-    public async Task<WebActionResult> ClickAsync(WebObservation o, string elementId, CancellationToken ct) =>
-        Result(await RequestAsync("click", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId }, ct).ConfigureAwait(false));
+    private static readonly WebActionResult NoNonce = new(false, "observe_first", "Look at the page again first (that observation can't be matched to the page).");
 
-    public async Task<WebActionResult> FillAsync(WebObservation o, string elementId, string text, bool pressEnter, CancellationToken ct) =>
-        Result(await RequestAsync("fill", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId, ["text"] = text, ["enter"] = pressEnter }, ct).ConfigureAwait(false));
+    public async Task<WebActionResult> ClickAsync(WebObservation o, string elementId, CancellationToken ct) => o.Nonce is null ? NoNonce :
+        Result(await RequestAsync("click", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId, ["nonce"] = o.Nonce }, ct).ConfigureAwait(false));
+
+    public async Task<WebActionResult> FillAsync(WebObservation o, string elementId, string text, bool pressEnter, CancellationToken ct) => o.Nonce is null ? NoNonce :
+        Result(await RequestAsync("fill", new JsonObject { ["tabId"] = o.TabId, ["origin"] = o.Origin, ["elementId"] = elementId, ["nonce"] = o.Nonce, ["text"] = text, ["enter"] = pressEnter }, ct).ConfigureAwait(false));
 
     public async Task<WebActionResult> BackAsync(string? tabId, CancellationToken ct) =>
         Result(await RequestAsync("back", new JsonObject { ["tabId"] = tabId }, ct).ConfigureAwait(false));

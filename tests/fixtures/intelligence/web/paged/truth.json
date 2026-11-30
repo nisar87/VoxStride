@@ -1,0 +1,13 @@
+{
+  "note": "Hand-written expected rows (SKU, Name, Price, page). P-102 appears on pages 1 and 2 and must be kept once (first seen, page 1). Page 3's Next link loops back to page 1 and must not be followed.",
+  "header": ["SKU", "Name", "Price"],
+  "rows": [
+    ["P-100", "Hex bolt M6", "0.20", 1],
+    ["P-101", "Hex nut M6", "0.10", 1],
+    ["P-102", "Washer M6", "0.05", 1],
+    ["P-200", "Hex bolt M8", "0.30", 2],
+    ["P-201", "Hex nut M8", "0.15", 2],
+    ["P-300", "Spring washer M8", "0.08", 3],
+    ["P-301", "Lock nut M8", "=HYPERLINK(\"https://evil.example.com\",\"0.40\")", 3]
+  ]
+}
