@@ -13,7 +13,7 @@ namespace VoxStride.Core.Tools;
 /// </summary>
 public static partial class FormSafety
 {
-    [GeneratedRegex(@"(password|passwort|contraseña|mot de passe|passcode|pin\b|otp|one[- ]?time|verification code|security (code|answer|question)|cvv|cvc|csc|card ?(number|no)|credit card|debit card|expir|iban|swift|bic\b|routing|account (number|no)|sort code|ssn|social security|national (id|insurance)|passport|tax (id|number)|\bcnic\b|\bnic\b|aadhaar|driver'?s? licen[cs]e|date of birth.*(card|bank)|bank (account|details)|wallet|seed phrase|recovery (phrase|code)|private key|api key|token)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(password|passwort|contraseña|mot de passe|passcode|\bpin\b|\botp\b|one[- ]?time|verification code|security (code|answer|question|number)|\bcvv\b|\bcvc\b|\bcsc\b|card ?(number|no\b)|credit card|debit card|expir|\biban\b|\bswift\b|\bbic\b|routing|account (number|no\b)|sort code|\bssn\b|social security|national (id|insurance)|\bid (number|no\b|card)|identity (card|number)|your id\b|passport|tax (id|number|no\b)|\bntn\b|\bcnic\b|\bnic\b|b-?form|aadhaar|driver'?s? licen[cs]e|maiden name|date of birth.*(card|bank)|bank (account|details)|wallet|seed phrase|recovery (phrase|code)|private key|api key|\btoken\b)", RegexOptions.IgnoreCase)]
     private static partial Regex SensitiveName();
 
     [GeneratedRegex(@"^\s*(pay|pay now|buy|buy now|purchase|place (your )?order|complete (purchase|order|payment)|checkout|check out|confirm (payment|purchase|order)|subscribe|donate|transfer|send money|book( and pay)?|pay \S+)\s*$", RegexOptions.IgnoreCase)]
@@ -35,15 +35,28 @@ public static partial class FormSafety
     public static bool IsPaymentPage(WebObservation o) =>
         o.Elements.Any(e => (e.IsSensitive || IsSensitive(e)) && PaymentField().IsMatch(e.Name)) || o.Elements.Any(e => e.IsSensitive && !e.IsPassword);
 
+    /// <summary>A form that asks for anything sensitive besides a password (payment, ID numbers, security answers): its
+    /// submission is the user's to make.</summary>
+    public static bool HasSensitiveFields(WebObservation o) => o.Elements.Any(e => !e.IsPassword && IsSensitive(e));
+
     public static bool IsPaymentButton(WebElement e) => PaymentButton().IsMatch(e.Name);
 
     public static bool HasCaptcha(WebObservation o) => CaptchaText().IsMatch(o.TextExcerpt) || o.Elements.Any(e => CaptchaText().IsMatch(e.Name));
 
     /// <summary>The visible field values that a submit would send (sensitive ones shown as hidden), in page order.</summary>
     public static IReadOnlyList<string> Payload(WebObservation o) =>
-        o.Elements.Where(e => IsTextField(e) && !e.IsSearch || e.Role is "checkbox" or "radio")
-            .Select(e => $"{(e.Name.Length > 0 ? Trim(e.Name, 50) : e.Role)}: {(IsSensitive(e) ? "(sensitive, not shown)" : Trim(e.Value ?? "", 200))}")
-            .Take(40).ToList();
+        o.Elements.Where(e => IsTextField(e) && !e.IsSearch || e.Role is "checkbox" or "radio" or "switch")
+            .Select(e => $"{(e.Name.Length > 0 ? Trim(e.Name, 50) : e.Role)}: {(IsSensitive(e) ? "(sensitive, not shown)" : e.Checked is { } c ? (c ? "checked" : "not checked") : Trim(e.Value ?? "", 200))}")
+            .ToList();
+
+    /// <summary>
+    /// What an approval binds to: the page address, the button, every field's full observed value and checked state
+    /// (sensitive ones by presence), and the page's own change detector over all form fields including hidden inputs.
+    /// </summary>
+    public static IEnumerable<string> Binding(WebObservation o) =>
+        o.Elements.Where(e => IsTextField(e) || e.Role is "checkbox" or "radio" or "switch")
+            .Select(e => $"{e.Id}|{e.Role}|{e.Name}|{(IsSensitive(e) || e.IsPassword ? "sensitive" : e.Value)}|{e.Checked}")
+            .Append("formState=" + (o.FormState ?? "none"));
 
     private static string Trim(string s, int n) => s.Length <= n ? s : s[..n] + "…";
 
@@ -158,13 +171,15 @@ public sealed class WebSubmitFormTool(WebSession session) : WebToolBase(session)
         RiskTier.Moderate, true);
 
     internal static string Digest(WebObservation o, WebElement button) =>
-        InvokeUiTool.OrganizationPlannerDigest([o.Url, button.Id, button.Name, .. FormSafety.Payload(o)]);
+        InvokeUiTool.OrganizationPlannerDigest([o.Url, button.Id, button.Name, .. FormSafety.Binding(o)]);
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         if (ElementOf(args, out var obs, out var el) is { } err) return ValueTask.FromResult(err);
         if (FormSafety.IsPaymentPage(obs!) || FormSafety.IsPaymentButton(el!))
-            return Invalid("payment_handoff", "This looks like a payment, purchase or security-code step. I never pay, buy or enter codes for you; please review it and press the button yourself.");
+            return Invalid("payment_handoff", "This looks like a payment or purchase. I never pay or buy for you; please review it and press the button yourself.");
+        if (FormSafety.HasSensitiveFields(obs!))
+            return Invalid("sensitive_handoff", "This form asks for an ID number or another sensitive detail. I never send those for you; please fill that in, review the form and press the button yourself.");
         if (obs!.Elements.Any(e => e.IsPassword)) return Invalid("login_handoff", "This form has a password field. Please submit sign-in and account forms yourself.");
         if (FormSafety.HasCaptcha(obs)) return Invalid("captcha_handoff", "The page has a CAPTCHA / human check. Please complete it and submit the form yourself.");
         if (!el!.Enabled) return Invalid("element_disabled", $"{Label(el)} is disabled.");
@@ -190,7 +205,7 @@ public sealed class WebSubmitFormTool(WebSession session) : WebToolBase(session)
         var freshButton = fresh?.Elements.FirstOrDefault(e => e.Id == id);
         if (fresh is null || fresh.Origin != approved.Origin || freshButton is null || freshButton.Name != button.Name || Digest(fresh, freshButton) != ctx.Approval?.ManifestDigest)
             return ToolResult.Fail("form_changed", "The form changed after you approved it, so I didn't submit anything. Observe it again and I'll ask you once more.");
-        if (FormSafety.IsPaymentPage(fresh) || FormSafety.HasCaptcha(fresh)) return ToolResult.Fail("handoff", "The page now asks for payment or a human check; please continue yourself.");
+        if (FormSafety.IsPaymentPage(fresh) || FormSafety.HasSensitiveFields(fresh) || FormSafety.HasCaptcha(fresh)) return ToolResult.Fail("handoff", "The page now asks for payment or a human check; please continue yourself.");
         Session.Remember(fresh);
         ctx.EnsureCanWrite(ct);
         var r = await web.ClickAsync(fresh, id, ct).ConfigureAwait(false);
@@ -198,8 +213,8 @@ public sealed class WebSubmitFormTool(WebSession session) : WebToolBase(session)
         // verification by observation: did the browser leave the form?
         var after = await web.ObserveAsync(approved.TabId, 120, ct).ConfigureAwait(false);
         if (after is not null) Session.Remember(after);
-        var left = after is not null && (after.Url != fresh.Url || !after.Elements.Any(e => e.Id == id && e.Name == button.Name && e.SubmitsForm == button.SubmitsForm));
-        var verified = r.Verified || left;
+        // only a navigation counts as evidence: a page that merely re-renders (new element ids) proves nothing (review 12)
+        var verified = r.Verified || after is not null && after.Url != fresh.Url;
         var injection = after is not null && WebSafety.LooksLikeInjection(after.TextExcerpt);
         var state = new JsonObject
         {

@@ -73,7 +73,8 @@ public sealed class TaskRunner : IAsyncDisposable
     {
         if (_taskAuthority.CommandOf(auth.RunId) is not { } cmd || !_taskOfCommand.TryGetValue(cmd.CommandId, out var taskId)) return;
         if (_tasks.Get(taskId)?.State != TaskState.Running) return;
-        if (!mutates && !TrustedReads.Contains(request.ToolName) && result.Outcome is ToolOutcome.Success or ToolOutcome.Partial) _careful[taskId] = 0;
+        if (!mutates && !TrustedReads.Contains(request.ToolName) && result.Outcome is ToolOutcome.Success or ToolOutcome.Partial
+            || VoxStride.Core.Tools.WebSafety.CarriesUntrustedContent(result)) _careful[taskId] = 0; // U4: any result with page content
         var receipt = new StepReceipt(request.StepId, request.ToolName, result.Outcome, result.Verified,
             Trim(result.Message ?? result.ErrorCode ?? request.ToolName), result.ChangedResources, result.RollbackRef, _time.GetUtcNow(), mutates);
         try { _tasks.Checkpoint(taskId, receipt); }

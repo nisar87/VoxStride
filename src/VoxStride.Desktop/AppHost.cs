@@ -134,6 +134,7 @@ public sealed class AppHost : IAsyncDisposable
     public PlaywrightBrowserController Browser { get; }
     private readonly PlaywrightWebReader _reader;
     private readonly HttpWebDownloader _downloader;
+    private readonly SafeHttp _safeHttp;
     public FileToolServices FileServices { get; }
     /// <summary>Folders the general file tools may use (Settings › Permissions).</summary>
     public FileScope Scope { get; }
@@ -188,8 +189,9 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory));
         // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
-        _reader = new PlaywrightWebReader(Permissions);
-        _downloader = new HttpWebDownloader(Permissions);
+        _safeHttp = new SafeHttp(Permissions);
+        _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));
+        _downloader = new HttpWebDownloader(_safeHttp);
         var research = new WebResearchService(_reader, Permissions, time);
         var downloadPlans = new DownloadPlans(time);
         var handoff = new ShellHandoff(Scope);
@@ -598,7 +600,7 @@ public sealed class AppHost : IAsyncDisposable
         Microphone.Dispose();
         await Browser.DisposeAsync();
         await _reader.DisposeAsync();
-        _downloader.Dispose();
+        _safeHttp.Dispose();
         UiAutomation.Dispose();
         Bridge.Dispose();
         Speech?.Dispose();

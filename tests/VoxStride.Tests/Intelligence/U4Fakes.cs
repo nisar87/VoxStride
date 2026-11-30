@@ -62,6 +62,10 @@ public sealed class FormPage : IWebAutomation
     /// <summary>Called on each observation, so a test can change the page between approval and the click.</summary>
     public Action<FormPage>? OnObserve { get; set; }
     public string? SubmitTo { get; set; } = "https://jobs.example.com/thanks";
+    /// <summary>The page's change detector over all form fields (hidden inputs included), as the page script reports it.</summary>
+    public string? FormState { get; set; } = "7:abc";
+    /// <summary>When set, a submit click only re-renders the same page with new element ids (no navigation).</summary>
+    public bool SubmitOnlyRerenders { get; set; }
 
     public static FormPage Application()
     {
@@ -85,8 +89,9 @@ public sealed class FormPage : IWebAutomation
     public Task<WebObservation?> ObserveAsync(string? tabId, int maxElements, CancellationToken ct)
     {
         OnObserve?.Invoke(this);
-        var els = Elements.Select(e => Values.TryGetValue(e.Id, out var v) && !e.IsPassword && !e.IsSensitive ? e with { Value = v } : e).ToList();
-        return Task.FromResult<WebObservation?>(new WebObservation("p0", Url, new Uri(Url).GetLeftPart(UriPartial.Authority), Title, els, Text, false, DateTimeOffset.UtcNow, Name));
+        var els = Elements.Select(e => e.Role is "checkbox" or "radio" ? e with { Checked = Values.GetValueOrDefault(e.Id) == "on" }
+            : Values.TryGetValue(e.Id, out var v) && !e.IsPassword && !e.IsSensitive ? e with { Value = v } : e).ToList();
+        return Task.FromResult<WebObservation?>(new WebObservation("p0", Url, new Uri(Url).GetLeftPart(UriPartial.Authority), Title, els, Text, false, DateTimeOffset.UtcNow, Name, FormState));
     }
 
     public Task<WebActionResult> NavigateAsync(string? tabId, Uri url, CancellationToken ct) { Effects.Add("nav " + url); Url = url.AbsoluteUri; return Task.FromResult(new WebActionResult(true, Url: Url, Verified: true)); }
@@ -95,6 +100,11 @@ public sealed class FormPage : IWebAutomation
     {
         Effects.Add("click " + elementId);
         var el = Elements.FirstOrDefault(e => e.Id == elementId);
+        if (el is { SubmitsForm: true } && SubmitOnlyRerenders)
+        {
+            for (var i = 0; i < Elements.Count; i++) Elements[i] = Elements[i] with { Id = "b" + (100 + i) };
+            return Task.FromResult(new WebActionResult(true, Url: Url, Title: Title, Verified: false));
+        }
         if (el is { SubmitsForm: true } && SubmitTo is not null)
         {
             Submitted = true;

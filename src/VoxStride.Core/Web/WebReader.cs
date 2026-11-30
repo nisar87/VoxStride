@@ -50,10 +50,12 @@ public sealed record SourcePage(Uri Requested, string FinalUrl, string Status, s
 public sealed partial class WebResearchService(IWebReader reader, UserPermissions? permissions = null, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly ConcurrentDictionary<string, (RobotsRules Rules, DateTimeOffset At)> _robots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (RobotsRules Rules, DateTimeOffset Expires)> _robots = new(StringComparer.OrdinalIgnoreCase);
     public UserPermissions Permissions { get; } = permissions ?? UserPermissions.Default;
     public IWebReader Reader => reader;
     public static readonly TimeSpan RobotsLifetime = TimeSpan.FromHours(1);
+    /// <summary>A robots.txt that couldn't be fetched (network error, 5xx) blocks the site only briefly, then is asked again.</summary>
+    public static readonly TimeSpan RobotsRetryAfter = TimeSpan.FromMinutes(1);
     public TimeSpan PageTimeout { get; init; } = TimeSpan.FromSeconds(15);
     /// <summary>Whole-call budget: stays under the broker's 60 s tool timeout, so a slow site gives a partial result, never a hung step.</summary>
     public TimeSpan CallBudget { get; init; } = TimeSpan.FromSeconds(45);
@@ -108,17 +110,19 @@ public sealed partial class WebResearchService(IWebReader reader, UserPermission
     private async Task<bool> RobotsAllowAsync(Uri url, CancellationToken ct)
     {
         var origin = WebUrlPolicy.Origin(url);
-        if (!_robots.TryGetValue(origin, out var cached) || _time.GetUtcNow() - cached.At > RobotsLifetime)
+        if (!_robots.TryGetValue(origin, out var cached) || _time.GetUtcNow() >= cached.Expires)
         {
             RobotsRules rules;
+            var transient = false;
             try
             {
                 var (status, text) = await reader.FetchRobotsAsync(new Uri(origin), ct).ConfigureAwait(false);
                 // RFC 9309 §2.3.1: 2xx → parse; 4xx (incl. 404) → no rules; 5xx or unreachable → assume everything disallowed
                 rules = status is >= 200 and < 300 ? RobotsRules.Parse(text) : status is >= 400 and < 500 ? RobotsRules.AllowAll : RobotsRules.DisallowAll;
+                transient = status is 0 or >= 500;
             }
-            catch (Exception ex) when (ex is HttpRequestException or TimeoutException or InvalidOperationException) { rules = RobotsRules.DisallowAll; }
-            cached = (rules, _time.GetUtcNow());
+            catch (Exception ex) when (ex is HttpRequestException or TimeoutException or InvalidOperationException) { rules = RobotsRules.DisallowAll; transient = true; }
+            cached = (rules, _time.GetUtcNow() + (transient ? RobotsRetryAfter : RobotsLifetime));
             _robots[origin] = cached;
         }
         return cached.Rules.Allows(url);

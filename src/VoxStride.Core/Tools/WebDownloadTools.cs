@@ -109,7 +109,7 @@ public sealed class WebDownloadTool(IWebDownloader downloader, DownloadPlans pla
         {
             $"File: {Path.GetFileName(target)}",
             $"From: {new Uri(plan.FinalUrl).Host}",
-            $"Address: {(plan.Url.AbsoluteUri.Length <= 160 ? plan.Url.AbsoluteUri : plan.Url.AbsoluteUri[..157] + "…")}",
+            "Address: " + Wrap(plan.Url.AbsoluteUri),
             $"Size: {size}",
             $"Save to: {folder}",
             "It won't be opened or run.",
@@ -121,6 +121,17 @@ public sealed class WebDownloadTool(IWebDownloader downloader, DownloadPlans pla
     }
 
     private static ValueTask<ToolValidation> Invalid(string code, string msg) => ValueTask.FromResult(ToolValidation.Invalid(code, msg));
+
+    /// <summary>The whole address, broken every 80 characters so the approval card shows all of it.</summary>
+    internal static string Wrap(string url) => string.Join("\n", Enumerable.Range(0, (url.Length + 79) / 80).Select(i => url.Substring(i * 80, Math.Min(80, url.Length - i * 80))));
+
+    /// <summary>Every address of the download (first and each redirect) must be on the approved address's site or the
+    /// site the check saw it end on; anything else is refused before it is requested.</summary>
+    internal static Func<Uri, string?> ApprovedSites(DownloadPlan plan)
+    {
+        var allowed = new[] { plan.Url, new Uri(plan.FinalUrl) };
+        return u => allowed.Any(a => WebUrlPolicy.SameOrigin(a, u)) ? null : $"The download tried to go to {u.Host}, which isn't the approved {new Uri(plan.FinalUrl).Host}. Nothing was saved.";
+    }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
@@ -134,10 +145,11 @@ public sealed class WebDownloadTool(IWebDownloader downloader, DownloadPlans pla
         {
             DownloadFetch fetch;
             await using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                fetch = await downloader.FetchAsync(plan.Url, fs, (long)ctx.Items["max"], ct).ConfigureAwait(false);
-            if (!fetch.Ok) return ToolResult.Fail(fetch.Error ?? "download_failed", (fetch.Message ?? "The download failed.") + " Nothing was saved.");
-            if (plan.Probed && Uri.TryCreate(fetch.FinalUrl, UriKind.Absolute, out var got) && !WebUrlPolicy.SameOrigin(got, new Uri(plan.FinalUrl)))
-                return ToolResult.Fail("redirect_changed", $"The download now comes from {got.Host}, not the approved {new Uri(plan.FinalUrl).Host}. Nothing was saved.");
+                fetch = await downloader.FetchAsync(plan.Url, fs, (long)ctx.Items["max"], ApprovedSites(plan), ct).ConfigureAwait(false);
+            if (!fetch.Ok) return ToolResult.Fail(fetch.Error ?? "download_failed", (fetch.Message ?? "The download failed.") + (fetch.Message?.EndsWith("Nothing was saved.", StringComparison.Ordinal) == true ? "" : " Nothing was saved."));
+            // belt and braces: the final address is on an approved site (the downloader already refused any other hop)
+            if (!Uri.TryCreate(fetch.FinalUrl, UriKind.Absolute, out var got) || ApprovedSites(plan)(got) is { } off)
+                return ToolResult.Fail("redirect_changed", "The download came from an address that wasn't approved. Nothing was saved.");
             if (plan.Length is { } len && fetch.Bytes != len)
                 return ToolResult.Fail("size_changed", $"The file was {WebDownloadCheckTool.Bytes(fetch.Bytes)}, not the approved {WebDownloadCheckTool.Bytes(len)}. Nothing was saved.");
             var ext = Path.GetExtension(target);
@@ -182,6 +194,6 @@ public sealed class WebDownloadTool(IWebDownloader downloader, DownloadPlans pla
             var ok = fs.Length == fetch.Bytes && Convert.ToHexString(SHA256.HashData(fs)) == fetch.Sha256;
             return ValueTask.FromResult(new ToolVerification(ok, ok ? ToolOutcome.Success : ToolOutcome.Unknown, ok ? null : "The saved file doesn't match what was downloaded."));
         }
-        catch (IOException) { return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved file couldn't be read back.")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved file couldn't be read back.")); }
     }
 }

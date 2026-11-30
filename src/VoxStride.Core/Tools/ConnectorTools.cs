@@ -207,9 +207,22 @@ public sealed class CalendarEventTool(FileScope scope, IExternalHandoff? handoff
             var colon = line.IndexOf(':');
             if (!inEvent || colon <= 0) continue;
             var name = line[..colon].Split(';')[0];
-            props.TryAdd(name, line[(colon + 1)..].Replace("\\n", "\n", StringComparison.Ordinal).Replace("\\,", ",", StringComparison.Ordinal).Replace("\\;", ";", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal));
+            props.TryAdd(name, Unescape(line[(colon + 1)..]));
         }
         return props;
+    }
+
+    /// <summary>RFC 5545 §3.3.11 text unescaping in one pass (so "\\n" stays a backslash followed by n).</summary>
+    public static string Unescape(string v)
+    {
+        var sb = new StringBuilder(v.Length);
+        for (var i = 0; i < v.Length; i++)
+        {
+            if (v[i] != '\\' || i + 1 >= v.Length) { sb.Append(v[i]); continue; }
+            var n = v[++i];
+            sb.Append(n is 'n' or 'N' ? '\n' : n);
+        }
+        return sb.ToString();
     }
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)

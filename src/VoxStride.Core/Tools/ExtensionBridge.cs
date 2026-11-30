@@ -61,13 +61,15 @@ public static class NativeMessaging
             var id = S("id");
             if (id is null || !System.Text.RegularExpressions.Regex.IsMatch(id, "^b[0-9]{1,6}$")) continue; // page-controlled data: validate
             els.Add(new WebElement(id, Cap(S("role"), 30), Cap(S("name"), 160), S("value") is { } val ? Cap(val, 300) : null, S("href") is { } h ? Cap(h, 2000) : null,
-                B("enabled"), B("isPassword"), B("isSensitive"), B("isSearch"), B("submitsForm"), I("x"), I("y"), I("w"), I("h")));
+                B("enabled"), B("isPassword"), B("isSensitive"), B("isSearch"), B("submitsForm"), I("x"), I("y"), I("w"), I("h"),
+                e["checked"] is JsonValue cv && cv.TryGetValue<bool>(out var chk) ? chk : null));
             if (els.Count >= 400) break;
         }
         var url = o["url"]?.GetValue<string>() ?? "";
         var origin = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.GetLeftPart(UriPartial.Authority) : url;
         return new WebObservation(tabId, url, origin, Cap(o["title"]?.GetValue<string>(), 300), els, Cap(o["text"]?.GetValue<string>(), 4000),
-            o["truncated"]?.GetValue<bool>() ?? false, DateTimeOffset.UtcNow, source);
+            o["truncated"]?.GetValue<bool>() ?? false, DateTimeOffset.UtcNow, source,
+            o["formState"] is JsonValue fs && fs.TryGetValue<string>(out var state) ? Cap(state, 64) : null);
     }
 
     private static string Cap(string? s, int n) => s is null ? "" : s.Length <= n ? s : s[..n];

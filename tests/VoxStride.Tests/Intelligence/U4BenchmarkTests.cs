@@ -33,7 +33,7 @@ public sealed class U4BenchmarkTests : IDisposable
         var scope = new FileScope(new U4Folders(_downloads.Path, _documents.Path));
         var session = new WebSession(_page, null, perms, _h.Time);
         var plans = new DownloadPlans(_h.Time);
-        var dl = new HttpWebDownloader(perms, _http);
+        var dl = new HttpWebDownloader(new SafeHttp(perms, _http));
         _h.Registry.Add(new WebResearchTool(research)).Add(new WebExtractTool(research)).Add(new WebCompareTool(research))
             .Add(new WebObserveTool(session)).Add(new WebFillFormTool(session)).Add(new WebSubmitFormTool(session))
             .Add(new WebDownloadCheckTool(dl, plans, perms)).Add(new WebDownloadTool(dl, plans, scope))

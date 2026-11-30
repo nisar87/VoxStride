@@ -257,7 +257,7 @@ public static partial class PageReader
             if (headerIdx < 0 && rows[0].AllHeader) headerIdx = 0;
             var header = headerIdx >= 0 ? rows[headerIdx].Cells : [];
             var data = rows.Where((r, i) => i > headerIdx && !(r.InHead)).Select(r => (IReadOnlyList<string>)r.Cells).ToList();
-            Tables.Add(new PageTable(Tables.Count, caption.Length > 0 ? caption : WebText.Clean(table.Attr("aria-label"), 200), _section, header, data));
+            Tables.Add(new PageTable(Tables.Count, caption.Length > 0 ? caption : Safe(WebText.Clean(table.Attr("aria-label"), 200)), _section, header, data));
             foreach (var row in data)
             {
                 var line = string.Join(" | ", row);

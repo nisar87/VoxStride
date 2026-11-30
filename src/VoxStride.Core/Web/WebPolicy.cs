@@ -72,6 +72,11 @@ public static class IpRanges
             if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && b[3] == 0xb8) return false;      // documentation
             if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b) return false;      // NAT64 (could reach private v4)
             if (b[0] == 0x20 && b[1] == 0x02) return false;                                        // 6to4 (embeds a v4 address)
+            if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x00) return false;      // Teredo 2001::/32 (tunnels to v4)
+            if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && b[4] == 0x00 && b[5] == 0x01) return false; // local NAT64 64:ff9b:1::/48
+            if (b.Take(12).All(x => x == 0)) return false;                                         // ::/96 IPv4-compatible (deprecated) and ::
+            if (b[0] == 0x01 && b[1] == 0x00 && b.Skip(2).Take(6).All(x => x == 0)) return false;  // discard-only 100::/64
+            if ((b[0] & 0xE0) != 0x20) return false;                                              // outside global unicast 2000::/3
             return true;
         }
         return false;

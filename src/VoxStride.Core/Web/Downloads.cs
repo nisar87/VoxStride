@@ -1,9 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Sockets;
 using System.Security.Cryptography;
-using VoxStride.Core.Policy;
 
 namespace VoxStride.Core.Web;
 
@@ -17,113 +14,48 @@ public sealed record DownloadFetch(bool Ok, string? Error, string? Message, stri
 public interface IWebDownloader
 {
     Task<DownloadProbe> ProbeAsync(Uri url, CancellationToken ct);
-    Task<DownloadFetch> FetchAsync(Uri url, Stream destination, long maxBytes, CancellationToken ct);
+    /// <param name="hopAllowed">Rule every address (first and each redirect) must pass BEFORE it is requested; returns a refusal or null.</param>
+    Task<DownloadFetch> FetchAsync(Uri url, Stream destination, long maxBytes, Func<Uri, string?>? hopAllowed, CancellationToken ct);
 }
 
-/// <summary>
-/// The only HTTP client VoxStride uses for files: GET/HEAD only, https only, no cookies, no credentials, no proxy, at
-/// most 5 redirects each re-checked against <see cref="WebUrlPolicy"/> (and the user's blocked sites), and every
-/// connection refused unless the resolved address is on the public internet (no local network, no cloud metadata,
-/// defeating DNS rebinding). Size is capped while streaming.
-/// </summary>
-public sealed class HttpWebDownloader : IWebDownloader, IDisposable
+/// <summary>Downloads through <see cref="SafeHttp"/> (public addresses only, every redirect hop checked first). Size is capped while streaming.</summary>
+public sealed class HttpWebDownloader(SafeHttp http) : IWebDownloader
 {
-    public const int MaxRedirects = 5;
-    private readonly HttpClient _http;
-    private readonly UserPermissions _permissions;
-
-    public HttpWebDownloader(UserPermissions? permissions = null, HttpMessageHandler? handler = null)
-    {
-        _permissions = permissions ?? UserPermissions.Default;
-        _http = new HttpClient(handler ?? CreateHandler(), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(45) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStride/1.0 (+downloads on the user's request)");
-    }
-
-    public static SocketsHttpHandler CreateHandler() => new()
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        UseProxy = false,
-        Credentials = null,
-        AutomaticDecompression = DecompressionMethods.None,
-        ConnectTimeout = TimeSpan.FromSeconds(15),
-        ConnectCallback = async (context, ct) =>
-        {
-            var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct).ConfigureAwait(false);
-            var ip = addresses.FirstOrDefault(IpRanges.IsPublic)
-                ?? throw new HttpRequestException("Refused: " + context.DnsEndPoint.Host + " does not resolve to a public internet address.");
-            if (addresses.Any(a => !IpRanges.IsPublic(a))) throw new HttpRequestException("Refused: " + context.DnsEndPoint.Host + " also resolves to a private address.");
-            var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            try { await socket.ConnectAsync(new IPEndPoint(ip, context.DnsEndPoint.Port), ct).ConfigureAwait(false); return new NetworkStream(socket, ownsSocket: true); }
-            catch { socket.Dispose(); throw; }
-        },
-    };
-
-    private async Task<(HttpResponseMessage? Response, string Final, List<string> Hops, (string Code, string Message)? Error)> SendAsync(Uri url, HttpMethod method, bool range, CancellationToken ct)
-    {
-        var hops = new List<string>();
-        var current = url;
-        for (var i = 0; ; i++)
-        {
-            if (WebUrlPolicy.Check(current, _permissions, modelSupplied: false) is { } bad) return (null, current.AbsoluteUri, hops, bad);
-            using var req = new HttpRequestMessage(method, current);
-            if (range) req.Headers.Range = new RangeHeaderValue(0, 0);
-            var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            if ((int)resp.StatusCode is >= 300 and < 400 && resp.Headers.Location is { } loc)
-            {
-                resp.Dispose();
-                if (i >= MaxRedirects) return (null, current.AbsoluteUri, hops, ("too_many_redirects", "The address redirected too many times."));
-                hops.Add(current.AbsoluteUri);
-                current = loc.IsAbsoluteUri ? loc : new Uri(current, loc);
-                continue;
-            }
-            return (resp, current.AbsoluteUri, hops, null);
-        }
-    }
-
     public async Task<DownloadProbe> ProbeAsync(Uri url, CancellationToken ct)
     {
+        var r = await http.SendAsync(url, HttpMethod.Head, ct).ConfigureAwait(false);
         try
         {
-            var (resp, final, hops, err) = await SendAsync(url, HttpMethod.Head, false, ct).ConfigureAwait(false);
-            if (err is { } e) return new DownloadProbe(false, e.Code, e.Message, final, null, "", null, hops);
-            if (resp!.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented or HttpStatusCode.Forbidden)
+            if (r.Ok && r.Response!.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented or HttpStatusCode.Forbidden)
             {
-                resp.Dispose();
-                (resp, final, hops, err) = await SendAsync(url, HttpMethod.Get, true, ct).ConfigureAwait(false);
-                if (err is { } e2) return new DownloadProbe(false, e2.Code, e2.Message, final, null, "", null, hops);
+                r.Dispose();
+                r = await http.SendAsync(url, HttpMethod.Get, ct, rangeFirstByte: true).ConfigureAwait(false);
             }
-            using (resp)
-            {
-                if ((int)resp!.StatusCode >= 400) return new DownloadProbe(false, "http_error", $"The site answered with error {(int)resp.StatusCode}.", final, null, "", null, hops);
-                var length = resp.Content.Headers.ContentRange?.Length ?? (resp.StatusCode == HttpStatusCode.PartialContent ? null : resp.Content.Headers.ContentLength);
-                var cd = resp.Content.Headers.ContentDisposition;
-                return new DownloadProbe(true, null, null, final, length, resp.Content.Headers.ContentType?.MediaType ?? "", cd?.FileNameStar ?? cd?.FileName?.Trim('"'), hops);
-            }
+            if (!r.Ok) return new DownloadProbe(false, r.Error, r.Message, r.FinalUrl, null, "", null, r.Hops);
+            var resp = r.Response!;
+            if ((int)resp.StatusCode >= 400) return new DownloadProbe(false, "http_error", $"The site answered with error {(int)resp.StatusCode}.", r.FinalUrl, null, "", null, r.Hops);
+            var length = resp.Content.Headers.ContentRange?.Length ?? (resp.StatusCode == HttpStatusCode.PartialContent ? null : resp.Content.Headers.ContentLength);
+            var cd = resp.Content.Headers.ContentDisposition;
+            return new DownloadProbe(true, null, null, r.FinalUrl, length, resp.Content.Headers.ContentType?.MediaType ?? "", cd?.FileNameStar ?? cd?.FileName?.Trim('"'), r.Hops);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-        {
-            return new DownloadProbe(false, "network_error", "The site couldn't be reached: " + ex.Message, url.AbsoluteUri, null, "", null, []);
-        }
+        finally { r.Dispose(); }
     }
 
-    public async Task<DownloadFetch> FetchAsync(Uri url, Stream destination, long maxBytes, CancellationToken ct)
+    public async Task<DownloadFetch> FetchAsync(Uri url, Stream destination, long maxBytes, Func<Uri, string?>? hopAllowed, CancellationToken ct)
     {
+        using var r = await http.SendAsync(url, HttpMethod.Get, ct, hopAllowed: hopAllowed).ConfigureAwait(false);
+        if (!r.Ok) return new DownloadFetch(false, r.Error, r.Message, r.FinalUrl, 0, "", []);
+        var resp = r.Response!;
+        if ((int)resp.StatusCode >= 400) return new DownloadFetch(false, "http_error", $"The site answered with error {(int)resp.StatusCode}.", r.FinalUrl, 0, "", []);
+        if (resp.Content.Headers.ContentLength is { } declared && declared > maxBytes) return new DownloadFetch(false, "too_large", "The file is larger than allowed.", r.FinalUrl, 0, "", []);
         try
         {
-            var (resp, final, _, err) = await SendAsync(url, HttpMethod.Get, false, ct).ConfigureAwait(false);
-            if (err is { } e) return new DownloadFetch(false, e.Code, e.Message, final, 0, "", []);
-            using (resp)
-            {
-                if ((int)resp!.StatusCode >= 400) return new DownloadFetch(false, "http_error", $"The site answered with error {(int)resp.StatusCode}.", final, 0, "", []);
-                if (resp.Content.Headers.ContentLength is { } declared && declared > maxBytes) return new DownloadFetch(false, "too_large", "The file is larger than allowed.", final, 0, "", []);
-                await using var body = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                return await CopyAsync(body, destination, maxBytes, final, ct).ConfigureAwait(false);
-            }
+            await using var body = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            return await CopyAsync(body, destination, maxBytes, r.FinalUrl, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is HttpRequestException or IOException || ex is TaskCanceledException && !ct.IsCancellationRequested)
         {
-            return new DownloadFetch(false, "network_error", "The download failed: " + ex.Message, url.AbsoluteUri, 0, "", []);
+            return new DownloadFetch(false, "network_error", "The download failed: " + ex.Message, r.FinalUrl, 0, "", []);
         }
     }
 
@@ -145,13 +77,13 @@ public sealed class HttpWebDownloader : IWebDownloader, IDisposable
         }
         return new DownloadFetch(true, null, null, final, total, Convert.ToHexString(hash.GetHashAndReset()), [.. head]);
     }
-
-    public void Dispose() => _http.Dispose();
 }
 
 /// <summary>
 /// Which files may be downloaded: an allowlist of everyday document, image, audio and archive types whose first bytes
-/// must match the extension. Executables, scripts, installers, shortcuts and macro-enabled Office files are never saved.
+/// must match the extension. Executables, scripts, installers, shortcuts, macro-enabled and legacy binary Office files
+/// (.doc/.xls/.ppt, which can carry macros) are never saved. Archive (.zip) contents are not inspected: nothing is
+/// extracted or opened, and Windows marks the file as downloaded (Mark of the Web) so its contents get the same checks.
 /// </summary>
 public static class DownloadTypes
 {
@@ -165,7 +97,6 @@ public static class DownloadTypes
         [".webp"] = h => Starts(h, "RIFF"u8) && h.Length >= 12 && h.AsSpan(8, 4).SequenceEqual("WEBP"u8),
         [".bmp"] = h => Starts(h, "BM"u8),
         [".zip"] = Zip, [".docx"] = Zip, [".xlsx"] = Zip, [".pptx"] = Zip, [".odt"] = Zip, [".ods"] = Zip, [".odp"] = Zip, [".epub"] = Zip,
-        [".doc"] = Ole, [".xls"] = Ole, [".ppt"] = Ole,
         [".mp3"] = h => Starts(h, "ID3"u8) || h.Length >= 2 && h[0] == 0xFF && (h[1] & 0xE0) == 0xE0,
         [".mp4"] = h => h.Length >= 8 && h.AsSpan(4, 4).SequenceEqual("ftyp"u8),
         [".m4a"] = h => h.Length >= 8 && h.AsSpan(4, 4).SequenceEqual("ftyp"u8),
@@ -189,7 +120,6 @@ public static class DownloadTypes
 
     private static bool Starts(byte[] h, ReadOnlySpan<byte> sig) => h.Length >= sig.Length && h.AsSpan(0, sig.Length).SequenceEqual(sig);
     private static bool Zip(byte[] h) => Starts(h, [0x50, 0x4B, 0x03, 0x04]);
-    private static bool Ole(byte[] h) => Starts(h, [0xD0, 0xCF, 0x11, 0xE0]);
     private static bool Text(byte[] h) => !h.Contains((byte)0) && !LooksExecutable(h);
 
     /// <summary>Windows/ELF/Mach-O executables and script shebangs, whatever the name says.</summary>
@@ -222,7 +152,8 @@ public static class DownloadTypes
     }
 }
 
-/// <summary>A checked download waiting for the user's approval (expires after 10 minutes).</summary>
+/// <summary>A checked download waiting for the user's approval (expires after 10 minutes). RunId is recorded for the audit
+/// log only: the plan id is random and unguessable, and the download itself is always approved on screen.</summary>
 public sealed record DownloadPlan(string Id, Guid RunId, Uri Url, string FinalUrl, string FileName, long? Length, string ContentType, DateTimeOffset At, bool Probed);
 
 public sealed class DownloadPlans(TimeProvider? time = null)

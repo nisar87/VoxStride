@@ -2,7 +2,7 @@
 // Reads only what is needed to describe interactive elements; never reads cookies, storage or password values.
 // Everything it returns is untrusted page content.
 (() => {
-  if (window.__voxstride && window.__voxstride.version === 1) return;
+  if (window.__voxstride && window.__voxstride.version === 2) return;
   const SENSITIVE = /(cc-|card.?num|credit.?card|cvv|cvc|security.?code|expir|iban|swift|ssn|social.?security|routing|account.?num|one-time|otp|2fa|passcode|\bpin\b)/i;
   const SEARCH = /(search|query|^q$|^s$|find)/i;
   const SELECTOR = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=textbox],[role=searchbox],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[contenteditable=""],[contenteditable=true]';
@@ -70,10 +70,26 @@
       if (!isPassword && !isSensitive && ('value' in el) && /textbox|searchbox|combobox|textarea/.test(role)) value = text(el.value, 200);
       if (el.isContentEditable) value = text(el.innerText, 200);
       const r = el.getBoundingClientRect();
+      const checked = (role === 'checkbox' || role === 'radio' || role === 'switch') ? !!(el.checked || el.getAttribute('aria-checked') === 'true') : null;
       out.push({ id, role, name: nameOf(el), value, href: el.tagName === 'A' ? el.href : null, enabled: !el.disabled && el.getAttribute('aria-disabled') !== 'true',
-                 isPassword, isSensitive, isSearch: !!isSearch, submitsForm, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
+                 isPassword, isSensitive, isSearch: !!isSearch, submitsForm, checked, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
     }
-    return { nonce, url: location.href, title: document.title, elements: out, text: text(document.body ? document.body.innerText : '', 3000), truncated };
+    return { nonce, url: location.href, title: document.title, elements: out, text: text(document.body ? document.body.innerText : '', 3000), truncated, formState: formState() };
+  }
+
+  // Change detector for everything a submit would send (all fields of all forms, hidden ones included, full values),
+  // so VoxStride can refuse to submit when the form changed after the user approved it. Only a hash leaves the page;
+  // password fields contribute only whether they are filled.
+  function formState() {
+    let h1 = 0x811c9dc5, h2 = 0x01000193, count = 0;
+    const add = s => { for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 ^ c, 2246822519) >>> 0; } };
+    for (const f of document.querySelectorAll('input, select, textarea')) {
+      if (++count > 2000) break;
+      const t = (f.type || '').toLowerCase();
+      const v = t === 'password' ? (f.value ? 'filled' : 'empty') : (t === 'checkbox' || t === 'radio') ? (f.checked ? 'on' : 'off') : String(f.value || '');
+      add((f.form ? f.form.action : '') + '|' + (f.name || f.id || '') + '|' + t + '=' + v + '\u0000');
+    }
+    return count + ':' + h1.toString(16) + h2.toString(16);
   }
 
   const find = (nonce, id) => document.querySelector('[data-voxstride="' + nonce + ':' + id + '"]');
@@ -109,5 +125,5 @@
     return { ok: true, value: read };
   }
 
-  window.__voxstride = { version: 1, observe, click, fill };
+  window.__voxstride = { version: 2, observe, click, fill };
 })();
