@@ -58,6 +58,7 @@ public partial class App
     private void SetUpCompanion()
     {
         var h = Host!;
+        h.Usage.Warning += (_, _, message) => Dispatcher.BeginInvoke(() => _vm.AddActivity(message, "!")); // U9: warn before the cap, once a day
         // Offline / classic mode: the same character shows the classic pipeline when there's no Gemini key.
         string? lastReply = null;
         h.Conversation.StateChanged += s => Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassic(s, s == AgentState.Speaking ? lastReply : null); });
@@ -105,6 +106,9 @@ public partial class App
             if (c is null) return;
             Companion = c;
             c.Usage += (input, output) => _ = Host.Store.RecordUsageAsync("GeminiLive", c.Model, input, output, DateTimeOffset.UtcNow, CancellationToken.None);
+            // U9: the same usage goes into the ledger (audio counted by modality; cost shown only with a dated price)
+            c.UsageReported += u => Host.Usage.RecordReported("live", "GeminiLive", c.Model ?? "", u.InputTokens, u.OutputTokens,
+                u.AudioInputTokens + u.AudioOutputTokens > 0 ? VoxStride.Core.Usage.UsageModality.Mixed : VoxStride.Core.Usage.UsageModality.Audio, u.AudioInputTokens, u.AudioOutputTokens);
             _companionWindow.Attach(c);
             Host.LiveActive = true;
             await Host.StopWakeAsync();
