@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Branch | `feature/universal-desktop-intelligence` (worktree `/home/claude/vs-udi`), based on `main` at `d133566` |
-| Latest verified SHA | `d133566` (baseline, CI 46424666391). U0 commit `8f3954d`: CI pending at the time of writing. |
+| Branch | `feature/universal-desktop-intelligence` (worktree `/home/claude/vs-udi`), rebased on `main` at `97c8f7d` |
+| Latest verified SHA | `97c8f7d` on `main` (U0 + U1 slice 1), CI 46433780007 green on every job |
 | Character track | Separate: `feature/cinematic` and `feature/character-profiles`. Visual gate open (Nova body kit, five masters) |
 | Releases | None (the master plan suspends the standing release permission) |
 
@@ -11,10 +11,10 @@
 
 | Phase | Status | Evidence | Next action |
 |---|---|---|---|
-| U0 Baseline, inventory, harness, research | IN_PROGRESS → exit pending CI | `CAPABILITY_INVENTORY.md`, `PERFORMANCE_BASELINE.md`, `BENCHMARK_PROTOCOL.md` (4 runnable cases pass), `THREAT_MODEL.md`, `competitive-matrix.md`, `GAP_REGISTER.md` | CI green on the U0 commit → merge → `phases/U00.md` |
-| U1 Scoped authorization and verified effects | IN_PROGRESS | Slice 1 (S-01..S-04): durable bounded dedupe, bounded verification, schema redaction, reconciliation of every interrupted effect; 5 tests; harness 587/587; independent review running | Review fixes → commit → slice 2 (S-05 task grants and resource scope, S-06 revalidation before write, S-07 per-tool verifier audit), G-02 idle memory |
+| U0 Baseline, inventory, harness, research | COMPLETE | `phases/U00.md`; merged `97c8f7d` | — |
+| U1 Scoped authorization and verified effects | IN_PROGRESS | Slice 1 (S-01..S-04) merged `97c8f7d`: durable bounded dedupe, bounded verification, schema redaction, reconciliation; 10 tests; review findings fixed; CI green | Slice 2 (S-05 task grants and resource scope, S-06 revalidation before write, S-07 per-tool verifier audit), G-02 idle memory |
 | U2–U12 | NOT_STARTED | — | In dependency order (master plan §6) |
-| Character gate (U10) | BLOCKED on owner art | `docs/VoxStride_Character_Production_Benchmark.md` | Batch tool ready (`charkit batch`) |
+| Character gate (U10) | BLOCKED on owner decision + art (five premium masters received as candidates 2026-11-30) | `docs/VoxStride_Character_Production_Benchmark.md` | Batch tool ready (`charkit batch`) |
 
 ## Restart checklist (for a new session)
 
