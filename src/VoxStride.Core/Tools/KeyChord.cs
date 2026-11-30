@@ -73,13 +73,18 @@ public sealed record KeyDecision(string? Refusal, string? ApprovalReason)
 }
 
 /// <summary>
-/// Strict policy for key chords (extends audit F-01: VoxStride has no shell and no window may become one). Refused:
-/// system shortcuts (Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Tab, Ctrl+Esc, Alt+Esc, Alt+Space, any Ctrl+Alt chord, which are
-/// often global hotkeys), every key into terminals, the Run box, Windows search/Start, Task Manager and Registry Editor,
-/// address-bar shortcuts in File Explorer and browsers (an address bar runs what is typed into it), developer consoles
-/// (F12, Ctrl+Shift+I/J/C) and IDE terminals/command palettes, permanent delete in File Explorer, and keys into password
-/// fields. Asked first: Enter in any form (may send or submit), closing shortcuts (Alt+F4, Ctrl+W, Ctrl+F4, Ctrl+Q) and
-/// Delete in File Explorer.
+/// Strict policy for key chords (extends audit F-01: VoxStride has no shell and no window may become one). It is applied
+/// to the observed control at validation and again, by the implementation, to the control that actually has keyboard
+/// focus right before every key goes out.
+/// <para>Refused: the Windows key; Ctrl+Alt chords (often global hotkeys); Ctrl+Shift+Esc; Alt+Tab/Esc/Space; Ctrl+Esc;
+/// developer consoles (F12, Ctrl+Shift+I/J/C/K) and IDE terminals/command palettes; address-bar shortcuts in File Explorer,
+/// standard dialogs (common Open/Save) and browsers, and new tab/window in browsers (both put the cursor in the address
+/// bar); Shift+Delete in File Explorer; Alt+F4 on the desktop or taskbar (opens Shut Down Windows); every key into
+/// terminals, the Run box, Windows search/Start, Task Manager, Registry Editor, script hosts, address bars and password
+/// fields.</para>
+/// <para>Asked first: Delete in any form, anywhere; Enter in any form; Alt+letter/digit (a dialog accelerator such as
+/// Alt+S "Send" or Alt+Y "Yes" — what it presses can't be known); Space on a control that ui_invoke would ask about, and
+/// Space with no control named (focus could be on any button); closing shortcuts (Alt+F4, Ctrl+W, Ctrl+F4, Ctrl+Q).</para>
 /// </summary>
 public static class KeyPolicy
 {
@@ -87,20 +92,23 @@ public static class KeyPolicy
     public static readonly string[] DeveloperTools = ["Code", "Code - Insiders", "devenv", "idea64", "pycharm64", "rider64", "webstorm64", "clion64", "sublime_text", "notepad++", "Cursor", "windsurf"];
 
     private static bool Is(string process, IEnumerable<string> list) => list.Any(p => process.Equals(p, StringComparison.OrdinalIgnoreCase));
+    public static bool IsBrowser(string process) => Is(process, Browsers);
+
+    private static bool LetterOrDigit(string key) => key.Length == 1 && char.IsAsciiLetterOrDigit(key[0]);
 
     public static KeyDecision Evaluate(UiWindow w, UiElement? el, KeyChord k)
     {
         var proc = w.ProcessName;
-        // the same places ui_type_text refuses (terminals, Run box, Explorer address bar), with or without a control
+        // the same places ui_type_text refuses (terminals, Run box, address bars), with or without a control
         if (UiSession.TypingRefusal(w, el ?? new UiElement("", "window", "", null, null, true, false, [], 0, 0, 0, 0, 0)) is { } typing) return new(typing, null);
-        if (UiSession.IsCommandProcess(proc)) return new($"{proc} runs commands, so I don't press keys there. You can do it yourself.", null);
         if (el?.IsPassword == true) return new("That's a password field, so I don't press keys there.", null);
 
         // system-wide shortcuts: never from VoxStride
         if (k.Ctrl && k.Alt) return new("Ctrl+Alt shortcuts are often system-wide hotkeys, so I don't press them.", null);
         if (k.Ctrl && k.Shift && k.Key == "escape") return new("That opens Task Manager, which can end programs, so I don't press it.", null);
         if (k.Alt && k.Key is "tab" or "escape" or "space") return new("That switches windows or opens the system menu. Ask me to bring a window to the front instead.", null);
-        if (k.Ctrl && !k.Alt && k.Key == "escape") return new("That opens the Start menu, which can start programs, so I don't press it.", null);
+        if (k.Ctrl && k.Key == "escape") return new("That opens the Start menu, which can start programs, so I don't press it.", null);
+        if (k.Alt && k.Key == "f4" && UiSession.IsShell(w)) return new("Alt+F4 on the desktop opens Shut Down Windows, so I don't press it.", null);
 
         // developer consoles execute script; IDE terminals and command palettes run commands
         if (k.Key == "f12" || (k.Ctrl && k.Shift && k.Key is "i" or "j" or "c" or "k"))
@@ -108,20 +116,37 @@ public static class KeyPolicy
         if (Is(proc, DeveloperTools) && ((k.Ctrl && k.Shift && k.Key is "p" or "n" or "e") || (k.Ctrl && k.Key is "j" or "k") || k.Key == "f1" || (k.Ctrl && k.Shift && k.Key == "5")))
             return new("In a code editor that shortcut opens a terminal or command palette, which can run commands, so I don't press it.", null);
 
-        // address bars run what is typed into them
-        if (proc.Equals("explorer", StringComparison.OrdinalIgnoreCase))
-        {
-            if ((k.Ctrl && k.Key is "l" or "e") || (k.Alt && k.Key == "d") || (!k.HasModifier && k.Key == "f4"))
-                return new("That puts the cursor in File Explorer's address bar, which can run commands. Tell me the folder and I'll open it.", null);
-            if (k.Shift && k.Key == "delete") return new("Shift+Delete deletes files permanently, so I don't press it. I can move files to the Recycle Bin instead.", null);
-            if ((!k.Ctrl && !k.Alt && k.Key == "delete") || (k.Ctrl && k.Key == "d")) return new(null, "In File Explorer this moves the selected files to the Recycle Bin.");
-        }
-        if (Is(proc, Browsers) && ((k.Ctrl && k.Key is "l" or "k" or "e") || (k.Alt && k.Key == "d") || (!k.HasModifier && k.Key == "f6") || (k.Ctrl && k.Shift && k.Key == "delete")))
-            return new("That goes to the browser's address bar or clears its data. Ask me to open the page and I'll use the browser tools.", null);
+        // address bars run what is typed into them: File Explorer, standard dialogs (common Open/Save) and browsers
+        var explorerLike = proc.Equals("explorer", StringComparison.OrdinalIgnoreCase) || UiSession.IsDialog(w);
+        if (explorerLike && ((k.Ctrl && k.Key is "l" or "e") || (k.Alt && k.Key == "d") || (!k.HasModifier && k.Key == "f4")))
+            return new("That puts the cursor in an address bar, which can run commands. Tell me the folder and I'll open it.", null);
+        if (IsBrowser(proc) && ((k.Ctrl && k.Key is "l" or "k" or "e" or "t" or "n") || (k.Alt && k.Key == "d") || (!k.HasModifier && k.Key == "f6") || (k.Ctrl && k.Shift && k.Key == "delete")))
+            return new("That goes to the browser's address bar (or clears its data). Ask me to open the page and I'll use the browser tools.", null);
+        if (explorerLike && k.Shift && k.Key == "delete") return new("Shift+Delete deletes files permanently, so I don't press it. I can move files to the Recycle Bin instead.", null);
 
         // may be irreversible: the user confirms
+        if (k.Key == "delete" || (proc.Equals("explorer", StringComparison.OrdinalIgnoreCase) && k.Ctrl && k.Key == "d"))
+            return new(null, "This deletes something (a file, a message, a photo or text), and it might not be undoable.");
         if (k.Key == "enter") return new(null, "Pressing Enter may send, submit or run something.");
+        if (k.Alt && !k.Ctrl && LetterOrDigit(k.Key)) return new(null, "Alt with a letter presses a button or menu of this window (for example Send or Yes); I can't tell which.");
+        if (k.Key == "space" && el is null) return new(null, "Space presses whatever control has the focus, and I can't tell which one that is.");
+        if (k.Key == "space" && (UiSession.PressNeedsApproval(el!.Role, el.Name) || UiSession.IsIrreversibleName(el.Name)))
+            return new(null, $"Space presses \"{el.Name}\", which may send, delete, buy or confirm something.");
         if ((k.Alt && k.Key == "f4") || (k.Ctrl && k.Key is "w" or "f4" or "q")) return new(null, "This closes a window or the app; unsaved work could be lost.");
         return KeyDecision.Allow;
+    }
+
+    /// <summary>
+    /// The check applied to the control that really has keyboard focus, right before each key goes out (by the
+    /// implementation): refusals always stop; a chord that would need the user's approval for that control but wasn't
+    /// approved stops too. Returns the reason to stop, or null.
+    /// </summary>
+    public static string? FocusGuard(UiWindow w, UiElement focused, KeyChord k, bool approved)
+    {
+        var d = Evaluate(w, focused, k);
+        if (d.Refused) return d.Refusal;
+        if (d.ApprovalReason is not null && !approved)
+            return $"The keyboard focus is on {(focused.Name.Length > 0 ? $"\"{focused.Name}\"" : "a " + focused.Role)}, where that key needs your approval, so I stopped.";
+        return null;
     }
 }

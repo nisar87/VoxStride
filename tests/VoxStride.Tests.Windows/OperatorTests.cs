@@ -101,7 +101,9 @@ public sealed class OperatorTests(ITestOutputHelper output) : IDisposable
         var s = (await Observe(Task1, w))!;
         var notes = Find(s, "Notes", "edit");
         Assert.True((await _ui.SetValueAsync(Task1, w.Id, notes.Id, "quiet words", CancellationToken.None)).Ok);
-        var r = await _ui.PressKeysAsync(Task1, w.Id, notes.Id, new KeyChord(true, false, false, "u"), CancellationToken.None);
+        var guardSaw = new List<string>();
+        var r = await _ui.PressKeysAsync(Task1, w.Id, notes.Id, new KeyChord(true, false, false, "u"), f => { guardSaw.Add(f.Name); return null; }, CancellationToken.None);
+        Assert.Contains("Notes", guardSaw);                                              // the guard saw the control that really had focus
         Assert.True(r.Ok, r.Message);
         string? value = null;
         for (var i = 0; i < 20 && value != "QUIET WORDS"; i++) { await Task.Delay(50); value = (await _ui.ReadElementAsync(Task1, w.Id, notes.Id, CancellationToken.None))?.Value; }
@@ -180,6 +182,53 @@ public sealed class OperatorTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(after.Elements, e => e.Name == "Hello, Ada!");
         Assert.Contains("Medium", (await _ui.ReadElementAsync(Task1, w.Id, Find(s, "Text size").Id, CancellationToken.None))!.Value);
         output.WriteLine("E2E-U3: ran — relabelled/moved layout completed by control names and patterns");
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, nint extra);
+
+    [Fact]
+    public async Task Keys_go_only_where_the_guard_allows_and_stop_when_the_user_types_or_holds_a_modifier()
+    {
+        var w = await Start("Guard " + Guid.NewGuid().ToString("N")[..6]);
+        Assert.True((await _ui.FocusAsync(w.Id, CancellationToken.None)).Ok);
+        var s = (await Observe(Task1, w))!;
+        var notes = Find(s, "Notes", "edit");
+        Assert.True((await _ui.SetValueAsync(Task1, w.Id, notes.Id, "abc", CancellationToken.None)).Ok);
+        Assert.True((await _ui.PressKeysAsync(Task1, w.Id, notes.Id, new KeyChord(false, false, false, "end"), _ => null, CancellationToken.None)).Ok);
+
+        // no control named: the guard sees the focused control (Notes) and can refuse; nothing is typed then
+        var seen = new List<string>();
+        var refused = await _ui.PressKeysAsync(Task1, w.Id, null, new KeyChord(true, false, false, "u"), f => { seen.Add(f.Name); return "refused by test"; }, CancellationToken.None);
+        Assert.Equal("focus_refused", refused.Error);
+        Assert.Contains("Notes", seen);
+        await Task.Delay(150);
+        Assert.Equal("abc", (await _ui.ReadElementAsync(Task1, w.Id, notes.Id, CancellationToken.None))!.Value);   // Ctrl+U never arrived
+
+        // the user presses a key in the middle of a repeated key: we stop
+        var typing = _ui.PressKeysAsync(Task1, w.Id, notes.Id, new KeyChord(false, false, false, "left", 20), _ => null, CancellationToken.None);
+        await Task.Delay(120);
+        keybd_event(0x87 /* F24: harmless */, 0, 0, 0); keybd_event(0x87, 0, 2, 0);
+        var stopped = await typing;
+        Assert.Contains(stopped.Error, new[] { "user_input", "keys_held" });
+
+        // the user holds Shift in the middle: we stop (Win key would turn our next key into a Win+ shortcut)
+        var held = _ui.PressKeysAsync(Task1, w.Id, notes.Id, new KeyChord(false, false, false, "right", 20), _ => null, CancellationToken.None);
+        await Task.Delay(120);
+        keybd_event(0x10, 0, 0, 0);
+        UiActionResult heldResult;
+        try { heldResult = await held; } finally { keybd_event(0x10, 0, 2, 0); }
+        Assert.Contains(heldResult.Error, new[] { "keys_held", "user_input" });
+        await Task.Delay(50);
+        Assert.False(UiNative.AnyModifierHeld(), "a modifier is still held");
+        output.WriteLine($"E2E-U3: ran — focus guard saw [{string.Join(", ", seen)}] and blocked Ctrl+U; user key stopped a repeat ({stopped.Message}); held Shift stopped a repeat ({heldResult.Message})");
+    }
+
+    [Fact]
+    public void Plus_and_minus_use_the_layout_independent_keypad_keys()
+    {
+        Assert.Equal((ushort)0x6B, UiNative.VkOf("plus").Vk);
+        Assert.Equal((ushort)0x6D, UiNative.VkOf("minus").Vk);
+        Assert.Equal((ushort)'S', UiNative.VkOf("s").Vk);
     }
 
     public void Dispose()

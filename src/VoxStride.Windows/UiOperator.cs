@@ -158,11 +158,20 @@ public sealed partial class WindowsUiAutomation
             }
         }, ct);
 
-    public async Task<UiActionResult> PressKeysAsync(string scope, string windowId, string? elementId, KeyChord chord, CancellationToken ct)
+    /// <summary>
+    /// Key chords. Order: window to the front first, then focus on the control (so activation can't move focus back
+    /// elsewhere), then before every single key: no modifier/Windows key held by the user, no user keyboard or mouse input
+    /// since our last key (GetLastInputInfo), window still in front, cursor not moved, and the control that really has
+    /// keyboard focus is in this window (the given control, if one was named) and passes <paramref name="focusGuard"/>.
+    /// </summary>
+    public async Task<UiActionResult> PressKeysAsync(string scope, string windowId, string? elementId, KeyChord chord, Func<UiElement, string?> focusGuard, CancellationToken ct)
     {
         var w = Resolve(windowId);
         if (w is null) return new UiActionResult(false, "window_gone", "That window has closed.");
         if (UiNative.AnyModifierHeld()) return new UiActionResult(false, "keys_held", "A Ctrl, Shift, Alt or Windows key is held down right now, so I didn't press anything.");
+        var h = (nint)w.Hwnd;
+        if (Native.GetForegroundWindow() != h && !(await FocusAsync(windowId, ct).ConfigureAwait(false)).Ok)
+            return new UiActionResult(false, "not_foreground", "That window isn't in front, so I didn't press anything.");
         if (elementId is not null)
         {
             var focused = await OnElementAsync("focus for keys", scope, windowId, elementId, el =>
@@ -173,27 +182,59 @@ public sealed partial class WindowsUiAutomation
             }, ct).ConfigureAwait(false);
             if (!focused.Ok) return focused;
         }
-        var h = (nint)w.Hwnd;
-        if (Native.GetForegroundWindow() != h && !(await FocusAsync(windowId, ct).ConfigureAwait(false)).Ok)
-            return new UiActionResult(false, "not_foreground", "That window isn't in front, so I didn't press anything.");
         UiNative.GetCursorPos(out var cursor);
+        var lastInput = UiNative.LastInputTick();
         var sent = 0;
         try
         {
             for (var i = 0; i < chord.Repeat; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (Native.GetForegroundWindow() != h) return new UiActionResult(false, "focus_changed", $"You switched windows, so I stopped after {sent} of {chord.Repeat}.");
+                string Stopped(string what) => sent == 0 ? what : $"{what} I stopped after {sent} of {chord.Repeat}.";
+                if (UiNative.AnyModifierHeld()) return new UiActionResult(false, "keys_held", Stopped("A Ctrl, Shift, Alt or Windows key went down, so I stopped."));
+                if (UiNative.LastInputTick() != lastInput) return new UiActionResult(false, "user_input", Stopped("You used the keyboard or mouse, so I stopped."));
+                if (Native.GetForegroundWindow() != h) return new UiActionResult(false, "focus_changed", Stopped("You switched windows, so I stopped."));
                 UiNative.GetCursorPos(out var now);
-                if (Math.Abs(now.X - cursor.X) > 3 || Math.Abs(now.Y - cursor.Y) > 3) return new UiActionResult(false, "user_took_over", $"You moved the mouse, so I stopped after {sent} of {chord.Repeat}.");
-                if (!UiNative.SendChord(chord)) return new UiActionResult(false, "input_blocked", sent == 0 ? "Windows blocked the keys (the app may run as administrator)." : $"Windows blocked the keys after {sent} of {chord.Repeat}.");
+                if (Math.Abs(now.X - cursor.X) > 3 || Math.Abs(now.Y - cursor.Y) > 3) return new UiActionResult(false, "user_took_over", Stopped("You moved the mouse, so I stopped."));
+                var check = await FocusCheckAsync(scope, w, elementId, focusGuard, ct).ConfigureAwait(false);
+                if (check is not null) return sent == 0 ? check : check with { Message = Stopped(check.Message ?? "I stopped.") };
+                if (!UiNative.SendChord(chord)) return new UiActionResult(false, "input_blocked", sent == 0 ? "Windows blocked the keys (the app may run as administrator)." : Stopped("Windows blocked the keys."));
                 sent++;
-                if (chord.Repeat > 1) await Task.Delay(30, ct).ConfigureAwait(false);
+                await Task.Delay(chord.Repeat > 1 ? 30 : 10, ct).ConfigureAwait(false);
+                lastInput = UiNative.LastInputTick();                               // our own keys are the latest input now
             }
         }
         finally { UiNative.ReleaseStuckModifiers(); }
         Log.Info("ui", $"pressed {chord} in {w.ProcessName}");
         return new UiActionResult(true, Message: $"Pressed {chord}.");
+    }
+
+    /// <summary>Reads the control that has keyboard focus now and applies the guard; null = go ahead.</summary>
+    private async Task<UiActionResult?> FocusCheckAsync(string scope, UiWindow w, string? elementId, Func<UiElement, string?> guard, CancellationToken ct)
+    {
+        try
+        {
+            return await Run("focus check", () =>
+            {
+                var fe = AutomationElement.FocusedElement;
+                if (fe is null || fe.Current.ProcessId != w.ProcessId) return new UiActionResult(false, "focus_elsewhere", "The keyboard focus isn't in that window, so I didn't press anything.");
+                if (elementId is not null)
+                {
+                    var el = ElementOf(scope, w, elementId, out var err);
+                    if (el is null) return new UiActionResult(false, "element_stale", err);
+                    if (!Automation.Compare(fe, el)) return new UiActionResult(false, "focus_elsewhere", "The keyboard focus isn't on that control, so I didn't press anything.");
+                }
+                var c = fe.Current;
+                var role = c.ControlType.ProgrammaticName.Replace("ControlType.", "", StringComparison.Ordinal).ToLowerInvariant();
+                var r = RectOf(c.BoundingRectangle);
+                var described = new UiElement("focused", role, c.Name ?? "", string.IsNullOrEmpty(c.AutomationId) ? null : c.AutomationId, null, c.IsEnabled, c.IsPassword, [], r.X, r.Y, r.Width, r.Height, 0);
+                return guard(described) is { } stop ? new UiActionResult(false, "focus_refused", stop) : null;
+            }, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or ElementNotAvailableException or COMException or UnauthorizedAccessException)
+        {
+            return new UiActionResult(false, "focus_unknown", "I couldn't check which control has the keyboard focus, so I didn't press anything.");
+        }
     }
 
     public async Task<UiActionResult> DragAsync(string scope, string windowId, string sourceId, string targetId, CancellationToken ct)
@@ -226,9 +267,11 @@ public sealed partial class WindowsUiAutomation
         try
         {
             UiNative.MoveMouse(sx, sy);
-            await Task.Delay(40, ct).ConfigureAwait(false);
+            await Task.Delay(50, ct).ConfigureAwait(false);
             UiNative.LeftButton(down: true);
             down = true;
+            await Task.Delay(10, ct).ConfigureAwait(false);                            // let our own input register before taking the baseline
+            var lastInput = UiNative.LastInputTick();
             const int steps = 16;
             int lx = sx, ly = sy;
             for (var i = 1; i <= steps; i++)
@@ -237,9 +280,12 @@ public sealed partial class WindowsUiAutomation
                 UiNative.GetCursorPos(out var at);
                 if (Math.Abs(at.X - lx) > 3 || Math.Abs(at.Y - ly) > 3) return new UiActionResult(false, "user_took_over", "You moved the mouse, so I let go and stopped.");
                 if (Native.GetForegroundWindow() != h) return new UiActionResult(false, "focus_changed", "The window lost focus, so I let go and stopped.");
+                if (UiNative.AnyModifierHeld() || UiNative.LastInputTick() != lastInput) return new UiActionResult(false, "user_input", "You used the keyboard or mouse, so I let go and stopped.");
                 lx = sx + (tx - sx) * i / steps;
                 ly = sy + (ty - sy) * i / steps;
                 UiNative.MoveMouse(lx, ly);
+                await Task.Delay(10, ct).ConfigureAwait(false);
+                lastInput = UiNative.LastInputTick();
             }
             await Task.Delay(80, ct).ConfigureAwait(false);
             UiNative.LeftButton(down: false);
@@ -315,6 +361,17 @@ internal static partial class UiNative
     private const ushort VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_LBUTTON = 0x01;
 
     [DllImport("user32.dll")] public static extern bool IsZoomed(nint h);
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LASTINPUTINFO { public uint cbSize, dwTime; }
+
+    /// <summary>Tick of the last keyboard/mouse input in this session (ours included), to notice the user taking over.</summary>
+    public static uint LastInputTick()
+    {
+        var i = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+        return GetLastInputInfo(ref i) ? i.dwTime : 0;
+    }
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowPos(nint h, nint after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint h, uint flags);
@@ -394,12 +451,13 @@ internal static partial class UiNative
 
     public static nint RootAt(int x, int y) => GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), GA_ROOT);
 
-    private static (ushort Vk, bool Extended) VkOf(string key) => key switch
+    internal static (ushort Vk, bool Extended) VkOf(string key) => key switch
     {
         "enter" => (0x0D, false), "tab" => (0x09, false), "escape" => (0x1B, false), "space" => (0x20, false), "backspace" => (0x08, false),
         "delete" => (0x2E, true), "home" => (0x24, true), "end" => (0x23, true), "pageup" => (0x21, true), "pagedown" => (0x22, true),
         "left" => (0x25, true), "up" => (0x26, true), "right" => (0x27, true), "down" => (0x28, true),
-        "plus" => (0xBB, false), "minus" => (0xBD, false), "comma" => (0xBC, false), "period" => (0xBE, false),
+        // numeric-keypad plus/minus: the same key on every keyboard layout (VK_OEM_PLUS/MINUS move around between layouts)
+        "plus" => (0x6B, false), "minus" => (0x6D, false), "comma" => (0xBC, false), "period" => (0xBE, false),
         _ when key.Length >= 2 && key[0] == 'f' && int.TryParse(key[1..], out var n) && n is >= 1 and <= 12 => ((ushort)(0x70 + n - 1), false),
         _ when key.Length == 1 && key[0] is >= 'a' and <= 'z' => ((ushort)char.ToUpperInvariant(key[0]), false),
         _ when key.Length == 1 && key[0] is >= '0' and <= '9' => ((ushort)key[0], false),

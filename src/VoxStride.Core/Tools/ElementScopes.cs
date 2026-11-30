@@ -18,17 +18,28 @@ public sealed class ElementScopes
 {
     public const string Conversation = "conversation";
     private volatile Func<RunAuthorization, string?>? _background;
+    private volatile Func<RunAuthorization, bool>? _isConversation;
 
     /// <summary>True once background runs resolve to their own scopes.</summary>
     public bool Isolated => _background is not null;
 
-    /// <summary>Installs the resolver for background runs (returns null for runs that are not background work).</summary>
-    public void UseBackgroundScopes(Func<RunAuthorization, string?> resolver) => _background = resolver ?? throw new ArgumentNullException(nameof(resolver));
+    /// <summary>
+    /// Installs the resolvers: <paramref name="background"/> gives a background run's scope (null if it isn't one),
+    /// <paramref name="isConversation"/> recognises conversation runs positively. From then on a run that is neither (a
+    /// task run whose attempt already ended, an unknown authority) gets a scope of its own that nothing else can see:
+    /// resolution fails closed, never into the conversation's observations.
+    /// </summary>
+    public void UseBackgroundScopes(Func<RunAuthorization, string?> background, Func<RunAuthorization, bool> isConversation)
+    {
+        _isConversation = isConversation ?? throw new ArgumentNullException(nameof(isConversation));
+        _background = background ?? throw new ArgumentNullException(nameof(background));
+    }
 
     public string Of(RunAuthorization auth)
     {
-        var s = _background?.Invoke(auth);
-        return string.IsNullOrEmpty(s) ? Conversation : s;
+        if (_background is not { } background) return Conversation;          // not isolated: element tools are kept out of tasks
+        if (background(auth) is { Length: > 0 } s) return s;
+        return _isConversation?.Invoke(auth) == true ? Conversation : "unscoped:" + auth.RunId.ToString("N");
     }
 
     /// <summary>The scope of this dispatch, resolved once and kept for validate/execute/verify of the same step, so a
@@ -42,14 +53,17 @@ public sealed class ElementScopes
     }
 }
 
-/// <summary>A small, bounded, expiring store of observations per (scope, key). Least recently stored entries are evicted
-/// first when the store is full, so many short task attempts cannot grow memory without limit.</summary>
-internal sealed class ScopedObservations<T>(int capacity, TimeSpan lifetime, Func<T, DateTimeOffset> stamp) where T : class
+/// <summary>A small, bounded, expiring store of observations per (scope, key). Each scope keeps at most
+/// <c>perScope</c> entries (its own oldest go first), and when the whole store is full the oldest entry of a background
+/// scope goes before any of the conversation's, so a task that observes many windows can't push out what the user is
+/// working with.</summary>
+internal sealed class ScopedObservations<T>(int capacity, TimeSpan lifetime, Func<T, DateTimeOffset> stamp, int perScope = 16) where T : class
 {
     private readonly Dictionary<(string Scope, string Key), T> _items = [];
     private readonly Lock _gate = new();
 
     public int Count { get { lock (_gate) return _items.Count; } }
+    public int CountOf(string scope) { lock (_gate) return _items.Keys.Count(k => k.Scope == scope); }
 
     public void Put(string scope, string key, T item, DateTimeOffset now)
     {
@@ -57,8 +71,13 @@ internal sealed class ScopedObservations<T>(int capacity, TimeSpan lifetime, Fun
         {
             foreach (var old in _items.Where(p => now - stamp(p.Value) > lifetime).Select(p => p.Key).ToList()) _items.Remove(old);
             _items[(scope, key)] = item;
+            while (_items.Keys.Count(k => k.Scope == scope) > perScope)
+                _items.Remove(_items.Where(p => p.Key.Scope == scope).MinBy(p => stamp(p.Value)).Key);
             while (_items.Count > capacity)
-                _items.Remove(_items.MinBy(p => stamp(p.Value)).Key);
+            {
+                var background = _items.Where(p => p.Key.Scope != ElementScopes.Conversation).ToList();
+                _items.Remove((background.Count > 0 ? background : _items.ToList()).MinBy(p => stamp(p.Value)).Key);
+            }
         }
     }
 

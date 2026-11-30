@@ -99,7 +99,7 @@ public sealed class U3TaskElementTests : IAsyncDisposable
     [Fact]
     public async Task With_isolation_a_task_operates_a_window_in_its_own_scope_and_confirms_changes_after_reading_it()
     {
-        _runner.IsolateElementSessions(_scopes);
+        _runner.IsolateElementSessions(_scopes, _h.Authority);
         // the conversation observed the window earlier: e1 = Save
         await Call(Say("look at the fixture", "ui_observe"), "ui_observe", W());
         _ui.Controls[0] = ("button", "Refresh", ["invoke"]);                    // the window changes before the task looks
@@ -127,7 +127,7 @@ public sealed class U3TaskElementTests : IAsyncDisposable
     [Fact]
     public async Task Declining_the_confirmation_leaves_the_window_untouched()
     {
-        _runner.IsolateElementSessions(_scopes);
+        _runner.IsolateElementSessions(_scopes, _h.Authority);
         _h.Approvals.Approve = false;
         _planner.Script = () => [("ui_observe", W()), ("ui_invoke", W("e1"))];
         _runner.Start();

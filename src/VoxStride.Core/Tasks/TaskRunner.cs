@@ -109,9 +109,9 @@ public sealed class TaskRunner : IAsyncDisposable
 
     /// <summary>Gives each task attempt its own element scope (UI and web observations) and only then lets tasks use
     /// on-screen element tools. Without this call they stay excluded from tasks.</summary>
-    public void IsolateElementSessions(VoxStride.Core.Tools.ElementScopes scopes)
+    public void IsolateElementSessions(VoxStride.Core.Tools.ElementScopes scopes, RunAuthority conversation)
     {
-        scopes.UseBackgroundScopes(ElementScopeOf);
+        scopes.UseBackgroundScopes(ElementScopeOf, auth => conversation.CommandOf(auth.RunId) is not null);
         _elementsIsolated = scopes.Isolated;
     }
 

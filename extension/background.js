@@ -3,7 +3,7 @@
 // Acts only on the ACTIVE tab, only on sites the user explicitly allowed (popup), and refuses if the tab's
 // origin changed since VoxStride looked at it. Never reads cookies, passwords, storage or other tabs.
 const HOST = 'com.voxstride.bridge';
-const PROTOCOL = 1;
+const PROTOCOL = 2; // 2: actions name the observation (nonce) they come from
 let port = null;
 let connected = false;
 

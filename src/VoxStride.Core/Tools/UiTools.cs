@@ -9,7 +9,10 @@ using VoxStride.Core.Policy;
 namespace VoxStride.Core.Tools;
 
 /// <summary>A top-level window, identified by handle + process id + process start time (so a reused handle is never confused).</summary>
-public sealed record UiWindow(string Id, long Hwnd, int ProcessId, DateTime ProcessStartUtc, string Title, string ProcessName, bool Foreground, int X, int Y, int Width, int Height);
+/// <summary>A top-level window, identified by handle + process id + process start time (so a reused handle is never confused).
+/// <see cref="ClassName"/> is the Win32 window class when the implementation knows it ("#32770" = a dialog, such as the Run box
+/// or a common Open/Save dialog; "Progman"/"Shell_TrayWnd" = desktop/taskbar).</summary>
+public sealed record UiWindow(string Id, long Hwnd, int ProcessId, DateTime ProcessStartUtc, string Title, string ProcessName, bool Foreground, int X, int Y, int Width, int Height, string? ClassName = null);
 
 /// <summary>One element of a bounded semantic snapshot (UI Automation). Ids ("e12") are valid only for that snapshot.</summary>
 public sealed record UiElement(string Id, string Role, string Name, string? AutomationId, string? Value, bool Enabled, bool IsPassword, IReadOnlyList<string> Actions, int X, int Y, int Width, int Height, int Depth);
@@ -61,8 +64,11 @@ public interface IUiAutomation
     Task<UiActionResult> SetStateAsync(string scope, string windowId, string elementId, string state, CancellationToken ct) => Unsupported();
     /// <summary>Chooses an option by name in a list or combo box.</summary>
     Task<UiActionResult> SelectOptionAsync(string scope, string windowId, string elementId, string option, CancellationToken ct) => Unsupported();
-    /// <summary>Sends one key chord to the window (focusing the element first when given). Modifiers are always released.</summary>
-    Task<UiActionResult> PressKeysAsync(string scope, string windowId, string? elementId, KeyChord chord, CancellationToken ct) => Unsupported();
+    /// <summary>Sends one key chord to the window (focusing the element first when given). Right before every key the
+    /// implementation reads the control that really has keyboard focus: it must belong to the window (and be the element,
+    /// when one is given), and <paramref name="focusGuard"/> (the key policy) must not object, otherwise nothing more is
+    /// sent. Modifiers are always released.</summary>
+    Task<UiActionResult> PressKeysAsync(string scope, string windowId, string? elementId, KeyChord chord, Func<UiElement, string?> focusGuard, CancellationToken ct) => Unsupported();
     /// <summary>Drags an observed element onto another element of the same window with the mouse. The button is always released.</summary>
     Task<UiActionResult> DragAsync(string scope, string windowId, string sourceId, string targetId, CancellationToken ct) => Unsupported();
     Task<IReadOnlyList<UiMonitor>> ListMonitorsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<UiMonitor>>([]);
@@ -95,6 +101,7 @@ public sealed partial class UiSession(IUiAutomation ui, UserPermissions? permiss
 
     public DateTimeOffset Now => _time.GetUtcNow();
     internal int SnapshotCount => _snapshots.Count;
+    internal int SnapshotCountOf(string scope) => _snapshots.CountOf(scope);
 
     public void Remember(string scope, UiSnapshot s) => _snapshots.Put(scope, s.WindowId, s, Now);
     public void Remember(string scope, UiCapture c) => _captures.Put(scope, c.CaptureId, c, Now);
@@ -148,21 +155,39 @@ public sealed partial class UiSession(IUiAutomation ui, UserPermissions? permiss
         CommandProcesses.Any(p => processName.Equals(p, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Why text may not be typed into this element of this window, or null. Covers terminals, the Run box and
-    /// File Explorer's address bar (typing a command there runs it).
+    /// Why text may not be typed into (or keys sent to) this element of this window, or null. Covers terminals, the Run box
+    /// (by title or, for any language, as an Explorer dialog), and address bars: File Explorer's, the one in common
+    /// Open/Save dialogs of any app (automation id 41477 / "Address:"), and browsers' (it opens any site, bypassing the
+    /// user's blocked sites, and runs javascript: URLs).
     /// </summary>
     public static string? TypingRefusal(UiWindow w, UiElement el)
     {
         if (IsCommandProcess(w.ProcessName)) return $"{w.ProcessName} runs whatever is typed into it as a command, so I don't type there. You can type it yourself.";
-        if (w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
-        {
-            if (w.Title.Equals("Run", StringComparison.OrdinalIgnoreCase)) return "The Run box starts programs, so I don't type there.";
-            var label = (el.Name + " " + el.AutomationId).ToLowerInvariant();
-            if (label.Contains("address", StringComparison.Ordinal) || label.Contains("breadcrumb", StringComparison.Ordinal) || label.Contains("41477", StringComparison.Ordinal))
-                return "File Explorer's address bar can run commands, so I don't type there. Tell me the folder and I'll open it.";
-        }
+        if (IsRunDialog(w)) return "The Run box starts programs, so I don't type there.";
+        var label = (el.Name + " " + el.AutomationId).ToLowerInvariant();
+        if (label.Contains("41477", StringComparison.Ordinal) || label.Contains("breadcrumb", StringComparison.Ordinal) || el.Name.StartsWith("Address:", StringComparison.OrdinalIgnoreCase)
+            || (w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && label.Contains("address", StringComparison.Ordinal)))
+            return "That address bar can run commands, so I don't type there. Tell me the folder and I'll open it.";
+        if (KeyPolicy.IsBrowser(w.ProcessName) && BrowserAddressWords.Any(x => label.Contains(x, StringComparison.Ordinal)))
+            return "That's the browser's address bar: it opens any site and can run script, so I don't type there. Tell me the page and I'll open it with the browser tools.";
         return null;
     }
+
+    /// <summary>Browser address-bar labels (Edge/Chrome "Address and search bar", Firefox "urlbar-input" / "…or enter address").
+    /// Deliberately specific: a web form's "Email address" field is page content, not the address bar.</summary>
+    private static readonly string[] BrowserAddressWords = ["address and search", "address bar", "omnibox", "urlbar", "url bar", "location bar", "enter address", "search or enter", "enter web address"];
+
+    /// <summary>The Run box: an Explorer dialog (class #32770, any language) or a window titled "Run" in Explorer.</summary>
+    public static bool IsRunDialog(UiWindow w) =>
+        w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && (w.Title.Equals("Run", StringComparison.OrdinalIgnoreCase) || w.ClassName == "#32770");
+
+    /// <summary>A standard dialog (class #32770), e.g. a common Open/Save dialog, in any process.</summary>
+    public static bool IsDialog(UiWindow w) => w.ClassName == "#32770";
+
+    /// <summary>The desktop or the taskbar (Alt+F4 there opens "Shut Down Windows").</summary>
+    public static bool IsShell(UiWindow w) =>
+        w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase)
+        && (w.ClassName is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" || w.Title.Equals("Program Manager", StringComparison.OrdinalIgnoreCase));
 
     private static readonly HashSet<string> SafeButtonNames = new(StringComparer.OrdinalIgnoreCase)
     {

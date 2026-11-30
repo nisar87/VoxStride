@@ -138,7 +138,8 @@ public sealed class U3ScopedSessionTests : IAsyncDisposable
     }
 
     /// <summary>Background runs resolve to their own scope, as the task runner does (one scope per attempt).</summary>
-    private void Isolate() => _scopes.UseBackgroundScopes(a => _taskAuthority.CommandOf(a.RunId) is not null ? "task:" + a.RunId.ToString("N") : null);
+    private void Isolate() => _scopes.UseBackgroundScopes(a => _taskAuthority.CommandOf(a.RunId) is not null ? "task:" + a.RunId.ToString("N") : null,
+                                                          a => _h.Authority.CommandOf(a.RunId) is not null);
 
     private ToolBroker TaskBroker() => new(_h.Registry, _taskAuthority, _h.Journal, _h.Approvals, _h.Rules, _h.Events, _h.Time);
 

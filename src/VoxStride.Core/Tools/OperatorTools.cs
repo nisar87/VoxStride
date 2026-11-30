@@ -246,7 +246,9 @@ public sealed class PressKeysUiTool(UiSession session) : UiToolBase(session)
             ctx.Items["before"] = await Session.Ui.ReadElementAsync(scope, win, elementId, ct) is { } b ? b : "none";
         }
         ctx.EnsureCanWrite(ct);
-        var r = await Session.Ui.PressKeysAsync(scope, win, elementId, (KeyChord)ctx.Items["chord"], ct);
+        var chord = (KeyChord)ctx.Items["chord"];
+        var approved = ctx.Approval is not null;
+        var r = await Session.Ui.PressKeysAsync(scope, win, elementId, chord, focused => KeyPolicy.FocusGuard(now, focused, chord, approved), ct);
         return Operator.Acted(r, $"Pressed {(KeyChord)ctx.Items["chord"]}.");
     }
 

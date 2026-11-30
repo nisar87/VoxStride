@@ -159,7 +159,6 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     public bool IsAvailable => true;
 
     public static readonly string PageScript = LoadScript();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _nonces = new(StringComparer.Ordinal);
 
     private static string LoadScript()
     {
@@ -187,7 +186,6 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         await page.EvaluateAsync(PageScript).ConfigureAwait(false);
         var o = await page.EvaluateAsync<JsonElement>("m => window.__voxstride.observe(m)", maxElements).ConfigureAwait(false);
         var tab = TabIdOf(page);
-        _nonces[tab] = o.GetProperty("nonce").GetString()!;
         return NativeMessaging.ParseObservation(System.Text.Json.Nodes.JsonNode.Parse(o.GetRawText())!, tab, Name); // same parser as the extension bridge
     }
 
@@ -197,8 +195,7 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         if (page is null) return (null, null, new WebActionResult(false, "tab_gone", "That tab was closed."));
         if (OriginOf(page.Url) != obs.Origin) return (null, null, new WebActionResult(false, "origin_changed", $"The tab is now on {OriginOf(page.Url)}, not {obs.Origin}. Observe again."));
         // U3: the observation's own nonce, never "the tab's latest" (another run may have observed the tab since)
-        var nonce = obs.Nonce;
-        if (nonce is null && !_nonces.TryGetValue(obs.TabId, out nonce)) return (null, null, new WebActionResult(false, "observe_first", "Observe the page again."));
+        if (obs.Nonce is not { } nonce) return (null, null, new WebActionResult(false, "observe_first", "Observe the page again."));
         return (page, nonce, null);
     }
 

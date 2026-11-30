@@ -20,6 +20,7 @@ public sealed class FakeDesktop : IUiAutomation
         public string? Value { get; set; }
         public bool Enabled { get; set; } = true;
         public bool Password { get; set; }
+        public string? AutomationId { get; set; }
         public bool Offscreen { get; set; }
         public UiRect Rect { get; set; } = new(0, 0, 40, 20);
         public string? Toggle { get; set; }
@@ -42,6 +43,7 @@ public sealed class FakeDesktop : IUiAutomation
         public WindowShowState State { get; set; } = WindowShowState.Normal;
         public int Dpi { get; set; } = 96;
         public string Id => $"w{Hwnd:x}-{Pid}";
+        public string? Class { get; set; }
         public List<Ctl> Controls { get; } = [];
         public (int W, int H) MinSize { get; set; } = (120, 80);
         public bool Gone { get; set; }
@@ -76,7 +78,7 @@ public sealed class FakeDesktop : IUiAutomation
     }
 
     private Win? Find(string id) => Windows.FirstOrDefault(w => w.Id == id && !w.Gone);
-    private UiWindow Describe(Win w) => new(w.Id, w.Hwnd, w.Pid, w.Start, w.Title, w.Process, Foreground == w.Id, w.Frame.X, w.Frame.Y, w.Frame.Width, w.Frame.Height);
+    private UiWindow Describe(Win w) => new(w.Id, w.Hwnd, w.Pid, w.Start, w.Title, w.Process, Foreground == w.Id, w.Frame.X, w.Frame.Y, w.Frame.Width, w.Frame.Height, w.Class);
     public UiMonitor MonitorOf(Win w) => Monitors.FirstOrDefault(m => m.Bounds.Contains(w.Frame.Center.X, w.Frame.Center.Y)) ?? Monitors[0];
 
     public Task<IReadOnlyList<UiWindow>> ListWindowsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<UiWindow>>(Windows.Where(w => !w.Gone).Select(Describe).ToList());
@@ -108,7 +110,7 @@ public sealed class FakeDesktop : IUiAutomation
             var n = _next.AddOrUpdate(id, 1, (_, v) => v + 1);
             var eid = "e" + n;
             map[eid] = c;
-            list.Add(new UiElement(eid, c.Role, c.Name, null, c.Password ? null : c.Value, c.Enabled, c.Password, c.Actions, c.Rect.X, c.Rect.Y, c.Rect.Width, c.Rect.Height, 1));
+            list.Add(new UiElement(eid, c.Role, c.Name, c.AutomationId, c.Password ? null : c.Value, c.Enabled, c.Password, c.Actions, c.Rect.X, c.Rect.Y, c.Rect.Width, c.Rect.Height, 1));
         }
         _maps[(scope, id)] = map;
         return Task.FromResult<UiSnapshot?>(new UiSnapshot(id, w.Title, list, false, DateTimeOffset.UtcNow, w.Frame, w.Dpi));
@@ -193,15 +195,30 @@ public sealed class FakeDesktop : IUiAutomation
         return Task.FromResult(new UiActionResult(true, OldValue: old));
     }
 
-    public Task<UiActionResult> PressKeysAsync(string scope, string w, string? e, KeyChord chord, CancellationToken ct)
+    /// <summary>Which control of a window has keyboard focus (null: the window itself).</summary>
+    public Dictionary<string, Ctl?> Focus { get; } = [];
+    /// <summary>App behaviour that moves focus when the window is activated (e.g. back to the last focused control).</summary>
+    public Func<Win, Ctl?>? FocusOnActivate { get; set; }
+    public List<string> GuardSaw { get; } = [];
+
+    private static UiElement Describe(Ctl? c) => c is null
+        ? new UiElement("focused", "window", "", null, null, true, false, [], 0, 0, 0, 0, 0)
+        : new UiElement("focused", c.Role, c.Name, c.AutomationId, null, c.Enabled, c.Password, c.Actions, c.Rect.X, c.Rect.Y, c.Rect.Width, c.Rect.Height, 0);
+
+    public Task<UiActionResult> PressKeysAsync(string scope, string w, string? e, KeyChord chord, Func<UiElement, string?> guard, CancellationToken ct)
     {
         if (Find(w) is not { } win) return Task.FromResult(new UiActionResult(false, "window_gone"));
         Ctl? c = null;
         if (e is not null && (c = C(scope, w, e)) is null) return Task.FromResult(new UiActionResult(false, "element_stale"));
         Foreground ??= w;
-        if (Foreground != w) Foreground = w;                                 // the implementation focuses the window first
+        if (Foreground != w) { Foreground = w; if (FocusOnActivate?.Invoke(win) is { } moved) Focus[w] = moved; }   // window focused first
+        if (c is not null) Focus[w] = c;                                                                                // then the control
         BeforeInput?.Invoke();
         if (Foreground != w) return Task.FromResult(new UiActionResult(false, "focus_changed", "You switched windows, so I stopped.")); // the guard the real implementation applies
+        var focused = Focus.GetValueOrDefault(w);
+        if (c is not null && focused != c) return Task.FromResult(new UiActionResult(false, "focus_elsewhere", "The keyboard focus isn't on that control, so I didn't press anything."));
+        GuardSaw.Add(focused?.Name ?? "(window)");
+        if (guard(Describe(focused)) is { } stop) return Task.FromResult(new UiActionResult(false, "focus_refused", stop));
         Input(w, $"keys {win.Process} {chord}");
         OnKeys?.Invoke(win, c, chord);
         return Task.FromResult(new UiActionResult(true));

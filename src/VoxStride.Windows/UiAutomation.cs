@@ -92,7 +92,7 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
         UiNative.GetWindowRect(h, out var r);
         var id = IdOf(h, pid);
         var start = _startTimes.GetOrAdd(id, _ => StartOf(pid));
-        return new UiWindow(id, h, (int)pid, start, Native.Title(h), ProcessNameOf(pid), Native.GetForegroundWindow() == h, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        return new UiWindow(id, h, (int)pid, start, Native.Title(h), ProcessNameOf(pid), Native.GetForegroundWindow() == h, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, Native.ClassName(h));
     }
 
     public Task<IReadOnlyList<UiWindow>> ListWindowsAsync(CancellationToken ct)

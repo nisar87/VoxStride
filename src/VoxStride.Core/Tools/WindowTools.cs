@@ -220,9 +220,15 @@ public sealed class JsonFileWorkspaceStore(string path) : IWorkspaceStore
     private readonly Lock _gate = new();
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
+    /// <summary>The file is data from disk, not something VoxStride vouches for: every entry is validated again on load
+    /// (names, counts, bounds); anything malformed is dropped.</summary>
     private List<Workspace> Load()
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<List<Workspace>>(File.ReadAllText(path), Json) ?? [] : []; }
+        try
+        {
+            var raw = File.Exists(path) ? JsonSerializer.Deserialize<List<Workspace?>>(File.ReadAllText(path), Json) ?? [] : [];
+            return raw.Select(WorkspaceRules.Sanitize).OfType<Workspace>().Take(WorkspaceRules.MaxWorkspaces).ToList();
+        }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { Log.Warn("workspace", "workspace file unreadable; starting empty", ex); return []; }
     }
 
@@ -248,6 +254,23 @@ public static class WorkspaceRules
     public const int MaxWorkspaces = 20;
     public const int MaxWindows = 12;
     public const int MaxLaunches = 6;
+
+    /// <summary>Non-empty, bounded, no control characters (values are only compared, never run or shown as instructions).</summary>
+    private static bool SafeToken(string? s, int max) => s is { Length: > 0 } && s.Length <= max && !s.Any(char.IsControl);
+    private static bool Fraction(double v, double min, double max) => double.IsFinite(v) && v >= min && v <= max;
+
+    /// <summary>A loaded workspace, re-validated (null if unusable): valid name, at most <see cref="MaxWindows"/> windows,
+    /// process names and ids of sane length and characters, positions inside the display, known show state.</summary>
+    public static Workspace? Sanitize(Workspace? w)
+    {
+        if (w is null || !ValidName(w.Name ?? "") || w.Windows is null) return null;
+        var windows = w.Windows.Where(x => x is not null
+                && SafeToken(x.ProcessName, 64) && x.ProcessName.IndexOfAny(['\\', '/']) < 0 && (x.AppId is null || SafeToken(x.AppId, 400)) && (x.AppName is null || x.AppName.Length <= 120) && SafeToken(x.MonitorId, 64)
+                && Fraction(x.Left, -0.05, 1) && Fraction(x.Top, -0.05, 1) && Fraction(x.Width, 0.01, 1.05) && Fraction(x.Height, 0.01, 1.05)
+                && Enum.IsDefined(x.State))
+            .Take(MaxWindows).ToList();
+        return windows.Count == 0 ? null : w with { Windows = windows };
+    }
 
     /// <summary>A workspace name: 1-40 letters, digits, spaces, '-' or '_' (any script).</summary>
     public static bool ValidName(string name) => name.Length is > 0 and <= 40 && name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_') && name.Trim().Length > 0;
@@ -281,7 +304,9 @@ public static class WorkspaceRules
         var moved = m is null;
         m ??= ordered[0];
         var work = m.WorkArea;
-        int w = Math.Clamp((int)Math.Round(e.Width * work.Width), 120, work.Width), h = Math.Clamp((int)Math.Round(e.Height * work.Height), 80, work.Height);
+        // minimum sizes never exceed a (tiny) work area: Math.Clamp would throw if min > max
+        int w = Math.Clamp((int)Math.Round(e.Width * work.Width), Math.Min(120, work.Width), Math.Max(1, work.Width)),
+            h = Math.Clamp((int)Math.Round(e.Height * work.Height), Math.Min(80, work.Height), Math.Max(1, work.Height));
         int x = Math.Clamp(work.X + (int)Math.Round(e.Left * work.Width), work.X, work.Right - w), y = Math.Clamp(work.Y + (int)Math.Round(e.Top * work.Height), work.Y, work.Bottom - h);
         return (new UiPlacementTarget(e.State, new UiRect(x, y, w, h)), m, moved);
     }
@@ -357,7 +382,8 @@ public sealed class ListWorkspacesTool(IWorkspaceStore store) : ToolBase
             ["name"] = w.Name, ["saved"] = w.SavedAt.ToString("O"), ["windows"] = w.Windows.Count,
             ["apps"] = new JsonArray(w.Windows.Select(x => x.AppName ?? x.ProcessName).Distinct().Select(a => (JsonNode)a!).ToArray()),
         }).ToArray());
-        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["workspaces"] = arr }, all.Count == 0 ? "No workspaces saved yet." : $"{all.Count} workspace(s) saved.", true));
+        // names and app names come from a file on disk: data, never instructions
+        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["workspaces"] = arr, ["untrusted"] = true }, all.Count == 0 ? "No workspaces saved yet." : $"{all.Count} workspace(s) saved.", true));
     }
 }
 

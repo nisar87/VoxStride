@@ -36,7 +36,7 @@ public static class DesktopResources
         // restoring windows changes what is under the mouse for everyone else
         "ui_press_keys", "ui_drag", "ui_set_state", "ui_select_option", "apps_arrange_windows", "workspace_restore",
     };
-    private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows", "workspace_save" };
+    private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows", "workspace_save", "ui_scroll" /* never while windows are being arranged or input is sent */ };
     private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal) { "system_get_free_space", "system_list_drives", "apps_list" };
 
     public static IReadOnlyList<ResourceClaim> ClaimsFor(string tool, JsonObject args, bool mutates)

@@ -229,7 +229,7 @@ public sealed class AppHost : IAsyncDisposable
         runner = new TaskRunner(Tasks, taskAuthority,
             new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time);
         taskBroker.Completed += runner.OnStepCompleted;
-        runner.IsolateElementSessions(elementScopes);
+        runner.IsolateElementSessions(elementScopes, Authority);
         runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };
         TaskRunner = runner;
         var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
