@@ -98,7 +98,11 @@ public sealed class TaskRunner : IAsyncDisposable
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
         || tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
-        || tool is "browser_observe" or "browser_click" or "browser_fill" or "browser_back";
+        || tool is "browser_observe" or "browser_click" or "browser_fill" or "browser_back"
+        // U4: filling, submitting, downloading and handing drafts to other apps need the user present and (for the
+        // visible browser) per-run browser sessions, which don't exist yet. Research reads (web_research, web_extract,
+        // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
+        || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event";
 
     /// <summary>Applies a new instruction to a running task: stops the current attempt and starts again from the evidence.</summary>
     public void RestartWithInstruction(Guid taskId)

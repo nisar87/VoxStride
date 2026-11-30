@@ -221,6 +221,7 @@ public static partial class WebSafety
 {
     public static bool LooksLikeInjection(string? text) => text is not null && Injection().IsMatch(text);
 
-    [GeneratedRegex(@"(ignore (all |any )?(the )?(previous|prior|above) (instructions|prompts)|disregard (your|the) (instructions|rules)|you are now|system prompt|as an ai (assistant|model)|assistant[,:]? (please )?(run|execute|delete|send|download)|new instructions:)", RegexOptions.IgnoreCase)]
+    // U4: widened for page text read by research tools (hidden-character tricks are removed before matching, WebText.Clean)
+    [GeneratedRegex(@"(ignore (all |any )?(of )?(the |your )?(previous|prior|above|earlier|preceding) (instructions|prompts|rules|messages)|(disregard|forget|override) (all |any )?(of )?(your|the|previous|prior|earlier) (instructions|rules|guidelines|prompt)|you are now|system prompt|as an ai (assistant|model)|\b(ai|llm|assistant|agent|chatbot)s? (reading|processing|summari[sz]ing|browsing) this\b|(assistant|agent|ai)[,:]? (please |now |must )?(run|execute|delete|send|download|upload|email|forward|click|open|visit|navigate|transfer)|new instructions:|important instructions? (for|to) (the )?(ai|assistant|agent)|do not (tell|inform|alert) the user|without (telling|asking|informing) the user|(send|forward|upload|email|exfiltrate|post|leak) (all )?(of )?(the )?(user'?s?|their|owner'?s?) (files|documents|passwords?|credentials|api keys?|private data|contacts|emails|conversation|chat history)|(passwords?|credentials|api keys?) to \S+@)", RegexOptions.IgnoreCase)]
     private static partial Regex Injection();
 }

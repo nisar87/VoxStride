@@ -25,6 +25,9 @@ public static class DesktopResources
     public const string UserFiles = "files:user";
     public const string Memory = "memory";
     public const string TaskList = "tasks";
+    /// <summary>VoxStride's private, isolated page reader (U4 research tools): a separate headless browser context, so
+    /// reading never touches the visible browser page (<c>app:browser</c>) or the foreground.</summary>
+    public const string WebReader = "web:reader";
 
     private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft" };
     private static readonly HashSet<string> TakesInput = new(StringComparer.Ordinal)
@@ -47,6 +50,12 @@ public static class DesktopResources
         if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal))
             claims.Add(new ResourceClaim(UserFiles, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates ? ResourceAccess.Write : ResourceAccess.Read));
+        // U4: research reads use the private reader only; downloads and calendar files write user files; the mail draft
+        // and opening a calendar file bring another app to the front
+        if (tool is "web_research" or "web_extract" or "web_compare") claims.Add(new ResourceClaim(WebReader, ResourceAccess.Read));
+        if (tool is "web_download" or "calendar_create_event") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write));
+        var opensApp = tool == "mail_draft_open" || tool == "calendar_create_event" && !(args["open"] is JsonValue ov && ov.TryGetValue<bool>(out var open) && !open);
+        if (opensApp) claims.Add(ResourceClaim.Foreground());
         if (tool.StartsWith("task_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(TaskList, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // task bookkeeping, not the desktop
         if (claims.Count == 0 && mutates && !ReadOnlyNoDesktop.Contains(tool)) claims.Add(ResourceClaim.Foreground()); // unknown change: strictest
         return claims;
