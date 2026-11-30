@@ -50,7 +50,7 @@ try {
   # development-character folder for the self-test and mode measurements. Uninstall removes that folder.
   $devChars = Join-Path $env:LOCALAPPDATA 'VoxStride\Characters2D'
   New-Item -ItemType Directory -Force -Path $devChars | Out-Null
-  # Nova's production art (approved master + blink, mouth shapes still review candidates) when its build is in the repo,
+  # Nova's production art (approved master + blink + owner mouth batch, development assets) when its build is in the repo,
   # so the self-test, the mode measurements and the desktop recording run on the real art; otherwise the technical fixture.
   $novaReview = Join-Path $PSScriptRoot '..\art\characters\nova\build\nova_review.vxart'
   $devPackage = if (Test-Path $novaReview) { $novaReview } else { Join-Path $PSScriptRoot '..\tests\fixtures\artistic\nova-fixture.vxart' }
