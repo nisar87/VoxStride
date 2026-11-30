@@ -113,7 +113,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         foreach (var (_, v) in args)
         {
-            IEnumerable<System.Text.Json.Nodes.JsonNode?> values = v is System.Text.Json.Nodes.JsonArray a ? a : [v];
+            IEnumerable<System.Text.Json.Nodes.JsonNode?> values = v is System.Text.Json.Nodes.JsonArray a ? a : new[] { v }; // not [v]: that would build a JsonArray and re-parent v (throws)
             foreach (var n in values)
                 if (n is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<string>(out var s) && s.Length is > 0 and < 400 && Scope.TryResolve(s, out var p, out _))
                     yield return p;
