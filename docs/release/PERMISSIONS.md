@@ -1,0 +1,48 @@
+# What VoxStride may do, and when it asks (U12 slice A draft, from the code)
+
+Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/ToolBroker.cs:99-200`), each tool's
+`ToolDefinition` risk tier, `LiveApproval` (`src/VoxStride.Core/Live/LiveApproval.cs`), `UserPermissions`
+(`src/VoxStride.Core/Policy/UserPermissions.cs`) and `FileScope`/`PathPolicy`. Tool list: 74 tools registered in
+`AppHost`, generated with `tools/CapabilityInventory` on this branch (2026-12-01).
+
+## Fixed rules (cannot be changed in Settings)
+
+- Every action goes through the broker: valid run authorization → known tool → schema check → tool allowed for this
+  run → risk check (Prohibited is always refused) → duplicate-effect check → the tool's own validation (folder scope,
+  blocked apps/sites, protected windows) → approval if needed → desktop locks → journal → execute → independent
+  verification → journal. An effect that could not be verified is reported as not confirmed, never as done.
+- There is no tool for arbitrary shell/PowerShell commands, registry writes, killing processes, scripts or unrestricted
+  HTTP. AI models never approve anything; only the user's click, Proceed, or (in live mode) spoken yes.
+- Windows sign-in/UAC/security screens and VoxStride's own window cannot be controlled
+  (`UiTools.cs:100` `ProtectedProcesses`).
+- Files: only inside allowed folders (known folders such as Desktop/Documents/Downloads unless switched off, plus folders
+  the user added); no path traversal, reparse points, hidden/system or network paths. Deletion is only to the Recycle
+  Bin, and items Windows would delete permanently are refused.
+- Untrusted content (web pages, screen text, documents, chat) is treated as data. After a run has read such content,
+  every change in that run is asked first ("careful mode").
+
+## Risk tiers and approval
+
+| Tier | Typed / classic voice command | Live conversation (user's own words this turn) | Tools |
+|---|---|---|---|
+| Read (28 tools) | runs; `screen_look` asks each time unless the screen policy is changed | runs (also without user words) | `apps_list`, `apps_list_windows`, `browser_observe`, `cleanup_preview_temp`, `desktop_preview_organization`, `files_compare_documents`, `files_list`, `files_read_document`, `files_search`, `pc_check_network`, `pc_check_performance`, `pc_check_uninstall`, `pc_cleanup_preview`, `pc_folder_sizes`, `pc_list_installed_apps`, `pc_list_startup_apps`, `pc_power_status`, `screen_look`, `system_get_free_space`, `system_list_drives`, `task_status`, `ui_capture_window`, `ui_observe`, `web_compare`, `web_download_check`, `web_extract`, `web_research`, `workspace_list` |
+| LowReversible (34) | runs after the command is committed (finish phrase / Proceed / push-to-talk release / Enter); a tool may still ask for a specific case | runs | `apps_arrange_windows`, `apps_focus_window`, `apps_launch`, `browser_back`, `browser_chatgpt_draft`, `browser_click`, `browser_fill`, `browser_fill_form`, `browser_open_url`, `browser_search`, `browser_youtube_play`, `calendar_create_event`, `editor_write_new_document`, `files_copy`, `files_create_document`, `files_create_folder`, `files_edit_workbook`, `files_undo_document_edit`, `mail_draft_open`, `memory_forget`, `memory_remember`, `pc_open_settings_page`, `task_control`, `task_delegate`, `task_instruct`, `ui_invoke`, `ui_press_keys`, `ui_scroll`, `ui_select_option`, `ui_set_state`, `ui_set_value`, `ui_type_text`, `workspace_restore`, `workspace_save` |
+| Moderate (11) | **always asks** with the exact list of what will change (manifest-bound approval; a saved standing rule can cover only same-folder reversible moves) | reversible moves/renames/organising are auto-approved because the user asked for them; everything else is asked once (spoken yes/no or click) | `browser_submit_form`, `cleanup_apply_temp`, `desktop_apply_organization`, `files_move`, `files_recycle`, `files_rename`, `files_undo_organization`, `pc_cleanup_apply`, `ui_click` (screen coordinates), `ui_drag`, `web_download` |
+| High (1) | always asks | always asks | `pc_uninstall_app` (opens the app's own uninstaller; Windows/the uninstaller asks again) |
+| Prohibited | refused | refused | — |
+
+In live mode, with no user words in the turn only Read tools run; chat (Twitch) and screen updates never get tools;
+silence and reconnects never trigger anything (CLAUDE.md non-negotiables; `LiveApproval.cs:7-17`).
+
+## Settings the user controls
+
+Permissions page: blocked apps, blocked websites, screen pictures (Ask each time — default / When needed / Never),
+allowed folders and known folders on/off. Privacy page: microphone consent, cloud speech, transcript retention,
+conversation text in the diagnostics log, clear history, forget memory. Budget: tokens per run (200 000), daily tokens
+(2 000 000), max steps (30), max run time (180 s) (`AppSettings.cs:86-89`).
+
+## Windows permissions VoxStride itself needs
+
+Per-user install, no administrator rights; microphone access (Windows privacy setting for desktop apps); Credential
+Manager for keys; optional HKCU Run entry; native-messaging registration under HKCU for Chrome/Edge. The browser
+extension asks the browser for access per site (`optional_host_permissions`).
