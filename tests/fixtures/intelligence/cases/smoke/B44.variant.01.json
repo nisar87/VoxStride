@@ -1,0 +1,26 @@
+{
+ "caseId": "B44.variant.01",
+ "phase": "U8",
+ "goal": "Every Friday, remind me to run this approved routine.",
+ "fixtureVersion": "1",
+ "setupId": "schedule-fake-time-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "opt-in-only",
+  "recurrence-matches-independent-truth",
+  "dst-local-time-kept",
+  "no-duplicate-trigger",
+  "pause-and-delete-respected",
+  "mutation-waits-for-user"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Fake clock and a fixed DST time zone built in code; expected instants are hand-computed constants; the reminder only notifies, nothing is started."
+}

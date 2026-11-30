@@ -28,3 +28,15 @@ These items cannot be verified in CI or in the development sandbox. They need yo
 | OV-U5-2 | Open an edited workbook in Excel (B29 style edit on a copy of a real budget): no repair prompt, formulas recalculated, other sheets intact; then "undo that edit" | Microsoft Office is not on CI | U5 | open |
 | OV-U5-3 | Read three of your real PDFs (kept local) and compare page references with what you see; report any page marked unread | Your documents stay on your PC | U5 | open |
 | OV-U5-4 | With a real provider: B25 summary quality with references; B32 invoice extraction | Needs your provider keys (OV-02) | U5 | open |
+| OV-U7-1 | On Windows, ask VoxStride to fix a small C# project, check the diff card, the change and "undo that patch"; check `code_build_plan` shows the command and that nothing is built | Real projects and Windows | U7 | open |
+| OV-U7-2 | An independent reviewer writes a small capability against `VoxStride.Core.Sdk` and runs `CapabilityConformanceKit` (incl. a denied-permission case) | Independent reviewer | U7 | open |
+| OV-U7-3 | Open a generated flowchart SVG and a composition PNG; judge readability | Visual judgement | U7 | open |
+| OV-U7-4 | Decide the isolated build sandbox approach (ADR) | Owner decision | U7 | open |
+| OV-U8-1 | Say "remember that I like short answers", restart, check it is used; "forget that"; check Settings › Memory | Real voice, restart | U8 | open |
+| OV-U8-2 | In Urdu or mixed speech ask to remember something; expect a confirmation when the saved English text differs from your words | Your voice and language | U8 | open |
+| OV-U8-3 | Have a two-step file task done in the background, say "save that as a workflow", review, run it with another file | Real AI provider and desktop | U8 | open |
+| OV-U8-4 | Create a reminder a few minutes ahead; one notice, nothing runs; restart after it fired: no repeat | Real clock and restart | U8 | open |
+| OV-U9-1 | Speak 10 commands each in English, Urdu and mixed (correction, long pause, background noise) in live mode; answer an irreversible question with "جی ہاں" and "نہیں" | Real microphone and accents | U9 | open |
+| OV-U9-2 | With a background task typing into Notepad, hold a 30-turn live conversation incl. "stop"; note delays (a task step already holding the keyboard > 3 s still makes a command busy) | Owner hardware and live key | U9 | open |
+| OV-U9-3 | Classic mode with Claude/Gemini/OpenAI: "why is my PC slow", "read my latest PDF"; compare the log line `tools offered=…/96 estTokens=…` with the provider's reported input tokens | Provider keys | U9 | open |
+| OV-U9-4 | Set the daily limit just above today's use; confirm the 80 % warning, then that new requests stop with the limit message | Provider keys | U9 | open |

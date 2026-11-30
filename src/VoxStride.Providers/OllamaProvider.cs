@@ -55,7 +55,10 @@ public sealed class OllamaProvider(ProviderSettings settings, HttpMessageHandler
     private sealed class Conversation(OllamaProvider p, string system, IReadOnlyList<ToolDefinition> tools) : IProviderConversation
     {
         private readonly JsonArray _messages = [new JsonObject { ["role"] = "system", ["content"] = system }];
-        private readonly JsonArray _tools = ToolsJson(tools);
+        private JsonArray _tools = ToolsJson(tools);
+
+        public bool CanChangeTools => true;
+        public void SetTools(IReadOnlyList<ToolDefinition> next) => _tools = ToolsJson(next);
         private int _ids;
 
         public void AddUserText(string text) => _messages.Add(new JsonObject { ["role"] = "user", ["content"] = text });

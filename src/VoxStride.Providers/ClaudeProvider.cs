@@ -39,7 +39,10 @@ public sealed class ClaudeProvider(ProviderSettings settings, HttpMessageHandler
     private sealed class Conversation(ClaudeProvider p, string system, IReadOnlyList<ToolDefinition> tools) : IProviderConversation
     {
         private readonly JsonArray _messages = [];
-        private readonly JsonArray _tools = ToolsJson(tools);
+        private JsonArray _tools = ToolsJson(tools);
+
+        public bool CanChangeTools => true;
+        public void SetTools(IReadOnlyList<ToolDefinition> next) => _tools = ToolsJson(next);
 
         public void AddUserText(string text) => _messages.Add(new JsonObject { ["role"] = "user", ["content"] = text });
 

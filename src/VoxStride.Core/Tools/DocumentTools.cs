@@ -25,6 +25,8 @@ public interface IFileOpener
 public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = null) : FileOpsToolBase(scope)
 {
     public static readonly string[] Formats = ["xlsx", "csv", "txt", "md", "html", "docx", "pptx"];
+    /// <summary>Where it is saved when no folder is given (task write checks use it too: <see cref="FileScope.ImplicitTargetFolders"/>).</summary>
+    public const string DefaultFolder = "Documents";
 
     public override ToolDefinition Definition { get; } = new(
         "files_create_document",
@@ -53,7 +55,7 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        var folderText = args["folder"]?.GetValue<string>() is { Length: > 0 } f ? f : "Documents";
+        var folderText = args["folder"]?.GetValue<string>() is { Length: > 0 } f && !string.IsNullOrWhiteSpace(f) ? f : DefaultFolder;
         if (!Scope.TryResolve(folderText, out var folder, out var err)) return Invalid("path_not_allowed", err);
         if (!Directory.Exists(folder)) return Invalid("not_found", "That folder doesn't exist.");
         var name = Str(args, "name").Trim().TrimEnd('.');

@@ -58,6 +58,8 @@ public sealed class InMemoryJournal : IExecutionJournal
     private readonly ConcurrentQueue<CreatedFolderRecord> _folders = new();
 
     public Task RecordAsync(JournalEntry entry, CancellationToken ct) { _entries.Enqueue(entry); return Task.CompletedTask; }
+    /// <summary>Every entry so far, in order (tests and diagnostics).</summary>
+    public IReadOnlyList<JournalEntry> Entries => _entries.ToList();
 
     public Task<IReadOnlyList<JournalEntry>> GetRunAsync(Guid runId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<JournalEntry>>(_entries.Where(e => e.RunId == runId).ToList());
