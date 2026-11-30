@@ -28,6 +28,16 @@ Effort scale: S < 1 day, M a few days, L about a week or more. Priority runs 1 (
 | G-13 | Inventory: no task center | Non-technical users | Control center has no task list, evidence, workflows or usage dashboard | D1 agent workspace view; D4 widgets | Task center with evidence, partial results, undo and usage | Low | M | 2 | U10 | B46, B48 |
 | G-14 | Remote access (phone/messaging) | — | Not present | D1 WhatsApp, D5 mobile, D7/D8 Telegram | **Not in scope**: a new security boundary the master plan does not authorise (§4); would need an ADR and owner decision | High | — | — | — | — |
 
+## Status after U3–U6 (integration branch `integration/u3-u6`)
+
+| Gap | Status | Evidence | Remaining |
+|---|---|---|---|
+| G-05 documents | **Mostly closed** (VERIFIED_FIXTURE) | U5: bounded PDF/DOCX/XLSX/PPTX/CSV/TXT/MD/JSON reading with references; DOCX/PPTX/XLSX creation verified by re-reading; workbook edits with backup and undo; comparison. B25–B30, A11 pass | PDF merge/split (B31, needs a PDF writer decision), OCR, charts, invoice extraction (B32); Office apps opening outputs (OV-U5-1/2) |
+| G-06 Windows operator | **Mostly closed** (VERIFIED_FIXTURE + Windows CI fixture app) | U3: scroll, set state, select option, key chords under `KeyPolicy`, drag, DPI-aware arrangement, workspaces; per-run element scopes so tasks can operate apps. B01, B13, B14, B15, B19, A04 pass (scripted) | Canvas strokes, clipboard/selected text, visual fusion, OCR, app capability catalog (B09, B16, B18); real apps and displays (OV-U3-*) |
+| G-07 diagnostics | **Mostly closed** (VERIFIED_FIXTURE; Windows adapters CI-compiled) | U6: performance, startup, installed apps, network, power, folder sizes; Recycle-Bin-only cleanup with exact manifest. B05, B06.v02, B07, B08 pass | Startup-impact rating, scheduled-task/service start-ups; real-PC accuracy (OV-11/OV-12) |
+| G-10 package management | **Open** (NOT_STARTED) | U6 built only the own-uninstaller hand-off (`pc_uninstall_app`) | winget adapter with exact IDs, preview, approval and verification on a disposable VM (B10–B12, A10, OV-07) |
+| G-11 browser | **Mostly closed** (VERIFIED_FIXTURE; real Edge renderer in Windows CI) | U4: cited research, paginated extraction, comparison through a private reader (`SafeHttp`); draft forms, approved submit, approved downloads, mail/calendar hand-offs. B20–B24, A01 pass | Benchmark flows through real Edge; JS-rendered pages; automated search (owner decision: account/paid API); live sites (OV-09) |
+
 ## Top 10 for implementation (U0 exit deliverable)
 
 | # | Gap | Why first |
