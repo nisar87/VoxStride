@@ -169,6 +169,7 @@ public sealed class AppHost : IAsyncDisposable
         Web = new WebSession(Browser, () => Extension, Permissions) { Scopes = elementScopes };
         UiAutomation = new WindowsUiAutomation();
         Ui = new UiSession(UiAutomation, Permissions) { Scopes = elementScopes };
+        var workspaces = new JsonFileWorkspaceStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workspaces.json"));
         Scope = new FileScope(new WindowsKnownFolders(), () => settings.AllowedFolders,
             () => settings.DisabledKnownFolders.Select(n => Enum.TryParse<KnownFolder>(n, true, out var k) ? (KnownFolder?)k : null).OfType<KnownFolder>().ToList());
         Registry
@@ -181,6 +182,9 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps))
             .Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
             .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
+            // U3 generic operator: scroll, state, options, key chords, drag, window arrangement and workspaces
+            .Add(new ScrollUiTool(Ui)).Add(new SetStateUiTool(Ui)).Add(new SelectOptionUiTool(Ui)).Add(new PressKeysUiTool(Ui)).Add(new DragUiTool(Ui))
+            .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
             .Add(new WebObserveTool(Web)).Add(new WebSearchTool(Web)).Add(new WebClickTool(Web)).Add(new WebFillTool(Web)).Add(new WebBackTool(Web))
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))

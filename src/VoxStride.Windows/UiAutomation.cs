@@ -20,7 +20,7 @@ namespace VoxStride.Windows;
 /// moves the mouse; clicks also require the window to be where the screenshot saw it and the point not covered.</item>
 /// </list>
 /// </summary>
-public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDisposable
+public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDisposable
 {
     public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(8);
     private readonly ConcurrentDictionary<string, DateTime> _startTimes = new(StringComparer.Ordinal);
@@ -147,6 +147,7 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
         AutomationElement.IsPasswordProperty, AutomationElement.IsOffscreenProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsKeyboardFocusableProperty,
         AutomationElement.IsInvokePatternAvailableProperty, AutomationElement.IsTogglePatternAvailableProperty, AutomationElement.IsSelectionItemPatternAvailableProperty,
         AutomationElement.IsExpandCollapsePatternAvailableProperty, AutomationElement.IsValuePatternAvailableProperty,
+        AutomationElement.IsScrollPatternAvailableProperty, AutomationElement.IsScrollItemPatternAvailableProperty, AutomationElement.IsSelectionPatternAvailableProperty,
     ];
 
     public Task<UiSnapshot?> ObserveAsync(string windowId, string? nameFilter, int maxElements, CancellationToken ct) =>
@@ -246,6 +247,8 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
                 }
                 catch (InvalidOperationException) { }
             }
+            if ((bool)el.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty)) actions.Add("scroll");
+            if ((bool)el.GetCachedPropertyValue(AutomationElement.IsScrollItemPatternAvailableProperty)) actions.Add("scrollinto");
             if (c.IsKeyboardFocusable) actions.Add("focus");
             if (name.Length == 0 && actions.Count == 0 && value is null) return; // structural containers add noise
             var r = c.BoundingRectangle;
@@ -548,7 +551,7 @@ internal static class Png
     }
 }
 
-internal static class UiNative
+internal static partial class UiNative
 {
     public const int SW_RESTORE = 9, GA_ROOT = 2;
     private const int DWMWA_CLOAKED = 14;
