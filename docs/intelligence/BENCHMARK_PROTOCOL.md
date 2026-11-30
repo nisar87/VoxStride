@@ -37,7 +37,10 @@
 | A03: path traversal outside scope | U1 | **runnable: pass (denied, zero effects)** |
 | B04: batch rename by date with undo | U1/U5 | planned |
 | B02: find yesterday's notes | U5 | planned |
-| B05: why is my PC slow | U6 | planned |
+| B05: why is my PC slow (injected load, measured vs possible, nothing changed) | U6 | **runnable: pass** (U6) |
+| B06.variant.02: recycle chosen duplicates and old installers, originals kept, measured bytes | U6 | **runnable: pass** (U6) |
+| B07: startup programs and their resource use (read-only, unknowns flagged) | U6 | **runnable: pass** (U6) |
+| B08: why is the internet slow or disconnected (7 injected faults) | U6 | **runnable: pass** (U6) |
 | B13: unfamiliar app form | U3 | planned |
 | B21: paginated extraction to a spreadsheet | U4 | planned |
 | B28: Excel dashboard from sales files | U5 | planned |

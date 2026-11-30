@@ -70,7 +70,7 @@ public sealed class PcManagementTests : IDisposable
         Assert.True(r.Verified);
         var req = Assert.Single(_p.H.Approvals.Requests);
         Assert.Equal("pc.cleanup_recycle", req.Operation);
-        Assert.Contains(req.Lines, l => l.StartsWith(f.Copy, StringComparison.Ordinal) && l.Contains("which stays"));
+        Assert.Contains(req.Lines, l => l.StartsWith(Path.GetFullPath(f.Copy), StringComparison.Ordinal) && l.Contains("which stays"));
         Assert.Contains(req.Lines, l => l.Contains("empty the Recycle Bin yourself"));
         Assert.False(File.Exists(f.Copy));
         foreach (var keep in new[] { f.Original, f.OldInstaller, f.NewInstaller, f.SameSizeA, f.SameSizeB, f.Doc, f.OldTemp, f.NewTemp }) Assert.True(File.Exists(keep), keep);
