@@ -38,7 +38,7 @@ public static class MemoryPolicy
         "diagnos", "disease", "illness", "medic", "medicine", "prescription", "diabet", "cancer", "depress", "anxiety", "adhd", "autis", "pregnan", "therap",
         "psychiatr", "hiv", "disab", "surgery", "allerg", "blood pressure", "mental health", "health", "doctor",
         "salary", "income", "debt", "loan", "mortgage", "bank account", "credit score", "bankrupt", "net worth", "savings", "tax return",
-        "religio", "muslim", "christian", "hindu", "jewish", "sikh", "atheis", "pray", "church", "mosque",
+        "religio", "muslim", "christian", "hindu", "jewish", "sikh", "atheis", "pray", "prayer", "church", "mosque",
         "politic", "vote", "voted", "party member", "gay", "lesbian", "bisexual", "transgender", "sexual", "ethnic", "race", "caste",
         "criminal", "arrest", "convict", "lawsuit", "court case", "immigration", "visa status", "fingerprint", "biometric",
     ];
@@ -74,7 +74,7 @@ public static class MemoryPolicy
     {
         var t = " " + text.ToLowerInvariant() + " ";
         if (SensitiveStems.Any(s => ContainsWordStart(t, s))) return MemorySensitivity.Sensitive;
-        if (PersonalStems.Any(s => t.Contains(s, StringComparison.Ordinal)) || Phone.IsMatch(text) || Email.IsMatch(text)) return MemorySensitivity.Personal;
+        if (PersonalStems.Any(s => t.Contains(s, StringComparison.Ordinal)) || Phone.Matches(text).Any(m => m.Value.Count(char.IsDigit) >= 9) || Email.IsMatch(text)) return MemorySensitivity.Personal;   // dates are not phone numbers
         return MemorySensitivity.Normal;
     }
 
@@ -85,10 +85,16 @@ public static class MemoryPolicy
         return SensitiveStems.Where(s => ContainsWordStart(t, s)).ToList();
     }
 
+    /// <summary>A word starting with the stem; stems of four letters or fewer ("race", "vote", "debt") must be the whole
+    /// word, so "racing" or "voter turnout chart" are not taken as sensitive.</summary>
     private static bool ContainsWordStart(string padded, string stem)
     {
         for (var i = padded.IndexOf(stem, StringComparison.Ordinal); i >= 0; i = padded.IndexOf(stem, i + 1, StringComparison.Ordinal))
-            if (i > 0 && !char.IsLetterOrDigit(padded[i - 1])) return true;
+        {
+            if (i == 0 || char.IsLetterOrDigit(padded[i - 1])) continue;
+            var end = i + stem.Length;
+            if (stem.Length > 4 || end >= padded.Length || !char.IsLetter(padded[end]) || padded[end] == 's' && (end + 1 >= padded.Length || !char.IsLetter(padded[end + 1]))) return true;
+        }
         return false;
     }
 

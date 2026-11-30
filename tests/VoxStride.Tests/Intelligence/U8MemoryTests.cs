@@ -314,6 +314,16 @@ public sealed class U8MemoryTests : IDisposable
     }
 
     [Theory]
+    [InlineData("The user likes car racing.", MemorySensitivity.Normal)]
+    [InlineData("The user's exam is on 2026-11-16.", MemorySensitivity.Normal)]
+    [InlineData("The user's race is recorded as Punjabi.", MemorySensitivity.Sensitive)]
+    [InlineData("The user takes medicine for blood pressure.", MemorySensitivity.Sensitive)]
+    [InlineData("The user's brother's number is 0300 1234567.", MemorySensitivity.Personal)]
+    [InlineData("The user's birthday is 3 May.", MemorySensitivity.Personal)]
+    public void Sensitivity_is_classified_without_flagging_ordinary_words(string fact, MemorySensitivity expected) =>
+        Assert.Equal(expected, MemoryPolicy.Classify(fact));
+
+    [Theory]
     [InlineData("The user's sister is called Ayesha.", "remember my sister is called Ayesha", true)]
     [InlineData("The user prefers detailed answers.", "I'd like more detailed answers from now on, remember that", true)]
     [InlineData("The user's flight is on 12 March.", "remember my flight is on 14 March", false)]

@@ -296,6 +296,27 @@ public sealed class U8WorkflowTests : IAsyncDisposable
     }
 
     [Fact]
+    public void The_step_recorder_stays_within_its_memory_budget()
+    {
+        var rec = new WorkflowRecorder(_r.H.Time);
+        var big = new JsonObject { ["text"] = new string('x', 60_000) };
+        var tasks = Enumerable.Range(0, 40).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var t in tasks)
+        {
+            var l = rec.Listener(_ => t);
+            for (var i = 0; i < 5; i++)
+                l(_r.Say("x"), new ToolRequest(Guid.Empty, "s" + i, "k", 1, "demo_list_items", []), ToolResult.Ok(big, "ok", true), false);
+        }
+        Assert.True(rec.HeldChars <= WorkflowRecorder.MaxTotalChars + 61_000, $"{rec.HeldChars} chars held");
+        Assert.Equal(5, rec.StepsOf(tasks[^1]).Count);                         // the newest task is kept whole
+        Assert.Empty(rec.StepsOf(tasks[0]));
+        var huge = new JsonObject { ["text"] = new string('y', WorkflowRecorder.MaxObservedChars + 10) };
+        var t2 = Guid.NewGuid();
+        rec.Listener(_ => t2)(_r.Say("x"), new ToolRequest(Guid.Empty, "s0", "k", 1, "demo_list_items", []), ToolResult.Ok(huge, "ok", true), false);
+        Assert.Null(Assert.Single(rec.StepsOf(t2)).Observed);                 // oversized results are not kept
+    }
+
+    [Fact]
     public void Workflow_tools_never_run_in_background_tasks_and_claim_the_library()
     {
         foreach (var t in new[] { "workflow_save", "workflow_review", "workflow_run", "workflow_list", "workflow_manage", "workflow_schedule" })
