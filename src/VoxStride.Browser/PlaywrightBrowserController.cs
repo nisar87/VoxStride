@@ -218,7 +218,9 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         try { await loc.First.ClickAsync(new LocatorClickOptions { Timeout = 10000 }).ConfigureAwait(false); }
         catch (TimeoutException) { return new WebActionResult(false, "not_clickable", "That element couldn't be clicked (it may be covered or hidden)."); }
         try { await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded, new PageWaitForLoadStateOptions { Timeout = 5000 }).ConfigureAwait(false); } catch (TimeoutException) { }
-        return new WebActionResult(true, Message: page.Url != before ? "Opened " + await page.TitleAsync().ConfigureAwait(false) + "." : "Clicked.", Url: page.Url, Title: await page.TitleAsync().ConfigureAwait(false), Verified: true);
+        // S-07: only a navigation is an observed effect; a click that changed nothing visible to us is not "verified"
+        var navigated = page.Url != before;
+        return new WebActionResult(true, Message: navigated ? "Opened " + await page.TitleAsync().ConfigureAwait(false) + "." : "Clicked.", Url: page.Url, Title: await page.TitleAsync().ConfigureAwait(false), Verified: navigated);
     }
 
     public async Task<WebActionResult> FillAsync(WebObservation obs, string elementId, string text, bool pressEnter, CancellationToken ct)
@@ -243,8 +245,9 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     {
         var page = Tab(tabId);
         if (page is null) return new WebActionResult(false, "no_page", "There's no page to go back from.");
+        var before = page.Url;
         var r = await page.GoBackAsync(new PageGoBackOptions { WaitUntil = WaitUntilState.DOMContentLoaded, Timeout = 15000 }).ConfigureAwait(false);
-        return r is null ? new WebActionResult(false, "no_history", "There's no previous page.") : new WebActionResult(true, Url: page.Url, Title: await page.TitleAsync().ConfigureAwait(false), Verified: true);
+        return r is null ? new WebActionResult(false, "no_history", "There's no previous page.") : new WebActionResult(true, Url: page.Url, Title: await page.TitleAsync().ConfigureAwait(false), Verified: page.Url != before);
     }
 
     /// <summary>Collects video cards from the current page exactly as YouTubeSearchAsync does (layout fixtures in tests).</summary>

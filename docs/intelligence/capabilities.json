@@ -20,6 +20,7 @@
       "tests": [
         "tests/VoxStride.Tests/BrokerSecurityTests.cs",
         "tests/VoxStride.Tests/FileToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/BenchmarkCaseTests.cs",
         "tests/VoxStride.Tests/NaturalModeTests.cs",
         "tests/VoxStride.Tests/RunCoordinatorTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
@@ -45,6 +46,7 @@
       "tests": [
         "tests/VoxStride.Tests/BrokerSecurityTests.cs",
         "tests/VoxStride.Tests/FileToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/BenchmarkCaseTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
       ],
       "status": "verified_fixture",
@@ -148,7 +150,8 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
-        "tests/VoxStride.Tests/FileOpsTests.cs"
+        "tests/VoxStride.Tests/FileOpsTests.cs",
+        "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs"
       ],
       "status": "verified_fixture",
       "description": "Copy files into a destination folder within the allowed folders. Originals are untouched; nothing is overwritten (existing names are skipped). Total size limit 2 GB.",
@@ -174,9 +177,11 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests.Persistence/SqliteStoreTests.cs",
         "tests/VoxStride.Tests/AuditFixTests.cs",
         "tests/VoxStride.Tests/DocumentToolTests.cs",
         "tests/VoxStride.Tests/GeminiLiveCodecTests.cs",
+        "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs",
         "tests/VoxStride.Tests/LiveCompanionTests.cs"
       ],
       "status": "verified_windows",
@@ -254,10 +259,12 @@
         "about"
       ],
       "ownValidation": false,
-      "separateVerifyStep": false,
+      "separateVerifyStep": true,
       "registeredInApp": true,
-      "tests": [],
-      "status": "implemented_unverified",
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/VerifiedEffectTests.cs"
+      ],
+      "status": "verified_fixture",
       "description": "Forget remembered facts about something when the user asks you to forget it.",
       "inspectionError": null
     },
@@ -380,7 +387,8 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
-        "tests/VoxStride.Tests/FileOpsTests.cs"
+        "tests/VoxStride.Tests/FileOpsTests.cs",
+        "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs"
       ],
       "status": "verified_fixture",
       "description": "List the files and folders directly inside a folder (not recursive). Path may start with a known folder name: Desktop, Documents, Downloads, Pictures, Music, Videos. Hidden/system items are omitted. No changes.",
@@ -418,7 +426,7 @@
         "destination"
       ],
       "ownValidation": true,
-      "separateVerifyStep": false,
+      "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/FileOpsTests.cs",
@@ -471,6 +479,7 @@
         "tests/VoxStride.Tests.Persistence/SqliteStoreTests.cs",
         "tests/VoxStride.Tests/BrokerSecurityTests.cs",
         "tests/VoxStride.Tests/FileToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/BenchmarkCaseTests.cs",
         "tests/VoxStride.Tests/NaturalModeTests.cs",
         "tests/VoxStride.Tests/RunCoordinatorTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
@@ -493,6 +502,7 @@
       "tests": [
         "tests/VoxStride.Tests/BrokerSecurityTests.cs",
         "tests/VoxStride.Tests/FileToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/BenchmarkCaseTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
       ],
       "status": "verified_fixture",
@@ -530,10 +540,11 @@
         "fact"
       ],
       "ownValidation": true,
-      "separateVerifyStep": false,
+      "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
-        "tests/VoxStride.Tests/AuditFixTests.cs"
+        "tests/VoxStride.Tests/AuditFixTests.cs",
+        "tests/VoxStride.Tests/Intelligence/VerifiedEffectTests.cs"
       ],
       "status": "verified_windows",
       "description": "Save something the user wants you to remember about them for future conversations (their name, preferences, people, plans). Only when they ask you to remember it, or clearly want it kept. Write it as a short third-person fact, e.g. 'The user's sister is called Ayesha.'",
@@ -551,10 +562,11 @@
         "newName"
       ],
       "ownValidation": true,
-      "separateVerifyStep": false,
+      "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
-        "tests/VoxStride.Tests/FileOpsTests.cs"
+        "tests/VoxStride.Tests/FileOpsTests.cs",
+        "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs"
       ],
       "status": "verified_windows",
       "description": "Rename one file in place (same folder). The user approves on screen. Never overwrites; undoable with files_undo_organization.",
@@ -645,6 +657,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
       "status": "verified_fixture",
@@ -667,6 +680,7 @@
       "tests": [
         "tests/VoxStride.Tests/FileOpsTests.cs",
         "tests/VoxStride.Tests/FileToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/BenchmarkCaseTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
       ],
       "status": "verified_fixture",

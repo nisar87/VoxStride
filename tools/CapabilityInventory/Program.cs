@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using VoxStride.Core.Execution;
 using VoxStride.Contracts;
+using VoxStride.Core.Tools;
 
 var root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
 var outPath = args.Length > 1 ? args[1] : Path.Combine(root, "docs", "intelligence", "capabilities.json");
@@ -41,8 +42,8 @@ foreach (var type in asm.GetTypes().Where(t => typeof(ITool).IsAssignableFrom(t)
     var tests = testFiles.Where(kv => kv.Value.Contains($"\"{name}\"") || Regex.IsMatch(kv.Value, $@"\b{type.Name}\b"))
                          .Select(kv => kv.Key).OrderBy(x => x).ToList();
     var windowsTests = tests.Where(t => t.StartsWith("tests/VoxStride.Tests.Windows/")).ToList();
-    bool overridesVerify = type.GetMethod("VerifyAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType == type;
-    bool overridesValidate = type.GetMethod("ValidateAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType == type;
+    bool overridesVerify = type.GetMethod("VerifyAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType is { } dv && dv != typeof(ToolBase) && dv.IsAssignableTo(typeof(ToolBase)); // inherited overrides count (e.g. ManifestMoveToolBase)
+    bool overridesValidate = type.GetMethod("ValidateAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType is { } dl && dl != typeof(ToolBase) && dl.IsAssignableTo(typeof(ToolBase));
     var props = def?.ParametersSchema["properties"] as JsonObject;
     var status = windowsTests.Count > 0 || selfTest.Contains($"\"{name}\"") ? "verified_windows"
                : tests.Count > 0 ? "verified_fixture" : "implemented_unverified";

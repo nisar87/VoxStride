@@ -181,6 +181,15 @@ public sealed class ToolBroker(
             }
         }
 
+        // S-07: a change is reported as a full success only when its effect was confirmed. A mutating tool that acted but
+        // could not observe the result (a button press, a click on a page that did not navigate) reports Partial with
+        // verified=false, so neither the model nor the user hears "done" for an effect nobody checked.
+        if (tool.Definition.Mutates && result.Outcome == ToolOutcome.Success && !result.Verified)
+        {
+            Log.Info("tool", $"{request.StepId} {request.ToolName} acted but the effect is unconfirmed: reported as partial");
+            result = result with { Outcome = ToolOutcome.Partial };
+        }
+
         var js = result.Outcome switch
         {
             ToolOutcome.Success or ToolOutcome.Partial => JournalStatus.Succeeded,

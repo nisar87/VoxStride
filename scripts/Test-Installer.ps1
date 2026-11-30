@@ -115,6 +115,35 @@ try {
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
 
+  # G-02: the gate above runs before setup is finished, so '--background' is ignored and the Control Center and the
+  # setup wizard are both open. This second gate measures steady-state background idle after setup (default settings,
+  # wake word off because CI has no microphone) at the SAME 180 MB limit. Both gates must pass; the task engine's idle
+  # budget is accounted against this steady state.
+  $bgSettings = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
+  $bgBackup = if (Test-Path $bgSettings) { Get-Content $bgSettings -Raw } else { $null }
+  New-Item -ItemType Directory -Force -Path (Split-Path $bgSettings) | Out-Null
+  @{ FirstRunCompleted = $true; WakeWordEnabled = $false } | ConvertTo-Json | Set-Content -Path $bgSettings -Encoding utf8
+  $bgState = try { $j = Get-Content $bgSettings -Raw | ConvertFrom-Json; "FirstRunCompleted=$($j.FirstRunCompleted) (other settings default) WakeWordEnabled=$($j.WakeWordEnabled)" } catch { 'unreadable' }
+  Write-Host "IDLE-BACKGROUND-START-STATE $bgState"
+  $bg = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
+  Start-Sleep -Seconds 20
+  $b0 = Get-Process -Id $bg.Id -ErrorAction SilentlyContinue
+  $bc0 = if ($b0) { $b0.TotalProcessorTime.TotalSeconds } else { 0 }
+  Start-Sleep -Seconds 60
+  $b1 = Get-Process -Id $bg.Id -ErrorAction SilentlyContinue
+  Step 'idle-background-app-running' ($null -ne $b0 -and $null -ne $b1) "pid $($bg.Id)"
+  if ($null -ne $b0 -and $null -ne $b1) {
+    $bCpu = [math]::Round((($b1.TotalProcessorTime.TotalSeconds - $bc0) / 60.0) / [Environment]::ProcessorCount * 100, 2)
+    $bWs = [math]::Round($b1.WorkingSet64 / 1MB, 1); $bPriv = [math]::Round($b1.PrivateMemorySize64 / 1MB, 1)
+    $result.idleBackground = @{ cpuPercentAvg = $bCpu; workingSetMb = $bWs; privateMb = $bPriv; startState = $bgState; cores = [Environment]::ProcessorCount; seconds = 60 }
+    Write-Host "IDLE-BACKGROUND cpu=$bCpu% ws=$bWs MB private=$bPriv MB"
+    Step 'idle-background-cpu-below-2pct' ($bCpu -lt 2) "$bCpu %"
+    Step 'idle-background-working-set-below-180mb' ($bWs -lt 180) "$bWs MB"
+  }
+  Stop-Process -Id $bg.Id -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 2
+  if ($null -ne $bgBackup) { Set-Content -Path $bgSettings -Value $bgBackup -Encoding utf8 } else { Remove-Item $bgSettings -ErrorAction SilentlyContinue }
+
   # Per character mode: the companion visible and idling (breathing, blinking) for 30 s after a 20 s settle.
   # Measured separately so Classic numbers are never presented as Cinematic ones. CI has no GPU: Cinematic runs on WARP (software).
   $settingsFile = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'

@@ -442,7 +442,8 @@ public partial class MainWindow : Window
     private void ForgetSelected_Click(object sender, RoutedEventArgs e)
     {
         if (MemoryList.SelectedItem is not ListBoxItem { Tag: string text }) return;
-        _app.Host?.Memory.Remove(text);
+        try { _app.Host?.Memory.Remove(text); }
+        catch (VoxStride.Core.Tools.MemoryUnavailableException ex) { MessageBox.Show(this, ex.Message + " Try again in a moment.", "VoxStride", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         RefreshMemoryList();
         Log.Info("memory", "one remembered fact removed by the user");
     }

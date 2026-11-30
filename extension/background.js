@@ -67,15 +67,22 @@ async function handle(op, a) {
     const nonce = (await chrome.storage.session.get('nonce:' + tab.id))['nonce:' + tab.id];
     if (!nonce) return { ok: false, error: 'element_gone' };
     if (op === 'click') {
+      const before = tab.url;
       const r = await inPage(tab.id, (n, id) => window.__voxstride.click(n, id), [nonce, String(a.elementId)]);
       const t = await chrome.tabs.get(tab.id);
-      return Object.assign({ url: t.url, title: t.title, verified: !!(r && r.ok) }, r);
+      // S-07: a dispatched click is not a confirmed effect; only a navigation is observed here
+      return Object.assign({ url: t.url, title: t.title, verified: !!(r && r.ok) && t.url !== before }, r);
     }
     if (op === 'fill') {
       const r = await inPage(tab.id, (n, id, v, e) => window.__voxstride.fill(n, id, v, e), [nonce, String(a.elementId), String(a.text || ''), !!a.enter]);
       return Object.assign({ verified: !!(r && r.ok && r.value === String(a.text || '')) }, r);
     }
-    if (op === 'back') { await chrome.tabs.goBack(tab.id); return { ok: true, verified: true }; }
+    if (op === 'back') {
+      const before = tab.url;
+      await chrome.tabs.goBack(tab.id);
+      const t = await chrome.tabs.get(tab.id);
+      return { ok: true, url: t.url, title: t.title, verified: t.url !== before }; // S-07: confirmed only if the page changed
+    }
     return { ok: false, error: 'unknown_op' };
   } finally {
     setBadge(connected ? 'ON' : '', '#14B8A6');

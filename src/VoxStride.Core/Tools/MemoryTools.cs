@@ -19,12 +19,42 @@ public sealed class CompanionMemory(string path)
 
     public IReadOnlyList<Fact> All()
     {
-        lock (_gate)
+        lock (_gate) return TryLoad(out var list) ? list : [];
+    }
+
+    /// <summary>Reads the saved facts. False when the file exists but cannot be read: callers that write must then stop,
+    /// or they would replace every saved fact with only the new one.</summary>
+    private bool TryLoad(out List<Fact> list)
+    {
+        list = [];
+        try
         {
-            try { return File.Exists(path) ? JsonSerializer.Deserialize<List<Fact>>(File.ReadAllText(path)) ?? [] : []; }
-            catch (Exception ex) when (ex is JsonException or IOException) { Log.Warn("memory", "memory file unreadable; starting empty", ex); return []; }
+            if (!File.Exists(path)) return true;
+            list = JsonSerializer.Deserialize<List<Fact>>(File.ReadAllText(path)) ?? [];
+            return true;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("memory", "memory file unreadable; not changing it", ex);
+            return false;
         }
     }
+
+    private List<Fact> LoadForWrite() =>
+        TryLoad(out var list) ? list : throw new MemoryUnavailableException();
+
+    /// <summary>True when a saved fact equals the text (case-insensitive), as Add stores it.</summary>
+    public bool Contains(string text) => All().Any(f => string.Equals(f.Text, text.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>How many saved facts Forget(about) would remove.</summary>
+    public int CountMatching(string about)
+    {
+        var words = Words(about);
+        return words.Length == 0 ? 0 : All().Count(f => words.All(w => f.Text.Contains(w, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static string[] Words(string about) =>
+        about.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(w => w.Length > 2).ToArray();
 
     public bool Add(string text)
     {
@@ -32,7 +62,7 @@ public sealed class CompanionMemory(string path)
         if (text.Length is 0 or > 500) return false;
         lock (_gate)
         {
-            var list = All().ToList();
+            var list = LoadForWrite();
             if (list.Any(f => string.Equals(f.Text, text, StringComparison.OrdinalIgnoreCase))) return true;
             list.Add(new Fact(text, DateTimeOffset.Now));
             if (list.Count > MaxFacts) list.RemoveRange(0, list.Count - MaxFacts);
@@ -44,11 +74,11 @@ public sealed class CompanionMemory(string path)
     /// <summary>Removes facts containing all the given words; returns how many.</summary>
     public int Forget(string about)
     {
-        var words = about.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(w => w.Length > 2).ToArray();
+        var words = Words(about);
         if (words.Length == 0) return 0;
         lock (_gate)
         {
-            var list = All().ToList();
+            var list = LoadForWrite();
             var n = list.RemoveAll(f => words.All(w => f.Text.Contains(w, StringComparison.OrdinalIgnoreCase)));
             if (n > 0) Save(list);
             return n;
@@ -61,7 +91,7 @@ public sealed class CompanionMemory(string path)
     {
         lock (_gate)
         {
-            var list = All().ToList();
+            var list = LoadForWrite();
             var n = list.RemoveAll(f => string.Equals(f.Text, exactText, StringComparison.Ordinal));
             if (n > 0) Save(list);
             return n > 0;
@@ -78,6 +108,9 @@ public sealed class CompanionMemory(string path)
         File.Move(tmp, path, overwrite: true);
     }
 }
+
+/// <summary>The memory file exists but could not be read, so nothing was changed.</summary>
+public sealed class MemoryUnavailableException() : IOException("The memory file could not be read, so it was not changed.");
 
 public sealed class RememberTool(CompanionMemory memory) : ToolBase
 {
@@ -101,10 +134,24 @@ public sealed class RememberTool(CompanionMemory memory) : ToolBase
         return red.Any(r => f.Contains(r, StringComparison.Ordinal));
     }
 
-    public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct) =>
-        ValueTask.FromResult(memory.Add(Str(args, "fact"))
-            ? ToolResult.Ok(new JsonObject { ["saved"] = true }, "Got it, I'll remember that.", true)
-            : ToolResult.Fail("invalid", "That was empty or too long to remember."));
+    public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    {
+        try
+        {
+            return ValueTask.FromResult(memory.Add(Str(args, "fact"))
+                ? ToolResult.Ok(new JsonObject { ["saved"] = true }, "Got it, I'll remember that.", false)
+                : ToolResult.Fail("invalid", "That was empty or too long to remember."));
+        }
+        catch (MemoryUnavailableException) { return ValueTask.FromResult(ToolResult.Fail("memory_unavailable", "I couldn't open my memory just now, so I didn't save that. Nothing was lost.", retryable: true)); }
+    }
+
+    /// <summary>S-07: read the file back; the fact must be there.</summary>
+    public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
+    {
+        if (result.Outcome != ToolOutcome.Success) return ValueTask.FromResult(new ToolVerification(false, result.Outcome));
+        var ok = memory.Contains(Str(args, "fact"));
+        return ValueTask.FromResult(new ToolVerification(ok, ok ? ToolOutcome.Success : ToolOutcome.Unknown, ok ? null : "I couldn't confirm it was saved."));
+    }
 }
 
 public sealed class ForgetTool(CompanionMemory memory) : ToolBase
@@ -117,7 +164,17 @@ public sealed class ForgetTool(CompanionMemory memory) : ToolBase
 
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        var n = memory.Forget(Str(args, "about"));
-        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["forgotten"] = n }, n == 0 ? "I didn't have anything saved about that." : $"Okay, I forgot {n} thing(s) about that.", true));
+        int n;
+        try { n = memory.Forget(Str(args, "about")); }
+        catch (MemoryUnavailableException) { return ValueTask.FromResult(ToolResult.Fail("memory_unavailable", "I couldn't open my memory just now, so I didn't change it.", retryable: true)); }
+        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["forgotten"] = n }, n == 0 ? "I didn't have anything saved about that." : $"Okay, I forgot {n} thing(s) about that.", false));
+    }
+
+    /// <summary>S-07: read the file back; nothing matching may remain.</summary>
+    public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
+    {
+        if (result.Outcome != ToolOutcome.Success) return ValueTask.FromResult(new ToolVerification(false, result.Outcome));
+        var left = memory.CountMatching(Str(args, "about"));
+        return ValueTask.FromResult(new ToolVerification(left == 0, left == 0 ? ToolOutcome.Success : ToolOutcome.Partial, left == 0 ? null : $"{left} matching fact(s) are still saved."));
     }
 }

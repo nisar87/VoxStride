@@ -17,21 +17,21 @@ Generated from the code: 37 tools found by reflection over `VoxStride.Core` (`to
 | `browser_open_url` | browser | LowReversible | yes | yes | 1 | verified_fixture | `src/VoxStride.Core/Tools/BrowserTools.cs` |
 | `browser_search` | browser | LowReversible | yes | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/WebTools.cs` |
 | `browser_youtube_play` | browser | LowReversible | yes | yes | 1 | verified_fixture | `src/VoxStride.Core/Tools/BrowserTools.cs` |
-| `cleanup_apply_temp` | cleanup | Moderate | yes | yes | 3 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
-| `cleanup_preview_temp` | cleanup | Read | no | no | 3 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
-| `desktop_apply_organization` | desktop | Moderate | yes | yes | 5 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
-| `desktop_preview_organization` | desktop | Read | no | no | 6 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
-| `files_copy` | files | LowReversible | yes | yes | 1 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
-| `files_create_document` | files | LowReversible | yes | yes | 4 | verified_windows | `src/VoxStride.Core/Tools/DocumentTools.cs` |
+| `cleanup_apply_temp` | cleanup | Moderate | yes | yes | 4 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
+| `cleanup_preview_temp` | cleanup | Read | no | no | 4 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
+| `desktop_apply_organization` | desktop | Moderate | yes | yes | 6 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
+| `desktop_preview_organization` | desktop | Read | no | no | 7 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
+| `files_copy` | files | LowReversible | yes | yes | 2 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
+| `files_create_document` | files | LowReversible | yes | yes | 6 | verified_windows | `src/VoxStride.Core/Tools/DocumentTools.cs` |
 | `files_create_folder` | files | LowReversible | yes | yes | 1 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
-| `files_list` | files | Read | no | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
-| `files_move` | files | Moderate | yes | no | 2 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
+| `files_list` | files | Read | no | no | 2 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
+| `files_move` | files | Moderate | yes | yes | 2 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
 | `files_recycle` | files | Moderate | yes | yes | 1 | verified_windows | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
-| `files_rename` | files | Moderate | yes | no | 1 | verified_windows | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
+| `files_rename` | files | Moderate | yes | yes | 2 | verified_windows | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
 | `files_search` | files | Read | no | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/FileOpsTools.cs` |
-| `files_undo_organization` | files | Moderate | yes | yes | 3 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
-| `memory_forget` | memory | LowReversible | yes | no | 0 | implemented_unverified | `src/VoxStride.Core/Tools/MemoryTools.cs` |
-| `memory_remember` | memory | LowReversible | yes | no | 1 | verified_windows | `src/VoxStride.Core/Tools/MemoryTools.cs` |
+| `files_undo_organization` | files | Moderate | yes | yes | 4 | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
+| `memory_forget` | memory | LowReversible | yes | yes | 1 | verified_fixture | `src/VoxStride.Core/Tools/MemoryTools.cs` |
+| `memory_remember` | memory | LowReversible | yes | yes | 2 | verified_windows | `src/VoxStride.Core/Tools/MemoryTools.cs` |
 | `screen_look` | screen | Read | no | no | 2 | verified_windows | `src/VoxStride.Core/Tools/ScreenTools.cs` |
 | `system_get_free_space` | system | Read | no | no | 8 | verified_fixture | `src/VoxStride.Core/Tools/SystemTools.cs` |
 | `system_list_drives` | system | Read | no | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/SystemTools.cs` |
@@ -40,9 +40,9 @@ Generated from the code: 37 tools found by reflection over `VoxStride.Core` (`to
 | `ui_invoke` | windows-ui | LowReversible | yes | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
 | `ui_observe` | windows-ui | Read | no | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
 | `ui_set_value` | windows-ui | LowReversible | yes | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
-| `ui_type_text` | windows-ui | LowReversible | yes | no | 1 | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
+| `ui_type_text` | windows-ui | LowReversible | yes | no | 2 | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
 
-Totals: implemented_unverified 4, verified_fixture 27, verified_windows 6.
+Totals: implemented_unverified 3, verified_fixture 28, verified_windows 6.
 
 ## Capability families beyond the tool registry (audited from source and CI evidence)
 

@@ -237,6 +237,65 @@ public sealed class FileOpsTests : IDisposable
         Assert.Equal(ToolOutcome.Failure, r.Outcome);
         Assert.True(File.Exists(a));
     }
+
+    private Approval ApproveAfter(ApprovalRequest req, Action change)
+    {
+        change(); // the user (or another program) changes the item while the approval dialog is open
+        return new Approval(Guid.NewGuid(), req.RunId, req.ManifestDigest, req.Operation, DateTimeOffset.UtcNow.AddMinutes(5), "test-click");
+    }
+
+    [Fact] // S-06
+    public async Task RecycleSkipsAFolderWhoseContentsChangedAfterApproval()
+    {
+        var dir = Path.Combine(_desktop.Path, "Old project");
+        Make(dir, "notes.txt");
+        _h.Approvals.Override = req => ApproveAfter(req, () =>
+        {
+            Make(dir, "new important file.docx");
+            Directory.SetLastWriteTimeUtc(dir, DateTime.UtcNow.AddMinutes(1)); // as the file system does for a new entry
+        });
+        var r = await _h.Call(_h.Mint(), "files_recycle", new JsonObject { ["paths"] = Arr(dir) });
+        Assert.Equal(ToolOutcome.Failure, r.Outcome);
+        Assert.True(File.Exists(Path.Combine(dir, "new important file.docx")));
+        Assert.Empty(_recycle.Recycled);
+    }
+
+    [Fact] // S-06
+    public async Task RecycleSkipsAFolderReplacedByALinkAfterApproval()
+    {
+        var dir = Path.Combine(_desktop.Path, "Downloads copy");
+        Make(dir, "a.txt");
+        var precious = Make(_outside.Path, "precious.txt");
+        _h.Approvals.Override = req => ApproveAfter(req, () =>
+        {
+            Directory.Delete(dir, true);
+            Directory.CreateSymbolicLink(dir, _outside.Path);
+        });
+        var r = await _h.Call(_h.Mint(), "files_recycle", new JsonObject { ["paths"] = Arr(dir) });
+        Assert.Equal(ToolOutcome.Failure, r.Outcome);
+        Assert.True(File.Exists(precious));
+        Assert.Empty(_recycle.Recycled);
+    }
+
+    [Fact] // S-06
+    public async Task CopyRefusesASourceThatBecameALinkOrChangedAfterPlanning()
+    {
+        var a = Make(_desktop.Path, "report.txt", "mine");
+        var b = Make(_desktop.Path, "photo.txt", "mine too");
+        var secret = Make(_outside.Path, "secret.txt", "outside the allowed folders");
+        var tool = new CopyFilesTool(_scope);
+        var ctx = new ToolContext(_h.Mint(), _h.Journal, _h.Events, "s-copy", () => true);
+        var args = new JsonObject { ["sources"] = Arr(a, b), ["destination"] = "Documents/Backup" };
+        var v = await tool.ValidateAsync(args, ctx, CancellationToken.None);
+        Assert.True(v.Ok && v.ApprovalNeeded is null);
+        File.Delete(a);
+        File.CreateSymbolicLink(a, secret);              // swapped for a link to a file outside the scope
+        File.AppendAllText(b, " - edited");             // changed since planning
+        var r = await tool.ExecuteAsync(args, ctx, CancellationToken.None);
+        Assert.Equal(ToolOutcome.Failure, r.Outcome);
+        Assert.False(File.Exists(Path.Combine(_documents.Path, "Backup", "report.txt")));
+        Assert.False(File.Exists(Path.Combine(_documents.Path, "Backup", "photo.txt")));
+    }
 }
 
 public sealed class UserPermissionsTests
