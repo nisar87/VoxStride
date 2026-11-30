@@ -15,7 +15,7 @@ Base image: `art/characters/zara/master/zara_master_neutral.png` (SHA-256 `9c536
 - Pupils: L [463.1, 469.8], R [570.4, 466.5]; eye boxes L [440, 460, 487, 480], R [547, 459, 595, 480]
 - Brows: L [435, 435, 497, 447], R [540, 430, 605, 442]
 - Mouth corners [[475, 574], [566, 571]]; closed lips [475, 568, 566, 597]; lip seam y 578; chin y 640
-- Runtime crop [0, 108, 1024, 1414] (eye line aligned with Nova)
+- Runtime crop [0, 88, 1024, 1394] (raised 80 px from the eye-aligned position to keep the bun whole)
 
 ## Files (13)
 

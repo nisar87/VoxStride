@@ -18,11 +18,11 @@
   "runtimeHeight": 1536,
   "runtimeCrop": [
    0,
-   108,
+   88,
    1024,
-   1414
+   1394
   ],
-  "note": "Premium master candidate received 2026-11-30 (status received_candidate, awaiting owner approval). Edits are delivered on the full 1024x1536 canvas; runtimeCrop aligns the eye line with Nova's (Zara: raised to keep the bun whole)."
+  "note": "Premium master candidate received 2026-11-30 (status received_candidate, awaiting owner approval). Edits are delivered on the full 1024x1536 canvas; runtimeCrop aligns the eye line with Nova's (Zara: raised 80 px so the bun keeps ~30 px of headroom; her eye line sits ~39 px lower than Nova's at 640)."
  },
  "guides": {
   "head_top_min_y": 0.07,

@@ -199,6 +199,23 @@ def sheets(pkg, prof, lm, out):
     return paths
 
 
+QA_CHECKS = 8   # ArtisticQa: speech onset, silence closed, no flicker, shape accuracy, interruption, blink rate, gestures, smooth head
+
+
+def qa_gate(qa, voices, expected=QA_CHECKS):
+    """Reasons a batch may NOT be installed: every requested voice must have run ArtisticQa and passed all checks."""
+    problems = []
+    for v in voices:
+        q = qa.get(v) if isinstance(qa, dict) else None
+        if not q:
+            problems.append(f"{v}: animation QA did not run"); continue
+        checks = q.get("checks") or []
+        ok = sum(1 for c in checks if c.get("pass"))
+        if not q.get("passed") or len(checks) < expected or ok != len(checks):
+            problems.append(f"{v}: {ok}/{len(checks)} animation checks passed (all {expected} required)")
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("delivery"); ap.add_argument("--profile", default="nova"); ap.add_argument("--out")
@@ -351,8 +368,12 @@ def main():
                 z.write(os.path.join(rec, f), f)
     print("\n".join(lines)); print("\nreview pack:", zp)
 
-    # install
+    # install: only a batch that passed animation QA for every voice (all 8 checks) goes into the repository
     if a.install:
+        gate = qa_gate(qa, a.voices.split(","))
+        if gate and not a.force:
+            print("Not installed: " + "; ".join(gate) + ". Fix the artwork or rerun with --force (recorded in the manifest).")
+            return 1
         os.makedirs(os.path.join(art, "kit"), exist_ok=True)
         for f in delivered:
             if f == prof.master:
@@ -372,6 +393,8 @@ def main():
         manifest = {k: summary.get(k) for k in ("profile", "delivery", "receivedUtc", "deliverySha256", "files", "provenanceRecords", "ignored", "landmarks")}
         manifest["check"] = summary["steps"]["check"]; manifest["fidelity"] = summary["steps"]["fidelity"]
         manifest["qaPassed"] = {v: q["passed"] for v, q in qa.items()} if isinstance(qa, dict) else None
+        manifest["qaGate"] = qa_gate(qa, a.voices.split(",")) or "passed"
+        manifest["forced"] = bool(a.force)
         json.dump(manifest, open(os.path.join(pv, "BATCH_MANIFEST.json"), "w"), indent=1)
         os.makedirs(os.path.join(art, "build"), exist_ok=True)
         target = os.path.join(art, "build", ("nova_review" if prof.id == "nova" else f"{prof.id}_review") + ".vxart")

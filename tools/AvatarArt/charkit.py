@@ -51,7 +51,7 @@ def main():
     if cmd == "mouths": return run("mouth_shapes.py", rest)
     if cmd == "batch": return run("batch.py", rest)
     if cmd == "selftest":
-        for t in ("test_kit_check.py", "test_body_pipeline.py"):
+        for t in ("test_kit_check.py", "test_batch_gate.py", "test_body_pipeline.py"):
             if run(t, []):
                 return 1
         return run("test_kit_pipeline.py", rest)
