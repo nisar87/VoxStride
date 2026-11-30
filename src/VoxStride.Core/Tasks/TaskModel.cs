@@ -84,8 +84,13 @@ public sealed record TaskRecord(
     string? StatusNote = null,
     Guid? GrantId = null,
     string? SuccessPredicate = null,
-    IReadOnlyList<string>? Instructions = null)
+    IReadOnlyList<string>? Instructions = null,
+    string? Workflow = null,
+    IReadOnlyDictionary<string, string>? WorkflowArgs = null)
 {
+    // U8: Workflow is "<workflow id>@<version>" when the task replays a saved, reviewed workflow (no AI planning); its
+    // parameter values are WorkflowArgs. The grant and approvals are the same as for any task: a workflow carries none.
+
     /// <summary>Later instructions, each in the user's own committed words, in the order given.</summary>
     public IReadOnlyList<string> AllInstructions => Instructions ?? [];
 

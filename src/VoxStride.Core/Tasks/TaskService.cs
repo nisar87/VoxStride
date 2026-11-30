@@ -31,13 +31,14 @@ public sealed class TaskService
 
     /// <summary>Accepts a goal in the user's own committed words. The acknowledgement may only be spoken after this
     /// returns (the task is durably queued).</summary>
-    public TaskRecord Accept(CommandEnvelope userCommand, int priority = 0, string? successPredicate = null)
+    public TaskRecord Accept(CommandEnvelope userCommand, int priority = 0, string? successPredicate = null, string? workflow = null, IReadOnlyDictionary<string, string>? workflowArgs = null)
     {
         if (userCommand.TranscriptHash != Execution.RunAuthority.HashTranscript(userCommand.FinalizedTranscript))
             throw new InvalidOperationException("The goal must be the user's committed words.");
         var now = _time.GetUtcNow();
         var t = new TaskRecord(Guid.NewGuid(), userCommand.FinalizedTranscript, userCommand.TranscriptHash, TaskState.Queued,
-            Math.Clamp(priority, -10, 10), now, now, [], "Waiting to start.", null, successPredicate);
+            Math.Clamp(priority, -10, 10), now, now, [], "Waiting to start.", null, successPredicate, null, workflow,
+            workflowArgs is null ? null : new Dictionary<string, string>(workflowArgs, StringComparer.Ordinal));
         Atomic(() => { _tasks.Add(t); return t; });
         Raise(t);
         return t;

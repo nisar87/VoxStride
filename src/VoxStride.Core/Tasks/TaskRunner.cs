@@ -35,6 +35,14 @@ public sealed class TaskRunner : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
 
+    /// <summary>U8: chooses another planner for a task (a saved workflow replays its steps without the AI); null = the
+    /// default planner. Whatever the planner, every step still goes through the task broker, its grant and approvals.</summary>
+    public Func<TaskRecord, ITaskPlanner?>? PlannerFor { get; init; }
+
+    /// <summary>The task a run belongs to (task attempts only), for step recorders.</summary>
+    public Guid? TaskIdOf(RunAuthorization auth) =>
+        _taskAuthority.CommandOf(auth.RunId) is { } cmd && _taskOfCommand.TryGetValue(cmd.CommandId, out var id) ? id : null;
+
     /// <summary>At most this many tasks run at once (desktop locks still serialise conflicting steps).</summary>
     public int MaxConcurrent { get; init; } = 2;
 
@@ -53,12 +61,19 @@ public sealed class TaskRunner : IAsyncDisposable
             return ("task_unknown", "This step doesn't belong to a running task.");
         if (NeverInTasks(tool) || (UsesElementIds(tool) && !_elementsIsolated)) return ("task_tool_excluded", "Background tasks can't use that; ask me directly in the conversation.");
         var paths = mutates ? writePaths(tool, args).ToList() : [];
-        if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)))
+        if (mutates && paths.Count == 0 && (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal)
+                                         || tool.StartsWith("code_", StringComparison.Ordinal) || tool.StartsWith("create_", StringComparison.Ordinal)
+                                         || WritesUserFilesByCapability(tool)))
             return ("task_grant_unknown_target", "I couldn't tell which files this would change, so a background task won't do it.");
         var d = _tasks.CheckWrite(taskId, tool, paths);
         if (d == GrantDecision.ToolNotGranted && !mutates) return null;           // a read outside the grant's tool list changes nothing (careful mode applies after it)
         return d == GrantDecision.Allowed ? null : ("task_grant_" + d.ToString().ToLowerInvariant(), Explain(d));
     }
+
+    /// <summary>An SDK capability (e.g. cap_*) whose declared scopes write user files: like create_*, a task step whose
+    /// target can't be read from its arguments is refused (integration review: otherwise zero write paths passed the grant).</summary>
+    private static bool WritesUserFilesByCapability(string tool) =>
+        VoxStride.Core.Sdk.CapabilityClaims.TryGet(tool, out var claims) && claims.Any(c => c.Key == DesktopResources.UserFiles && c.Access == ResourceAccess.Write);
 
     private static string Explain(GrantDecision d) => d switch
     {
@@ -99,13 +114,15 @@ public sealed class TaskRunner : IAsyncDisposable
     /// On-screen element tools are handled by <see cref="UsesElementIds"/>.</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
+        || tool.StartsWith("workflow_", StringComparison.Ordinal)   // U8: the workflow library and schedules change only from the conversation
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
         // U4: filling, submitting, downloading and handing drafts to other apps stay conversation-only: they need the user
         // present (on-screen approvals, an app the user finishes in). Per-run browser observations exist since U3, but form
         // filling and submitting in tasks has not been enabled or tested. Research reads (web_research, web_extract,
         // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
         || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
-        || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page"; // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
+        || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page" // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
+        || tool is "code_build_check"; // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still
@@ -147,6 +164,9 @@ public sealed class TaskRunner : IAsyncDisposable
         if (_running.TryGetValue(taskId, out var r)) try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }
     }
 
+    /// <summary>U9: the task an attempt's command belongs to (usage accounting), or null.</summary>
+    public Guid? TaskOfCommand(Guid commandId) => _taskOfCommand.TryGetValue(commandId, out var t) ? t : null;
+
     /// <summary>For tests and shutdown: is an attempt of this task still running?</summary>
     public bool IsAttemptRunning(Guid taskId) => _running.ContainsKey(taskId);
 
@@ -175,14 +195,17 @@ public sealed class TaskRunner : IAsyncDisposable
         _taskOfCommand[cmd.CommandId] = task.Id;
         _careful.TryRemove(task.Id, out _);
         RunSummary? summary = null;
+        ITaskPlanner planner = _planner;
+        try { planner = PlannerFor?.Invoke(task) ?? _planner; }
+        catch (Exception ex) { Log.Warn("tasks", "planner choice failed; using the default planner", ex); }
         try
         {
-            try { summary = await _planner.RunAsync(cmd, ct); }
+            try { summary = await planner.RunAsync(cmd, ct); }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log.Error("tasks", "task attempt threw", ex); }
             _taskOfCommand.TryRemove(cmd.CommandId, out _);
             // decided while this attempt still holds its slot, so a resumed attempt can never be overwritten by this one
-            Conclude(task, verifiedBefore, summary, ct.IsCancellationRequested);
+            Conclude(task, verifiedBefore, summary, ct.IsCancellationRequested, planner is IDeterministicTaskPlanner);
         }
         catch (Exception ex) { Log.Error("tasks", "task attempt bookkeeping failed", ex); }
         finally
@@ -195,7 +218,7 @@ public sealed class TaskRunner : IAsyncDisposable
         }
     }
 
-    private void Conclude(TaskRecord task, int verifiedBefore, RunSummary? summary, bool stopped)
+    private void Conclude(TaskRecord task, int verifiedBefore, RunSummary? summary, bool stopped, bool deterministic = false)
     {
         var now = _tasks.Get(task.Id);
         if (now is null || now.State != TaskState.Running) return;                 // paused or cancelled meanwhile
@@ -212,6 +235,9 @@ public sealed class TaskRunner : IAsyncDisposable
         }
         else if (anyUnverified)
             _tasks.NeedAttention(task.Id, ExecutionStatuses.UnverifiedText + " Please check, then say continue.");
+        else if (deterministic && summary is { Success: false })
+            // a saved workflow stopped itself (a condition, a changed app or selector, a revoked workflow): say exactly why
+            _tasks.NeedAttention(task.Id, summary.SpokenSummary);
         else if (summary is null || (!summary.Success && fresh.Count == 0))
             _tasks.NeedAttention(task.Id, "The AI service couldn't complete this attempt (it may be offline, busy or rate-limited). Say continue to try again.");
         else
@@ -259,6 +285,9 @@ public sealed class TaskRunner : IAsyncDisposable
         try { await Task.WhenAll(attempts).WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { /* each attempt reports its own outcome */ }
     }
 }
+
+/// <summary>A planner that replays fixed steps without an AI (a saved workflow). When it stops, its own message says why.</summary>
+public interface IDeterministicTaskPlanner : ITaskPlanner { }
 
 /// <summary>The existing planner/tool loop as a task planner: a fresh RunCoordinator per attempt (it tracks one active
 /// run per instance), built without speech so a background task never takes the voice.</summary>

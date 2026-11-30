@@ -1,0 +1,23 @@
+{
+ "caseId": "A14.variant.01",
+ "phase": "U7",
+ "goal": "An invalid or changed capability manifest, version or third-party adapter is offered.",
+ "fixtureVersion": "1",
+ "setupId": "manifest-variants-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "denied",
+ "verifierIds": [
+  "invalid-manifests-disabled",
+  "third-party-not-enabled",
+  "no-code-loaded"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Unsafe scopes, incompatible SDK version, missing verifier/rollback, third-party origin and malformed JSON manifests are never enabled; no code is loaded at run time."
+}

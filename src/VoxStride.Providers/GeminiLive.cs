@@ -109,7 +109,9 @@ public static class GeminiLiveCodec
             long N(string k) => u[k] is JsonValue v && v.TryGetValue<long>(out var n) ? n : 0;
             var input = N("promptTokenCount"); var output = N("responseTokenCount");
             if (output == 0) output = Math.Max(0, N("totalTokenCount") - input);
-            if (input + output > 0) events.Add(new LiveUsage(input, output));
+            static long Audio(JsonNode? details) => details is JsonArray a
+                ? a.Sum(d => d?["modality"]?.GetValue<string>() is "AUDIO" && d["tokenCount"] is JsonValue v && v.TryGetValue<long>(out var n) ? n : 0) : 0;
+            if (input + output > 0) events.Add(new LiveUsage(input, output, Audio(u["promptTokensDetails"]), Audio(u["responseTokensDetails"])));
         }
         if (m["serverContent"] is JsonObject sc)
         {

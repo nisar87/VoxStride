@@ -36,6 +36,9 @@ public sealed record LiveOptions
     /// started speaking again after the question (so the tail of an earlier sentence can never answer it).
     /// </summary>
     public TimeSpan AnswerGuard { get; init; } = TimeSpan.FromMilliseconds(600);
+    /// <summary>U9 review 1: a spoken "yes" counts only after this much quiet with no further transcript (the answer is
+    /// complete), so "ji … nahi" is never taken as yes.</summary>
+    public TimeSpan AnswerSettle { get; init; } = TimeSpan.FromMilliseconds(700);
     /// <summary>How many user turns stay "careful" after untrusted content (screen, web page, file list, chat) was read.</summary>
     public int CarefulTurns { get; init; } = 2;
 }
@@ -138,6 +141,34 @@ public sealed class LiveCompanion : IAsyncDisposable
     public event Action<long, long>? Usage;
     /// <summary>A tool started (true) or finished (false), with a short human description.</summary>
     public event Action<string, bool>? Activity;
+    /// <summary>U9: the service's usage report with its audio breakdown (for the usage ledger).</summary>
+    public event Action<LiveUsage>? UsageReported;
+    /// <summary>U9: latency of each finished turn, measured locally from the end of the user's speech (or typed text).</summary>
+    public event Action<LiveTurnTiming>? TurnTimed;
+
+    // U9 turn latency (Stopwatch timestamps; 0 = not yet). Written from the mic thread and the receive loop.
+    private long _tUserEnd, _tFirstAudio, _tFirstTool, _toolTicks;
+    private int _turnToolCalls, _turnInterrupted;
+    private long _timedTurns;
+
+    private static double? Ms(long from, long to) => from == 0 || to == 0 || to < from ? null : System.Diagnostics.Stopwatch.GetElapsedTime(from, to).TotalMilliseconds;
+
+    private void MarkUserEnd()
+    {
+        Interlocked.Exchange(ref _tUserEnd, System.Diagnostics.Stopwatch.GetTimestamp());
+        Interlocked.Exchange(ref _tFirstAudio, 0); Interlocked.Exchange(ref _tFirstTool, 0); Interlocked.Exchange(ref _toolTicks, 0);
+        Interlocked.Exchange(ref _turnToolCalls, 0); Interlocked.Exchange(ref _turnInterrupted, 0);
+    }
+
+    private void FinishTurnTiming()
+    {
+        var end = Interlocked.Exchange(ref _tUserEnd, 0);
+        if (end == 0) return;                       // a turn without user words (context, idle) isn't a measured turn
+        var t = new LiveTurnTiming(Interlocked.Increment(ref _timedTurns), Ms(end, Interlocked.Read(ref _tFirstAudio)), Ms(end, Interlocked.Read(ref _tFirstTool)),
+            System.Diagnostics.Stopwatch.GetElapsedTime(0, Interlocked.Read(ref _toolTicks)).TotalMilliseconds, _turnToolCalls, _turnInterrupted != 0);
+        Log.Info("live", $"turn {t.Turn} firstAudioMs={t.FirstAudioMs?.ToString("0") ?? "-"} firstToolCallMs={t.FirstToolCallMs?.ToString("0") ?? "-"} toolMs={t.ToolMs:0} tools={t.ToolCalls} interrupted={t.Interrupted}");
+        try { TurnTimed?.Invoke(t); } catch (Exception ex) { Log.Warn("live", "turn timing listener failed", ex); }
+    }
 
     public static string BuildInstruction(LiveOptions o) =>
         $"""
@@ -273,6 +304,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             return;
         }
         lock (_gate) { StartUserTurn(); _userTurn.Append(text.Trim()); _lastUserWords = _time.GetUtcNow(); }
+        MarkUserEnd();
         Say(CaptionSpeaker.User, text.Trim(), true);
         _speaker.Clear();
         SetState(CompanionState.Thinking, "typed");
@@ -390,6 +422,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         {
             _speechActive = false;
             _outbox.Writer.TryWrite(null); // end of the stream for this utterance
+            MarkUserEnd();
             if (State is CompanionState.Hearing) SetState(CompanionState.Thinking, "pause");
         }
     }
@@ -441,6 +474,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         {
             case LiveAudio a:
                 _speaker.Enqueue(a.Pcm, a.SampleRate);
+                Interlocked.CompareExchange(ref _tFirstAudio, System.Diagnostics.Stopwatch.GetTimestamp(), 0);
                 if (State is not (CompanionState.Working or CompanionState.AwaitingYes)) SetState(CompanionState.Speaking, "audio");
                 break;
 
@@ -463,10 +497,19 @@ public sealed class LiveCompanion : IAsyncDisposable
                     if (answer is not null)
                     {
                         Say(CaptionSpeaker.User, answer, false);
-                        if (LiveApproval.ClassifyAnswer(answer) is { } yes)
+                        // Transcription arrives in pieces ("جی" … " نہیں"). Every piece voids a pending yes; "no" is decided at
+                        // once (declining is always safe); "yes" only after the answer is complete: the user has stopped
+                        // talking and no more transcript came for AnswerSettle (U9 review 1).
+                        var seq = Interlocked.Increment(ref _answerSeq);
+                        switch (LiveApproval.ClassifyAnswer(answer))
                         {
-                            Log.Info("live", $"spoken answer to the question: {(yes ? "yes" : "no")}");
-                            _approval.AnswerByVoice(yes);
+                            case false:
+                                Log.Info("live", "spoken answer to the question: no");
+                                _approval.AnswerByVoice(false);
+                                break;
+                            case true:
+                                _ = ConfirmYesWhenCompleteAsync(seq, ct);
+                                break;
                         }
                         break;
                     }
@@ -490,8 +533,9 @@ public sealed class LiveCompanion : IAsyncDisposable
                 break;
 
             case LiveInterrupted:
+                _speaker.Clear();                     // first: the voice stops before any bookkeeping
                 lock (_gate) _contextPending = false; // the user spoke over the answer to the context
-                _speaker.Clear();
+                Interlocked.Exchange(ref _turnInterrupted, 1);
                 Log.Info("live", "interrupted by the user");
                 FinishAssistantCaption();
                 SetState(CompanionState.Hearing, "interrupted");
@@ -499,6 +543,8 @@ public sealed class LiveCompanion : IAsyncDisposable
 
             case LiveTurnComplete:
                 FinishAssistantCaption();
+                FinishTurnTiming();
+                _broker.Priority?.EndTurn();          // U9: background tasks needn't wait out the grace once the reply is done
                 lock (_gate) { _userTurnClosed = true; _contextPending = false; }
                 _reconnects = 0;
                 if (State is not (CompanionState.Working or CompanionState.AwaitingYes))
@@ -512,6 +558,8 @@ public sealed class LiveCompanion : IAsyncDisposable
                 TurnSnapshot snap;
                 lock (_gate) snap = new TurnSnapshot(_turnSerial, _contextPending, _userTurnClosed,
                     _speechActive || _time.GetUtcNow() - _lastSpeech < _options.Hangover + _options.TranscriptGrace);
+                Interlocked.CompareExchange(ref _tFirstTool, System.Diagnostics.Stopwatch.GetTimestamp(), 0);
+                Interlocked.Add(ref _turnToolCalls, tc.Calls.Count);
                 _ = Task.Run(() => RunToolsAsync(tc.Calls, snap, ct), ct);
                 break;
             }
@@ -537,6 +585,7 @@ public sealed class LiveCompanion : IAsyncDisposable
 
             case LiveUsage u:
                 Usage?.Invoke(u.InputTokens, u.OutputTokens);
+                UsageReported?.Invoke(u);
                 break;
 
             case LiveWebSearched:
@@ -551,6 +600,32 @@ public sealed class LiveCompanion : IAsyncDisposable
     }
 
     private bool _userTurnClosed;
+    private long _answerSeq;
+
+    /// <summary>Accepts a spoken "yes" only once the answer is complete: no newer transcript piece arrived and the user
+    /// has been quiet (no loud microphone frame) for <see cref="LiveOptions.AnswerSettle"/>. Then the WHOLE answer is
+    /// classified again. A later piece (e.g. "… nahi") cancels this check and is judged on its own.</summary>
+    private async Task ConfirmYesWhenCompleteAsync(long seq, CancellationToken ct)
+    {
+        try
+        {
+            var deadline = _time.GetUtcNow() + TimeSpan.FromSeconds(10);
+            while (_time.GetUtcNow() < deadline)
+            {
+                await Task.Delay(_options.AnswerSettle, ct).ConfigureAwait(false);
+                if (Interlocked.Read(ref _answerSeq) != seq || _approval is not { IsWaitingForVoice: true }) return;  // more words came, or answered
+                string answer; DateTimeOffset lastLoud;
+                lock (_gate) { answer = _answer.ToString().Trim(); lastLoud = _lastLoud; }
+                if (_time.GetUtcNow() - lastLoud < _options.AnswerSettle) continue;                                   // still talking
+                if (LiveApproval.ClassifyAnswer(answer) != true) return;
+                Log.Info("live", "spoken answer to the question: yes (complete)");
+                _approval.AnswerByVoice(true);
+                return;
+            }
+            Log.Info("live", "a spoken yes was never completed (the user kept talking); the question stays open");
+        }
+        catch (OperationCanceledException) { }
+    }
     private readonly HashSet<string> _serviceCancelled = new(StringComparer.Ordinal);
 
     private void FinishAssistantCaption()
@@ -585,6 +660,13 @@ public sealed class LiveCompanion : IAsyncDisposable
     private static bool ContainedChange(string tool) => tool == "files_create_document";
 
     private async Task RunToolsAsync(IReadOnlyList<LiveFunctionCall> calls, TurnSnapshot snap, CancellationToken ct)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { await RunToolsCoreAsync(calls, snap, ct).ConfigureAwait(false); }
+        finally { Interlocked.Add(ref _toolTicks, System.Diagnostics.Stopwatch.GetTimestamp() - started); }
+    }
+
+    private async Task RunToolsCoreAsync(IReadOnlyList<LiveFunctionCall> calls, TurnSnapshot snap, CancellationToken ct)
     {
         SetState(CompanionState.Working, "tools");
         var responses = new List<LiveToolResponse>();
@@ -677,8 +759,9 @@ public sealed class LiveCompanion : IAsyncDisposable
         }
     }
 
-    /// <summary>Tools whose output is the user's own PC state rather than content someone else could have written.</summary>
-    private static bool TrustedOutput(string tool) => tool.StartsWith("system_", StringComparison.Ordinal);
+    /// <summary>Read tools whose output is not untrusted content: system readings, and (U8) the user's own memories and
+    /// workflow list (an imported workflow is flagged "untrusted" in the result, which still turns careful mode on).</summary>
+    private static bool TrustedOutput(string tool) => tool.StartsWith("system_", StringComparison.Ordinal) || tool is "memory_recall" or "workflow_list";
 
     private async Task<(JsonObject Response, (byte[], string)? Image)> RunToolAsync(LiveFunctionCall call, string words, RunAuthorization auth, CancellationToken ct)
     {
@@ -796,6 +879,12 @@ public sealed class LiveCompanion : IAsyncDisposable
         "pc_open_settings_page" => "Opening Settings",
         var t when t.StartsWith("pc_", StringComparison.Ordinal) => "Checking your PC",
         var t when t.StartsWith("cleanup_", StringComparison.Ordinal) => "Cleaning up",
+        "code_apply_patch" or "code_undo_patch" => "Changing your project files",
+        "code_build_check" => "Building your project in a sandbox",
+        var t when t.StartsWith("code_", StringComparison.Ordinal) => "Looking at your project",
+        "create_diagram" => "Drawing the diagram",
+        "create_image_composition" => "Making the image",
+        var t when t.StartsWith("create_", StringComparison.Ordinal) => "Creating the file",
         _ => "Working on it",
     };
 
@@ -815,3 +904,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         _speaker.Dispose();
     }
 }
+
+/// <summary>U9: one live turn's latency, from the end of the user's speech (local silence detection) or typed text.
+/// Network and model time are included (they are what the user waits for); mocks measure only local overhead.</summary>
+public sealed record LiveTurnTiming(long Turn, double? FirstAudioMs, double? FirstToolCallMs, double ToolMs, int ToolCalls, bool Interrupted);

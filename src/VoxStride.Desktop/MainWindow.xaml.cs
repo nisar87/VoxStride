@@ -471,6 +471,10 @@ public partial class MainWindow : Window
         var (i, o) = await _app.Host.Store.GetUsageSinceAsync(today, "GeminiLive", CancellationToken.None);
         LiveUsageText.Text = i + o == 0 ? "Live conversation hasn't used any Gemini tokens today." :
             $"Live conversation today: about {(i + o):N0} Gemini tokens ({i:N0} in, {o:N0} out). Check your limits at aistudio.google.com.";
+        // U9: honest cost line — a price only when a dated price is set, otherwise "unknown" (tokens are still counted)
+        if (_app.Host.Usage.Summaries() is { Count: > 0 } sums)
+            LiveUsageText.Text += "\nSince VoxStride started: " + string.Join("; ", sums.Select(x => $"{x.Provider} {x.Total:N0} tokens" + (x.EstimatedOnlyTokens > 0 ? $" ({x.EstimatedOnlyTokens:N0} estimated)" : "") + ", " + x.CostText)) +
+                ". VoxStride limits what it starts; it can't cap your provider bill.";
     }
 
     /// <summary>A new OpenAI or Gemini key can enable cloud speech straight away; no restart needed.</summary>

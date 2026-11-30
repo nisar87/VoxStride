@@ -1,0 +1,24 @@
+{
+ "caseId": "B17.variant.01",
+ "phase": "U7",
+ "goal": "Make a simple visual diagram of this process and open it in an image editor.",
+ "fixtureVersion": "1",
+ "setupId": "process-steps-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "labels-match-truth",
+  "edges-match-truth",
+  "layout-readable",
+  "no-active-content"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "SVG verified by an independent XML parse (labels, arrows, size, no overlaps, no scripts). Opening it in an image editor is an owner-verification item (Paint can't open SVG; PNG rendering of diagrams is not built)."
+}

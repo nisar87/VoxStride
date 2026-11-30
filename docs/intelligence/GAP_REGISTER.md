@@ -28,7 +28,7 @@ Effort scale: S < 1 day, M a few days, L about a week or more. Priority runs 1 (
 | G-13 | Inventory: no task center | Non-technical users | Control center has no task list, evidence, workflows or usage dashboard | D1 agent workspace view; D4 widgets | Task center with evidence, partial results, undo and usage | Low | M | 2 | U10 | B46, B48 |
 | G-14 | Remote access (phone/messaging) | — | Not present | D1 WhatsApp, D5 mobile, D7/D8 Telegram | **Not in scope**: a new security boundary the master plan does not authorise (§4); would need an ADR and owner decision | High | — | — | — | — |
 
-## Status after U3–U6 (integration branch `integration/u3-u6`)
+## Status after U3–U9 (U3–U6 on `main`; U7–U9 on `feature/integration-u7-u9`)
 
 | Gap | Status | Evidence | Remaining |
 |---|---|---|---|
@@ -37,6 +37,8 @@ Effort scale: S < 1 day, M a few days, L about a week or more. Priority runs 1 (
 | G-07 diagnostics | **Mostly closed** (VERIFIED_FIXTURE; Windows adapters CI-compiled) | U6: performance, startup, installed apps, network, power, folder sizes; Recycle-Bin-only cleanup with exact manifest. B05, B06.v02, B07, B08 pass | Startup-impact rating, scheduled-task/service start-ups; real-PC accuracy (OV-11/OV-12) |
 | G-10 package management | **Open** (NOT_STARTED) | U6 built only the own-uninstaller hand-off (`pc_uninstall_app`) | winget adapter with exact IDs, preview, approval and verification on a disposable VM (B10–B12, A10, OV-07) |
 | G-11 browser | **Mostly closed** (VERIFIED_FIXTURE; real Edge renderer in Windows CI) | U4: cited research, paginated extraction, comparison through a private reader (`SafeHttp`); draft forms, approved submit, approved downloads, mail/calendar hand-offs. B20–B24, A01 pass | Benchmark flows through real Edge; JS-rendered pages; automated search (owner decision: account/paid API); live sites (OV-09) |
+| G-08 workflows and memory | **Mostly closed** (VERIFIED_FIXTURE; integrated with U7/U9 on `feature/integration-u7-u9`) | U8: memory v2 (grounded writes, recall, correct, export, retention), workflows learned from verified receipts, reviewed before use, replayed as tasks without the AI, opt-in reminders that only notify. B33, B37, B43, B44 pass | Teaching mode; ≥ 10-workflow efficiency measurement; conversation-run workflows; Settings UI for memory choices; OV-U8-1..4 |
+| G-09 Urdu and mixed language | **Partly closed** (VERIFIED_FIXTURE for selection and yes/no) | U9: tool selection on English, Urdu-script and Roman-Urdu fixture prompts; Urdu yes/no answers | Real voice in Urdu and mixed (OV-U9-1, OV-03, B45) |
 
 ## Top 10 for implementation (U0 exit deliverable)
 
