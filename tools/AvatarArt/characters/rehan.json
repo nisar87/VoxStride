@@ -18,24 +18,24 @@
   "runtimeHeight": 1536,
   "runtimeCrop": [
    0,
-   230,
+   62,
    1024,
-   1536
+   1368
   ],
-  "note": "Master pending (N1). Deliver on the full 1024x1536 transparent canvas with the same framing as Nova; edits are delivered on the same full canvas; kit_build crops to runtimeCrop (Nova's value until re-measured)."
+  "note": "Premium master candidate received 2026-11-30 (status received_candidate, awaiting owner approval). Edits are delivered on the full 1024x1536 canvas; runtimeCrop aligns the eye line with Nova's (Zara: raised to keep the bun whole)."
  },
  "guides": {
   "head_top_min_y": 0.05,
-  "eye_line_y": 0.3451,
-  "pupil_left_x": 0.4517,
-  "pupil_right_x": 0.5535,
-  "mouth_y": 0.4147,
-  "chin_y": 0.4557,
-  "shoulder_y": 0.5339,
+  "eye_line_y": 0.2358,
+  "pupil_left_x": 0.4535,
+  "pupil_right_x": 0.559,
+  "mouth_y": 0.3092,
+  "chin_y": 0.3626,
+  "shoulder_y": 0.4408,
   "shoulder_left_x": 0.2295,
   "shoulder_right_x": 0.7715,
-  "hands_top_y": 0.8724,
-  "hands_bottom_y": 0.9766,
+  "hands_top_y": 0.8307,
+  "hands_bottom_y": 0.9889,
   "side_margin_x": 0.1
  },
  "tolerance": 0.025,
@@ -50,10 +50,10 @@
    "suffix": "eyes_closed",
    "stage": "N2",
    "region": [
-    0.4004,
-    0.3112,
-    0.6104,
-    0.362
+    0.4141,
+    0.207,
+    0.6006,
+    0.2526
    ],
    "what": "both eyes gently closed"
   },
@@ -61,10 +61,10 @@
    "suffix": "mouth_A",
    "stage": "N2",
    "region": [
-    0.4395,
-    0.3945,
-    0.5684,
-    0.4557
+    0.4453,
+    0.293,
+    0.5732,
+    0.3626
    ],
    "what": "open 'ah'"
   },
@@ -72,10 +72,10 @@
    "suffix": "mouth_O",
    "stage": "N2",
    "region": [
-    0.4395,
-    0.3945,
-    0.5684,
-    0.4557
+    0.4453,
+    0.293,
+    0.5732,
+    0.3626
    ],
    "what": "rounded 'oh'"
   },
@@ -83,10 +83,10 @@
    "suffix": "mouth_E",
    "stage": "N2",
    "region": [
-    0.4395,
-    0.3945,
-    0.5684,
-    0.4557
+    0.4453,
+    0.293,
+    0.5732,
+    0.3626
    ],
    "what": "spread 'ee'"
   },
@@ -94,10 +94,10 @@
    "suffix": "mouth_FV",
    "stage": "N2",
    "region": [
-    0.4395,
-    0.3945,
-    0.5684,
-    0.4557
+    0.4453,
+    0.293,
+    0.5732,
+    0.3626
    ],
    "what": "upper teeth on lower lip"
   },
@@ -105,10 +105,10 @@
    "suffix": "mouth_smile_open",
    "stage": "N2",
    "region": [
-    0.4297,
-    0.3906,
-    0.5781,
-    0.4557
+    0.4355,
+    0.2904,
+    0.583,
+    0.3626
    ],
    "what": "open happy smile"
   },
@@ -116,10 +116,10 @@
    "suffix": "eyes_wide",
    "stage": "N2",
    "region": [
-    0.3955,
-    0.3027,
-    0.6152,
-    0.3646
+    0.4102,
+    0.2012,
+    0.6025,
+    0.2546
    ],
    "what": "eyes wide, brows raised (surprise)"
   },
@@ -127,10 +127,10 @@
    "suffix": "concerned",
    "stage": "N2",
    "region": [
-    0.3955,
-    0.306,
-    0.6152,
-    0.4505
+    0.4102,
+    0.2025,
+    0.6025,
+    0.3255
    ],
    "what": "worried brows, soft closed mouth"
   },
@@ -294,5 +294,5 @@
   }
  ],
  "landmarks": "art/characters/rehan/landmarks.json",
- "status": "profile ready; master pending; guides, crop and edit regions are Nova's until measured on this character's master"
+ "status": "received_candidate"
 }

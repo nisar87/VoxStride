@@ -1,0 +1,112 @@
+{
+  "delivery_date": "2026-11-30",
+  "purpose": "Five new premium master artwork candidates; not approved final animation kits.",
+  "nova_reference_sha256": "95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c",
+  "characters": {
+    "zara": {
+      "filename": "zara_master_neutral.png",
+      "source_filename": "rose_pink_headphone_portrait_cutout.png",
+      "sha256": "9c5368aeed82b94857213f959a8a417dc725bb378be97ade25e5b5c6e570de09",
+      "status": "received_candidate_pending_approval",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_zero_percent": 54.79,
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        116,
+        118,
+        899,
+        1536
+      ],
+      "top_and_side_edge_pixels_alpha_ge_128": 0,
+      "appearance": "Copper auburn bun, freckles, green eyes, rose-pink tailored jacket and rose-gold headphones."
+    },
+    "ayaan": {
+      "filename": "ayaan_master_neutral.png",
+      "source_filename": "futuristic_teal_clad_character_cutout.png",
+      "sha256": "f0ea96074e5d7638de44991be19a78ba4306cd441a6e296371a09026ce5eab89",
+      "status": "received_candidate_pending_approval",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_zero_percent": 54.09,
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        61,
+        272,
+        951,
+        1536
+      ],
+      "top_and_side_edge_pixels_alpha_ge_128": 0,
+      "appearance": "Dark hair, warm brown eyes, clear glasses, teal tailored jacket and silver headphones."
+    },
+    "kai": {
+      "filename": "kai_master_neutral.png",
+      "source_filename": "isolated_futuristic_green_hoodie_character.png",
+      "sha256": "bf50987100dbb427a142cdcd8e8c6ecad8ac5167b8c33cfd03b662eadbb0730a",
+      "status": "received_candidate_pending_approval",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_zero_percent": 51.68,
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        81,
+        227,
+        943,
+        1536
+      ],
+      "top_and_side_edge_pixels_alpha_ge_128": 0,
+      "appearance": "Copper-orange hair, blue eyes, emerald technical hoodie and gaming-style headphones."
+    },
+    "sage": {
+      "filename": "sage_master_neutral.png",
+      "source_filename": "futuristic_silver_haired_woman_portrait.png",
+      "sha256": "8c3173f6228e9d635294e0f8d30fe9cd78bf92ae4eff2108ea90a5ebc2966857",
+      "status": "received_candidate_pending_approval",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_zero_percent": 46.29,
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        52,
+        224,
+        976,
+        1536
+      ],
+      "top_and_side_edge_pixels_alpha_ge_128": 0,
+      "appearance": "Long silver-white hair, lavender eyes, mature elegant styling, navy jacket and violet-silver headphones."
+    },
+    "rehan": {
+      "filename": "rehan_master_neutral.png",
+      "source_filename": "isolated_maroon_clad_character_with_headphones.png",
+      "sha256": "d351d5f79a019bab8245670dc1713b41ac4600d9e3499fa0c1ec1194fba58522",
+      "status": "received_candidate_pending_approval",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_zero_percent": 43.02,
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        20,
+        129,
+        1002,
+        1536
+      ],
+      "top_and_side_edge_pixels_alpha_ge_128": 0,
+      "appearance": "Dark hair, short groomed facial hair, burgundy contemporary Eastern formalwear and burgundy-silver headphones."
+    }
+  }
+}

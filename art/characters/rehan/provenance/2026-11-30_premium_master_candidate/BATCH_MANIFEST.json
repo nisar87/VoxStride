@@ -1,0 +1,14 @@
+{
+ "delivery": "VoxStride_Premium_Five_Character_Masters.zip",
+ "received": "2026-11-30",
+ "status": "received_candidate",
+ "file": "rehan_master_neutral.png",
+ "sha256": "d351d5f79a019bab8245670dc1713b41ac4600d9e3499fa0c1ec1194fba58522",
+ "source_filename": "isolated_maroon_clad_character_with_headphones.png",
+ "verified_sha256": "d351d5f79a019bab8245670dc1713b41ac4600d9e3499fa0c1ec1194fba58522",
+ "checks": {
+  "charkit_check": "CHECK (5.2% in side margins)",
+  "animation_qa_master_only": "female 8/8, male 8/8 (timing only; no face artwork yet)"
+ },
+ "notes": "Generation tool reported as ChatGPT image generation; exact prompt and model not supplied (licensing record open)."
+}

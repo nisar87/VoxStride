@@ -1,0 +1,9 @@
+# Sage master candidate provenance
+
+Delivery date: 2026-11-30. Origin: newly generated with ChatGPT image generation in the preceding artwork redesign session. The selected isolated transparent cutout is delivered byte-for-byte without additional editing, rescaling or alpha modification in this packaging step. Exact generator model version, exact original generation prompt and selected cutout generation ID are not recoverable from the available metadata. Do not infer them. Earlier displayed portrait variants are not this exact selected byte sequence.
+
+Art direction (summary, not an exact prompt transcript): Match approved Nova's semi-realistic, premium studio-rendered quality, waist-up presentation, friendly closed-mouth neutral expression and consistent V headset branding; retain each character's individual face, hairstyle, palette and personality. Long silver-white hair, lavender eyes, mature elegant styling, navy jacket and violet-silver headphones. The original Nova benchmark checksum is 95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c. Earlier legacy images were used as identity guidance in the design discussion; exact tool-side reference attachment list is not available.
+
+Original source filename: `futuristic_silver_haired_woman_portrait.png`. Delivered filename: `sage_master_neutral.png`. SHA-256: `8c3173f6228e9d635294e0f8d30fe9cd78bf92ae4eff2108ea90a5ebc2966857`. Canvas: 1024 x 1536 RGBA. Alpha zero: 46.29%; alpha maximum: 254; alpha >=128 bounding box (exclusive right/bottom): [52, 224, 976, 1536]. No alpha >=128 pixels touch top or sides. Bottom waist crop intentional. No external third-party model or paid asset is asserted. Commercial release remains subject to the project's licensing review.
+
+Status: received master candidate; visual and technical approval pending. Face and body animation kit NOT included. No runtime or lip-sync claim.

@@ -1,0 +1,89 @@
+{
+ "about": "Kai premium master CANDIDATE (received 2026-11-30, status received_candidate, NOT approved): landmarks in pixels of the ORIGINAL 1024x1536 master, measured on magnified grids and refined numerically (pupil = darkest-12% centroid; lips = redness profile). Viewer's left/right. shoulder_y and hands are estimates.",
+ "face_center": [
+  516,
+  554
+ ],
+ "nose": [
+  519,
+  535
+ ],
+ "head_radius": 102,
+ "eyes": {
+  "L": {
+   "box": [
+    442,
+    465,
+    490,
+    482
+   ],
+   "pupil": [
+    465.3,
+    471.8
+   ]
+  },
+  "R": {
+   "box": [
+    542,
+    465,
+    590,
+    482
+   ],
+   "pupil": [
+    567.6,
+    470.0
+   ]
+  }
+ },
+ "brows": {
+  "L": {
+   "box": [
+    430,
+    442,
+    497,
+    455
+   ]
+  },
+  "R": {
+   "box": [
+    535,
+    442,
+    605,
+    454
+   ]
+  }
+ },
+ "mouth": {
+  "box": [
+   472,
+   561,
+   568,
+   605
+  ],
+  "corners": [
+   [
+    478,
+    574
+   ],
+   [
+    562,
+    572
+   ]
+  ],
+  "closedLips": [
+   478,
+   567,
+   562,
+   591
+  ]
+ },
+ "chin_y": 637,
+ "shoulder_y": 757,
+ "hands_box_estimate": [
+  338,
+  1337,
+  700,
+  1513
+ ],
+ "lip_seam_y": 575
+}

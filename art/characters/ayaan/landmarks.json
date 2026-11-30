@@ -1,0 +1,89 @@
+{
+ "about": "Ayaan premium master CANDIDATE (received 2026-11-30, status received_candidate, NOT approved): landmarks in pixels of the ORIGINAL 1024x1536 master, measured on magnified grids and refined numerically (pupil = darkest-12% centroid; lips = redness profile). Viewer's left/right. shoulder_y and hands are estimates.",
+ "face_center": [
+  517,
+  577
+ ],
+ "nose": [
+  520,
+  554
+ ],
+ "head_radius": 101,
+ "eyes": {
+  "L": {
+   "box": [
+    442,
+    481,
+    490,
+    499
+   ],
+   "pupil": [
+    466.8,
+    487.6
+   ]
+  },
+  "R": {
+   "box": [
+    542,
+    481,
+    592,
+    499
+   ],
+   "pupil": [
+    567.5,
+    486.8
+   ]
+  }
+ },
+ "brows": {
+  "L": {
+   "box": [
+    425,
+    459,
+    495,
+    469
+   ]
+  },
+  "R": {
+   "box": [
+    540,
+    459,
+    600,
+    468
+   ]
+  }
+ },
+ "mouth": {
+  "box": [
+   472,
+   578,
+   571,
+   623
+  ],
+  "corners": [
+   [
+    478,
+    591
+   ],
+   [
+    565,
+    590
+   ]
+  ],
+  "closedLips": [
+   478,
+   584,
+   565,
+   609
+  ]
+ },
+ "chin_y": 666,
+ "shoulder_y": 786,
+ "hands_box_estimate": [
+  323,
+  1338,
+  713,
+  1501
+ ],
+ "lip_seam_y": 595
+}

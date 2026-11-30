@@ -1,0 +1,89 @@
+{
+ "about": "Rehan premium master CANDIDATE (received 2026-11-30, status received_candidate, NOT approved): landmarks in pixels of the ORIGINAL 1024x1536 master, measured on magnified grids and refined numerically (pupil = darkest-12% centroid; lips = redness profile). Viewer's left/right. shoulder_y and hands are estimates.",
+ "face_center": [
+  518,
+  460
+ ],
+ "nose": [
+  520,
+  435
+ ],
+ "head_radius": 108,
+ "eyes": {
+  "L": {
+   "box": [
+    440,
+    355,
+    492,
+    375
+   ],
+   "pupil": [
+    464.4,
+    363.1
+   ]
+  },
+  "R": {
+   "box": [
+    545,
+    355,
+    597,
+    375
+   ],
+   "pupil": [
+    572.4,
+    361.4
+   ]
+  }
+ },
+ "brows": {
+  "L": {
+   "box": [
+    425,
+    330,
+    497,
+    345
+   ]
+  },
+  "R": {
+   "box": [
+    537,
+    327,
+    612,
+    342
+   ]
+  }
+ },
+ "mouth": {
+  "box": [
+   468,
+   460,
+   575,
+   510
+  ],
+  "corners": [
+   [
+    474,
+    476
+   ],
+   [
+    569,
+    474
+   ]
+  ],
+  "closedLips": [
+   474,
+   466,
+   569,
+   496
+  ]
+ },
+ "chin_y": 557,
+ "shoulder_y": 677,
+ "hands_box_estimate": [
+  309,
+  1276,
+  716,
+  1519
+ ],
+ "lip_seam_y": 479
+}

@@ -1,0 +1,87 @@
+{
+  "files": {
+    "rehan_master_neutral.png": {
+      "stage": "N1",
+      "what": "approved neutral master",
+      "present": true,
+      "size": [
+        1024,
+        1536
+      ],
+      "transparentFraction": 0.439,
+      "hazePixels": 2,
+      "silhouetteTop": 0.084,
+      "sideMarginFraction": 0.0519,
+      "bodyMeetsBottom": true,
+      "issues": [
+        "5.2% of the character is in the outer 10% side margins (needed for gestures)"
+      ],
+      "status": "check"
+    },
+    "rehan_eyes_closed.png": {
+      "stage": "N2",
+      "what": "both eyes gently closed",
+      "present": false
+    },
+    "rehan_mouth_A.png": {
+      "stage": "N2",
+      "what": "open 'ah'",
+      "present": false
+    },
+    "rehan_mouth_O.png": {
+      "stage": "N2",
+      "what": "rounded 'oh'",
+      "present": false
+    },
+    "rehan_mouth_E.png": {
+      "stage": "N2",
+      "what": "spread 'ee'",
+      "present": false
+    },
+    "rehan_mouth_FV.png": {
+      "stage": "N2",
+      "what": "upper teeth on lower lip",
+      "present": false
+    },
+    "rehan_mouth_smile_open.png": {
+      "stage": "N2",
+      "what": "open happy smile",
+      "present": false
+    },
+    "rehan_eyes_wide.png": {
+      "stage": "N2",
+      "what": "eyes wide, brows raised (surprise)",
+      "present": false
+    },
+    "rehan_concerned.png": {
+      "stage": "N2",
+      "what": "worried brows, soft closed mouth",
+      "present": false
+    },
+    "rehan_arms_removed.png": {
+      "stage": "N3",
+      "what": "torso with both arms removed and jacket completed",
+      "present": false
+    },
+    "rehan_hair_back.png": {
+      "stage": "N3",
+      "what": "only the hair behind head and shoulders",
+      "present": false
+    },
+    "rehan_wave.png": {
+      "stage": "N3",
+      "what": "viewer's-right hand raised, waving",
+      "present": false
+    },
+    "rehan_thumbs_up.png": {
+      "stage": "N3",
+      "what": "viewer's-right hand thumbs-up at chest height",
+      "present": false
+    },
+    "rehan_talk_hand.png": {
+      "stage": "N3",
+      "what": "viewer's-right hand open palm in front of chest",
+      "present": false
+    }
+  }
+}

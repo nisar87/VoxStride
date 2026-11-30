@@ -1,0 +1,9 @@
+# Kai master candidate provenance
+
+Delivery date: 2026-11-30. Origin: newly generated with ChatGPT image generation in the preceding artwork redesign session. The selected isolated transparent cutout is delivered byte-for-byte without additional editing, rescaling or alpha modification in this packaging step. Exact generator model version, exact original generation prompt and selected cutout generation ID are not recoverable from the available metadata. Do not infer them. Earlier displayed portrait variants are not this exact selected byte sequence.
+
+Art direction (summary, not an exact prompt transcript): Match approved Nova's semi-realistic, premium studio-rendered quality, waist-up presentation, friendly closed-mouth neutral expression and consistent V headset branding; retain each character's individual face, hairstyle, palette and personality. Copper-orange hair, blue eyes, emerald technical hoodie and gaming-style headphones. The original Nova benchmark checksum is 95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c. Earlier legacy images were used as identity guidance in the design discussion; exact tool-side reference attachment list is not available.
+
+Original source filename: `isolated_futuristic_green_hoodie_character.png`. Delivered filename: `kai_master_neutral.png`. SHA-256: `bf50987100dbb427a142cdcd8e8c6ecad8ac5167b8c33cfd03b662eadbb0730a`. Canvas: 1024 x 1536 RGBA. Alpha zero: 51.68%; alpha maximum: 254; alpha >=128 bounding box (exclusive right/bottom): [81, 227, 943, 1536]. No alpha >=128 pixels touch top or sides. Bottom waist crop intentional. No external third-party model or paid asset is asserted. Commercial release remains subject to the project's licensing review.
+
+Status: received master candidate; visual and technical approval pending. Face and body animation kit NOT included. No runtime or lip-sync claim.

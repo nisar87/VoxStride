@@ -1,0 +1,89 @@
+{
+ "about": "Zara premium master CANDIDATE (received 2026-11-30, status received_candidate, NOT approved): landmarks in pixels of the ORIGINAL 1024x1536 master, measured on magnified grids and refined numerically (pupil = darkest-12% centroid; lips = redness profile). Viewer's left/right. shoulder_y and hands are estimates.",
+ "face_center": [
+  517,
+  554
+ ],
+ "nose": [
+  520,
+  540
+ ],
+ "head_radius": 107,
+ "eyes": {
+  "L": {
+   "box": [
+    440,
+    460,
+    487,
+    480
+   ],
+   "pupil": [
+    463.1,
+    469.8
+   ]
+  },
+  "R": {
+   "box": [
+    547,
+    459,
+    595,
+    480
+   ],
+   "pupil": [
+    570.4,
+    466.5
+   ]
+  }
+ },
+ "brows": {
+  "L": {
+   "box": [
+    435,
+    435,
+    497,
+    447
+   ]
+  },
+  "R": {
+   "box": [
+    540,
+    430,
+    605,
+    442
+   ]
+  }
+ },
+ "mouth": {
+  "box": [
+   469,
+   562,
+   572,
+   611
+  ],
+  "corners": [
+   [
+    475,
+    574
+   ],
+   [
+    566,
+    571
+   ]
+  ],
+  "closedLips": [
+   475,
+   568,
+   566,
+   597
+  ]
+ },
+ "chin_y": 640,
+ "shoulder_y": 760,
+ "hands_box_estimate": [
+  304,
+  1252,
+  715,
+  1534
+ ],
+ "lip_seam_y": 578
+}

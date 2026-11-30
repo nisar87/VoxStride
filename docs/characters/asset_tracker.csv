@@ -1,0 +1,85 @@
+character,stage,filename,checker_type,baseline_status,next_action
+nova,N1,nova_master_neutral.png,master,approved_reference,Preserve approved source; recheck HEAD/hash.
+nova,N2,nova_eyes_closed.png,face,approved_reference,Preserve approved source; recheck HEAD/hash.
+nova,N2,nova_mouth_A.png,face,integrated_review_candidate_needs_correction,"Existing delivered artwork reference, not final; targeted correction only."
+nova,N2,nova_mouth_O.png,face,integrated_review_candidate_needs_correction,"Existing delivered artwork reference, not final; targeted correction only."
+nova,N2,nova_mouth_E.png,face,integrated_review_candidate_needs_correction,"Existing delivered artwork reference, not final; targeted correction only."
+nova,N2,nova_mouth_FV.png,face,integrated_review_candidate_needs_correction,"Existing delivered artwork reference, not final; targeted correction only."
+nova,N2,nova_mouth_smile_open.png,face,integrated_review_candidate_needs_correction,"Existing delivered artwork reference, not final; targeted correction only."
+nova,N2,nova_eyes_wide.png,face,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+nova,N2,nova_concerned.png,face,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+nova,N3,nova_arms_removed.png,body-layer,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+nova,N3,nova_hair_back.png,separate-layer,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+nova,N3,nova_wave.png,body-pose,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+nova,N3,nova_thumbs_up.png,body-pose,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+nova,N3,nova_talk_hand.png,body-pose,missing,Await owner-delivered art or available suitable free tool; verify current HEAD.
+zara,N1,zara_master_neutral.png,master,received_candidate,Owner decision on premium master (2026-11-30); hashes frozen only after approval.
+zara,N2,zara_eyes_closed.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_mouth_A.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_mouth_O.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_mouth_E.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_mouth_FV.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_mouth_smile_open.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_eyes_wide.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N2,zara_concerned.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N3,zara_arms_removed.png,body-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N3,zara_hair_back.png,separate-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N3,zara_wave.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N3,zara_thumbs_up.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+zara,N3,zara_talk_hand.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/zara_asset_requests.md (after master approval).
+ayaan,N1,ayaan_master_neutral.png,master,received_candidate,Owner decision on premium master (2026-11-30); hashes frozen only after approval.
+ayaan,N2,ayaan_eyes_closed.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_mouth_A.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_mouth_O.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_mouth_E.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_mouth_FV.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_mouth_smile_open.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_eyes_wide.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N2,ayaan_concerned.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N3,ayaan_arms_removed.png,body-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N3,ayaan_hair_back.png,separate-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N3,ayaan_wave.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N3,ayaan_thumbs_up.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+ayaan,N3,ayaan_talk_hand.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/ayaan_asset_requests.md (after master approval).
+kai,N1,kai_master_neutral.png,master,received_candidate,Owner decision on premium master (2026-11-30); hashes frozen only after approval.
+kai,N2,kai_eyes_closed.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_mouth_A.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_mouth_O.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_mouth_E.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_mouth_FV.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_mouth_smile_open.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_eyes_wide.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N2,kai_concerned.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N3,kai_arms_removed.png,body-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N3,kai_hair_back.png,separate-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N3,kai_wave.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N3,kai_thumbs_up.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+kai,N3,kai_talk_hand.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/kai_asset_requests.md (after master approval).
+sage,N1,sage_master_neutral.png,master,received_candidate,Owner decision on premium master (2026-11-30); hashes frozen only after approval.
+sage,N2,sage_eyes_closed.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_mouth_A.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_mouth_O.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_mouth_E.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_mouth_FV.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_mouth_smile_open.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_eyes_wide.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N2,sage_concerned.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N3,sage_arms_removed.png,body-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N3,sage_hair_back.png,separate-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N3,sage_wave.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N3,sage_thumbs_up.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+sage,N3,sage_talk_hand.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/sage_asset_requests.md (after master approval).
+rehan,N1,rehan_master_neutral.png,master,received_candidate,Owner decision on premium master (2026-11-30); hashes frozen only after approval.
+rehan,N2,rehan_eyes_closed.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_mouth_A.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_mouth_O.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_mouth_E.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_mouth_FV.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_mouth_smile_open.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_eyes_wide.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N2,rehan_concerned.png,face,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N3,rehan_arms_removed.png,body-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N3,rehan_hair_back.png,separate-layer,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N3,rehan_wave.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N3,rehan_thumbs_up.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).
+rehan,N3,rehan_talk_hand.png,body-pose,missing,Request issued with measured coordinates: docs/characters/premium_2026-11-30/rehan_asset_requests.md (after master approval).

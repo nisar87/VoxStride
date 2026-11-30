@@ -1,0 +1,89 @@
+{
+ "about": "Sage premium master CANDIDATE (received 2026-11-30, status received_candidate, NOT approved): landmarks in pixels of the ORIGINAL 1024x1536 master, measured on magnified grids and refined numerically (pupil = darkest-12% centroid; lips = redness profile). Viewer's left/right. shoulder_y and hands are estimates.",
+ "face_center": [
+  520,
+  552
+ ],
+ "nose": [
+  520,
+  535
+ ],
+ "head_radius": 106,
+ "eyes": {
+  "L": {
+   "box": [
+    440,
+    455,
+    495,
+    476
+   ],
+   "pupil": [
+    467.2,
+    463.3
+   ]
+  },
+  "R": {
+   "box": [
+    550,
+    454,
+    605,
+    476
+   ],
+   "pupil": [
+    573.5,
+    461.7
+   ]
+  }
+ },
+ "brows": {
+  "L": {
+   "box": [
+    437,
+    427,
+    502,
+    442
+   ]
+  },
+  "R": {
+   "box": [
+    542,
+    420,
+    610,
+    437
+   ]
+  }
+ },
+ "mouth": {
+  "box": [
+   477,
+   560,
+   575,
+   608
+  ],
+  "corners": [
+   [
+    483,
+    575
+   ],
+   [
+    569,
+    571
+   ]
+  ],
+  "closedLips": [
+   483,
+   566,
+   569,
+   594
+  ]
+ },
+ "chin_y": 642,
+ "shoulder_y": 762,
+ "hands_box_estimate": [
+  338,
+  1341,
+  715,
+  1518
+ ],
+ "lip_seam_y": 577
+}
