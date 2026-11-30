@@ -106,7 +106,7 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
     internal static DiagramScene Scene(JsonObject a, Func<string, ImageAsset> asset)
     {
         string S(JsonObject o, string k, string d = "") => o[k]?.GetValue<string>() ?? d;
-        double N(JsonObject o, string k, double d = 0) => o[k] is JsonValue v ? v.GetValue<double>() : d;
+        double N(JsonObject o, string k, double d = 0) => o[k] is JsonValue v ? double.Parse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : d;
         var nodes = (a["nodes"] as JsonArray ?? []).OfType<JsonObject>().Select(o => new DiagramNode(S(o, "id"), S(o, "label"), S(o, "shape", "box"), o["fill"]?.GetValue<string>())).ToList();
         var edges = (a["edges"] as JsonArray ?? []).OfType<JsonObject>().Select(o => new DiagramEdge(S(o, "from"), S(o, "to"), o["label"]?.GetValue<string>())).ToList();
         var shapes = (a["shapes"] as JsonArray ?? []).OfType<JsonObject>().Select(o => new CanvasShape(S(o, "type"), N(o, "x"), N(o, "y"), N(o, "w"), N(o, "h"), N(o, "x2"), N(o, "y2"),

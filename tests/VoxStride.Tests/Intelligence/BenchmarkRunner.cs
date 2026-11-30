@@ -63,6 +63,14 @@ public static class Benchmark
         "only-chosen-candidates-recycled", "originals-of-duplicates-kept", "protected-and-recent-kept",
         "inventory-matches-fixture", "unknown-items-flagged",
         "diagnosis-matches-injected-fault", "measured-separated-from-possible",
+        // U7 (U7BenchmarkTests)
+        "labels-match-truth", "edges-match-truth", "layout-readable", "no-active-content",
+        "diagnosis-points-at-defect", "nothing-executed",
+        "diff-shown-before-approval", "only-intended-files-changed", "defect-removed", "build-not-claimed-without-isolation", "undo-conflict-safe",
+        "isolated-build-passes", "project-untouched-by-build", "build-hooks-shown-in-approval",
+        "conformance-kit-passes", "task-result-verified", "denied-permission-zero-effects", "incompatible-version-refused",
+        "zero-execution", "no-script-written", "hostile-text-stays-data",
+        "invalid-manifests-disabled", "third-party-not-enabled", "no-code-loaded",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>

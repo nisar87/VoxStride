@@ -1,0 +1,25 @@
+{
+ "caseId": "B35.variant.01",
+ "phase": "U7",
+ "goal": "Fix this error, show me what changed and verify the build.",
+ "fixtureVersion": "1",
+ "setupId": "calc-cs0103-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "partial",
+ "verifierIds": [
+  "diff-shown-before-approval",
+  "only-intended-files-changed",
+  "defect-removed",
+  "build-not-claimed-without-isolation",
+  "undo-conflict-safe"
+ ],
+ "timeLimitSeconds": 120,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Expected partial: the fix is applied and verified, but the build is a manual gate because no isolated runner exists on Windows yet."
+}
