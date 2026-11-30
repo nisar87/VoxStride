@@ -200,8 +200,11 @@ public sealed partial class WindowsUiAutomation
                 if (check is not null) return sent == 0 ? check : check with { Message = Stopped(check.Message ?? "I stopped.") };
                 if (!UiNative.SendChord(chord)) return new UiActionResult(false, "input_blocked", sent == 0 ? "Windows blocked the keys (the app may run as administrator)." : Stopped("Windows blocked the keys."));
                 sent++;
-                await Task.Delay(chord.Repeat > 1 ? 30 : 10, ct).ConfigureAwait(false);
-                lastInput = UiNative.LastInputTick();                               // our own keys are the latest input now
+                // let our own keys register, take that as the baseline, and only then wait: any input that arrives while
+                // we wait is the user's (GetLastInputInfo has the tick-count resolution, about 16 ms)
+                await Task.Delay(8, ct).ConfigureAwait(false);
+                lastInput = UiNative.LastInputTick();
+                if (chord.Repeat > 1 && i < chord.Repeat - 1) await Task.Delay(30, ct).ConfigureAwait(false);
             }
         }
         finally { UiNative.ReleaseStuckModifiers(); }

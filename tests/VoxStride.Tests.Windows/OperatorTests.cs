@@ -206,9 +206,14 @@ public sealed class OperatorTests(ITestOutputHelper output) : IDisposable
 
         // the user presses a key in the middle of a repeated key: we stop
         var typing = _ui.PressKeysAsync(Task1, w.Id, notes.Id, new KeyChord(false, false, false, "left", 20), _ => null, CancellationToken.None);
-        await Task.Delay(120);
-        keybd_event(0x87 /* F24: harmless */, 0, 0, 0); keybd_event(0x87, 0, 2, 0);
+        var before = UiNative.LastInputTick();
+        for (var k = 0; k < 6 && !typing.IsCompleted; k++)                              // a user typing a few keys
+        {
+            await Task.Delay(60);
+            keybd_event(0x87 /* F24: harmless */, 0, 0, 0); keybd_event(0x87, 0, 2, 0);
+        }
         var stopped = await typing;
+        output.WriteLine($"E2E-U3: last-input tick {before} -> {UiNative.LastInputTick()}, result {stopped.Error ?? "ok"}: {stopped.Message}");
         Assert.Contains(stopped.Error, new[] { "user_input", "keys_held" });
 
         // the user holds Shift in the middle: we stop (Win key would turn our next key into a Win+ shortcut)
