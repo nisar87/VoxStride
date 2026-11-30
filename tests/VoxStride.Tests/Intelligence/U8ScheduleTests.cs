@@ -94,6 +94,7 @@ public sealed class U8ScheduleTests : IDisposable
         var one = Assert.Single(late);
         Assert.Equal(3, one.Missed);
         Assert.Contains("You missed 3 reminders", one.Text);
+        Assert.Contains("Fri 27 Mar 09:00, your time", one.Text);                // the user's local time, not UTC
         Assert.Empty(again.Tick());
         Assert.True(new WorkflowLibrary(LibPath, _time).Schedules().Single().NextDueUtc > _time.GetUtcNow());
         again.Dispose();

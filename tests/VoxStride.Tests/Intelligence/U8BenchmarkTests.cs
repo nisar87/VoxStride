@@ -177,10 +177,14 @@ public sealed class U8BenchmarkTests
 
         var problems = WorkflowValidator.Validate(w, r.H.Registry);
         var hashesMatch = w.Steps.All(s => r.H.Registry.TryGet(s.Tool, out var t) && WorkflowIds.SchemaHash(t.Definition) == s.SchemaHash);
-        var ps = string.Join(",", w.Parameters.Select(p => p.Name + (p.Required ? "*" : "")));
+        var ps = string.Join(",", w.Parameters.Where(p => p.Required).Select(p => p.Name));
+        var labels = w.Parameters.Where(p => !p.Required).ToList();
         var bound = w.Steps[1].Args.ToJsonString();
-        run.Check("workflow-typed-and-parameterized", saved.Verified && problems.Count == 0 && hashesMatch && ps == "input_path*,output_name*" && bound.Contains("\"$table\":\"s1\"") && bound.Contains("{rows:s1}"),
-            $"steps: {string.Join(" → ", w.Steps.Select(s => s.Tool))}; parameters: {ps}; data rows bound to step 1's table, formulas sized by its row count; validator problems: {problems.Count}");
+        // template wording (sheet and row titles) is never a hidden literal: each is a named, optional parameter with a visible default
+        var labelsOk = labels.Count == 7 && labels.All(l => l.Name.StartsWith("text_", StringComparison.Ordinal) && l.Default is not null)
+                       && string.Join(",", labels.Select(l => l.Default)) == "Data,Summary,Measure,Value,Total units,Total revenue,Orders";
+        run.Check("workflow-typed-and-parameterized", saved.Verified && problems.Count == 0 && hashesMatch && ps == "input_path,output_name" && labelsOk && bound.Contains("\"$table\":\"s1\"") && bound.Contains("{rows:s1}"),
+            $"steps: {string.Join(" → ", w.Steps.Select(s => s.Tool))}; required parameters: {ps}; template texts as parameters with visible defaults: {string.Join(", ", labels.Select(l => l.Name + "=" + l.Default))}; data rows bound to step 1's table, formulas sized by its row count; validator problems: {problems.Count}");
 
         File.WriteAllText(Path.Combine(r.H.Desktop.Path, "sales-w48.csv"), Csv(Week48));
         var early = await r.Call(r.Say("do the weekly sales report with sales-w48.csv"), "workflow_run", new JsonObject { ["workflow"] = "Weekly sales report", ["parameters"] = WorkflowRig.Params(("input_path", "Desktop/sales-w48.csv"), ("output_name", "Early")) });
@@ -190,6 +194,7 @@ public sealed class U8BenchmarkTests
         var show = await r.Call(r.Say("show me the steps"), "workflow_review", new JsonObject { ["workflow"] = "Weekly sales report", ["action"] = "show" });
         var report = r.Engine.DryRun(w, new Dictionary<string, string> { ["input_path"] = "Desktop/sales-w48.csv", ["output_name"] = "x" });
         run.Check("dry-run-plan-shown", show.Verified && show.Message!.Contains("1. Read: files_read_document") && show.Message.Contains("2. Change: files_create_document") && show.Message.Contains("asks you first")
+                                         && show.Message.Contains("format=\"xlsx\"") && show.Message.Contains("text_5 = \"Total units\"") && show.Message.Contains("=SUM(Data!C2:C{rows:s1})")
                                          && report.Ok && report.ExpectedQuestions == 1 && report.ModelCalls == 0,
             $"plan: {string.Join(" ", report.Plan)}; expected confirmations {report.ExpectedQuestions}; dry run ok={report.Ok}");
 

@@ -159,7 +159,7 @@ public sealed class WorkflowScheduler : IDisposable
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException) { Log.Warn("schedules", "couldn't save a reminder's next time; not announcing it", ex); continue; }
                     if (w is null || w.State == WorkflowState.Disabled) continue;                  // consent withdrawn: silent
                     var late = now - due > Grace;
-                    notices.Add(new ScheduleNotice(s.Id, w.Id, w.Name, due, late ? missed : 0, w.Mutates, Text(s, w, due, late, missed)));
+                    notices.Add(new ScheduleNotice(s.Id, w.Id, w.Name, due, late ? missed : 0, w.Mutates, Text(s, w, TimeZoneInfo.ConvertTime(due, tz), late, missed)));
                 }
             Arm();
         }
@@ -168,9 +168,9 @@ public sealed class WorkflowScheduler : IDisposable
         return notices;
     }
 
-    private static string Text(WorkflowSchedule s, WorkflowDefinition w, DateTimeOffset due, bool late, int missed)
+    private static string Text(WorkflowSchedule s, WorkflowDefinition w, DateTimeOffset localDue, bool late, int missed)
     {
-        var what = late ? (missed > 1 ? $"You missed {missed} reminders" : "You missed a reminder") + $" to run \"{w.Name}\" (last one {due:yyyy-MM-dd HH:mm} UTC)."
+        var what = late ? (missed > 1 ? $"You missed {missed} reminders" : "You missed a reminder") + $" to run \"{w.Name}\" (last one {localDue:ddd d MMM HH:mm}, your time)."
                         : $"It's time to run \"{w.Name}\".";
         var how = w.State != WorkflowState.Active ? " It needs your review before it can run."
                 : w.Mutates ? " I won't run it on my own because it changes things: say \"run " + w.Name + "\" when you're ready."

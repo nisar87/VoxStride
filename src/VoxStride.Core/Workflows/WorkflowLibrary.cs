@@ -236,7 +236,7 @@ public static class WorkflowValidator
         var p = new List<string>();
         if (!WorkflowDeriver.NamePattern.IsMatch(d.Name ?? "")) p.Add("The name isn't valid.");
         if (d.Steps is null || d.Steps.Count is 0 or > WorkflowDeriver.MaxSteps) { p.Add("A workflow has 1 to 40 steps."); return p; }
-        if (d.Parameters is null || d.Parameters.Count > 20) { p.Add("A workflow has at most 20 parameters."); return p; }
+        if (d.Parameters is null || d.Parameters.Count > 40) { p.Add("A workflow has at most 40 parameters."); return p; }
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var prm in d.Parameters)
         {
@@ -300,8 +300,12 @@ public static class WorkflowValidator
         }
         else if (o.ContainsKey("$pick"))
         {
-            if (!Keys(o, "$pick", "array", "field", "match") || !earlier.Contains(S(o, "$pick") ?? "") || S(o, "array") is not { Length: <= 120 } || S(o, "field") is not { Length: > 0 and <= 60 }
-                || o["match"] is not JsonObject m || m.Count == 0 || m.Any(kv => kv.Value is not JsonValue mv || mv.GetValueKind() != JsonValueKind.String || mv.GetValue<string>().Length > 80))
+            var mp = o["matchParams"] as JsonObject;
+            if (!(Keys(o, "$pick", "array", "field", "match") || Keys(o, "$pick", "array", "field", "match", "matchParams") && mp is not null)
+                || !earlier.Contains(S(o, "$pick") ?? "") || S(o, "array") is not { Length: <= 120 } || S(o, "field") is not { Length: > 0 and <= 60 }
+                || o["match"] is not JsonObject m || m.Count == 0 && (mp is null || mp.Count == 0)
+                || m.Any(kv => kv.Value is not JsonValue mv || mv.GetValueKind() != JsonValueKind.String || mv.GetValue<string>().Length > 80)
+                || mp is not null && mp.Any(kv => kv.Key.Length > 40 || kv.Value is not JsonValue pv || pv.GetValueKind() != JsonValueKind.String || !parameters.Contains(pv.GetValue<string>())))
                 p.Add($"{where} has an invalid selector.");
         }
         else if (o.ContainsKey("$table"))

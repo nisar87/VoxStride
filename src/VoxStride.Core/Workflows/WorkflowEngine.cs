@@ -28,6 +28,10 @@ public sealed class WorkflowEngine(WorkflowLibrary library, ToolRegistry registr
     private static readonly HashSet<string> TrustedReads = new(StringComparer.Ordinal) { "system_get_free_space", "system_list_drives", "task_status" };
     private static readonly Regex RowToken = new(@"\{rows:(s[0-9]{1,2})\}", RegexOptions.Compiled);
     private readonly Dictionary<Guid, Dictionary<string, JsonNode?>> _outputs = [];
+    private readonly Queue<Guid> _outputOrder = new();
+    /// <summary>At most this many replays keep their step results for a resumed attempt.</summary>
+    public const int MaxKeptRuns = 8;
+    public int KeptRuns { get { lock (_outputs) return _outputs.Count; } }
     private long _replayedSteps;
 
     public WorkflowLibrary Library => _library;
@@ -133,7 +137,12 @@ public sealed class WorkflowEngine(WorkflowLibrary library, ToolRegistry registr
                 case JsonObject o when o["$pick"] is JsonValue sv:
                 {
                     var list = Navigate(Out(sv.GetValue<string>()), o["array"]!.GetValue<string>()) as JsonArray;
-                    var match = (JsonObject)o["match"]!;
+                    var match = (JsonObject)o["match"]!.DeepClone();
+                    foreach (var (field, pn) in o["matchParams"] as JsonObject ?? [])
+                    {
+                        if (!values.TryGetValue(pn!.GetValue<string>(), out var chosen)) { error = new("missing_parameter", $"no value for {pn}"); return null; }
+                        match[field] = chosen;                                // chosen by the user this run, never stored
+                    }
                     var hits = list?.OfType<JsonObject>().Where(e => WorkflowDeriver.Matches(e, match)).ToList() ?? [];
                     if (hits.Count == 1 && hits[0][o["field"]!.GetValue<string>()] is { } picked) return picked.DeepClone();
                     error = new("stale_selector", hits.Count == 0
@@ -214,8 +223,19 @@ public sealed class WorkflowEngine(WorkflowLibrary library, ToolRegistry registr
             // the same kind of authorization any task attempt gets; tools limited to the workflow's own
             var auth = e._taskAuthority.Mint(prompt, d.Steps.Select(s => s.Tool).Distinct(), TimeSpan.FromMinutes(30));
             Dictionary<string, JsonNode?> outputs;
-            lock (e._outputs) outputs = e._outputs.TryGetValue(task.Id, out var o) ? o : e._outputs[task.Id] = [];
+            lock (e._outputs)
+            {
+                if (!e._outputs.TryGetValue(task.Id, out var o))
+                {
+                    // results kept for a resumed attempt: the newest few tasks only (failed or cancelled replays don't pile up)
+                    while (e._outputs.Count >= MaxKeptRuns && e._outputOrder.TryDequeue(out var old)) e._outputs.Remove(old);
+                    e._outputs[task.Id] = o = [];
+                    e._outputOrder.Enqueue(task.Id);
+                }
+                outputs = o;
+            }
             var done = task.Receipts.Where(r => r.Status is ExecutionStatus.Verified or ExecutionStatus.Completed).Select(r => r.StepId).ToHashSet(StringComparer.Ordinal);
+            var unsure = task.Receipts.Where(r => r.Status is ExecutionStatus.Unverified or ExecutionStatus.PartiallyCompleted).Select(r => r.StepId).ToHashSet(StringComparer.Ordinal);
             var replayed = 0;
             try
             {
@@ -227,6 +247,9 @@ public sealed class WorkflowEngine(WorkflowLibrary library, ToolRegistry registr
                     var now = e._library.Get(d.Id);
                     if (now is null || now.State != WorkflowState.Active || now.Version != d.Version)
                         return Stop($"\"{d.Name}\" was {(now is null ? "deleted" : StateWords(now))} while it ran, so I stopped before step {i + 1}." + Done(replayed));
+                    // an earlier attempt tried this change but couldn't confirm it: it may have happened. Never repeat it blindly.
+                    if (s.Mutates && !done.Contains(StepIdOf(s)) && unsure.Contains(StepIdOf(s)))
+                        return Stop($"Step {i + 1} ({s.Tool}) was attempted before but couldn't be verified, so it may already have happened. Please check it; I haven't repeated it." + Done(replayed));
                     if (s.Mutates && done.Contains(StepIdOf(s)))
                     {
                         // already verified in an earlier attempt: never repeated (its result is reused when still in memory)

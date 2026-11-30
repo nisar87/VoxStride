@@ -142,9 +142,9 @@ public static class WorkflowDeriver
             name = baseName;
             for (var i = 2; c.Params.Any(p => p.Name == name); i++) name = baseName + i;
             var isPath = key.Contains("path", StringComparison.OrdinalIgnoreCase) || key.Contains("folder", StringComparison.OrdinalIgnoreCase) || key.Contains("file", StringComparison.OrdinalIgnoreCase);
-            // folders are structure, not content: the learned folder is offered as the default. Nothing else is kept.
-            var def = key.Equals("folder", StringComparison.OrdinalIgnoreCase) && value.Length <= 260 && !value.Contains("..", StringComparison.Ordinal) ? value : null;
-            c.Params.Add(new WorkflowParameter(name, isPath ? "path" : "text", $"{key} for step {s.Index + 1}", def is null, def));
+            // nothing from the learned run is kept as a default (a sub-folder can name a client or a person); the user gives
+            // the value each run. Only the bare known folders (Desktop, Documents…) stay as constants, decided by the caller.
+            c.Params.Add(new WorkflowParameter(name, isPath ? "path" : "text", $"{key} for step {s.Index + 1}"));
             c.ParamByValue[value] = name;
         }
         return new JsonObject { ["$param"] = name };
@@ -195,12 +195,44 @@ public static class WorkflowDeriver
             {
                 var text = v.GetValue<string>();
                 if (Bind(c, s, text) is { } b) return new(b, null);
-                if (text.StartsWith('=') || text.Length <= 60 && !text.Any(char.IsDigit)) return new(v.DeepClone(), null);   // formulas and labels are the template
+                if (text.StartsWith('='))
+                    return StructuralFormula(text) ? new(v.DeepClone(), null)
+                        : new(null, $"a formula in '{key}' contains fixed values (numbers or text), so it could replay old data. I can't save this as a workflow.");
+                if (TemplateLabel(text)) return new(Label(c, text), null);
                 return new(null, $"a value in '{key}' is data that doesn't come from an earlier step, so replaying it could repeat old private data. I can't save this as a workflow.");
             }
             default:
                 return new(node.DeepClone(), null);
         }
+    }
+
+    private static readonly Regex CellRef = new(@"(?:'[^']{1,31}'|[A-Za-z_][A-Za-z0-9_.]{0,30})!|\$?[A-Za-z]{1,3}\$?[0-9]{1,7}(?![0-9A-Za-z])|\{rows:s[0-9]{1,2}\}", RegexOptions.Compiled);
+
+    /// <summary>A formula is kept only when it is structure: functions over cell ranges, small constants (up to two digits,
+    /// e.g. ROUND(x,2)), no text in quotes and nothing secret-looking.</summary>
+    internal static bool StructuralFormula(string f)
+    {
+        if (f.Length > 400 || f.Contains('"') || VoxStride.Core.Tools.MemoryPolicy.SecretReason(f) is not null) return false;
+        var rest = CellRef.Replace(f, " ");
+        return !Regex.IsMatch(rest, @"[0-9]{3,}") && Regex.IsMatch(rest, @"^[=A-Za-z0-9_ .,:;()+\-*/^<>&%]*$");
+    }
+
+    /// <summary>Template wording (a sheet name, a column or row title): short, no digits, nothing personal, sensitive,
+    /// secret or instruction-like. Kept as a parameter whose default is shown at review and can be changed.</summary>
+    internal static bool TemplateLabel(string t) =>
+        t.Trim().Length is > 0 and <= 40 && !t.Any(char.IsDigit) && !t.Any(ch => ch is '@' or '/' or '\\' or ':' or '<' or '>')
+        && VoxStride.Core.Tools.MemoryPolicy.Classify(t) == VoxStride.Core.Tools.MemorySensitivity.Normal
+        && VoxStride.Core.Tools.MemoryPolicy.SecretReason(t) is null && !VoxStride.Core.Tools.RememberTool.LooksLikeInstruction(t);
+
+    private static JsonObject Label(Ctx c, string value)
+    {
+        if (!c.ParamByValue.TryGetValue("\u0001label:" + value, out var name))
+        {
+            name = "text_" + (c.Params.Count(p => p.Name.StartsWith("text_", StringComparison.Ordinal)) + 1);
+            c.Params.Add(new WorkflowParameter(name, "text", "fixed text in the template (shown at review; change it if it's private)", false, value));
+            c.ParamByValue["\u0001label:" + value] = name;
+        }
+        return new JsonObject { ["$param"] = name };
     }
 
     private static T Each(Ctx c, StepCtx s, string key, JsonArray a)
@@ -226,13 +258,23 @@ public static class WorkflowDeriver
             {
                 s.Deps.Add(id);
                 if (hit.Array is null) return new JsonObject { ["$from"] = id, ["path"] = hit.Path };
-                return new JsonObject { ["$pick"] = id, ["array"] = hit.Array, ["field"] = hit.Field, ["match"] = hit.Match };
+                var pick = new JsonObject { ["$pick"] = id, ["array"] = hit.Array, ["field"] = hit.Field, ["match"] = hit.Match };
+                if (hit.ByName is { } nameField)
+                {
+                    // no stable structural selector: the item is chosen by name each run (a parameter), never by the learned name
+                    var stem = "choose_" + Snake(hit.Array.Length == 0 ? "item" : hit.Array.Split('.')[^1]);
+                    var pname = stem;
+                    for (var i = 2; c.Params.Any(p => p.Name == pname); i++) pname = stem + i;
+                    c.Params.Add(new WorkflowParameter(pname, "text", $"which item of step {id[1..]}'s list to use (its {nameField})"));
+                    pick["matchParams"] = new JsonObject { [nameField] = pname };
+                }
+                return pick;
             }
         }
         return null;
     }
 
-    private sealed record Hit(string Path, string? Array, string? Field, JsonObject? Match);
+    private sealed record Hit(string Path, string? Array, string? Field, JsonObject? Match, string? ByName = null);
 
     private static bool BindableKey(string k) =>
         k is "id" or "path" or "file" or "folder" or "url" || k.EndsWith("Id", StringComparison.Ordinal);
@@ -247,7 +289,7 @@ public static class WorkflowDeriver
                 if (v is JsonValue jv && jv.GetValueKind() == JsonValueKind.String && BindableKey(k) && jv.GetValue<string>() == value)
                 {
                     if (array is null) return new Hit(p, null, null, null);
-                    return Selector(o, k, arrayPath!, array) is { } m ? new Hit(p, arrayPath, k, m) : null;
+                    return Selector(o, k, array, out var byName) is { } m ? new Hit(p, arrayPath, k, m, byName) : null;
                 }
                 if (v is JsonObject || v is JsonArray && array is null)       // one list level: selectors are relative to a top-level list
                     if (Find(v, value, p, arrayPath, array) is { } h) return h;
@@ -261,15 +303,24 @@ public static class WorkflowDeriver
         return null;
     }
 
-    /// <summary>Stable identifying fields of a list entry, unique within the list; null when no stable selector exists.</summary>
-    private static JsonObject? Selector(JsonObject el, string field, string arrayPath, JsonArray array)
+    /// <summary>Structural identifying fields of a list entry (role, automation id, app, kind, type, and a label only when
+    /// it is template wording), unique within the list. When they aren't unique, the entry's name becomes a run-time
+    /// parameter (<paramref name="byName"/>) instead of being stored. Null when neither works.</summary>
+    private static JsonObject? Selector(JsonObject el, string field, JsonArray array, out string? byName)
     {
+        byName = null;
         var m = new JsonObject();
         foreach (var f in StableMatchFields)
-            if (f != field && el[f] is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() is { Length: > 0 and <= 80 } sv) m[f] = sv;
-        if (Unique(m, array)) return m.Count == 0 ? null : m;
-        if (el["name"] is JsonValue nv && nv.GetValueKind() == JsonValueKind.String && nv.GetValue<string>() is { Length: > 0 and <= 60 } name) m["name"] = name;
-        return m.Count > 0 && Unique(m, array) ? m : null;
+            if (f != field && el[f] is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() is { Length: > 0 and <= 80 } sv
+                && (f != "label" || TemplateLabel(sv)) && VoxStride.Core.Tools.MemoryPolicy.SecretReason(sv) is null) m[f] = sv;
+        if (Unique(m, array)) return m;
+        foreach (var nf in new[] { "name", "file", "title" })
+            if (nf != field && el[nf] is JsonValue nv && nv.GetValueKind() == JsonValueKind.String)
+            {
+                byName = nf;
+                return m;                                              // may be empty: the name given at run time picks the entry
+            }
+        return null;
     }
 
     internal static bool Matches(JsonObject el, JsonObject match) =>
