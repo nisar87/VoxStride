@@ -432,7 +432,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         MicrophoneLabel = WaveInRecorder.DescribeDevice(WaveInRecorder.ResolveDevice(Settings.MicrophoneName));
         Log.Info("app", $"host start v{UpdateService.CurrentVersion.ToString(3)} speech={SpeechEngineLabel} mic={MicrophoneLabel} micDevices=[{string.Join(" | ", WaveInRecorder.Devices())}] provider={Settings.ActiveProvider?.ToString() ?? "none"} cloudSpeechConsent={Settings.CloudSpeechConsent}");
-        _ = Apps.BuildAsync(ct).ContinueWith(_ => MemoryReport.Mark("app catalog built"), TaskScheduler.Default); // catalog builds in the background; direct disk queries never wait for it
+        _ = Apps.BuildAsync(ct).ContinueWith(t => MemoryReport.Mark(t.IsCompletedSuccessfully ? "app catalog built" : "app catalog build " + t.Status), TaskScheduler.Default); // catalog builds in the background; direct disk queries never wait for it
         await Rules.RefreshAsync(ct);
         var unresolved = await Store.GetUnresolvedMovesAsync(ct);
         if (unresolved.Count > 0)

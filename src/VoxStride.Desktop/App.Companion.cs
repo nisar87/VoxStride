@@ -96,12 +96,18 @@ public partial class App
         else if (!h.CanTalkLive && Settings.ActiveProvider is not null) _companionWindow.ShowClassic(_muted ? AgentState.Muted : AgentState.Standby, null);
     }
 
-    /// <summary>After the first-run setup closes (finished, skipped or closed): the companion deferred at startup appears.</summary>
+    /// <summary>
+    /// After the first-run setup closes (finished, skipped or closed): the companion deferred at startup appears, with
+    /// the same rules as a normal start. The live conversation (microphone to Gemini) starts only if a Gemini key exists
+    /// AND the user ticked microphone consent in the wizard (closing the wizard without saving leaves consent off) AND
+    /// "start listening" is on and the microphone is not muted — exactly what the next launch would do.
+    /// </summary>
     private void OpenCompanionDeferredBySetup()
     {
         if (!_companionAfterSetup) return;
         _companionAfterSetup = false;
-        if (Settings.LiveMode && Host is not null) OpenCompanionAtStart();
+        try { if (Settings.LiveMode && Host is not null) OpenCompanionAtStart(); }
+        catch (Exception ex) { Log.Error("live", "showing the companion after setup failed", ex); }
     }
 
     public async Task StartCompanionAsync()

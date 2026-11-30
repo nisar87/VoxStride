@@ -355,10 +355,13 @@ public partial class App : Application
     /// <summary>Opens the 4-step setup (first run, or Settings › Run setup again).</summary>
     public void ShowSetup()
     {
-        var w = new SetupWizard(this) { Owner = _main?.IsVisible == true ? _main : null };
-        w.ShowDialog();
-        _main?.ReloadSettings();
-        OpenCompanionDeferredBySetup();
+        try
+        {
+            var w = new SetupWizard(this) { Owner = _main?.IsVisible == true ? _main : null };
+            w.ShowDialog();
+            _main?.ReloadSettings();
+        }
+        finally { OpenCompanionDeferredBySetup(); } // the companion deferred at first run appears even if the wizard failed
     }
 
     /// <summary>Keeps the tray/overlay mute state in step with the microphone choice made in setup.</summary>
