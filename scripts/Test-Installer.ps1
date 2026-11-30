@@ -123,10 +123,10 @@ try {
   $wsMb = [math]::Round($p1.WorkingSet64 / 1MB, 1)
   $privMb = [math]::Round($p1.PrivateMemorySize64 / 1MB, 1)
   $result.idle = @{ cpuPercentAvg = $cpuPct; workingSetMb = $wsMb; privateMb = $privMb; startState = $idleState; cores = [Environment]::ProcessorCount; seconds = 60; note = 'CI runner: no microphone, so wake-word listening is inactive' }
+  Write-Host "IDLE-FIRST-RUN cpu=$cpuPct% ws=$wsMb MB private=$privMb MB"
+  if ($null -ne $p1) { Show-MemoryReport $app.Id 'first-run' 30 }   # printed before the gates so a failing gate still shows it
   Step 'idle-cpu-below-2pct' ($cpuPct -lt 2) "$cpuPct %"
   Step 'idle-working-set-below-180mb' ($wsMb -lt 180) "$wsMb MB"
-  Write-Host "IDLE-FIRST-RUN cpu=$cpuPct% ws=$wsMb MB private=$privMb MB"
-  if ($null -ne $p1) { Show-MemoryReport $app.Id 'first-run' 30 }
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
 
@@ -152,10 +152,10 @@ try {
       $result.idleAfterSetup = @{ cpuPercentAvg = $bCpu; workingSetMb = $bWs; privateMb = $bPriv; startState = $setState; cores = [Environment]::ProcessorCount; seconds = 60 }
       Write-Host "IDLE-AFTER-SETUP cpu=$bCpu% ws=$bWs MB private=$bPriv MB"
     }
+    if ($null -ne $b1) { Show-MemoryReport $bg.Id 'after-setup' 30 }
     Step 'idle-after-setup-app-running' ($null -ne $b0 -and $null -ne $b1) "pid $($bg.Id)"
     Step 'idle-after-setup-cpu-below-2pct' ($bCpu -lt 2) "$bCpu %"
     Step 'idle-after-setup-working-set-below-180mb' ($bWs -lt 180) "$bWs MB"
-    if ($null -ne $b1) { Show-MemoryReport $bg.Id 'after-setup' 30 }
   }
   finally {
     Stop-Process -Id $bg.Id -Force -ErrorAction SilentlyContinue
