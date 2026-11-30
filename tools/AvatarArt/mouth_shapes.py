@@ -20,8 +20,8 @@ SHAPES = {
     #            open (lower, upper)  width   pinch  spread  lift   upper teeth  lower teeth  tongue
     "A":          dict(low=16, up=3,  hw=0.86, pinch=0.0,  spread=0.0, lift=0.0, uteeth=0.28, lteeth=0.0,  tongue=0.45, pw=1.1),
     "O":          dict(low=12, up=4,  hw=0.52, pinch=0.30, spread=0.0, lift=0.0, uteeth=0.10, lteeth=0.0,  tongue=0.30, pw=0.6),
-    "E":          dict(low=5,  up=1.5, hw=0.84, pinch=0.0, spread=0.10, lift=0.0, uteeth=0.62, lteeth=0.0, tongue=0.0, pw=1.3),
-    "FV":         dict(low=1,  up=3,  hw=0.66, pinch=0.0, spread=0.0, lift=0.0, uteeth=1.0,  lteeth=0.0,  tongue=0.0, tuck=3, pw=1.2),
+    "E":          dict(low=6,  up=2.0, hw=0.86, pinch=0.0, spread=0.14, lift=1.5, uteeth=0.75, lteeth=0.0, tongue=0.0, pw=1.3),
+    "FV":         dict(low=1,  up=4.5,hw=0.66, pinch=0.0, spread=0.0, lift=0.0, uteeth=1.0,  lteeth=0.0,  tongue=0.0, tuck=5.5, pw=1.2),
     "smile_open": dict(low=7,  up=2.5,  hw=0.84, pinch=0.0,  spread=0.04, lift=5.0, uteeth=0.62, lteeth=0.0,  tongue=0.25, pw=1.2),
 }
 
@@ -137,7 +137,7 @@ def make_shape(master, lm, name, p, region):
     out[..., 3] = np.maximum(out[..., 3], a * 255)
     small = cv2.resize(np.clip(out, 0, 255), (rx1 - rx0, ry1 - ry0), interpolation=cv2.INTER_AREA)
     blur = cv2.GaussianBlur(small, (0, 0), 0.8)
-    small[..., :3] = small[..., :3] + 0.30 * (small[..., :3] - blur[..., :3])
+    small[..., :3] = small[..., :3] + 0.12 * (small[..., :3] - blur[..., :3])
     res = master.copy()
     # composite: everything outside the permitted area stays the master's; a soft 3 px border inside it
     yy, xx = np.mgrid[ry0:ry1, rx0:rx1]
