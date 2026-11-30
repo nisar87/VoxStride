@@ -102,15 +102,23 @@ public sealed class EffectSafetyTests : IDisposable
     [Fact]
     public async Task S02_a_verifier_that_ignores_cancellation_and_blocks_is_still_bounded()
     {
-        // e.g. File.Exists on an unreachable network drive: synchronous, ignores the token (review finding 1)
-        var tool = new CountingTool("test_effect", _ => { Thread.Sleep(3000); return Task.CompletedTask; });
+        // e.g. File.Exists on an unreachable network drive: synchronous, ignores the token (review finding 1).
+        // The verifier blocks until the test releases it, so the step can only finish if the broker stops waiting.
+        // (No wall-clock bound: on a busy CI runner thread-pool injection delays the timeout by seconds; CI run 46436489389.)
+        using var release = new ManualResetEventSlim(false);
+        var tool = new CountingTool("test_effect", _ => { release.Wait(TimeSpan.FromSeconds(30)); return Task.CompletedTask; });
         _h.Registry.Add(tool);
         var broker = new ToolBroker(_h.Registry, _h.Authority, _h.Journal, _h.Approvals, _h.Rules, _h.Events, _h.Time) { VerifyTimeout = TimeSpan.FromMilliseconds(200) };
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var r = await Dispatch(broker, _h.Mint(), "test_effect", "block");
-        Assert.True(sw.ElapsedMilliseconds < 2000, $"took {sw.ElapsedMilliseconds} ms");
-        Assert.False(r.Verified);
-        Assert.Equal(ToolOutcome.Unknown, r.Outcome);
+        try
+        {
+            var dispatch = Dispatch(broker, _h.Mint(), "test_effect", "block");
+            var finished = await Task.WhenAny(dispatch, Task.Delay(TimeSpan.FromSeconds(20)));
+            Assert.True(finished == dispatch, "the step waited for a blocked verifier");
+            var r = await dispatch;
+            Assert.False(r.Verified);
+            Assert.Equal(ToolOutcome.Unknown, r.Outcome);
+        }
+        finally { release.Set(); }
     }
 
     private static readonly HashSet<string> Mutating = new(StringComparer.Ordinal) { "files_create_document", "ui_type_text", "files_rename", "files_copy" };
