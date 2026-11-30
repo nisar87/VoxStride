@@ -10,6 +10,15 @@ Living record of the autonomous production run that began on 2026-11-30. Nova is
 - **Blocked:** the precise blocker is stated.
 - **Not started**
 
+## Owner decision (2026-11-30, 08:15 PKT)
+
+- The current verified implementation is preserved.
+- The mouth shapes are **accepted as temporary development assets, not final production artwork**.
+- The owner will deliver improved face and body artwork in batches, made with the same localized compositing method as the closed-eye asset.
+- **No further engine development** unless the new art exposes a genuine technical defect.
+- When each batch arrives: run `kit_check`, then build, QA and independent review, then produce the complete animation recordings for the owner.
+- Priority: complete Nova efficiently, without extending the character phase.
+
 Branch: `feature/cinematic`. The production-candidate branch `production-candidate/nova-engine-2026-11-30` (`12e9dad`) is untouched. No release was made.
 
 ## 1. Initial state (start of run, `main` = `c8ef6fa`)
@@ -29,7 +38,7 @@ Branch: `feature/cinematic`. The production-candidate branch `production-candida
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Mouth shapes A, O, E, FV, smile_open | **Review candidate** | §4, §7 |
+| Mouth shapes A, O, E, FV, smile_open | **Temporary development assets** (owner decision): accepted for development, not final | §4, §7 |
 | eyes_wide, concerned (painted) | **Blocked** (painted). Geometry covers them: **Implemented, awaiting visual verification** | §4 |
 | Body kit: arms_removed, hair_back, wave, thumbs_up, talk_hand | **Blocked** | §4, §13 |
 | Lip sync on the production art across speech conditions | **Completed and verified** on synthetic speech. Real voice **not started** (owner PC) | §8, §10 |
@@ -262,7 +271,7 @@ The per-character procedure, with no new animation code and no recolouring of No
 
 ## 14. Next steps
 
-1. Owner review of the mouth candidates and videos: approve, or request specific changes.
+1. Wait for the owner's art batches. For each one: `kit_check`, build, `ArtisticQa`, independent review, and the full recordings (close-up, diagnostic, clean, real-window CI). Change the engine only for a genuine defect the art exposes.
 2. Merge to `main` after CI is green (no release).
 3. When body or eye art arrives: `kit_check` → build → QA → review, using the same pipeline.
 4. Owner-PC session for the real-voice and GPU numbers.
