@@ -264,10 +264,13 @@ public sealed class U10TaskUxTests : IDisposable
         Assert.Equal(PendingApprovals.MaxTargets + 1, p.Targets.Count);
         Assert.Equal("C:\\Users\\me\\Documents\\file1.txt", p.Targets[0]);              // control characters removed
         Assert.Contains("5 more", p.Targets[^1]);
-        Assert.True(ReferenceEquals(req, inner.Last));                                                   // the request reaches the trusted UI unchanged
+        var sameRequest = ReferenceEquals(req, inner.Last);
+        Assert.True(sameRequest);                                                   // the request reaches the trusted UI unchanged
         var approval = new Approval(Guid.NewGuid(), req.RunId, "digest-1", "files.recycle", DateTimeOffset.UtcNow.AddMinutes(1), "ui-click");
         inner.Release(approval);
-        Assert.True(ReferenceEquals(approval, await call));                                              // never altered or synthesized
+        var passed = await call;
+        var sameApproval = ReferenceEquals(approval, passed);
+        Assert.True(sameApproval);                                              // never altered or synthesized
         Assert.Empty(pending.All());
         var declined = pending.RequestAsync(req, CancellationToken.None);
         inner.Release(null);
@@ -478,7 +481,8 @@ public sealed class U10TaskUxTests : IDisposable
         Assert.Contains("can't cap your bill", ProviderGuide.BudgetExplained);
         Assert.Contains("without any AI", ProviderGuide.LocalFallback);
         var all = string.Join("\n", ProviderGuide.All.SelectMany(g => g.Steps.Append(g.BillingNote).Append(g.WhatItDoes))) + ProviderGuide.WhatIsAKey + ProviderGuide.KeyStorage;
-        Assert.False(System.Text.RegularExpressions.Regex.IsMatch(all, @"(sk-ant-|sk-proj-|AIza[0-9A-Za-z_-]{10})"));           // no embedded or example key
+        var keyLike = System.Text.RegularExpressions.Regex.Matches(all, @"(sk-ant-|sk-proj-|AIza[0-9A-Za-z_-]{10})").Count;
+        Assert.Equal(0, keyLike);           // no embedded or example key
         Assert.Contains("no shared key", ProviderGuide.WhatIsAKey);
     }
 
