@@ -119,8 +119,11 @@ public sealed class DocumentReviewTests
         using var h = new Harness();
         var scope = new FileScope(new FixedFolders(h.Desktop.Path));
         h.Registry.Add(new ReadDocumentTool(scope));
-        File.WriteAllBytes(Path.Combine(h.Desktop.Path, "long.pdf"), LongPage(400_000));
-        var broker = new ToolBroker(h.Registry, h.Authority, h.Journal, h.Approvals, h.Rules, h.Events, h.Time) { DefaultToolTimeout = TimeSpan.FromMilliseconds(100) };
+        // 250k lines stay under MaxOutputChars (8M), so the read can only end by the broker timeout, never by the
+        // output cap returning Partial first (on a fast runner 400k lines hit the cap inside 100 ms: CI run 46522900622).
+        // The read takes hundreds of ms, so a 20 ms timeout always lands while it is in progress.
+        File.WriteAllBytes(Path.Combine(h.Desktop.Path, "long.pdf"), LongPage(250_000));
+        var broker = new ToolBroker(h.Registry, h.Authority, h.Journal, h.Approvals, h.Rules, h.Events, h.Time) { DefaultToolTimeout = TimeSpan.FromMilliseconds(20) };
         var auth = h.Mint();
         var r = await broker.DispatchAsync(new ToolRequest(Guid.Empty, "s1", "k1", 1, "files_read_document", new JsonObject { ["path"] = "Desktop/long.pdf" }), auth, CancellationToken.None);
         Assert.Equal("timeout", r.ErrorCode);
