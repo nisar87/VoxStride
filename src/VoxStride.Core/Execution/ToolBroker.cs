@@ -67,6 +67,15 @@ public sealed class ToolBroker(
     /// <summary>Prefix for approval titles from this broker (e.g. "Background task: "), so the user knows who is asking.</summary>
     public string ApprovalTitlePrefix { get; init; } = "";
 
+    /// <summary>U9: the conversation goes first on the desktop. The conversation's broker leaves this false and marks its
+    /// desktop steps; a task broker sets <see cref="YieldToConversation"/> and waits at each step boundary (before taking any
+    /// lock) while the conversation is using the desktop.</summary>
+    public ConversationPriority? Priority { get; init; }
+    public bool YieldToConversation { get; init; }
+
+    /// <summary>U9 latency: where a dispatched step's time went (raised for steps that reached execution).</summary>
+    public event Action<RunAuthorization, ToolRequest, StepTiming>? Timed;
+
     /// <summary>Raised after every dispatched step is journaled (blocked steps included), so a task can checkpoint it.</summary>
     public event Action<RunAuthorization, ToolRequest, ToolResult, bool>? Completed;
     internal int RecentKeyCount => _recentKeys.Count;
@@ -179,11 +188,25 @@ public sealed class ToolBroker(
 
         // Desktop locks: taken after approval (never while waiting for the user), held through execution and verification.
         IAsyncDisposable? held = null;
-        if (Locks is not null && ClaimsFor(request.ToolName, request.Arguments, tool.Definition.Mutates) is { Count: > 0 } claims)
+        var claims = Locks is not null ? ClaimsFor(request.ToolName, request.Arguments, tool.Definition.Mutates) : [];
+        // U9: a conversation step marks the desktop as wanted from here to the end of this dispatch (released on every path)
+        using var conversationTurn = claims.Count > 0 && Priority is not null && !YieldToConversation ? Priority.Enter() : null;
+        var deskSw = Stopwatch.StartNew();
+        double yieldMs = 0;
+        if (claims.Count > 0 && YieldToConversation && Priority is { } priority && priority.ShouldYield)
+        {
+            // step boundary: nothing of this step has run yet, so waiting here never splits an effect
+            Log.Info("tool", $"{request.StepId} {request.ToolName} waits: the conversation is using the desktop");
+            try { await priority.WaitAsync(ct); }
+            catch (OperationCanceledException) { return await BlockAsync(request, auth, "cancelled", "Cancelled before anything was done.", ct, logBlocked: false); }
+            yieldMs = deskSw.Elapsed.TotalMilliseconds;
+            if (authority.Check(auth) != AuthorizationStatus.Valid) return await BlockAsync(request, auth, "auth_revoked", "Run was cancelled while waiting for the conversation.", ct);
+        }
+        if (claims.Count > 0)
         {
             using var lockWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
             lockWait.CancelAfter(LockWaitTimeout);
-            try { held = await Locks.AcquireAsync(claims, lockWait.Token); }
+            try { held = await Locks!.AcquireAsync(claims, lockWait.Token); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 return await BlockAsync(request, auth, "desktop_busy", "Another task is using the keyboard, mouse or that app right now, so I didn't do this. Try again in a moment.", ct, logBlocked: false);
@@ -201,11 +224,14 @@ public sealed class ToolBroker(
             return await BlockAsync(request, auth, late.Code, late.Message, ct);
         }
         await using var lease = held;
+        var lockWaitMs = deskSw.Elapsed.TotalMilliseconds - yieldMs;
 
         var redacted = Redact(request.Arguments, tool.Definition.ParametersSchema);
         await journal.RecordAsync(new JournalEntry(Guid.NewGuid(), auth.RunId, request.StepId, request.IdempotencyKey, request.ToolName, redacted, JournalStatus.Intent, null, time.GetUtcNow()), CancellationToken.None);
 
         ToolResult result;
+        var execSw = Stopwatch.StartNew();
+        double verifyMs = 0;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(DefaultToolTimeout);
         try
@@ -228,8 +254,10 @@ public sealed class ToolBroker(
             result = new ToolResult(tool.Definition.Mutates ? ToolOutcome.Unknown : ToolOutcome.Failure, null, "tool_exception", ex.GetType().Name + ": " + ex.Message, false, false, [], null, sw.Elapsed);
         }
 
+        var executeMs = execSw.Elapsed.TotalMilliseconds;
         if (result.Outcome is ToolOutcome.Success or ToolOutcome.Partial)
         {
+            var verifySw = Stopwatch.StartNew();
             using var verifyBound = new CancellationTokenSource(VerifyTimeout);
             try
             {
@@ -251,6 +279,7 @@ public sealed class ToolBroker(
                 Log.Error("tool", $"{request.StepId} {request.ToolName} verification threw", ex);
                 result = result with { Verified = false, Outcome = ToolOutcome.Unknown, Message = "Verification failed: " + ex.GetType().Name };
             }
+            verifyMs = verifySw.Elapsed.TotalMilliseconds;
         }
 
         // S-07: a change is reported as a full success only when its effect was confirmed. A mutating tool that acted but
@@ -272,10 +301,15 @@ public sealed class ToolBroker(
             _ => JournalStatus.Failed,
         };
         await journal.RecordAsync(new JournalEntry(Guid.NewGuid(), auth.RunId, request.StepId, request.IdempotencyKey, request.ToolName, redacted, js, result.ErrorCode ?? result.Outcome.ToString(), time.GetUtcNow()), CancellationToken.None);
+        var total = sw.Elapsed.TotalMilliseconds;
+        if (Timed is { } timed)
+            try { timed(auth, request, new StepTiming(total, yieldMs, lockWaitMs, executeMs, verifyMs, Math.Max(0, total - yieldMs - lockWaitMs - executeMs - verifyMs))); }
+            catch (Exception ex) { Log.Warn("tool", "a timing listener failed", ex); }
         return Finish(result, sw);
     }
 
     private static ToolResult Finish(ToolResult r, Stopwatch sw) => r with { Duration = sw.Elapsed };
+
 
     private async Task<ToolResult> BlockAsync(ToolRequest req, RunAuthorization? auth, string code, string message, CancellationToken ct, bool logBlocked = true)
     {
@@ -339,3 +373,7 @@ public sealed class ToolBroker(
         return o.ToJsonString();
     }
 }
+
+/// <summary>U9: where a dispatched step's time went, in milliseconds. Overhead = policy, approval prompt, journal and
+/// everything else the broker does around the tool itself.</summary>
+public sealed record StepTiming(double TotalMs, double YieldMs, double LockWaitMs, double ExecuteMs, double VerifyMs, double OverheadMs);

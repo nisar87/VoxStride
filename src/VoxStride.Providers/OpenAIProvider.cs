@@ -37,7 +37,10 @@ public sealed class OpenAIProvider(ProviderSettings settings, HttpMessageHandler
     private sealed class Conversation(OpenAIProvider p, string system, IReadOnlyList<ToolDefinition> tools) : IProviderConversation
     {
         private readonly JsonArray _input = [];
-        private readonly JsonArray _tools = ToolsJson(tools);
+        private JsonArray _tools = ToolsJson(tools);
+
+        public bool CanChangeTools => true;
+        public void SetTools(IReadOnlyList<ToolDefinition> next) => _tools = ToolsJson(next);
 
         public void AddUserText(string text) =>
             _input.Add(new JsonObject { ["type"] = "message", ["role"] = "user", ["content"] = new JsonArray(new JsonObject { ["type"] = "input_text", ["text"] = text }) });

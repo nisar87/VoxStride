@@ -37,7 +37,10 @@ public sealed class GeminiProvider(ProviderSettings settings, HttpMessageHandler
     private sealed class Conversation(GeminiProvider p, string system, IReadOnlyList<ToolDefinition> tools) : IProviderConversation
     {
         private readonly JsonArray _contents = [];
-        private readonly JsonArray _tools = ToolsJson(tools);
+        private JsonArray _tools = ToolsJson(tools);
+
+        public bool CanChangeTools => true;
+        public void SetTools(IReadOnlyList<ToolDefinition> next) => _tools = ToolsJson(next);
         private int _syntheticId;
 
         public void AddUserText(string text) =>

@@ -35,7 +35,8 @@ public sealed record LiveGoAway(TimeSpan? TimeLeft) : LiveServerEvent;
 public sealed record LiveResumeHandle(string Handle) : LiveServerEvent;
 public sealed record LiveClosed(string Reason, bool IsError) : LiveServerEvent;
 /// <summary>Tokens the service reports for a response (audio, text and images all count).</summary>
-public sealed record LiveUsage(long InputTokens, long OutputTokens) : LiveServerEvent;
+/// <remarks>U9: the audio part of each count, when the service breaks it down by modality (else 0 = not reported).</remarks>
+public sealed record LiveUsage(long InputTokens, long OutputTokens, long AudioInputTokens = 0, long AudioOutputTokens = 0) : LiveServerEvent;
 
 /// <summary>A bidirectional real-time voice connection (one session).</summary>
 public interface ILiveTransport : IAsyncDisposable

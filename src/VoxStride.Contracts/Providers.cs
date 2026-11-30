@@ -48,6 +48,12 @@ public interface IProviderConversation
     /// </summary>
     void AddUserImage(byte[] png, string caption) => AddUserText("[An image was captured but this provider can't receive images.] " + caption);
     IAsyncEnumerable<ProviderEvent> StreamAsync(CancellationToken ct);
+    /// <summary>U9: can the tool list change between requests of this conversation (the next request carries the new list)?
+    /// Adapters that rebuild the request body each time can; the default is no, and then callers send every tool up front.</summary>
+    bool CanChangeTools => false;
+    /// <summary>U9: replaces the tool definitions for the following requests (callers only ever add tools, so earlier tool
+    /// calls in the history stay valid). Throws when <see cref="CanChangeTools"/> is false.</summary>
+    void SetTools(IReadOnlyList<ToolDefinition> tools) => throw new NotSupportedException("This conversation can't change its tools.");
 }
 
 public interface IReasoningProvider
