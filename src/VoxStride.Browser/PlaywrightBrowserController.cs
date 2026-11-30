@@ -217,9 +217,16 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         var before = page.Url;
         try { await loc.First.ClickAsync(new LocatorClickOptions { Timeout = 10000 }).ConfigureAwait(false); }
         catch (TimeoutException) { return new WebActionResult(false, "not_clickable", "That element couldn't be clicked (it may be covered or hidden)."); }
+        // S-07: only a navigation is an observed effect. Navigation after a click is asynchronous, so wait (briefly) for
+        // the URL to commit rather than reading it at once; a click that changed nothing visible to us is not "verified".
+        var navigated = false;
+        try
+        {
+            await page.WaitForURLAsync(u => u != before, new PageWaitForURLOptions { Timeout = 1000, WaitUntil = WaitUntilState.Commit }).ConfigureAwait(false);
+            navigated = true;
+        }
+        catch (TimeoutException) { }
         try { await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded, new PageWaitForLoadStateOptions { Timeout = 5000 }).ConfigureAwait(false); } catch (TimeoutException) { }
-        // S-07: only a navigation is an observed effect; a click that changed nothing visible to us is not "verified"
-        var navigated = page.Url != before;
         return new WebActionResult(true, Message: navigated ? "Opened " + await page.TitleAsync().ConfigureAwait(false) + "." : "Clicked.", Url: page.Url, Title: await page.TitleAsync().ConfigureAwait(false), Verified: navigated);
     }
 

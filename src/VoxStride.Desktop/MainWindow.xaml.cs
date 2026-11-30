@@ -130,7 +130,7 @@ public partial class MainWindow : Window
             $"{h.Route}{(h.Provider is null ? "" : " · " + h.Provider)}{(h.InputTokens + h.OutputTokens > 0 ? $" · {h.InputTokens + h.OutputTokens:N0} tokens" : "")}",
             h.Transcript ?? "(instruction not kept)",
             h.Summary,
-            string.Join("   ", h.Steps.Select(s => $"{(s.Verified ? "✓" : s.Outcome == ToolOutcome.Success ? "·" : "✗")} {s.Tool} ({s.DurationMs:0} ms)")))).ToList();
+            string.Join("   ", h.Steps.Select(s => $"{(s.Verified ? "✓" : s.Outcome is ToolOutcome.Success or ToolOutcome.Partial ? "·" : "✗")} {s.Tool} ({s.DurationMs:0} ms)")))).ToList();
     }
 
     private void RefreshHistory_Click(object sender, RoutedEventArgs e) => _ = RefreshHistoryAsync();
@@ -422,7 +422,8 @@ public partial class MainWindow : Window
     private void ForgetMemory_Click(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show(this, "Forget everything you asked VoxStride to remember?", "VoxStride", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        _app.Host?.Memory.Clear();
+        try { _app.Host?.Memory.Clear(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MemoryError(ex); return; }
         RefreshMemoryList();
         Log.Info("memory", "all remembered facts cleared by the user");
     }
@@ -443,9 +444,15 @@ public partial class MainWindow : Window
     {
         if (MemoryList.SelectedItem is not ListBoxItem { Tag: string text }) return;
         try { _app.Host?.Memory.Remove(text); }
-        catch (VoxStride.Core.Tools.MemoryUnavailableException ex) { MessageBox.Show(this, ex.Message + " Try again in a moment.", "VoxStride", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MemoryError(ex); return; }
         RefreshMemoryList();
         Log.Info("memory", "one remembered fact removed by the user");
+    }
+
+    private void MemoryError(Exception ex)
+    {
+        Log.Warn("memory", "memory change from Settings failed", ex);
+        MessageBox.Show(this, "VoxStride couldn't change its memory file just now (another program may be using it). Nothing was lost. Try again in a moment.", "VoxStride", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void RefreshMemoryList()

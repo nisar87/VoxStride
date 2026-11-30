@@ -22,8 +22,12 @@ public sealed class CompanionMemory(string path)
         lock (_gate) return TryLoad(out var list) ? list : [];
     }
 
-    /// <summary>Reads the saved facts. False when the file exists but cannot be read: callers that write must then stop,
-    /// or they would replace every saved fact with only the new one.</summary>
+    /// <summary>Set when a damaged memory file was moved aside (its name), so the user can be told once.</summary>
+    public string? QuarantinedFile { get; private set; }
+
+    /// <summary>Reads the saved facts. A damaged file (not valid JSON) is moved aside, never overwritten, and memory
+    /// starts fresh. False when the file cannot be opened right now (locked, no access): callers that write must then
+    /// stop, or they would replace every saved fact with only the new one.</summary>
     private bool TryLoad(out List<Fact> list)
     {
         list = [];
@@ -33,10 +37,29 @@ public sealed class CompanionMemory(string path)
             list = JsonSerializer.Deserialize<List<Fact>>(File.ReadAllText(path)) ?? [];
             return true;
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException ex)
         {
-            Log.Warn("memory", "memory file unreadable; not changing it", ex);
+            var aside = $"{path}.damaged-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+            try { File.Move(path, aside); }
+            catch (Exception mx) when (mx is IOException or UnauthorizedAccessException) { Log.Warn("memory", "damaged memory file could not be moved aside; not changing it", mx); return false; }
+            QuarantinedFile = Path.GetFileName(aside);
+            Log.Warn("memory", $"memory file was damaged; kept it as {QuarantinedFile} and started a fresh one", ex);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("memory", "memory file can't be opened right now; not changing it", ex);
             return false;
+        }
+    }
+
+    /// <summary>The damaged-file notice, once.</summary>
+    public string? TakeQuarantineNotice()
+    {
+        lock (_gate)
+        {
+            var q = QuarantinedFile; QuarantinedFile = null;
+            return q is null ? null : $" (My old memory file was damaged, so I kept it aside as {q} and started a fresh one.)";
         }
     }
 
@@ -139,10 +162,11 @@ public sealed class RememberTool(CompanionMemory memory) : ToolBase
         try
         {
             return ValueTask.FromResult(memory.Add(Str(args, "fact"))
-                ? ToolResult.Ok(new JsonObject { ["saved"] = true }, "Got it, I'll remember that.", false)
+                ? ToolResult.Ok(new JsonObject { ["saved"] = true }, "Got it, I'll remember that." + memory.TakeQuarantineNotice(), false)
                 : ToolResult.Fail("invalid", "That was empty or too long to remember."));
         }
-        catch (MemoryUnavailableException) { return ValueTask.FromResult(ToolResult.Fail("memory_unavailable", "I couldn't open my memory just now, so I didn't save that. Nothing was lost.", retryable: true)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // includes MemoryUnavailableException
+        { return ValueTask.FromResult(ToolResult.Fail("memory_unavailable", "I couldn't open my memory just now, so I didn't save that. Nothing was lost.", retryable: true)); }
     }
 
     /// <summary>S-07: read the file back; the fact must be there.</summary>
@@ -166,8 +190,9 @@ public sealed class ForgetTool(CompanionMemory memory) : ToolBase
     {
         int n;
         try { n = memory.Forget(Str(args, "about")); }
-        catch (MemoryUnavailableException) { return ValueTask.FromResult(ToolResult.Fail("memory_unavailable", "I couldn't open my memory just now, so I didn't change it.", retryable: true)); }
-        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["forgotten"] = n }, n == 0 ? "I didn't have anything saved about that." : $"Okay, I forgot {n} thing(s) about that.", false));
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // includes MemoryUnavailableException
+        { return ValueTask.FromResult(ToolResult.Fail("memory_unavailable", "I couldn't open my memory just now, so I didn't change it.", retryable: true)); }
+        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["forgotten"] = n }, (n == 0 ? "I didn't have anything saved about that." : $"Okay, I forgot {n} thing(s) about that.") + memory.TakeQuarantineNotice(), false));
     }
 
     /// <summary>S-07: read the file back; nothing matching may remain.</summary>

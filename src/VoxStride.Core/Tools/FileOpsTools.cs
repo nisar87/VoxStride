@@ -470,7 +470,7 @@ public sealed class RecycleFilesTool(FileScope scope, IFileRemover remover) : Fi
             if (!Scope.TryResolve(raw, out var p, out var e)) { lines.Add($"Refused: {raw} ({e})"); continue; }
             if (roots.Any(r => string.Equals(PathPolicy.Normalize(r), p, StringComparison.OrdinalIgnoreCase))) { lines.Add($"Refused: {p} (a whole known folder can't be recycled)"); continue; }
             if (File.Exists(p)) { var fi = new FileInfo(p); items.Add((p, false, fi.Length, fi.LastWriteTimeUtc)); }
-            else if (Directory.Exists(p)) { var di = new DirectoryInfo(p); items.Add((p, true, -1, di.LastWriteTimeUtc)); }
+            else if (Directory.Exists(p)) { var (count, newest) = FolderFingerprint(p); items.Add((p, true, count, newest)); }
             else lines.Add($"Not found: {raw}");
         }
         if (items.Count == 0) return ValueTask.FromResult(ToolValidation.Invalid("nothing_to_do", lines.Count > 0 ? string.Join(" ", lines) : "Nothing to recycle."));
@@ -502,14 +502,30 @@ public sealed class RecycleFilesTool(FileScope scope, IFileRemover remover) : Fi
         return ValueTask.FromResult(new ToolResult(outcome, new JsonObject { ["recycled"] = done.Count, ["problems"] = problems }, null, msg, false, false, done, null, TimeSpan.Zero));
     }
 
-    /// <summary>S-06: the item is exactly what the user approved. Files: same size and write time. Folders: same write time
-    /// (it changes whenever an entry directly inside is added, removed or renamed). Neither may have become a link.</summary>
+    /// <summary>Bounded fingerprint of a folder's whole tree: how many entries and the newest write time (folder writes
+    /// change when entries are added, removed or renamed). Links are not followed. Capped so a huge tree stays cheap;
+    /// past the cap, changes beyond the first entries may go unnoticed (the items still go to the Recycle Bin).</summary>
+    internal static (long count, DateTime newest) FolderFingerprint(string path, int cap = 20000)
+    {
+        var di = new DirectoryInfo(path);
+        long count = 0; var newest = di.LastWriteTimeUtc;
+        var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var e in di.EnumerateFileSystemInfos("*", opts))
+        {
+            if (++count > cap) break;
+            if (e.LastWriteTimeUtc > newest) newest = e.LastWriteTimeUtc;
+        }
+        return (count, newest);
+    }
+
+    /// <summary>S-06: the item is exactly what the user approved. Files: same size and write time. Folders: same number
+    /// of entries and newest write time anywhere inside (bounded). Neither may have become a link.</summary>
     internal static bool StillAsApproved(string path, bool dir, long size, DateTime written)
     {
         if (dir)
         {
             var di = new DirectoryInfo(path);
-            return di.Exists && (di.Attributes & FileAttributes.ReparsePoint) == 0 && di.LastWriteTimeUtc == written;
+            return di.Exists && (di.Attributes & FileAttributes.ReparsePoint) == 0 && FolderFingerprint(path) == (size, written);
         }
         var fi = new FileInfo(path);
         return fi.Exists && (fi.Attributes & FileAttributes.ReparsePoint) == 0 && fi.Length == size && fi.LastWriteTimeUtc == written;

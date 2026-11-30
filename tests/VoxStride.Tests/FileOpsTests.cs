@@ -245,18 +245,16 @@ public sealed class FileOpsTests : IDisposable
     }
 
     [Fact] // S-06
-    public async Task RecycleSkipsAFolderWhoseContentsChangedAfterApproval()
+    public async Task RecycleSkipsAFolderWhoseContentsChangedAnywhereInsideAfterApproval()
     {
         var dir = Path.Combine(_desktop.Path, "Old project");
         Make(dir, "notes.txt");
-        _h.Approvals.Override = req => ApproveAfter(req, () =>
-        {
-            Make(dir, "new important file.docx");
-            Directory.SetLastWriteTimeUtc(dir, DateTime.UtcNow.AddMinutes(1)); // as the file system does for a new entry
-        });
+        Make(dir, "src/main.txt");
+        _h.Approvals.Override = req => ApproveAfter(req, () => Make(dir, "src/deep/new important file.docx")); // two levels down
         var r = await _h.Call(_h.Mint(), "files_recycle", new JsonObject { ["paths"] = Arr(dir) });
         Assert.Equal(ToolOutcome.Failure, r.Outcome);
-        Assert.True(File.Exists(Path.Combine(dir, "new important file.docx")));
+        Assert.Contains("changed since you approved", r.ObservedState!["problems"]!.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(dir, "src", "deep", "new important file.docx")));
         Assert.Empty(_recycle.Recycled);
     }
 
@@ -272,7 +270,7 @@ public sealed class FileOpsTests : IDisposable
             Directory.CreateSymbolicLink(dir, _outside.Path);
         });
         var r = await _h.Call(_h.Mint(), "files_recycle", new JsonObject { ["paths"] = Arr(dir) });
-        Assert.Equal(ToolOutcome.Failure, r.Outcome);
+        Assert.Equal(ToolOutcome.Failure, r.Outcome); // the path policy refuses the link first; StillAsApproved is the second line
         Assert.True(File.Exists(precious));
         Assert.Empty(_recycle.Recycled);
     }

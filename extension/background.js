@@ -69,9 +69,9 @@ async function handle(op, a) {
     if (op === 'click') {
       const before = tab.url;
       const r = await inPage(tab.id, (n, id) => window.__voxstride.click(n, id), [nonce, String(a.elementId)]);
-      const t = await chrome.tabs.get(tab.id);
-      // S-07: a dispatched click is not a confirmed effect; only a navigation is observed here
-      return Object.assign({ url: t.url, title: t.title, verified: !!(r && r.ok) && t.url !== before }, r);
+      // S-07: a dispatched click is not a confirmed effect; only a committed navigation is observed here
+      const t = await waitForUrlChange(tab.id, before, 1000);
+      return Object.assign({ url: t.url, title: t.title, verified: !!(r && r.ok) && changed(t.url, before) }, r);
     }
     if (op === 'fill') {
       const r = await inPage(tab.id, (n, id, v, e) => window.__voxstride.fill(n, id, v, e), [nonce, String(a.elementId), String(a.text || ''), !!a.enter]);
@@ -79,9 +79,9 @@ async function handle(op, a) {
     }
     if (op === 'back') {
       const before = tab.url;
-      await chrome.tabs.goBack(tab.id);
-      const t = await chrome.tabs.get(tab.id);
-      return { ok: true, url: t.url, title: t.title, verified: t.url !== before }; // S-07: confirmed only if the page changed
+      await chrome.tabs.goBack(tab.id); // resolves when the navigation starts, not when it commits
+      const t = await waitForUrlChange(tab.id, before, 5000);
+      return { ok: true, url: t.url, title: t.title, verified: changed(t.url, before) }; // S-07: confirmed only if the page changed
     }
     return { ok: false, error: 'unknown_op' };
   } finally {
@@ -108,3 +108,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   return false;
 });
 connect();
+
+// S-07 helpers: an unknown URL (no permission for the new origin) is never treated as a confirmed change.
+function changed(url, before) { return typeof url === 'string' && url.length > 0 && typeof before === 'string' && url !== before; }
+async function waitForUrlChange(tabId, before, timeoutMs) {
+  const end = Date.now() + timeoutMs;
+  let t = await chrome.tabs.get(tabId);
+  while (!changed(t.url, before) && Date.now() < end) {
+    await new Promise(r => setTimeout(r, 100));
+    t = await chrome.tabs.get(tabId);
+  }
+  return t;
+}

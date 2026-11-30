@@ -72,23 +72,41 @@ public sealed class VerifiedEffectTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unreadable_memory_file_is_never_overwritten_by_remember_or_forget()
+    public async Task A_damaged_memory_file_is_kept_aside_never_overwritten()
     {
         var path = Path.Combine(_dir, "memory.json");
         var mem = new CompanionMemory(path);
         for (var i = 0; i < 5; i++) mem.Add($"Fact number {i} about the user.");
         var good = File.ReadAllText(path);
-        File.WriteAllText(path, good[..(good.Length / 2)]); // truncated: unreadable JSON, as after a crash mid-write elsewhere
+        File.WriteAllText(path, good[..(good.Length / 2)]); // truncated: not valid JSON
         var damaged = File.ReadAllText(path);
 
+        _h.Registry.Add(new RememberTool(mem));
+        var saved = await Run("memory_remember", new JsonObject { ["fact"] = "The user's cat is called Miso." });
+        Assert.Equal(ToolOutcome.Success, saved.Outcome);
+        Assert.True(saved.Verified);
+        Assert.Contains("kept it aside", saved.Message);
+        var aside = Assert.Single(Directory.GetFiles(_dir, "memory.json.damaged-*"));
+        Assert.Equal(damaged, File.ReadAllText(aside));           // the old facts are still recoverable from it
+        Assert.True(mem.Contains("The user's cat is called Miso."));
+    }
+
+    [Fact]
+    public async Task A_memory_file_that_cannot_be_written_reports_failure_and_loses_nothing()
+    {
+        var path = Path.Combine(_dir, "memory.json");
+        var mem = new CompanionMemory(path);
+        mem.Add("The user likes green tea.");
+        var before = File.ReadAllText(path);
+        var tmp = path + ".tmp";
+        Directory.CreateDirectory(tmp); // the save's temporary file can't be created: stands in for a locked file
         _h.Registry.Add(new RememberTool(mem));
         _h.Registry.Add(new ForgetTool(mem));
         var saved = await Run("memory_remember", new JsonObject { ["fact"] = "The user's cat is called Miso." });
         Assert.Equal("memory_unavailable", saved.ErrorCode);
         Assert.False(saved.Verified);
-        var forgot = await Run("memory_forget", new JsonObject { ["about"] = "Fact number" });
+        var forgot = await Run("memory_forget", new JsonObject { ["about"] = "green tea" });
         Assert.Equal("memory_unavailable", forgot.ErrorCode);
-        Assert.Throws<MemoryUnavailableException>(() => mem.Remove("Fact number 1 about the user."));
-        Assert.Equal(damaged, File.ReadAllText(path)); // untouched: the five facts are still recoverable from the file
+        Assert.Equal(before, File.ReadAllText(path));
     }
 }
