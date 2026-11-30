@@ -6,4 +6,6 @@ Art direction (summary, not an exact prompt transcript): Match approved Nova's s
 
 Original source filename: `futuristic_silver_haired_woman_portrait.png`. Delivered filename: `sage_master_neutral.png`. SHA-256: `8c3173f6228e9d635294e0f8d30fe9cd78bf92ae4eff2108ea90a5ebc2966857`. Canvas: 1024 x 1536 RGBA. Alpha zero: 46.29%; alpha maximum: 254; alpha >=128 bounding box (exclusive right/bottom): [52, 224, 976, 1536]. No alpha >=128 pixels touch top or sides. Bottom waist crop intentional. No external third-party model or paid asset is asserted. Commercial release remains subject to the project's licensing review.
 
-Status: received master candidate; visual and technical approval pending. Face and body animation kit NOT included. No runtime or lip-sync claim.
+Status: **approved master** — owner decision 2026-11-30 21:10 (as recorded by the coordinator; see `ownerDecision` in `tools/AvatarArt/characters/sage.json`). Approved file SHA-256: `8c3173f6228e9d635294e0f8d30fe9cd78bf92ae4eff2108ea90a5ebc2966857` (matches the profile's `approvedMasterSha256`). Approval covers the master appearance only. Generator model version, exact prompt and generation ID remain unknown (not recoverable, see above); commercial use remains subject to the licensing review. Face and body animation kit NOT included. No runtime or lip-sync claim.
+
+History: delivered 2026-11-30 as a received master candidate (visual and technical approval pending at delivery).

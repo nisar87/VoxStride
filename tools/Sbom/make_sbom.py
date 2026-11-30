@@ -17,7 +17,7 @@ time of HEAD (omitted outside git); serialNumber is a UUID derived from the cont
 
   python3 -I tools/Sbom/make_sbom.py [--repo .] [--out docs/release/sbom.json] [--dotnet-list deps.json] [--strict]
 """
-import argparse, datetime, fnmatch, glob, hashlib, json, os, re, subprocess, sys, uuid
+import argparse, datetime, fnmatch, hashlib, json, os, re, subprocess, sys, uuid
 import xml.etree.ElementTree as ET
 
 
@@ -29,16 +29,17 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def sha256_tree(path):
-    """Hash of a directory: SHA-256 over sorted 'relative-path\\0file-hash\\n' lines (files only)."""
-    lines = []
-    for root, _, files in os.walk(path):
-        for name in files:
-            full = os.path.join(root, name)
-            rel = os.path.relpath(full, path).replace(os.sep, "/")
-            if "__pycache__" in rel:
-                continue
-            lines.append(f"{rel}\0{sha256_file(full)}\n")
+def tracked_files(repo):
+    """Files git tracks in the working tree (never untracked or ignored local files). Raises when not a git checkout."""
+    out = subprocess.run(["git", "-C", repo, "ls-files", "-z"], capture_output=True, check=True).stdout
+    return sorted(f.decode("utf-8") for f in out.split(b"\0") if f)
+
+
+def sha256_tree(repo, rel_dir, tracked):
+    """Hash of a tracked directory: SHA-256 over sorted 'relative-path\\0file-hash\\n' lines of its tracked files."""
+    prefix = rel_dir.rstrip("/") + "/"
+    lines = [f"{f[len(prefix):]}\0{sha256_file(os.path.join(repo, f))}\n" for f in tracked
+             if f.startswith(prefix) and os.path.isfile(os.path.join(repo, f))]
     return hashlib.sha256("".join(sorted(lines)).encode()).hexdigest()
 
 
@@ -55,12 +56,10 @@ def read_props(repo):
     return versions
 
 
-def read_projects(repo):
+def read_projects(repo, tracked):
     projects = {}
-    for path in sorted(glob.glob(os.path.join(repo, "**", "*.csproj"), recursive=True)):
-        rel = os.path.relpath(path, repo).replace(os.sep, "/")
-        if "/obj/" in rel or "/bin/" in rel:
-            continue
+    for rel in (f for f in tracked if f.endswith(".csproj")):
+        path = os.path.join(repo, rel)
         root = ET.parse(path).getroot()
         pkgs, refs = [], []
         for el in root.iter():
@@ -155,7 +154,8 @@ def main():
     facts = json.load(open(os.path.join(repo, "tools", "Sbom", "components.json"), encoding="utf-8"))
     policy = facts["licencePolicy"]
     versions = read_props(repo)
-    projects = read_projects(repo)
+    tracked = tracked_files(repo)
+    projects = read_projects(repo, tracked)
     app = "src/VoxStride.Desktop/VoxStride.Desktop.csproj"
     shipped_projects = closure(projects, app)
 
@@ -226,10 +226,10 @@ def main():
             if not rel:
                 continue
             full = os.path.join(repo, rel)
-            if os.path.isfile(full):
+            if rel in tracked:
                 hashes.append({"alg": "SHA-256", "content": sha256_file(full)})
-            elif os.path.isdir(full):
-                hashes.append({"alg": "SHA-256", "content": sha256_tree(full)})
+            elif rel.endswith("/") and any(f.startswith(rel) for f in tracked):
+                hashes.append({"alg": "SHA-256", "content": sha256_tree(repo, rel, tracked)})
         lic = asset["licence"]
         cls = licence_class(lic, policy)
         comp = {"type": "file" if asset.get("path") and not asset["path"].endswith("/") else "data", "bom-ref": asset["ref"],
@@ -244,7 +244,8 @@ def main():
         patterns.extend((g, asset["ref"]) for g in asset.get("files", []))
 
     # payload cross-check
-    shipped_list = a.shipped_files or (sorted(glob.glob(os.path.join(repo, "tools", "Sbom", "evidence", "shipped-files-*.txt"))) or [None])[-1]
+    evidence = [os.path.join(repo, f) for f in tracked if f.startswith("tools/Sbom/evidence/shipped-files-") and f.endswith(".txt")]
+    shipped_list = a.shipped_files or (sorted(evidence) or [None])[-1]
     unexplained, payload_count, evidence_name = [], 0, None
     if shipped_list:
         evidence_name = os.path.relpath(shipped_list, repo).replace(os.sep, "/")

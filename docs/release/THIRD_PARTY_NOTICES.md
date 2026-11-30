@@ -62,8 +62,8 @@ against its `SHA256SUMS.txt` (all OK, 2026-12-01).
 | Nova `nova_eyes_closed.png` | Owner-approved N2 asset | Owner-supplied, composited onto the master (`kit/PROVENANCE.md`) | as master |
 | Nova five mouth shapes | Development assets, "needs correction" (`asset_tracker.csv`) | Owner-supplied batch 2026-11-30 | not final art |
 | `nova_review.vxart` | Review build, not shipped | built by `kit_build.py` from the above | — |
-| Zara master (`9c5368ae…`) | `approved` (owner decision 2026-11-30) | ChatGPT image generation; "model version, exact original generation prompt and selected cutout generation ID are not recoverable" | **No prompt/ID/model; `zara_provenance.md` still says approval pending (record inconsistency)** |
-| Sage master (`8c3173f6…`) | `approved` (owner decision 2026-11-30) | same wording as Zara | **same gaps and same inconsistency** |
+| Zara master (`9c5368ae…`) | `approved` (owner decision 2026-11-30) | ChatGPT image generation; "model version, exact original generation prompt and selected cutout generation ID are not recoverable" | **No prompt/ID/model** (provenance file now records the 2026-11-30 21:10 approval and hash) |
+| Sage master (`8c3173f6…`) | `approved` (owner decision 2026-11-30) | same wording as Zara | **No prompt/ID/model** (provenance file updated likewise) |
 | Ayaan, Kai masters | `received_candidate` | same wording | same gaps |
 | Rehan master | `replacement_requested` (kept for reference only) | same wording | same gaps |
 | `tests/fixtures/artistic/nova-fixture.vxart` | test fixture, `shippable: false` | crop of an owner reference image | must never ship |
@@ -80,7 +80,7 @@ against its `SHA256SUMS.txt` (all OK, 2026-12-01).
 - **L-2 AI-generated character art.** All six masters are AI-generated images. Rights depend on the generating
   service's output terms; exclusive ownership is not guaranteed (already noted in `docs/licenses/artwork-driven-assets.md`).
   For five of them the prompt, generation ID and model version are not recoverable. Owner/legal decision required before
-  any of them ships.
+  any of them ships. (The Zara/Sage status mismatch between profile JSON and provenance files is resolved on this branch.)
 - **L-3 App icon provenance unknown** (shipped since v0.2). Owner to confirm who made it, or replace it with an icon of
   recorded origin.
 - **L-4 Product licence.** `LICENSE` allows only personal use of the installer by individuals. Selling or licensing
@@ -91,4 +91,7 @@ against its `SHA256SUMS.txt` (all OK, 2026-12-01).
   (links are shown in the app's Privacy page, `MainWindow.xaml:625`).
 - **L-6 Existing SPDX SBOM scope.** `scripts/New-Sbom.py` (attached to releases) lists every solution package,
   including test-only xunit packages, with `NOASSERTION` licences, and omits Node.js, the Playwright driver, the .NET
-  runtime and assets. `docs/release/sbom.json` separates shipped from excluded parts and carries licences and evidence.
+  runtime and assets. **Authoritative for licence/distribution review: the CycloneDX SBOM from `tools/Sbom/make_sbom.py`.**
+  `New-Sbom.py` now also calls it with CI's resolved package list and writes `<name>.cdx.json` next to the SPDX file
+  (CI: `TestResults/VoxStride.cdx.json` in the uploaded artifact; release: `artifacts/VoxStride-<v>.cdx.json`, not yet
+  uploaded as a release asset because `release.yml` was not changed). `docs/release/sbom.json` is the offline snapshot.

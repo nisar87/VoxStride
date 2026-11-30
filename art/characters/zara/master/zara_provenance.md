@@ -6,4 +6,6 @@ Art direction (summary, not an exact prompt transcript): Match approved Nova's s
 
 Original source filename: `rose_pink_headphone_portrait_cutout.png`. Delivered filename: `zara_master_neutral.png`. SHA-256: `9c5368aeed82b94857213f959a8a417dc725bb378be97ade25e5b5c6e570de09`. Canvas: 1024 x 1536 RGBA. Alpha zero: 54.79%; alpha maximum: 254; alpha >=128 bounding box (exclusive right/bottom): [116, 118, 899, 1536]. No alpha >=128 pixels touch top or sides. Bottom waist crop intentional. No external third-party model or paid asset is asserted. Commercial release remains subject to the project's licensing review.
 
-Status: received master candidate; visual and technical approval pending. Face and body animation kit NOT included. No runtime or lip-sync claim.
+Status: **approved master** — owner decision 2026-11-30 21:10 (as recorded by the coordinator; see `ownerDecision` in `tools/AvatarArt/characters/zara.json`). Approved file SHA-256: `9c5368aeed82b94857213f959a8a417dc725bb378be97ade25e5b5c6e570de09` (matches the profile's `approvedMasterSha256`). Approval covers the master appearance only. Generator model version, exact prompt and generation ID remain unknown (not recoverable, see above); commercial use remains subject to the licensing review. Face and body animation kit NOT included. No runtime or lip-sync claim.
+
+History: delivered 2026-11-30 as a received master candidate (visual and technical approval pending at delivery).

@@ -336,7 +336,7 @@
       "licence": "LicenseRef-AI-Output-Terms",
       "shipped": false,
       "provenance": "ai-generated-partial-record",
-      "status": "approved (tools/AvatarArt/characters/zara.json, owner decision 2026-11-30); its provenance file still says approval pending",
+      "status": "approved (tools/AvatarArt/characters/zara.json, owner decision 2026-11-30 21:10; zara_provenance.md updated)",
       "evidence": "art/characters/zara/master/zara_provenance.md: ChatGPT image generation; model version, exact prompt and generation id NOT recoverable"
     },
     {
@@ -346,7 +346,7 @@
       "licence": "LicenseRef-AI-Output-Terms",
       "shipped": false,
       "provenance": "ai-generated-partial-record",
-      "status": "approved (tools/AvatarArt/characters/sage.json, owner decision 2026-11-30); its provenance file still says approval pending",
+      "status": "approved (tools/AvatarArt/characters/sage.json, owner decision 2026-11-30 21:10; sage_provenance.md updated)",
       "evidence": "art/characters/sage/master/sage_provenance.md: model version, exact prompt and generation id NOT recoverable"
     },
     {
