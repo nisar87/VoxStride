@@ -39,10 +39,11 @@ public static partial class UpdateLogic
             else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = a;
         }
         if (installer is null) return null;
-        var url = new Uri(installer["browser_download_url"]!.GetValue<string>());
-        if (!IsOurDownload(url)) return null;
+        if (installer["browser_download_url"]?.GetValue<string>() is not { } u || !Uri.TryCreate(u, UriKind.Absolute, out var url)) return null;
+        if (!IsOurDownload(url) || !IsAssetOfTag(url, tag, installer["name"]!.GetValue<string>())) return null;
         Uri? sumsUrl = sums?["browser_download_url"]?.GetValue<string>() is { } s && Uri.TryCreate(s, UriKind.Absolute, out var su) ? su : null;
-        if (sumsUrl is not null && !IsOurDownload(sumsUrl)) sumsUrl = null; // a checksum from anywhere else is worthless
+        // a checksum from anywhere else, or from another release, is worthless
+        if (sumsUrl is not null && (!IsOurDownload(sumsUrl) || !IsAssetOfTag(sumsUrl, tag, sums!["name"]!.GetValue<string>()))) sumsUrl = null;
         return new UpdateInfo(v, tag, release["body"]?.GetValue<string>() ?? "", url, installer["name"]!.GetValue<string>(),
             installer["size"]?.GetValue<long>() ?? 0, sumsUrl,
             DateTimeOffset.TryParse(release["published_at"]?.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var p) ? p : DateTimeOffset.MinValue);
@@ -52,6 +53,10 @@ public static partial class UpdateLogic
     public static bool IsOurDownload(Uri url) =>
         url.Scheme == Uri.UriSchemeHttps && url.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && url.IsDefaultPort
         && url.AbsolutePath.StartsWith("/nisar87/VoxStride/releases/download/", StringComparison.Ordinal) && !url.AbsolutePath.Contains("..", StringComparison.Ordinal);
+
+    /// <summary>The download path is exactly …/releases/download/&lt;this release's tag&gt;/&lt;this asset's name&gt; (review U12A-2).</summary>
+    public static bool IsAssetOfTag(Uri url, string tag, string assetName) =>
+        url.AbsolutePath == "/nisar87/VoxStride/releases/download/" + Uri.EscapeDataString(tag) + "/" + Uri.EscapeDataString(assetName);
 
     /// <summary>Finds the expected SHA-256 for a file in a "hash  filename" checksum list.</summary>
     public static string? ExpectedHash(string checksums, string fileName)
@@ -65,10 +70,10 @@ public static partial class UpdateLogic
         return null;
     }
 
-    [GeneratedRegex(@"^v?(\d+\.\d+(?:\.\d+)?)$")]
+    [GeneratedRegex(@"\Av?(\d+\.\d+(?:\.\d+)?)\z")]
     private static partial Regex TagRegex();
-    [GeneratedRegex(@"^VoxStride-Setup-(\d+\.\d+(?:\.\d+)?)-x64\.exe$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\AVoxStride-Setup-(\d+\.\d+(?:\.\d+)?)-x64\.exe\z", RegexOptions.IgnoreCase)]
     private static partial Regex InstallerRegex();
-    [GeneratedRegex(@"^([0-9a-fA-F]{64})\s+(.+)$")]
+    [GeneratedRegex(@"\A([0-9a-fA-F]{64})\s+(.+)\z")]
     private static partial Regex SumLine();
 }

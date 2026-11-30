@@ -177,6 +177,37 @@ public sealed class UpdateLogicTests
         if (offered) Assert.Equal(installerName, u!.InstallerName);
     }
 
+    private static JsonNode ReleaseWith(string tag, string installerName, string installerPath, string sumsPath) => JsonNode.Parse(
+        new JsonObject
+        {
+            ["tag_name"] = tag, ["draft"] = false, ["prerelease"] = false, ["body"] = "", ["published_at"] = "2026-11-26T10:00:00Z",
+            ["assets"] = new JsonArray(
+                new JsonObject { ["name"] = installerName, ["size"] = 1000, ["browser_download_url"] = "https://github.com/nisar87/VoxStride/releases/download/" + installerPath },
+                new JsonObject { ["name"] = "SHA256SUMS.txt", ["size"] = 10, ["browser_download_url"] = "https://github.com/nisar87/VoxStride/releases/download/" + sumsPath }),
+        }.ToJsonString())!;
+
+    [Theory] // U12A review 2: the download must be this asset of this release (last segment = asset name, folder = tag)
+    [InlineData("v0.11.0/VoxStride-Setup-0.11.0-x64.exe", true)]
+    [InlineData("v0.9.2/VoxStride-Setup-0.11.0-x64.exe", false)]     // another release's folder
+    [InlineData("v0.11.0/VoxStride-Setup-0.9.2-x64.exe", false)]     // name in the URL differs from the asset name
+    [InlineData("v0.11.0/other/VoxStride-Setup-0.11.0-x64.exe", false)]
+    public void InstallerUrlMustBeThisAssetOfThisRelease(string installerPath, bool offered) =>
+        Assert.Equal(offered, UpdateLogic.Evaluate(ReleaseWith("v0.11.0", "VoxStride-Setup-0.11.0-x64.exe", installerPath, "v0.11.0/SHA256SUMS.txt"), new Version(0, 10, 0)) is not null);
+
+    [Fact]
+    public void ChecksumsFromAnotherReleaseAreIgnored()
+    {
+        var u = UpdateLogic.Evaluate(ReleaseWith("v0.11.0", "VoxStride-Setup-0.11.0-x64.exe", "v0.11.0/VoxStride-Setup-0.11.0-x64.exe", "v0.9.2/SHA256SUMS.txt"), new Version(0, 10, 0));
+        Assert.NotNull(u);
+        Assert.Null(u!.ChecksumsUrl); // without a checksum file the download is refused (UpdateService.DownloadAsync)
+    }
+
+    [Theory] // U12A review 2: `$` also matched before a trailing newline
+    [InlineData("VoxStride-Setup-0.11.0-x64.exe\n")]
+    [InlineData("VoxStride-Setup-0.11.0-x64.exe\nevil")]
+    public void InstallerNameWithTrailingNewlineIsRejected(string name) =>
+        Assert.Null(UpdateLogic.Evaluate(ReleaseWith("v0.11.0", name, "v0.11.0/" + Uri.EscapeDataString(name), "v0.11.0/SHA256SUMS.txt"), new Version(0, 10, 0)));
+
     [Theory] // audit F-06
     [InlineData("https://github.com/nisar87/VoxStride/releases/download/v1.0.0/SHA256SUMS.txt", true)]
     [InlineData("https://github.com/someone/else/releases/download/v1.0.0/SHA256SUMS.txt", false)]
