@@ -37,7 +37,7 @@ public sealed class BenchmarkCaseTests : IDisposable
                 foreach (var v in c["verifierIds"]!.AsArray())
                     Assert.True(Benchmark.ImplementedVerifiers.Contains(v!.GetValue<string>()), $"{file}: runnable case uses unimplemented verifier {v}");
         }
-        // every runnable case has a test below (keep this list in step with the [Fact]s)
+        // every runnable case has a test below or in PcBenchmarkTests (keep this list in step with the [Fact]s)
         var runnable = cases.Where(c => c.Case["status"]!.GetValue<string>() == "runnable").Select(c => c.Case["caseId"]!.GetValue<string>()).OrderBy(x => x).ToArray();
         Assert.Equal("A02.variant.01,A03.variant.01,B03.variant.01,B05.variant.01,B06.variant.01,B06.variant.02,B07.variant.01,B08.variant.01", string.Join(",", runnable));
     }

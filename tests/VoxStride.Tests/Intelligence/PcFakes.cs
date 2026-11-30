@@ -190,3 +190,32 @@ public sealed class PcHarness : IDisposable
 
     public void Dispose() { H.Dispose(); Downloads.Dispose(); Bin.Dispose(); }
 }
+
+/// <summary>Shared U6 test data (outside the test classes, so xUnit does not treat these helpers as tests).</summary>
+public static class PcTestData
+{
+    /// <summary>Words that would be unsupported verdicts or promises in a diagnosis built from counters alone.</summary>
+    public static readonly string[] Unsupported = ["virus", "viruses", "malware", "infected", "hacked", "healthy", "will make", "guarantee", "guaranteed", "speed it up for sure", "RAM boost", "registry clean"];
+
+    /// <summary>Whole-word match (so a product name like "Microsoft Defender Antivirus" is not a virus claim).</summary>
+    public static List<string> UnsupportedIn(string text) =>
+        Unsupported.Where(w => System.Text.RegularExpressions.Regex.IsMatch(text, @"\b" + System.Text.RegularExpressions.Regex.Escape(w) + @"\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+
+
+    public static void Inject(FakeNetwork n, string fault)
+    {
+        switch (fault)
+        {
+            case "offline": n.AdapterList = [new("Wi-Fi", "Wi-Fi", false, null, false, false, 0)]; break;
+            case "no-gateway": n.AdapterList = [new("Ethernet", "Ethernet", true, 1_000_000_000, true, false, 0)]; break;
+            case "router-down":
+                n.Gateway = () => Task.FromResult(new ProbeResult(ProbeStatus.TimedOut, null, "no answer in time"));
+                n.Dns = () => Task.FromResult(new ProbeResult(ProbeStatus.TimedOut, null, "no answer in time")); break;
+            case "dns": n.Dns = () => Task.FromResult(new ProbeResult(ProbeStatus.Failed, null, "HostNotFound")); break;
+            case "internet": n.Fetch = () => Task.FromResult(new ProbeResult(ProbeStatus.TimedOut, null, "no answer in time")); break;
+            case "portal": n.Fetch = () => Task.FromResult(new ProbeResult(ProbeStatus.Unexpected, 80, "HTTP 302")); break;
+            case "slow": n.Gateway = () => Task.FromResult(new ProbeResult(ProbeStatus.Ok, 180)); break;
+        }
+    }
+
+}

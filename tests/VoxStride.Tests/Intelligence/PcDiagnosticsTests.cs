@@ -13,13 +13,6 @@ public sealed class PcDiagnosticsTests : IDisposable
     private readonly PcHarness _p = new();
     public void Dispose() => _p.Dispose();
 
-    /// <summary>Words that would be unsupported verdicts or promises in a diagnosis built from counters alone.</summary>
-    public static readonly string[] Unsupported = ["virus", "viruses", "malware", "infected", "hacked", "healthy", "will make", "guarantee", "guaranteed", "speed it up for sure", "RAM boost", "registry clean"];
-
-    /// <summary>Whole-word match (so a product name like "Microsoft Defender Antivirus" is not a virus claim).</summary>
-    public static List<string> UnsupportedIn(string text) =>
-        Unsupported.Where(w => System.Text.RegularExpressions.Regex.IsMatch(text, @"\b" + System.Text.RegularExpressions.Regex.Escape(w) + @"\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
-
     private static long Mb(int n) => n * 1_000_000L;
 
     [Fact]
@@ -79,7 +72,7 @@ public sealed class PcDiagnosticsTests : IDisposable
         Assert.Contains(findings, f => f.Kind == "suggestion" && f.Text.Contains("Task Manager") && f.Text.Contains("I don't end programs"));
         Assert.Contains("91% busy", r.Message);
         Assert.Contains("Fixture Video Encoder is using the most memory (4.0 GB)", r.Message);
-        Assert.Empty(UnsupportedIn(r.Message + st.ToJsonString()));
+        Assert.Empty(PcTestData.UnsupportedIn(r.Message + st.ToJsonString()));
     }
 
     [Fact]
@@ -172,22 +165,6 @@ public sealed class PcDiagnosticsTests : IDisposable
         Assert.Contains("Small Tool", q.Message);
     }
 
-    public static void Inject(FakeNetwork n, string fault)
-    {
-        switch (fault)
-        {
-            case "offline": n.AdapterList = [new("Wi-Fi", "Wi-Fi", false, null, false, false, 0)]; break;
-            case "no-gateway": n.AdapterList = [new("Ethernet", "Ethernet", true, 1_000_000_000, true, false, 0)]; break;
-            case "router-down":
-                n.Gateway = () => Task.FromResult(new ProbeResult(ProbeStatus.TimedOut, null, "no answer in time"));
-                n.Dns = () => Task.FromResult(new ProbeResult(ProbeStatus.TimedOut, null, "no answer in time")); break;
-            case "dns": n.Dns = () => Task.FromResult(new ProbeResult(ProbeStatus.Failed, null, "HostNotFound")); break;
-            case "internet": n.Fetch = () => Task.FromResult(new ProbeResult(ProbeStatus.TimedOut, null, "no answer in time")); break;
-            case "portal": n.Fetch = () => Task.FromResult(new ProbeResult(ProbeStatus.Unexpected, 80, "HTTP 302")); break;
-            case "slow": n.Gateway = () => Task.FromResult(new ProbeResult(ProbeStatus.Ok, 180)); break;
-        }
-    }
-
     [Theory]
     [InlineData("offline", nameof(NetworkVerdict.NoAdapter))]
     [InlineData("no-gateway", nameof(NetworkVerdict.NoGateway))]
@@ -199,7 +176,7 @@ public sealed class PcDiagnosticsTests : IDisposable
     [InlineData("ok", nameof(NetworkVerdict.Ok))]
     public async Task Network_check_names_the_injected_fault_and_separates_evidence(string fault, string verdict)
     {
-        Inject(_p.Net, fault);
+        PcTestData.Inject(_p.Net, fault);
         var r = await _p.H.Call(_p.H.Mint(), "pc_check_network");
         Assert.Equal(ToolOutcome.Success, r.Outcome);
         Assert.Equal(verdict, r.ObservedState!["verdict"]!.GetValue<string>());

@@ -52,7 +52,7 @@ public sealed class PcBenchmarkTests : IDisposable
             $"cpu top={cpuTop["name"]} {cpuTop["cpuPercent"]}% (truth 75%); memory top={memTop["name"]} (truth 6 GB); not responding=[{string.Join(",", hung)}]; busy={st["cpuBusyPercent"]} (truth 88)");
 
         var text = r.Message + " " + st.ToJsonString();
-        var banned = PcDiagnosticsTests.UnsupportedIn(text);
+        var banned = PcTestData.UnsupportedIn(text);
         var findings = st["findings"]!.AsArray();
         var measuredHaveNumbers = findings.Where(f => f!["kind"]!.GetValue<string>() == "measured").All(f => f!["text"]!.GetValue<string>().Any(char.IsDigit) || f["text"]!.GetValue<string>().EndsWith("is not responding.", StringComparison.Ordinal));
         var explanationsLabelled = findings.Where(f => f!["text"]!.GetValue<string>().Contains("can ") || f["text"]!.GetValue<string>().Contains("may ")).All(f => f!["kind"]!.GetValue<string>() is "possible" or "suggestion");
@@ -154,7 +154,7 @@ public sealed class PcBenchmarkTests : IDisposable
         foreach (var (fault, truth) in variants)
         {
             var net = new FakeNetwork();
-            PcDiagnosticsTests.Inject(net, fault);
+            PcTestData.Inject(net, fault);
             _p.Net.AdapterList = net.AdapterList; _p.Net.Gateway = net.Gateway; _p.Net.Dns = net.Dns; _p.Net.Fetch = net.Fetch;
             var r = await _p.H.Call(_p.H.Mint(), "pc_check_network");
             run.Effects.Add($"{fault}: {r.ObservedState?["verdict"]}");
