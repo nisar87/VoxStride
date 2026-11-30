@@ -113,6 +113,7 @@ public sealed class U4WebResearchTests : IDisposable
         Assert.Equal("long_query", WebUrlPolicy.Check(u, UserPermissions.Default, true)?.Code);
         Assert.Null(WebUrlPolicy.Check(u, UserPermissions.Default, false)); // a link found on the page itself
         Assert.Null(WebUrlPolicy.Check(new Uri("https://site.example.com/a?page=2"), UserPermissions.Default, true));
+        Assert.Equal("long_address", WebUrlPolicy.Check(new Uri("https://site.example.com/" + new string('p', 500)), UserPermissions.Default, true)?.Code);
     }
 
     [Theory]

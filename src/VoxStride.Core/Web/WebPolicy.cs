@@ -15,6 +15,8 @@ public static class WebUrlPolicy
     /// <summary>Query + fragment longer than this, in a model-supplied address, is not contacted quietly.</summary>
     public const int MaxQuietQuery = 160;
     public const int MaxUrlLength = 2048;
+    /// <summary>Path length above which a model-supplied address is not contacted quietly (limits data smuggled in the path).</summary>
+    public const int MaxQuietPath = 400;
 
     private static readonly string[] PrivateSuffixes = [".local", ".localhost", ".internal", ".intranet", ".lan", ".home", ".home.arpa", ".corp", ".localdomain", ".test", ".invalid", ".onion"];
 
@@ -31,6 +33,8 @@ public static class WebUrlPolicy
         if (!host.Contains('.') || host == "localhost" || PrivateSuffixes.Any(s => host.EndsWith(s, StringComparison.Ordinal)))
             return ("private_host", "That address is on a local or private network, which I don't contact.");
         if (!permissions.SiteAllowed(u, out var why)) return ("site_blocked_by_user", why);
+        if (modelSupplied && u.AbsolutePath.Length > MaxQuietPath)
+            return ("long_address", "That address is unusually long, so I won't read it quietly. Open it with browser_open_url, which asks you first.");
         if (modelSupplied && u.Query.Length + u.Fragment.Length > MaxQuietQuery)
             return ("long_query", "That address carries a lot of extra information to the site, so I won't read it quietly. Open it with browser_open_url, which asks you first.");
         return null;
