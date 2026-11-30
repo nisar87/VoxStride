@@ -493,7 +493,7 @@ public partial class App : Application
         else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
         {
             Host?.Conversation.SetSessionLocked(false);
-            if (_resumeLiveAfterUnlock) { _resumeLiveAfterUnlock = false; _ = Dispatcher.BeginInvoke(StartCompanionAsync); }
+            if (_resumeLiveAfterUnlock) { _resumeLiveAfterUnlock = false; _ = Dispatcher.BeginInvoke(() => StartCompanionAsync(automatic: true)); }
         }
     }
 

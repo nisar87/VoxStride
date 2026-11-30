@@ -194,9 +194,20 @@
         <!-- status chip -->
         <Border Grid.Row="2" HorizontalAlignment="Center" Margin="0,2,0,5" Padding="10,3" CornerRadius="10" Background="{DynamicResource Vx.Surface}"
                 BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
-            <StackPanel Orientation="Horizontal">
+            <StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#FF3CE08C" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBlock x:Name="StatusText" Text="Starting…" Foreground="{DynamicResource Vx.Text}" FontSize="11.5" FontFamily="{StaticResource UiFont}"/>
+            </StackPanel>
+            <!-- U10: background work, from real task step / approval events only (no animation, never spoken) -->
+            <TextBlock x:Name="BackgroundText" Visibility="Collapsed" HorizontalAlignment="Center" Foreground="{DynamicResource Vx.SubtleText}" FontSize="11"
+                       FontFamily="{StaticResource UiFont}" TextTrimming="CharacterEllipsis" MaxWidth="300" AutomationProperties.LiveSetting="Polite"/>
+            <!-- U10 privacy: shown whenever the live session has the microphone open for Google Gemini; red while audio is being sent -->
+            <StackPanel x:Name="LiveAudioBadge" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,2,0,0"
+                        AutomationProperties.LiveSetting="Assertive">
+                <Ellipse x:Name="LiveAudioDot" Width="8" Height="8" Fill="#FFE5484D" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock x:Name="LiveAudioText" Foreground="{DynamicResource Vx.Text}" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource UiFont}"/>
+            </StackPanel>
             </StackPanel>
         </Border>
 

@@ -115,6 +115,12 @@ public sealed class AppSettings
     public bool ReducedMotion { get; set; }
     /// <summary>U10: keep the companion above other windows (default on, as before). Off lets other windows cover it.</summary>
     public bool CompanionAlwaysOnTop { get; set; } = true;
+    /// <summary>U10 privacy (owner decision 2026-12-01): the live-audio consent version the user agreed to (0 = never).
+    /// Live mode sends microphone audio to Google Gemini only when this is current (<see cref="VoxStride.Core.Ux.LivePrivacy"/>).
+    /// Settings files from before this existed read as 0, so upgraded installs are asked once; nothing streams silently.</summary>
+    public int LiveAudioConsentVersion { get; set; }
+    /// <summary>U10: the user was asked (and may have declined); automatic starts then don't ask again, a click does.</summary>
+    public bool LiveAudioConsentAsked { get; set; }
     /// <summary>U10: reduced motion in effect: the user's choice, or Windows' "Show animations" turned off (read only;
     /// VoxStride never changes the Windows setting).</summary>
     [System.Text.Json.Serialization.JsonIgnore]

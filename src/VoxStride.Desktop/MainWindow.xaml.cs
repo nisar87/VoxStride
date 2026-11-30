@@ -245,6 +245,7 @@ public partial class MainWindow : Window
         BlockedAppsBox.Text = string.Join(Environment.NewLine, s.BlockedApps);
         BlockedSitesBox.Text = string.Join(Environment.NewLine, s.BlockedSites);
         ScreenPolicyBox.SelectedItem = ScreenPolicyBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.ScreenCapture.ToString()) ?? ScreenPolicyBox.Items[0];
+        LiveAudioConsentBox.IsChecked = VoxStride.Core.Ux.LivePrivacy.MayStream(s.LiveAudioConsentVersion);
         LiveModeBox.IsChecked = s.LiveMode; LiveStartBox.IsChecked = s.LiveStartListening; LiveSpeakersBox.IsChecked = s.LiveUsingSpeakers; LiveScreenBox.IsChecked = s.LiveScreenComments;
         TwitchBox.IsChecked = s.TwitchCoHost; TwitchChannelBox.Text = s.TwitchChannel ?? "";
         UserNameBox.Text = s.UserName ?? ""; PersonalityBox.Text = s.CompanionPersonality ?? "";
@@ -391,6 +392,12 @@ public partial class MainWindow : Window
         s.TwitchCoHost = TwitchBox.IsChecked == true;
         s.TwitchChannel = channel.Length > 0 ? VoxStride.Core.Live.TwitchIrc.NormalizeChannel(channel) : null;
         s.LiveScreenComments = LiveScreenBox.IsChecked == true;
+        // U10 privacy: the separate live-audio consent; withdrawing it stops any audio going to Gemini right away
+        var consentBefore = VoxStride.Core.Ux.LivePrivacy.MayStream(s.LiveAudioConsentVersion);
+        var consentNow = LiveAudioConsentBox.IsChecked == true;
+        s.LiveAudioConsentVersion = consentNow ? VoxStride.Core.Ux.LivePrivacy.ConsentVersion : 0;
+        if (consentNow != consentBefore) { s.LiveAudioConsentAsked = true; Log.Info("live", $"live-audio consent {(consentNow ? "given" : "withdrawn")} in Voice settings"); }
+        if (consentBefore && !consentNow && _app.Companion is { IsOn: true }) await _app.StopCompanionAsync("live-audio consent withdrawn");
         s.LiveMode = LiveModeBox.IsChecked == true; s.LiveStartListening = LiveStartBox.IsChecked == true; s.LiveUsingSpeakers = LiveSpeakersBox.IsChecked == true;
         s.UserName = UserNameBox.Text.Trim() is { Length: > 0 } un ? un : null;
         s.CompanionPersonality = PersonalityBox.Text.Trim() is { Length: > 0 } pe ? pe : null;

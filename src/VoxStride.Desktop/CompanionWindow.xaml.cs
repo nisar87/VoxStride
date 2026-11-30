@@ -17,7 +17,7 @@ namespace VoxStride.Desktop;
 /// talking: the headset lights, the face (leaning in, looking up, moving its mouth with its own voice) and the status
 /// line all follow the live conversation.
 /// </summary>
-public partial class CompanionWindow : Window
+public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueView
 {
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
@@ -251,9 +251,12 @@ public partial class CompanionWindow : Window
             _companion.Activity -= OnActivity;
             _companion.ToolFinished -= OnToolFinished;
             _companion.TaskResult -= OnTaskResult;
+            _companion.AudioPathChanged -= OnAudioPath;
         }
         _companion = companion;
+        Dispatcher.BeginInvoke(UpdateLiveAudio);
         if (companion is null) { ShowUnavailable(); return; }
+        companion.AudioPathChanged += OnAudioPath;
         companion.StateChanged += OnState;
         companion.Caption += OnCaption;
         companion.Activity += OnActivity;
@@ -284,6 +287,39 @@ public partial class CompanionWindow : Window
     }
 
     private void OnState(CompanionState s) => Dispatcher.BeginInvoke(() => ApplyState(s));
+
+    // ---------------- U10: live-audio indicator and background cues ----------------
+
+    private void OnAudioPath() => Dispatcher.BeginInvoke(UpdateLiveAudio);
+
+    /// <summary>Privacy indicator from the live session's real state: visible whenever the microphone is open for Google
+    /// Gemini, red "sending" while an utterance is actually being sent. Never hidden by reduced motion or quiet rules.</summary>
+    internal void UpdateLiveAudio()
+    {
+        var c = _companion;
+        var i = VoxStride.Core.Ux.LivePrivacy.Indicator(c?.MicOpenForService == true, c?.SendingAudio == true);
+        LiveAudioBadge.Visibility = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? Visibility.Collapsed : Visibility.Visible;
+        LiveAudioText.Text = VoxStride.Core.Ux.LivePrivacy.IndicatorText(i);
+        LiveAudioDot.Fill = i == VoxStride.Core.Ux.LiveAudioIndicator.Sending ? new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)) : new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B));
+        System.Windows.Automation.AutomationProperties.SetName(LiveAudioBadge, LiveAudioText.Text);
+        _app.OnLiveAudioIndicator(i);
+    }
+
+    /// <summary>Background work (tasks): status text only, no gesture, no speech (doesn't distract while the user works).</summary>
+    public void ShowBackground(VoxStride.Core.Ux.BackgroundCue cue)
+    {
+        BackgroundText.Text = cue.Text;
+        BackgroundText.Visibility = cue.Kind == VoxStride.Core.Ux.BackgroundCueKind.None ? Visibility.Collapsed : Visibility.Visible;
+        BackgroundText.Foreground = cue.Kind switch
+        {
+            VoxStride.Core.Ux.BackgroundCueKind.AwaitingApproval or VoxStride.Core.Ux.BackgroundCueKind.Partial => new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B)),
+            VoxStride.Core.Ux.BackgroundCueKind.Error => new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)),
+            _ => (Brush)FindResource("Vx.SubtleText"),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(BackgroundText, cue.Text);
+    }
+
+    private DateTime _lastRealEvent = DateTime.UtcNow;
     private void OnActivity(string what, bool started) => Dispatcher.BeginInvoke(() => { if (started) { StatusText.Text = what + "…"; _motion.OnToolStarted(Now); WakeAnimation(); } });
     private void OnToolFinished(string tool, bool ok, bool changed) => Dispatcher.BeginInvoke(() => { _motion.OnToolFinished(ok, changed, Now); WakeAnimation(); });
 
@@ -303,6 +339,7 @@ public partial class CompanionWindow : Window
 
     private void OnCaption(CompanionCaption c) => Dispatcher.BeginInvoke(() =>
     {
+        _lastRealEvent = DateTime.UtcNow;
         switch (c.Speaker)
         {
             case CaptionSpeaker.User:
@@ -387,6 +424,7 @@ public partial class CompanionWindow : Window
     {
         var from = _state;
         _state = s;
+        _lastRealEvent = DateTime.UtcNow;
         if (Bubble.Visibility == Visibility.Visible && CaptionPolicy.HideOnState(_bubbleKind, from, s)) HideBubble();
         _motion.OnState(s, Now);
         if (s is CompanionState.Hearing) _userSoFar = "";
@@ -560,6 +598,13 @@ public partial class CompanionWindow : Window
     {
         if (!IsVisible) return;
         var t = Now;
+        // U10: no endless fake thinking — after a while without any real event, stop the dots and say what's happening
+        if (_state is CompanionState.Thinking && ThinkDots.Visibility == Visibility.Visible
+            && VoxStride.Core.Ux.CompanionCues.ThinkingIsStale(_lastRealEvent, DateTime.UtcNow))
+        {
+            ThinkDots.Visibility = Visibility.Collapsed;
+            StatusText.Text = "Still waiting for the AI service…";
+        }
         var classicTalking = _companion is null && _app.Host?.Speech?.IsSpeaking == true; // classic mode: the Windows voice is talking
         var busy = _motion.IsAnimating(t) || classicTalking || _state is CompanionState.Connecting or CompanionState.Reconnecting || t - _lastTyping < 2
             || _art?.WantsSmoothFrames(t) == true; // 2.5D: speed up just before a blink or glance, rest in between

@@ -167,7 +167,7 @@
                         <StackPanel>
                             <TextBlock Text="Welcome to VoxStride" Foreground="White" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" />
                             <TextBlock Foreground="White" TextWrapping="Wrap" Margin="0,6,0,10" Opacity="0.95"
-                                       Text="VoxStride listens only after the wake phrase or hotkey. Standby audio stays on this PC and is never stored or uploaded. Your instruction text (not audio) is sent to the reasoning provider you choose only when a task needs it. Files, screenshots and page contents are never uploaded unless a task you approved requires it." />
+                                       Text="Classic mode: VoxStride listens after the wake phrase or hotkey; the wake phrase is detected on this PC and standby audio isn't stored or uploaded. Live mode (with a Gemini key and your separate consent): while VoxStride is listening, your microphone audio is sent to Google Gemini without a wake phrase. Files, screenshots and page contents are sent only when a task you approved requires it." />
                             <CheckBox x:Name="ConsentBox" Foreground="White" Content="I understand. Enable the microphone for wake word and dictation." />
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                 <Button Content="Continue" Style="{StaticResource PlainButton}" Click="Welcome_Continue" />
@@ -437,7 +437,7 @@
                             <TextBlock x:Name="MicTestText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12" />
                             <TextBlock Text="Understanding your voice" FontWeight="SemiBold" FontSize="15" />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8"
-                                       Text="Cloud speech understands accents and mixed Urdu/English far better than the built-in Windows engine. Your voice is sent only while you're giving an instruction — never in standby." />
+                                       Text="Cloud speech understands accents and mixed Urdu/English far better than the built-in Windows engine. In classic mode it sends your voice to OpenAI or Google only while you're giving an instruction. Live conversation (below) works differently: it sends microphone audio to Google Gemini whenever it is listening." />
                             <CheckBox x:Name="CloudSpeechBox" Content="Use cloud speech recognition (uses your OpenAI or Gemini key)" Margin="0,4" />
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                 <TextBlock Text="Engine" VerticalAlignment="Center" Width="90" />
@@ -460,7 +460,9 @@
                         <StackPanel>
                             <TextBlock Text="Live conversation (talk like a person)" FontWeight="SemiBold" FontSize="15" />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
-                                       Text="With a Gemini key, the VoxStride character on your desktop listens and talks back in real time. You can interrupt it, and it does what you ask straight away. It only asks first for things that can't be undone (deleting, sending, paying, submitting)." />
+                                       Text="With a Gemini key, the VoxStride character on your desktop listens and talks back in real time. You can interrupt it, and it does what you ask straight away. It only asks first for things that can't be undone (deleting, sending, paying, submitting). Privacy: while it is listening, your microphone audio is sent to Google Gemini (no wake word needed). It starts only after you agree below, and the companion shows a red light whenever audio is being sent." />
+                            <CheckBox x:Name="LiveAudioConsentBox" Content="I agree: in Live mode my microphone audio is sent to Google Gemini while VoxStride is listening" Margin="0,4"
+                                      AutomationProperties.HelpText="Without this, live conversation doesn't start and no audio is sent. You can withdraw it any time; untick and save." />
                             <CheckBox x:Name="LiveModeBox" Content="Use live conversation with the on-screen character" Margin="0,4" />
                             <CheckBox x:Name="LiveStartBox" Content="Start listening as soon as VoxStride starts" Margin="0,4" />
                             <CheckBox x:Name="LiveSpeakersBox" Content="I use speakers, not a headset (you interrupt by speaking louder than its voice)" Margin="0,4" />
@@ -590,6 +592,8 @@
                     <TextBlock Text="Privacy &amp; security" Style="{StaticResource PageTitle}" />
                     <TextBlock Text="What VoxStride may use, where it may act, and what always needs your OK." Style="{StaticResource PageSubtitle}" />
                     <CheckBox x:Name="MicConsentBox" Content="Allow microphone (wake word and dictation)" Margin="0,4" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="50,0,0,6"
+                               Text="Classic mode: the wake phrase is detected on this PC; standby audio isn't stored or uploaded. Live mode is different: while it is listening, your microphone audio is sent to Google Gemini (no wake phrase), only after you agree under Voice &amp; conversation. The companion shows a light whenever that is happening." />
                     <CheckBox x:Name="RetainBox" Content="Keep my instruction text in History (off: only results are kept)" Margin="0,4" />
                     <TextBlock Text="Permissions" FontWeight="SemiBold" FontSize="15" Margin="0,14,0,4" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6"

@@ -13,7 +13,7 @@
 - If VoxStride isn't sure you meant to finish (for example, you said only "proceed" or "execute"), it asks **"Ready to execute?"**. Answer **"yes"** (or "proceed", "go ahead", "haan", "chalo") or click **Proceed**.
 
 ## 2a. If VoxStride doesn't understand your accent
-Open **Voice**, tick **Use cloud speech recognition**, choose **Automatic** (or OpenAI/Gemini), click **Save**, and restart when asked. This needs an OpenAI or Gemini key under Reasoning providers. It handles accented English and mixed Urdu/English much better than the built-in Windows engine. Your voice is sent only while you're giving an instruction, never in standby. If it misses quiet speech, move **Mic sensitivity** to the left.
+Open **Voice**, tick **Use cloud speech recognition**, choose **Automatic** (or OpenAI/Gemini), click **Save**, and restart when asked. This needs an OpenAI or Gemini key under Reasoning providers. It handles accented English and mixed Urdu/English much better than the built-in Windows engine. In classic mode your voice is sent for transcription only while you're giving an instruction. Live mode works differently (see Privacy). If it misses quiet speech, move **Mic sensitivity** to the left.
 To finish you can also say **"VoxStride, chalo"** or **"VoxStride, karo"**. Small accent differences in "VoxStride, execute" are understood.
 
 ## 2b. A more natural voice
@@ -89,7 +89,8 @@ Changes to your files show an approval window with the exact list of what will h
 **Ctrl+Alt+X**, the **Stop** button or the tray menu stops listening or stops the current task. No new action starts after Stop. Anything already completed is listed so you can undo it where possible. Locking the screen or sleeping the PC also stops the task.
 
 ## 6. Privacy
-- Standby listening for "Hey VoxStride" happens on your PC. Audio is never recorded, stored or uploaded.
+- Classic mode: standby listening for "Hey VoxStride" happens on your PC, and standby audio isn't recorded, stored or uploaded.
+- Live mode (talking with the character through Gemini): while VoxStride is listening, your microphone audio is sent to Google Gemini to understand you, without a wake word, until you mute the microphone or end the conversation. Live mode only starts after you agree to this separately (in setup, under **Voice & conversation**, or when it first starts). The companion shows "Live: microphone on" and a red "Sending your voice to Google Gemini" light whenever audio is being sent, and the tray icon's tooltip says the same. VoxStride itself never saves the audio.
 - Only your instruction *text* is sent to the provider you chose, and only when a task needs it.
 - History keeps results, not your words, unless you turn on **Keep my instruction text**.
 - **Mute** (Ctrl+Alt+M) closes the microphone. **Clear history** and **Revoke all** are under Privacy.

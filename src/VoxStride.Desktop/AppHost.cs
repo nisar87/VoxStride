@@ -407,6 +407,8 @@ public sealed class AppHost : IAsyncDisposable
                 ? async ct => await UiAutomation.CaptureScreenAsync(ct) is { } shot ? (shot.Image, shot.MimeType) : null
                 : null,
             ScreenCommentInterval = TimeSpan.FromSeconds(Math.Clamp(Settings.LiveScreenCommentSeconds, 30, 900)),
+            // U10 privacy: not one microphone frame goes to Gemini without the user's separate live-audio consent
+            MayStreamAudio = () => VoxStride.Core.Ux.LivePrivacy.MayStream(Settings.LiveAudioConsentVersion),
         };
         Log.Info("live", $"companion configured voice={options.Voice} halfDuplex={options.HalfDuplex} tools={Registry.Definitions.Count} memoryFacts={Memory.All().Count}");
         return new LiveCompanion(() => new GeminiLiveTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System);
