@@ -57,6 +57,27 @@ with the changes 277–426 ms / 233–375 ms (final run: 277 / 233 ms). Not wors
 Final MODE-RESOURCES (run 46518462237): classic 0.25 % / 120.1 MB / 44.8 MB private; premium 0.16 % / 124.9 / 50.5;
 cinematic 6.02 % / 219.5 / 137.7; artistic 2.4 % / 252.7 / 180.9 (baseline run 46515797660: 133.1, 137.2, 228.3, 262.6).
 
+## Review round (independent review, after the first report)
+
+- **C2 TieredPGO=false: REVERTED** (2e0d539). Its memory gain (~2 MB) is within run-to-run noise and its effect on
+  long-running hot paths (lip-sync and audio loops, SSE parsing) was not measured; voice responsiveness has priority.
+  The C2 rows above are kept as history; the final numbers below are without C2.
+- Tray icon hardening: failed NIM_ADD falls back to NIM_MODIFY, NIM_SETVERSION always sent, later updates retry the
+  add, TaskbarCreated deletes then re-adds, Dispose always deletes, icon sized for the system DPI and reloaded on
+  TaskbarCreated/display change (LoadIconMetric needs a module resource; the icon ships as a file), exceptions in
+  menu actions are logged instead of ending the app, the double NIN_KEYSELECT for Enter opens VoxStride once.
+- C1 behaviour note: when the wizard closes, the deferred companion starts with the normal start rules. If a Gemini
+  key already exists (e.g. kept in Credential Manager from an earlier install) AND the user ticked microphone consent
+  in the wizard AND "start listening" is on and the mic is not muted, the live conversation starts when the wizard
+  closes (before G-02 it would start at the next launch; on main it would even have started behind the wizard if
+  consent had been given earlier). Closing the wizard without saving leaves microphone consent off, so no microphone
+  or audio starts without the consent tick. The deferred companion is opened in a `finally`, so a wizard exception
+  does not lose it.
+- `memory-report.txt` is never written unless asked for, and the troubleshooting zip (DiagnosticsReport.Export)
+  includes only the voxstride*.log files, not the report. The report holds module/file names and window type names,
+  no user content.
+- The "app catalog built" milestone now says "app catalog build Faulted/Canceled" when the build did not finish.
+
 ## Not reduced, and why
 - ~17–23 MB of read-write no-file sections and the WARP/D3D9/D3DCompiler images: WPF renders through D3D9 on the
   WARP software adapter on the GPU-less CI runner (render tier 2). On a PC with a GPU these surfaces live in video
