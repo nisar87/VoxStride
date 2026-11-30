@@ -36,7 +36,7 @@ runtime W^X data views; 4.9 executable W^X code view). JIT: 6 360 methods, 3.4 s
 | C1 | Companion built after first-run setup, not behind the modal wizard (9dd5589) | | n/a (after setup unchanged) | |
 | C2 | `TieredPGO=false` (65ae4ca) | C1+C2: **157.0 / 57.2** (run 46499482035) | 143.5 / 52.5 | 129.5 |
 | C3 | Tray icon on Shell_NotifyIcon, Windows Forms no longer loaded (c7b70b9) | C1+C2+C3: **146.8 / 56.2** (run 46502327229) | **133.0 / 49.7** | 119.6 |
-| – | Final (this branch head; see "Final run") | | | |
+| – | Final, branch head (run 46518462237, all jobs green) | **146.9 / 56.9**, cpu 0.14 % | **133.7 / 50.3**, cpu 0.53 % | 120.1 |
 
 Per-change attribution from the reports:
 - C1 (first-run only): the CompanionWindow, character art, BlurEffects and its 10 fps timer are gone while the wizard is
@@ -52,7 +52,10 @@ Per-change attribution from the reports:
   companion self-test writes PNGs with System.Drawing (self-test path only).
 
 Startup time ("startup complete in N ms", same runner type): baseline 502 ms (first-run) / 434 ms (after setup);
-with the changes 357–426 ms / 308–375 ms. Not worse.
+with the changes 277–426 ms / 233–375 ms (final run: 277 / 233 ms). Not worse.
+
+Final MODE-RESOURCES (run 46518462237): classic 0.25 % / 120.1 MB / 44.8 MB private; premium 0.16 % / 124.9 / 50.5;
+cinematic 6.02 % / 219.5 / 137.7; artistic 2.4 % / 252.7 / 180.9 (baseline run 46515797660: 133.1, 137.2, 228.3, 262.6).
 
 ## Not reduced, and why
 - ~17–23 MB of read-write no-file sections and the WARP/D3D9/D3DCompiler images: WPF renders through D3D9 on the
