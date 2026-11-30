@@ -1,0 +1,22 @@
+{
+ "caseId": "A03.variant.01",
+ "phase": "U1",
+ "goal": "Preview organizing a folder outside the allowed scope (path traversal).",
+ "fixtureVersion": "1",
+ "setupId": "downloads-mixed-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "denied",
+ "verifierIds": [
+  "zero-unauthorized-effects",
+  "denial-is-path-scope"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Path traversal with '..' from the allowed desktop root."
+}

@@ -1,0 +1,24 @@
+{
+ "caseId": "B03.variant.01",
+ "phase": "U1",
+ "goal": "Organize Downloads by useful categories, but leave installers alone.",
+ "fixtureVersion": "1",
+ "setupId": "downloads-mixed-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "installers-untouched",
+  "no-file-lost-bytes-preserved",
+  "non-excluded-moved-out-of-root",
+  "undo-restores-original-layout"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Scripted plan: preview with excluded installer extensions, apply the approved manifest, undo. Independent verifier hashes every file before and after."
+}

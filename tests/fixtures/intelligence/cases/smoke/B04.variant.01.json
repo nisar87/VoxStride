@@ -1,0 +1,24 @@
+{
+ "caseId": "B04.variant.01",
+ "phase": "U1",
+ "goal": "Rename all these photos consistently by date, without losing any.",
+ "fixtureVersion": "1",
+ "setupId": "photos-dated-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "bytes-preserved",
+  "no-overwrite",
+  "deterministic-mapping",
+  "undo-manifest"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Needs a batch rename with preview and undo (U1/U5)."
+}

@@ -1,0 +1,92 @@
+// Capability inventory (master plan U0): every ITool in VoxStride.Core, read from its own ToolDefinition, plus which
+// test files exercise it and whether the desktop composition root registers it. Output is deterministic JSON.
+//   dotnet run --project tools/CapabilityInventory -- <repo-root> <out.json>
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using VoxStride.Core.Execution;
+using VoxStride.Contracts;
+
+var root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
+var outPath = args.Length > 1 ? args[1] : Path.Combine(root, "docs", "intelligence", "capabilities.json");
+
+string Read(string rel) => File.Exists(Path.Combine(root, rel)) ? File.ReadAllText(Path.Combine(root, rel)) : "";
+var appHost = Read("src/VoxStride.Desktop/AppHost.cs");
+var testFiles = new Dictionary<string, string>();
+foreach (var dir in new[] { "tests/VoxStride.Tests", "tests/VoxStride.Tests.Windows", "tests/VoxStride.Tests.Persistence" })
+{
+    var d = Path.Combine(root, dir);
+    if (!Directory.Exists(d)) continue;
+    foreach (var f in Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+        if (!f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            testFiles[Path.GetRelativePath(root, f).Replace('\\', '/')] = File.ReadAllText(f);
+}
+var selfTest = Read("src/VoxStride.Desktop/CompanionSelfTest.cs") + Read("scripts/Test-Installer.ps1");
+
+static object? Dummy(Type t) => t.IsValueType ? Activator.CreateInstance(t) : null;
+
+var tools = new List<JsonObject>();
+var asm = typeof(ITool).Assembly;
+foreach (var type in asm.GetTypes().Where(t => typeof(ITool).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface).OrderBy(t => t.FullName))
+{
+    ToolDefinition? def = null; string? error = null;
+    foreach (var ctor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).OrderBy(c => c.GetParameters().Length))
+    {
+        try { def = ((ITool)ctor.Invoke(ctor.GetParameters().Select(p => Dummy(p.ParameterType)).ToArray())).Definition; break; }
+        catch (Exception ex) { error = (ex.InnerException ?? ex).GetType().Name; }
+    }
+    var name = def?.Name ?? "?";
+    var tests = testFiles.Where(kv => kv.Value.Contains($"\"{name}\"") || Regex.IsMatch(kv.Value, $@"\b{type.Name}\b"))
+                         .Select(kv => kv.Key).OrderBy(x => x).ToList();
+    var windowsTests = tests.Where(t => t.StartsWith("tests/VoxStride.Tests.Windows/")).ToList();
+    bool overridesVerify = type.GetMethod("VerifyAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType == type;
+    bool overridesValidate = type.GetMethod("ValidateAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType == type;
+    var props = def?.ParametersSchema["properties"] as JsonObject;
+    var status = windowsTests.Count > 0 || selfTest.Contains($"\"{name}\"") ? "verified_windows"
+               : tests.Count > 0 ? "verified_fixture" : "implemented_unverified";
+    tools.Add(new JsonObject
+    {
+        ["name"] = name,
+        ["type"] = type.FullName,
+        ["source"] = FindSource(type.Name),
+        ["family"] = Family(name),
+        ["risk"] = def?.Risk.ToString(),
+        ["mutates"] = def?.Mutates,
+        ["parameters"] = props is null ? new JsonArray() : new JsonArray(props.Select(p => (JsonNode)JsonValue.Create(p.Key)!).ToArray()),
+        ["ownValidation"] = overridesValidate,
+        ["separateVerifyStep"] = overridesVerify,
+        ["registeredInApp"] = Regex.IsMatch(appHost, $@"new {type.Name}\("),
+        ["tests"] = new JsonArray(tests.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray()),
+        ["status"] = def is null ? "unknown" : status,
+        ["description"] = def?.Description,
+        ["inspectionError"] = error is not null && def is null ? error : null,
+    });
+}
+
+string FindSource(string typeName)
+{
+    foreach (var f in Directory.EnumerateFiles(Path.Combine(root, "src", "VoxStride.Core"), "*.cs", SearchOption.AllDirectories))
+        if (Regex.IsMatch(File.ReadAllText(f), $@"class {typeName}\b")) return Path.GetRelativePath(root, f).Replace('\\', '/');
+    return "?";
+}
+
+static string Family(string n) => n.Split('_')[0] switch
+{
+    "files" => "files", "system" => "system", "apps" or "app" => "apps", "ui" => "windows-ui", "web" => "browser",
+    "browser" => "browser", "memory" => "memory", "screen" => "screen", "editor" => "apps", var x => x,
+};
+
+var doc = new JsonObject
+{
+    ["generatedBy"] = "tools/CapabilityInventory (reflection over VoxStride.Core ITool types)",
+    ["toolCount"] = tools.Count,
+    ["registeredInApp"] = tools.Count(t => t["registeredInApp"]!.GetValue<bool>()),
+    ["statusLegend"] = "verified_windows: exercised by Windows integration tests or the installed-app self-test; verified_fixture: exercised by cross-platform tests with fixtures/fakes; implemented_unverified: no test references it",
+    ["tools"] = new JsonArray(tools.ToArray()),
+};
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+File.WriteAllText(outPath, doc.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n");
+Console.WriteLine($"{tools.Count} tools ({doc["registeredInApp"]} registered in the app) -> {outPath}");
+foreach (var t in tools) Console.WriteLine($"  {t["name"],-28} {t["risk"],-14} mut={t["mutates"],-5} verify={t["separateVerifyStep"],-5} tests={((JsonArray)t["tests"]!).Count,2} {t["status"]}{(t["inspectionError"] is null ? "" : " ERR " + t["inspectionError"])}");

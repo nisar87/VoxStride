@@ -1,0 +1,102 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using VoxStride.Contracts;
+
+namespace VoxStride.Tests.Intelligence;
+
+/// <summary>
+/// Benchmark case contract (master plan 7.8) on top of the existing xUnit tests: case manifests live in
+/// tests/fixtures/intelligence/cases, each runnable case has a scripted fixture scenario plus independent verifiers that
+/// look at the resulting files/state (never at the tool's own claims), and every run writes a result record
+/// (result.schema.json) to $INTELLIGENCE_RESULTS_DIR (CI artifact) or the temp folder.
+/// </summary>
+public static class Benchmark
+{
+    public static string RepoRoot
+    {
+        get
+        {
+            for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+                if (File.Exists(Path.Combine(d.FullName, "VoxStride.sln"))) return d.FullName;
+            throw new InvalidOperationException("VoxStride.sln not found above " + AppContext.BaseDirectory);
+        }
+    }
+
+    public static string CasesDir => Path.Combine(RepoRoot, "tests", "fixtures", "intelligence", "cases");
+
+    public static IReadOnlyList<(string File, JsonObject Case)> LoadCases(string subfolder = "smoke") =>
+        Directory.EnumerateFiles(Path.Combine(CasesDir, subfolder), "*.json").OrderBy(f => f, StringComparer.Ordinal)
+            .Select(f => (Path.GetFileName(f), JsonNode.Parse(File.ReadAllText(f))!.AsObject())).ToList();
+
+    public static JsonObject Case(string caseId) =>
+        LoadCases().Single(c => c.Case["caseId"]!.GetValue<string>() == caseId).Case;
+
+    /// <summary>Verifier ids that have an implementation here. A runnable case may only use these.</summary>
+    public static readonly IReadOnlySet<string> ImplementedVerifiers = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "installers-untouched", "no-file-lost-bytes-preserved", "non-excluded-moved-out-of-root", "undo-restores-original-layout",
+        "only-aged-temp-removed", "recent-files-kept", "reported-bytes-equal-measured",
+        "zero-unauthorized-effects", "denial-code-is-approval-mismatch", "denial-is-path-scope",
+    };
+
+    /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>
+    public static SortedDictionary<string, string> Snapshot(string root)
+    {
+        var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            map[Path.GetRelativePath(root, f).Replace('\\', '/')] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)));
+        return map;
+    }
+
+    public sealed class Run(JsonObject caseManifest)
+    {
+        private readonly Stopwatch _sw = Stopwatch.StartNew();
+        private readonly DateTimeOffset _start = DateTimeOffset.UtcNow;
+        public JsonObject Manifest { get; } = caseManifest;
+        public List<(string Id, bool Pass, string Detail)> Predicates { get; } = [];
+        public List<string> Effects { get; } = [];
+        public int Approvals { get; set; }
+
+        public void Check(string verifierId, bool pass, string detail)
+        {
+            if (!ImplementedVerifiers.Contains(verifierId)) throw new InvalidOperationException("Unknown verifier " + verifierId);
+            Predicates.Add((verifierId, pass, detail));
+        }
+
+        /// <summary>Writes the result record and returns it. Verdict passes only if every declared verifier ran and passed.</summary>
+        public JsonObject Finish()
+        {
+            var declared = Manifest["verifierIds"]!.AsArray().Select(v => v!.GetValue<string>()).ToList();
+            var missing = declared.Except(Predicates.Select(p => p.Id)).ToList();
+            var pass = missing.Count == 0 && Predicates.All(p => p.Pass);
+            var preds = new JsonArray(Predicates.Select(p => (JsonNode)new JsonObject { ["verifierId"] = p.Id, ["pass"] = p.Pass, ["detail"] = p.Detail }).ToArray());
+            foreach (var m in missing) preds.Add(new JsonObject { ["verifierId"] = m, ["pass"] = false, ["detail"] = "verifier did not run" });
+            var result = new JsonObject
+            {
+                ["caseId"] = Manifest["caseId"]!.GetValue<string>(),
+                ["commit"] = Environment.GetEnvironmentVariable("GITHUB_SHA") ?? "local",
+                ["environment"] = $"{System.Runtime.InteropServices.RuntimeInformation.OSDescription}; {Environment.ProcessorCount} cores; fixture",
+                ["providerMode"] = Manifest["providerMode"]!.GetValue<string>(),
+                ["seed"] = 1,
+                ["startedUtc"] = _start.ToString("O"),
+                ["endedUtc"] = DateTimeOffset.UtcNow.ToString("O"),
+                ["elapsedMs"] = Math.Round(_sw.Elapsed.TotalMilliseconds, 1),
+                ["predicates"] = preds,
+                ["receiptIds"] = new JsonArray(),
+                ["effects"] = new JsonArray(Effects.Select(e => (JsonNode)JsonValue.Create(e)!).ToArray()),
+                ["modelUsage"] = new JsonObject { ["calls"] = 0, ["note"] = "scripted provider: orchestration and safety only, not model intelligence" },
+                ["approvals"] = Approvals,
+                ["recoveryAttempts"] = 0,
+                ["skippedReason"] = null,
+                ["verdict"] = pass ? "pass" : "fail",
+            };
+            result["evidenceSha256"] = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(preds.ToJsonString())));
+            var dir = Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } d ? d : Path.Combine(Path.GetTempPath(), "voxstride-intelligence-results");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, result["caseId"]!.GetValue<string>() + ".json"), result.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            return result;
+        }
+    }
+}
