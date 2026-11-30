@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using VoxStride.Contracts;
+using VoxStride.Core.Tasks;
 using VoxStride.Core.Events;
 using VoxStride.Core.Json;
 
@@ -47,6 +48,13 @@ public sealed class ToolBroker(
     /// effect that already happened is still checked after a stop, but a hung verifier can never block the run.</summary>
     public TimeSpan VerifyTimeout { get; init; } = TimeSpan.FromSeconds(20);
     public int DedupeCapacity { get; init; } = 4096;
+
+    /// <summary>Shared desktop locks (keyboard, mouse, focus, clipboard, windows, browser, files, memory). One instance
+    /// per app, shared by live commands, classic runs and background tasks, so they cannot interfere.</summary>
+    public ResourceLocks? Locks { get; init; }
+    /// <summary>A step waits at most this long for the desktop; then it is refused (nothing done), never left hanging.</summary>
+    public TimeSpan LockWaitTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    public Func<string, JsonObject, bool, IReadOnlyList<ResourceClaim>> ClaimsFor { get; init; } = DesktopResources.ClaimsFor;
     internal int RecentKeyCount => _recentKeys.Count;
 
     private bool Remember(string key)
@@ -129,6 +137,25 @@ public sealed class ToolBroker(
                 if (authority.Check(auth) != AuthorizationStatus.Valid) return await BlockAsync(request, auth, "auth_revoked", "Run was cancelled while waiting for approval.", ct);
             }
         }
+
+        // Desktop locks: taken after approval (never while waiting for the user), held through execution and verification.
+        IAsyncDisposable? held = null;
+        if (Locks is not null && ClaimsFor(request.ToolName, request.Arguments, tool.Definition.Mutates) is { Count: > 0 } claims)
+        {
+            using var lockWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            lockWait.CancelAfter(LockWaitTimeout);
+            try { held = await Locks.AcquireAsync(claims, lockWait.Token); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return await BlockAsync(request, auth, "desktop_busy", "Another task is using the keyboard, mouse or that app right now, so I didn't do this. Try again in a moment.", ct, logBlocked: false);
+            }
+            catch (OperationCanceledException)
+            {
+                return await BlockAsync(request, auth, "cancelled", "Cancelled before anything was done.", ct, logBlocked: false);
+            }
+            if (authority.Check(auth) != AuthorizationStatus.Valid) { await held.DisposeAsync(); return await BlockAsync(request, auth, "auth_revoked", "Run was cancelled while waiting for the desktop.", ct); }
+        }
+        await using var lease = held;
 
         var redacted = Redact(request.Arguments, tool.Definition.ParametersSchema);
         await journal.RecordAsync(new JournalEntry(Guid.NewGuid(), auth.RunId, request.StepId, request.IdempotencyKey, request.ToolName, redacted, JournalStatus.Intent, null, time.GetUtcNow()), CancellationToken.None);

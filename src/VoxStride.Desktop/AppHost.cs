@@ -98,6 +98,8 @@ public sealed class AppHost : IAsyncDisposable
     public WindowsAppCatalog Apps { get; } = new();
     public RunAuthority Authority { get; } = new(TimeProvider.System);
     public ToolRegistry Registry { get; } = new();
+    /// <summary>One set of desktop locks for the whole app: live commands, classic runs and background tasks share it.</summary>
+    public VoxStride.Core.Tasks.ResourceLocks DesktopLocks { get; } = new();
     public ToolBroker Broker { get; }
     public ProviderSelector Providers { get; }
     public RunCoordinator Runs { get; }
@@ -166,7 +168,7 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory));
 
         LiveApprovals = new LiveApproval(approvals, time);
-        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time);
+        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks };
         Providers = new ProviderSelector(settings, Secrets, Store);
 
         if (enableSpeech)
