@@ -158,6 +158,25 @@ public sealed class UpdateLogicTests
         Assert.Null(UpdateLogic.Evaluate(Release("v9.0.0", host: "github.com.evil.net"), new Version(0, 2, 0)));
     }
 
+    [Theory] // U12 install/upgrade review IU-03: an installer named for another version is never offered as this release
+    [InlineData("v0.11.0", "VoxStride-Setup-0.9.2-x64.exe", false)]
+    [InlineData("v0.11.0", "VoxStride-Setup-0.11.1-x64.exe", false)]
+    [InlineData("v0.11.0", "VoxStride-Setup-0.11.0-x64.exe", true)]
+    [InlineData("v0.11", "VoxStride-Setup-0.11.0-x64.exe", true)]
+    public void InstallerMustCarryTheReleaseVersion(string tag, string installerName, bool offered)
+    {
+        var release = JsonNode.Parse($$"""
+            { "tag_name": "{{tag}}", "draft": false, "prerelease": false, "body": "", "published_at": "2026-11-26T10:00:00Z",
+              "assets": [
+                { "name": "{{installerName}}", "size": 1000, "browser_download_url": "https://github.com/nisar87/VoxStride/releases/download/{{tag}}/{{installerName}}" },
+                { "name": "SHA256SUMS.txt", "size": 10, "browser_download_url": "https://github.com/nisar87/VoxStride/releases/download/{{tag}}/SHA256SUMS.txt" }
+              ] }
+            """)!;
+        var u = UpdateLogic.Evaluate(release, new Version(0, 10, 0));
+        Assert.Equal(offered, u is not null);
+        if (offered) Assert.Equal(installerName, u!.InstallerName);
+    }
+
     [Theory] // audit F-06
     [InlineData("https://github.com/nisar87/VoxStride/releases/download/v1.0.0/SHA256SUMS.txt", true)]
     [InlineData("https://github.com/someone/else/releases/download/v1.0.0/SHA256SUMS.txt", false)]

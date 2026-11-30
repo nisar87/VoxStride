@@ -30,7 +30,12 @@ public static partial class UpdateLogic
         foreach (var a in assets)
         {
             var name = a?["name"]?.GetValue<string>() ?? "";
-            if (InstallerRegex().IsMatch(name)) installer = a;
+            // The installer must carry the release's own version (VoxStride-Setup-<tag version>-x64.exe): an asset left
+            // over from another version is never offered as this update (U12 install/upgrade review, finding IU-03).
+            if (InstallerRegex().Match(name) is { Success: true } im)
+            {
+                if (Version.TryParse(im.Groups[1].Value, out var iv) && Normalize(iv) == v) installer = a;
+            }
             else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = a;
         }
         if (installer is null) return null;
@@ -62,7 +67,7 @@ public static partial class UpdateLogic
 
     [GeneratedRegex(@"^v?(\d+\.\d+(?:\.\d+)?)$")]
     private static partial Regex TagRegex();
-    [GeneratedRegex(@"^VoxStride-Setup-[\d.]+-x64\.exe$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^VoxStride-Setup-(\d+\.\d+(?:\.\d+)?)-x64\.exe$", RegexOptions.IgnoreCase)]
     private static partial Regex InstallerRegex();
     [GeneratedRegex(@"^([0-9a-fA-F]{64})\s+(.+)$")]
     private static partial Regex SumLine();
