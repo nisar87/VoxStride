@@ -28,15 +28,22 @@ public sealed class SafeResponse(HttpResponseMessage? response, string finalUrl,
 public sealed class SafeHttp : IDisposable
 {
     public const int MaxRedirects = 5;
-    private readonly HttpClient _http;
+    private readonly Lazy<HttpClient> _client;
     private readonly UserPermissions _permissions;
 
+    /// <summary>The HTTP stack is created on first use, so an idle app pays nothing for it (idle-memory gate).</summary>
     public SafeHttp(UserPermissions? permissions = null, HttpMessageHandler? handler = null)
     {
         _permissions = permissions ?? UserPermissions.Default;
-        _http = new HttpClient(handler ?? CreateHandler(), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(60) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStride/1.0 (reader on the user's request)");
+        _client = new Lazy<HttpClient>(() =>
+        {
+            var c = new HttpClient(handler ?? CreateHandler(), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(60) };
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStride/1.0 (reader on the user's request)");
+            return c;
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
     }
+
+    private HttpClient _http => _client.Value;
 
     public UserPermissions Permissions => _permissions;
 
@@ -108,7 +115,7 @@ public sealed class SafeHttp : IDisposable
         return (enc.GetString(bytes), truncated);
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose() { if (_client.IsValueCreated) _client.Value.Dispose(); }
 }
 
 /// <summary>
