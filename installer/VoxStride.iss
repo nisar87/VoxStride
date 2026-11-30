@@ -98,11 +98,16 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  DataDir: string;
+  DataDir, RunValue: string;
   RC: Integer;
 begin
   if CurUninstallStep = usPostUninstall then
   begin
+    // "Start with Windows" in VoxStride's own settings writes this value (AppHost.ApplyStartup), not the [Tasks] entry,
+    // so the [Registry] uninsdeletevalue flag does not cover it. Remove it when it points at this install (U12 IU-01).
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'VoxStride', RunValue) then
+      if Pos(Lowercase(ExpandConstant('{app}\VoxStride.exe')), Lowercase(RunValue)) > 0 then
+        RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'VoxStride');
     DataDir := ExpandConstant('{localappdata}\VoxStride');
     if DirExists(DataDir) then
     begin

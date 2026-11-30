@@ -203,7 +203,7 @@ try {
   Step 'app-removed' (-not (Test-Path $exe)) $exe
   Step 'browser-host-unregistered' (-not (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.voxstride.bridge')) 'native host key removed'
   Step 'startup-entry-removed' ($null -eq (Get-ItemProperty -Path $runKey -Name 'VoxStride' -ErrorAction SilentlyContinue)) 'Run value set by the app setting removed on uninstall'
-  Step 'data-removed'(-not (Test-Path (Join-Path $env:LOCALAPPDATA 'VoxStride'))) 'user data folder removed on silent uninstall'
+  Step 'data-removed' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'VoxStride'))) 'user data folder removed on silent uninstall'
   $result.status = 'passed'
 }
 catch {
