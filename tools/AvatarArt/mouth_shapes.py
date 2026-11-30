@@ -169,7 +169,9 @@ def main():
     if len(made) < len(SHAPES):
         return                                                          # the sheet is only written for a complete set
     # comparison sheet (x4)
-    k = 4; x0, y0, x1, y1 = 450, 606, 582, 700
+    k = 4
+    r0 = next(r for f, st, r, w in prof.kit if f == prof.file("mouth_A"))
+    x0, y0, x1, y1 = int(round(r0[0] * W)), int(round(r0[1] * H)), int(round(r0[2] * W)), int(round(r0[3] * H))
     tiles = [("master", master)] + made
     sheet = Image.new("RGB", ((x1 - x0) * k * 3, (y1 - y0) * k * ((len(tiles) + 2) // 3)), (30, 30, 30))
     from PIL import ImageDraw

@@ -4,6 +4,7 @@
     python3 -I tools/AvatarArt/charkit.py guide  [--profile <id>] [out.png]
     python3 -I tools/AvatarArt/charkit.py check  <kit-folder> [--profile <id>] [--key-background]
     python3 -I tools/AvatarArt/charkit.py build  <kit-folder> <landmarks.json> <out.vxart> [--profile <id>] [--preview <dir>]
+    python3 -I tools/AvatarArt/charkit.py mouths <master.png> <landmarks.json> <out-dir> [--profile <id>]   (review-candidate speech mouths)
     python3 -I tools/AvatarArt/charkit.py qa     <package.vxart> <frames.jsonl> <out-dir> [--audio speech.wav]
     python3 -I tools/AvatarArt/charkit.py selftest
 
@@ -46,6 +47,7 @@ def main():
     if cmd == "check": return run("kit_check.py", rest)
     if cmd == "build": return run("kit_build.py", rest)
     if cmd == "qa": return run("kit_qa.py", rest)
+    if cmd == "mouths": return run("mouth_shapes.py", rest)
     if cmd == "selftest": return run("test_kit_pipeline.py", rest)
     print(f"unknown command {cmd}"); print(__doc__); return 2
 
