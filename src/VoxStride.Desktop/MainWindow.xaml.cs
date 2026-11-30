@@ -305,6 +305,8 @@ public partial class MainWindow : Window
             var key = new PasswordBox { Margin = new Thickness(0, 2, 0, 2) };
             var address = new TextBox { Margin = new Thickness(0, 2, 0, 2), Text = local ? (_app.Host!.Secrets.Load(ProviderSelector.SecretName(kind)) ?? OllamaProvider.DefaultBase.TrimEnd('/')) : "" };
             AutomationPropertiesHelper.SetName(key, kind + " API key");
+            AutomationPropertiesHelper.SetName(model, kind + " model");
+            AutomationPropertiesHelper.SetName(address, "Ollama server address");
             Control keyBox = local ? address : key;
             Grid.SetRow(keyBox, 1); Grid.SetColumn(keyBox, 1); grid.Children.Add(keyBox);
             panel.Children.Add(grid);

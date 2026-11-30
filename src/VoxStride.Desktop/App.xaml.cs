@@ -61,6 +61,12 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
+        if (e.Args.Contains("--ui-check"))
+        {
+            var code = await RunUiCheckAsync(e.Args);   // U10 accessibility/DPI check (Windows CI)
+            Shutdown(code);
+            return;
+        }
         if (e.Args.Contains("--smoke-test"))
         {
             var code = await SmokeTest.RunAsync(e.Args);

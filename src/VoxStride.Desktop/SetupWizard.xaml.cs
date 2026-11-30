@@ -74,6 +74,9 @@ public partial class SetupWizard : Window
         Log.Info("ui", $"setup step {step}: {Titles[step - 1]}");
     }
 
+    /// <summary>U10 UI check: shows a step without saving anything.</summary>
+    internal void GoTo(int step) => Show(Math.Clamp(step, 1, Steps));
+
     private void Back_Click(object sender, RoutedEventArgs e) { if (_step > 1) Show(_step - 1); }
 
     private void Next_Click(object sender, RoutedEventArgs e)
