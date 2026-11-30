@@ -354,6 +354,7 @@ public partial class App : Application
         var w = new SetupWizard(this) { Owner = _main?.IsVisible == true ? _main : null };
         w.ShowDialog();
         _main?.ReloadSettings();
+        OpenCompanionDeferredBySetup();
     }
 
     /// <summary>Keeps the tray/overlay mute state in step with the microphone choice made in setup.</summary>
