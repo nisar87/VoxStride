@@ -1,0 +1,14 @@
+Nova N1 candidate - pending checker and owner approval
+Image: nova_master_neutral.png
+Date: 2026-11-30 (Pakistan local date)
+Tool: ChatGPT image generation; tool result includes DALL-E generation metadata (specific model version not verified).
+Generation ID: d09e33fe-3109-43ed-a323-4429963d43d7
+Prompt recorded in conversation: A polished full-body-to-hips PNG render of Nova, a friendly young adult woman with fair skin, voluminous royal-purple hair with lavender highlights, bright violet eyes, a subtle closed-mouth smile, silver headphones marked with small violet “V” emblems, and an amethyst pendant. She stands centered against a transparent background with relaxed hands near her waist, wearing a fitted pearl-white futuristic jacket and top with violet piping, realistic textures, clean studio lighting, no props, text, logos beyond the headphone emblems, shadows, or other graphics.
+Visual guidance: original Nova hero and reference pack supplied by the owner, including the positioning guide; exact image attachments passed to the generator are not independently verified.
+Manual edits: none. Original generated PNG bytes are unchanged; archive filename changed to meet asset contract. No upscaling.
+Notes: 1024 x 1536 RGBA, contains transparent pixels. Visual landmark alignment and edge haze require validation. Not an approved master yet.
+
+Stage N2 candidate: nova_eyes_closed.png
+Date: 2026-11-30 (Pakistan local date). Tool: ChatGPT image generation (exact model version not verified), generation ID e4cb0c7f-36f5-4e8c-83ed-d4e6fe1d1952.
+Requested edit: Edit approved neutral Nova. Both eyes gently closed as in a natural relaxed blink, same skin tone and lashes, eyebrows unchanged; preserve pose, identity, mouth, hair, headphones, outfit, framing and transparent background. Only eyes change. The image-generation service did not expose its exact internal prompt or an independently verified reference attachment list.
+Source: approved master supplied in current conversation and recovered byte-identical from Nova_N1_Master_Candidate.zip (SHA-256 95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c). Manual post-processing: generated eye-region pixels feather-composited onto verified master at original resolution, only within x415-504 and x530-618, y506-555; original alpha and all other pixels preserved. No resizing. Pending Claude kit_check.py and visual approval.

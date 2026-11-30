@@ -10,6 +10,17 @@ Living record of the autonomous production run that began on 2026-11-30. Nova is
 - **Blocked:** the precise blocker is stated.
 - **Not started**
 
+## Owner decisions (2026-11-30, 17:47 PKT)
+
+- Preserve the verified implementation. Engine work happens only if real production art exposes a significant defect.
+- Nova's remaining face and body art and the five character masters are being prepared in parallel.
+- **Review priority:** judge natural appearance at normal and moderately enlarged companion sizes. Magnified views are used only to locate a problem that is visible at those sizes, not to chase imperfections that show only at extreme magnification.
+- **Provenance is kept for every batch**, even though those records are not image-processed. `charkit batch` stores the delivery's own records (.txt .md .json .pdf .csv .rtf .docx) and a `BATCH_MANIFEST.json`, with delivery and per-file SHA-256, date, check, fidelity and QA results, under `art/characters/<id>/provenance/<date>_<delivery>/`. Nova's three deliveries so far (N1 master, N2 blink, mouth batch 1) are on file.
+- **Order of work:**
+  1. When Nova's body kit arrives: full integration and verification.
+  2. Validate the pipeline with Zara.
+  3. Then the remaining characters.
+
 ## Owner decision (2026-11-30, 08:15 PKT)
 
 - The current verified implementation is preserved.

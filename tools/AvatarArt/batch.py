@@ -5,8 +5,9 @@ review pack out. Uses only the existing pipeline (kit_check, kit_build, Artistic
                                         [--install] [--force] [--skip-qa]
 
 Steps (each writes into <out>, default /tmp/vxbatch-<id>):
- 1. unpack the delivery into a fresh folder (untrusted: only .png files whose names match the profile's kit are used;
-    anything else is listed and ignored);
+ 1. unpack the delivery into a fresh folder (untrusted: only .png files whose names match the profile's kit are used
+    as images; provenance and notes files (.txt .md .json .pdf .csv .rtf .docx) are kept, checksummed and never
+    processed; anything else is listed and ignored);
  2. assemble the kit: the repo's master and current kit (art/characters/<id>/master, kit/) with the delivered files on
     top; the master's checksum is verified against master/SHA256SUMS.txt (a delivered master replaces it only for a
     character that has none yet);
@@ -19,7 +20,8 @@ Steps (each writes into <out>, default /tmp/vxbatch-<id>):
  7. recordings: companion size (window height 640) and enlarged (960), face close-up, magnified mouth, diagnostic per
     voice; contact sheets of every shape at companion scale and magnified;
  8. <out>/<id>_batch_review.zip with the recordings, sheets, check report and summary.md.
- --install copies the accepted files into art/characters/<id>/ (kit + SHA256SUMS.txt) and rebuilds
+ --install copies the accepted files into art/characters/<id>/ (kit + SHA256SUMS.txt), stores the batch's provenance
+ records with a BATCH_MANIFEST.json (checksums, date, check/QA results) in art/characters/<id>/provenance/<date>_<name>/, and rebuilds
  art/characters/<id>/build/<id>_review.vxart (Nova keeps nova_review.vxart). It never commits: commit, CI and merge are
  done separately.
 """
@@ -49,20 +51,39 @@ def sh(cmd, log, cwd=REPO, timeout=1800):
     return r.returncode
 
 
+RECORD_EXT = (".txt", ".md", ".json", ".pdf", ".csv", ".rtf", ".docx")   # provenance and notes: kept, never processed
+
+
+def keep_record(name, data_or_path, dest):
+    """Stores a provenance/notes file from the delivery under dest/_provenance (flat, safe name)."""
+    pd = os.path.join(dest, "_provenance"); os.makedirs(pd, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", name.replace("/", "__"))[-120:]
+    target = os.path.join(pd, safe)
+    if isinstance(data_or_path, str):
+        shutil.copyfile(data_or_path, target)
+    else:
+        with open(target, "wb") as fo:
+            shutil.copyfileobj(data_or_path, fo)
+    return safe
+
+
 def unpack(src, dest, prof):
-    """Copies only kit-named PNGs out of the delivery. Returns ({kit file: path}, [ignored names])."""
+    """Copies kit-named PNGs out of the delivery, and keeps provenance/notes files (text, PDF, ...) under
+    dest/_provenance without processing them. Returns ({kit file: path}, [ignored names], [kept records])."""
     os.makedirs(dest, exist_ok=True)
     wanted = {f.lower(): f for f, *_ in prof.kit}
-    found, ignored = {}, []
+    found, ignored, records = {}, [], []
     if os.path.isdir(src):
         items = [(os.path.relpath(os.path.join(r, n), src), os.path.join(r, n)) for r, _, ns in os.walk(src) for n in ns]
         for rel, full in items:
             base = os.path.basename(rel)
             if base.lower() in wanted:
                 shutil.copyfile(full, os.path.join(dest, wanted[base.lower()])); found[wanted[base.lower()]] = os.path.join(dest, wanted[base.lower()])
+            elif base.lower().endswith(RECORD_EXT) and os.path.getsize(full) < 8 << 20:
+                records.append(keep_record(rel, full, dest))
             else:
                 ignored.append(rel)
-        return found, ignored
+        return found, ignored, records
     with zipfile.ZipFile(src) as z:
         for info in z.infolist():
             base = os.path.basename(info.filename)
@@ -72,9 +93,12 @@ def unpack(src, dest, prof):
                 with z.open(info) as fi, open(os.path.join(dest, wanted[base.lower()]), "wb") as fo:
                     shutil.copyfileobj(fi, fo)
                 found[wanted[base.lower()]] = os.path.join(dest, wanted[base.lower()])
+            elif base.lower().endswith(RECORD_EXT) and info.file_size < 8 << 20:
+                with z.open(info) as fi:
+                    records.append(keep_record(info.filename, fi, dest))
             else:
                 ignored.append(info.filename)
-    return found, ignored
+    return found, ignored, records
 
 
 def draft_landmarks(prof, path):
@@ -190,8 +214,13 @@ def main():
     summary = {"profile": prof.id, "delivery": os.path.basename(a.delivery), "steps": {}}
 
     # 1-2: unpack and assemble
-    delivered, ignored = unpack(os.path.abspath(a.delivery), os.path.join(out, "delivery"), prof)
-    summary["delivered"] = sorted(delivered); summary["ignored"] = ignored
+    delivered, ignored, records = unpack(os.path.abspath(a.delivery), os.path.join(out, "delivery"), prof)
+    summary["delivered"] = sorted(delivered); summary["ignored"] = ignored; summary["provenanceRecords"] = records
+    # the batch record: what arrived, with checksums, kept whether or not the images are accepted
+    import datetime
+    summary["receivedUtc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    summary["deliverySha256"] = sha256(os.path.abspath(a.delivery)) if os.path.isfile(a.delivery) else None
+    summary["files"] = {f: sha256(p) for f, p in delivered.items()}
     if not delivered:
         print("no files in the delivery match the profile's kit names:", ", ".join(f for f, *_ in prof.kit)); return 2
     art = os.path.join(REPO, "art", "characters", prof.id)
@@ -223,7 +252,7 @@ def main():
     summary["steps"]["check"] = {"delivered": {f: rep["files"][f].get("status") for f in delivered}, "problems": problems,
                                  "exactComposites": {f: rep["files"][f].get("exactComposite") for f in delivered if f != prof.master}}
     if problems and not a.force:
-        json.dump(summary, open(os.path.join(out, "summary.json"), "w"), indent=1)
+        json.dump(summary, open(os.path.join(out, "summary.json"), "w"), indent=1)   # includes the provenance record list
         print(open(os.path.join(out, "check", "report.md")).read())
         print("Stopped: the delivered files above need correction (or rerun with --force)."); return 1
 
@@ -291,7 +320,8 @@ def main():
 
     # summary + zip
     lines = [f"# {prof.data.get('displayName', prof.id)} artwork batch: {summary['delivery']}", "",
-             f"- Delivered: {', '.join(summary['delivered'])}", f"- Ignored: {', '.join(ignored) or 'none'}",
+             f"- Delivered: {', '.join(summary['delivered'])}", f"- Provenance records kept (not processed): {', '.join(records) or 'NONE - please include the provenance record'}",
+             f"- Ignored: {', '.join(ignored) or 'none'}",
              f"- Master checksum: {summary.get('masterChecksum', 'new master')}; landmarks: {summary['landmarks']}", "", "## Check (per-kind rules)"]
     for f, st in summary["steps"]["check"]["delivered"].items():
         lines.append(f"- {f}: {st.upper() if st else '?'} ({prof.kind(f)}, exact composite: {summary['steps']['check']['exactComposites'].get(f)})")
@@ -314,6 +344,8 @@ def main():
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(os.path.join(out, "summary.md"), "summary.md")
         z.write(os.path.join(out, "check", "report.md"), "check_report.md")
+        for r in records:
+            z.write(os.path.join(out, "delivery", "_provenance", r), "provenance/" + r)
         for f in sorted(os.listdir(rec)):
             if not f.startswith("_"):
                 z.write(os.path.join(rec, f), f)
@@ -331,6 +363,16 @@ def main():
                 shutil.copyfile(os.path.join(kit, f), os.path.join(art, "kit", f))
         names = sorted(n for n in os.listdir(os.path.join(art, "kit")) if n.endswith(".png"))
         open(os.path.join(art, "kit", "SHA256SUMS.txt"), "w").write("".join(f"{sha256(os.path.join(art, 'kit', n))}  {n}\n" for n in names))
+        # provenance: one folder per batch with the delivery's own records and a manifest (checksums, date, status)
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", os.path.splitext(os.path.basename(a.delivery.rstrip("/")))[0])
+        pv = os.path.join(art, "provenance", summary["receivedUtc"][:10] + "_" + stem)
+        os.makedirs(pv, exist_ok=True)
+        for r in records:
+            shutil.copyfile(os.path.join(out, "delivery", "_provenance", r), os.path.join(pv, r))
+        manifest = {k: summary.get(k) for k in ("profile", "delivery", "receivedUtc", "deliverySha256", "files", "provenanceRecords", "ignored", "landmarks")}
+        manifest["check"] = summary["steps"]["check"]; manifest["fidelity"] = summary["steps"]["fidelity"]
+        manifest["qaPassed"] = {v: q["passed"] for v, q in qa.items()} if isinstance(qa, dict) else None
+        json.dump(manifest, open(os.path.join(pv, "BATCH_MANIFEST.json"), "w"), indent=1)
         os.makedirs(os.path.join(art, "build"), exist_ok=True)
         target = os.path.join(art, "build", ("nova_review" if prof.id == "nova" else f"{prof.id}_review") + ".vxart")
         shutil.copyfile(pkg, target)
