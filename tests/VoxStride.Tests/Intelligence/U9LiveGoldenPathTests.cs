@@ -96,7 +96,7 @@ public sealed class U9LiveGoldenPathTests : IAsyncDisposable
         var broker = new ToolBroker(_registry, authority, new InMemoryJournal(), _approval, new NoStandingRules(), new RecordingSink(), TimeProvider.System);
         _c = new LiveCompanion(() => { var t = new FakeLiveTransport(); _transports.Add(t); return t; }, new AudioHub(() => _mic) { AutoGainEnabled = false }, _speaker,
             _registry, broker, authority, _approval, null,
-            new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(200), Hangover = TimeSpan.FromMilliseconds(100), AnswerGuard = TimeSpan.FromMilliseconds(50) }, TimeProvider.System);
+            new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(200), Hangover = TimeSpan.FromMilliseconds(100), AnswerGuard = TimeSpan.FromMilliseconds(50), AnswerSettle = TimeSpan.FromMilliseconds(400) }, TimeProvider.System);
         _c.TurnTimed += t => { lock (_timings) _timings.Add(t); };
         _c.Caption += c => { lock (_captions) _captions.Add(c); };
     }
@@ -195,6 +195,59 @@ public sealed class U9LiveGoldenPathTests : IAsyncDisposable
         await Until(() => Responses == 1);
         Assert.Equal(runs, _delete.Runs);
         Assert.False(_approval.IsWaitingForVoice);                 // the question is closed either way
+    }
+
+    private async Task AskDelete()
+    {
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("purane screenshots delete kar do"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_delete", new JsonObject())]));
+        await Until(() => _approval.IsWaitingForVoice);
+        T.Raise(new LiveTurnComplete());
+        await Task.Delay(80);
+        for (var i = 0; i < 3; i++) _mic.Emit(4000);
+    }
+
+    /// <summary>Review 1: transcription arrives in pieces. A first piece that looks like "yes" must never run the
+    /// irreversible action when the rest of the answer says no.</summary>
+    [Theory]
+    [InlineData("جی", " نہیں")]
+    [InlineData("haan", " nahi ruko")]
+    [InlineData("ji", " nahi")]
+    [InlineData("yes", " no wait")]
+    [InlineData("ہاں", " مت کرو")]
+    public async Task AYesFollowedByANoInPiecesIsANo(string first, string rest)
+    {
+        await AskDelete();
+        T.Raise(new LiveInputText(first));
+        T.Raise(new LiveInputText(rest));
+        await Until(() => Responses == 1);
+        Assert.Equal(0, _delete.Runs);
+    }
+
+    [Fact]
+    public async Task AYesCountsOnlyAfterTheUserStopsTalkingAndNoMoreWordsCome()
+    {
+        await AskDelete();
+        T.Raise(new LiveInputText("haan"));
+        for (var i = 0; i < 20; i++) { _mic.Emit(4000); await Task.Delay(20); }  // still talking: the yes is not taken yet
+        Assert.Equal(0, _delete.Runs);
+        Assert.True(_approval.IsWaitingForVoice);
+        await Until(() => Responses == 1);                                     // quiet now: the complete answer was yes
+        Assert.Equal(1, _delete.Runs);
+    }
+
+    [Fact]
+    public async Task ABareJiIsNotAYesForAnIrreversibleAction()
+    {
+        await AskDelete();
+        T.Raise(new LiveInputText("جی"));
+        await Task.Delay(500);                                                 // well past the settle time
+        Assert.True(_approval.IsWaitingForVoice);                              // still asking ("ji?" can mean "pardon?")
+        Assert.Equal(0, _delete.Runs);
+        T.Raise(new LiveInputText(" ہاں"));                                    // "جی ہاں" = yes
+        await Until(() => Responses == 1);
+        Assert.Equal(1, _delete.Runs);
     }
 
     [Fact]

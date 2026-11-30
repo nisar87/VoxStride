@@ -36,6 +36,9 @@ public sealed record LiveOptions
     /// started speaking again after the question (so the tail of an earlier sentence can never answer it).
     /// </summary>
     public TimeSpan AnswerGuard { get; init; } = TimeSpan.FromMilliseconds(600);
+    /// <summary>U9 review 1: a spoken "yes" counts only after this much quiet with no further transcript (the answer is
+    /// complete), so "ji … nahi" is never taken as yes.</summary>
+    public TimeSpan AnswerSettle { get; init; } = TimeSpan.FromMilliseconds(700);
     /// <summary>How many user turns stay "careful" after untrusted content (screen, web page, file list, chat) was read.</summary>
     public int CarefulTurns { get; init; } = 2;
 }
@@ -494,10 +497,19 @@ public sealed class LiveCompanion : IAsyncDisposable
                     if (answer is not null)
                     {
                         Say(CaptionSpeaker.User, answer, false);
-                        if (LiveApproval.ClassifyAnswer(answer) is { } yes)
+                        // Transcription arrives in pieces ("جی" … " نہیں"). Every piece voids a pending yes; "no" is decided at
+                        // once (declining is always safe); "yes" only after the answer is complete: the user has stopped
+                        // talking and no more transcript came for AnswerSettle (U9 review 1).
+                        var seq = Interlocked.Increment(ref _answerSeq);
+                        switch (LiveApproval.ClassifyAnswer(answer))
                         {
-                            Log.Info("live", $"spoken answer to the question: {(yes ? "yes" : "no")}");
-                            _approval.AnswerByVoice(yes);
+                            case false:
+                                Log.Info("live", "spoken answer to the question: no");
+                                _approval.AnswerByVoice(false);
+                                break;
+                            case true:
+                                _ = ConfirmYesWhenCompleteAsync(seq, ct);
+                                break;
                         }
                         break;
                     }
@@ -532,6 +544,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             case LiveTurnComplete:
                 FinishAssistantCaption();
                 FinishTurnTiming();
+                _broker.Priority?.EndTurn();          // U9: background tasks needn't wait out the grace once the reply is done
                 lock (_gate) { _userTurnClosed = true; _contextPending = false; }
                 _reconnects = 0;
                 if (State is not (CompanionState.Working or CompanionState.AwaitingYes))
@@ -587,6 +600,32 @@ public sealed class LiveCompanion : IAsyncDisposable
     }
 
     private bool _userTurnClosed;
+    private long _answerSeq;
+
+    /// <summary>Accepts a spoken "yes" only once the answer is complete: no newer transcript piece arrived and the user
+    /// has been quiet (no loud microphone frame) for <see cref="LiveOptions.AnswerSettle"/>. Then the WHOLE answer is
+    /// classified again. A later piece (e.g. "… nahi") cancels this check and is judged on its own.</summary>
+    private async Task ConfirmYesWhenCompleteAsync(long seq, CancellationToken ct)
+    {
+        try
+        {
+            var deadline = _time.GetUtcNow() + TimeSpan.FromSeconds(10);
+            while (_time.GetUtcNow() < deadline)
+            {
+                await Task.Delay(_options.AnswerSettle, ct).ConfigureAwait(false);
+                if (Interlocked.Read(ref _answerSeq) != seq || _approval is not { IsWaitingForVoice: true }) return;  // more words came, or answered
+                string answer; DateTimeOffset lastLoud;
+                lock (_gate) { answer = _answer.ToString().Trim(); lastLoud = _lastLoud; }
+                if (_time.GetUtcNow() - lastLoud < _options.AnswerSettle) continue;                                   // still talking
+                if (LiveApproval.ClassifyAnswer(answer) != true) return;
+                Log.Info("live", "spoken answer to the question: yes (complete)");
+                _approval.AnswerByVoice(true);
+                return;
+            }
+            Log.Info("live", "a spoken yes was never completed (the user kept talking); the question stays open");
+        }
+        catch (OperationCanceledException) { }
+    }
     private readonly HashSet<string> _serviceCancelled = new(StringComparer.Ordinal);
 
     private void FinishAssistantCaption()

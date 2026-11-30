@@ -15,22 +15,24 @@ namespace VoxStride.Tests.Intelligence;
 /// </summary>
 public sealed class U9ConversationPriorityTests
 {
-    private sealed class DeskTool(string name, ConcurrentQueue<string> order) : ToolBase
+    private sealed class DeskTool(string name, ConcurrentQueue<string> order, bool mutates = true) : ToolBase
     {
         public Func<Task>? Hold { get; set; }
-        public override ToolDefinition Definition { get; } = new(name, "uses the keyboard", Schema.Object(), RiskTier.LowReversible, true);
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override ToolDefinition Definition { get; } = new(name, "test tool", Schema.Object(), mutates ? RiskTier.LowReversible : RiskTier.Read, mutates);
         public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
         {
             order.Enqueue(name + ":start");
+            Started.TrySetResult();
             if (Hold is { } h) await h();
             order.Enqueue(name + ":end");
-            return ToolResult.Ok(new JsonObject(), "Typed.", true);
+            return ToolResult.Ok(new JsonObject(), "Done.", true);
         }
     }
 
     private readonly ConcurrentQueue<string> _order = new();
     private readonly ToolRegistry _reg = new();
-    private readonly DeskTool _a, _b, _t1, _t2;
+    private readonly DeskTool _a, _b, _t1, _t2, _files, _research;
     private readonly ResourceLocks _locks = new();
     private readonly RunAuthority _convAuth = new(TimeProvider.System);
     private readonly RunAuthority _taskAuth = new(TimeProvider.System) { Exclusive = false };
@@ -38,82 +40,107 @@ public sealed class U9ConversationPriorityTests
     public U9ConversationPriorityTests()
     {
         _a = new("conv_a", _order); _b = new("conv_b", _order); _t1 = new("task_one", _order); _t2 = new("task_two", _order);
-        _reg.Add(_a).Add(_b).Add(_t1).Add(_t2);
+        _files = new("files_list", _order, mutates: false); _research = new("web_research", _order, mutates: false);
+        _reg.Add(_a).Add(_b).Add(_t1).Add(_t2).Add(_files).Add(_research);
     }
 
-    private static IReadOnlyList<ResourceClaim> Keyboard(string tool, JsonObject args, bool mutates) => [new ResourceClaim(ResourceClaim.ForegroundInput, ResourceAccess.Write)];
+    /// <summary>The test tools type (keyboard, exclusive); the real file and research tools keep their real claims.</summary>
+    private static IReadOnlyList<ResourceClaim> Claims(string tool, JsonObject args, bool mutates) =>
+        tool is "files_list" or "web_research" ? DesktopResources.ClaimsFor(tool, args, mutates) : [new ResourceClaim(ResourceClaim.ForegroundInput, ResourceAccess.Write)];
 
-    private (ToolBroker Conv, ToolBroker Task) Brokers(ConversationPriority? priority) => (
+    private (ToolBroker Conv, ToolBroker Task) Brokers(ConversationPriority? priority, int convLockWaitMs = 5000) => (
         new ToolBroker(_reg, _convAuth, new InMemoryJournal(), new AutoApprove(), new NoStandingRules(), new RecordingSink(), TimeProvider.System)
-            { Locks = _locks, LockWaitTimeout = TimeSpan.FromMilliseconds(800), ClaimsFor = Keyboard, Priority = priority },
+            { Locks = _locks, LockWaitTimeout = TimeSpan.FromMilliseconds(convLockWaitMs), ClaimsFor = Claims, Priority = priority },
         new ToolBroker(_reg, _taskAuth, new InMemoryJournal(), new AutoApprove(), new NoStandingRules(), new RecordingSink(), TimeProvider.System)
-            { Locks = _locks, ClaimsFor = Keyboard, Priority = priority, YieldToConversation = true });
+            { Locks = _locks, ClaimsFor = Claims, Priority = priority, YieldToConversation = true });
 
     private static RunAuthorization Mint(RunAuthority a, string text = "type it")
     {
         var cmd = new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), text, RunAuthority.HashTranscript(text), "en-US", [], DateTimeOffset.UtcNow, InputMode.Live, null, null);
-        return a.Mint(cmd, ["conv_a", "conv_b", "task_one", "task_two"], TimeSpan.FromMinutes(5));
+        return a.Mint(cmd, ["conv_a", "conv_b", "task_one", "task_two", "files_list", "web_research"], TimeSpan.FromMinutes(5));
     }
 
     private static Task<ToolResult> Run(ToolBroker b, RunAuthorization auth, string tool, CancellationToken ct = default) =>
         b.DispatchAsync(new ToolRequest(Guid.Empty, tool, Guid.NewGuid().ToString(), 1, tool, []), auth, ct);
 
-    /// <summary>A two-step conversation turn (step, model round trip, step): the task may not slip a long step in between.</summary>
+    private static async Task Until(Func<bool> c) { for (var i = 0; i < 1000 && !c(); i++) await Task.Delay(10); Assert.True(c(), "condition not reached"); }
+
+    /// <summary>A two-step conversation turn (step, model round trip, step): the task may not slip a keyboard step in
+    /// between. Grace is long (60 s), so scheduler delays can't end it; the turn's end releases the task instead.</summary>
     [Fact]
     public async Task ATaskStepWaitsBetweenTwoStepsOfTheSameConversationTurn()
     {
-        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(1.5) };
+        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(60) };
         var (conv, task) = Brokers(prio);
-        var taskGate = new TaskCompletionSource();
-        _t1.Hold = () => taskGate.Task;                             // a long task step (e.g. typing a page)
         var c = Mint(_convAuth); var t = Mint(_taskAuth, "background goal");
 
         Assert.Equal(ToolOutcome.Success, (await Run(conv, c, "conv_a")).Outcome);
         var taskStep = Run(task, t, "task_one");                    // the task's next step boundary, right after the conversation's step
-        await Task.Delay(150);                                      // the model's round trip between the two conversation steps
-        Assert.DoesNotContain("task_one:start", _order);            // yielded: nothing of the task step has started
+        await Until(() => prio.Waiting == 1);                       // deterministic: the task step is yielding
+        Assert.False(_t1.Started.Task.IsCompleted);
         var b = await Run(conv, c, "conv_b").WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(ToolOutcome.Success, b.Outcome);               // not "desktop_busy"
-        taskGate.SetResult();
-        Assert.Equal(ToolOutcome.Success, (await taskStep.WaitAsync(TimeSpan.FromSeconds(15))).Outcome); // then the task goes on
+        Assert.False(_t1.Started.Task.IsCompleted);                 // still inside the grace: still waiting
+        prio.EndTurn();                                             // the conversation's reply is done
+        Assert.Equal(ToolOutcome.Success, (await taskStep.WaitAsync(TimeSpan.FromSeconds(10))).Outcome);
         Assert.Equal("conv_a:start conv_a:end conv_b:start conv_b:end task_one:start task_one:end", string.Join(" ", _order));
         Assert.Equal(1, prio.Yields);
     }
 
-    /// <summary>The old behaviour (no priority) fails this: the task grabs the desktop between the conversation's steps.</summary>
+    /// <summary>The old behaviour (no priority) fails this: the task grabs the keyboard between the conversation's steps.</summary>
     [Fact]
     public async Task WithoutPriorityTheConversationWasRefusedAsBusy()
     {
-        var (conv, task) = Brokers(null);
+        var (conv, task) = Brokers(null, convLockWaitMs: 300);
         var taskGate = new TaskCompletionSource();
         _t1.Hold = () => taskGate.Task;
         var c = Mint(_convAuth); var t = Mint(_taskAuth, "background goal");
         await Run(conv, c, "conv_a");
         var taskStep = Run(task, t, "task_one");
-        await Task.Delay(150);
+        await _t1.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var b = await Run(conv, c, "conv_b");
         Assert.Equal("desktop_busy", b.ErrorCode);
         taskGate.SetResult();
         await taskStep;
     }
 
+    /// <summary>Honest limit (review 2): priority never interrupts a running task step, so if that one step holds the
+    /// keyboard longer than the conversation's lock wait, the conversation is still refused as busy (nothing done).</summary>
+    [Fact]
+    public async Task ATaskStepAlreadyHoldingTheKeyboardLongerThanTheWaitStillMakesTheConversationBusy()
+    {
+        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(60) };
+        var (conv, task) = Brokers(prio, convLockWaitMs: 300);
+        var gate = new TaskCompletionSource();
+        _t1.Hold = () => gate.Task;
+        var t = Mint(_taskAuth, "background goal");
+        var step = Run(task, t, "task_one");
+        await _t1.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var r = await Run(conv, Mint(_convAuth), "conv_a");
+        Assert.Equal("desktop_busy", r.ErrorCode);
+        Assert.DoesNotContain("conv_a:start", _order);
+        gate.SetResult();
+        Assert.Equal(ToolOutcome.Success, (await step).Outcome);
+    }
+
     [Fact]
     public async Task ARunningTaskStepFinishesThenTheWaitingConversationGoesBeforeTheTasksNextStep()
     {
-        var prio = new ConversationPriority { Grace = TimeSpan.FromMilliseconds(200) };
+        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(60) };
         var (conv, task) = Brokers(prio);
         var gate = new TaskCompletionSource();
         _t1.Hold = () => gate.Task;
         var c = Mint(_convAuth); var t = Mint(_taskAuth, "background goal");
         var step1 = Run(task, t, "task_one");
-        while (!_order.Contains("task_one:start")) await Task.Delay(10);
+        await _t1.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var convStep = Run(conv, c, "conv_a");                      // waits for the keyboard (task step 1 holds it)
-        await Task.Delay(50);
-        Assert.True(prio.ConversationActive);
+        await Until(() => prio.ConversationActive);
         var step2 = Run(task, t, "task_two");                       // the task's next step boundary: must yield
-        await Task.Delay(50);
+        await Until(() => prio.Waiting == 1);
         gate.SetResult();                                           // step 1 is never interrupted; it finishes
         Assert.Equal(ToolOutcome.Success, (await convStep.WaitAsync(TimeSpan.FromSeconds(10))).Outcome);
+        Assert.False(_t2.Started.Task.IsCompleted);                 // grace: the conversation may need the keyboard again
+        prio.EndTurn();
         await Task.WhenAll(step1, step2).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal("task_one:start task_one:end conv_a:start conv_a:end task_two:start task_two:end", string.Join(" ", _order));
     }
@@ -121,47 +148,57 @@ public sealed class U9ConversationPriorityTests
     [Fact]
     public async Task AYieldingTaskStepCanBeCancelledAndDoesNothing()
     {
-        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(30) };
+        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(60) };
         var (conv, task) = Brokers(prio);
         var c = Mint(_convAuth); var t = Mint(_taskAuth, "background goal");
         await Run(conv, c, "conv_a");
         using var cts = new CancellationTokenSource();
         var step = Run(task, t, "task_one", cts.Token);
-        await Task.Delay(50);
+        await Until(() => prio.Waiting == 1);
         cts.Cancel();
         var r = await step.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("cancelled", r.ErrorCode);
-        Assert.DoesNotContain("task_one:start", _order);
+        Assert.False(_t1.Started.Task.IsCompleted);
         Assert.True(_locks.AllIdle);
+        Assert.Equal(0, prio.Waiting);
     }
 
+    /// <summary>Review 3: only conflicting interactive claims count. A conversation file read takes no lease, and a task's
+    /// private-reader research never waits for a conversation keyboard step either.</summary>
     [Fact]
-    public async Task TaskStepsWithoutDesktopClaimsNeverWait()
+    public async Task NonConflictingStepsNeverWait()
     {
-        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(30) };
-        var conv = new ToolBroker(_reg, _convAuth, new InMemoryJournal(), new AutoApprove(), new NoStandingRules(), new RecordingSink(), TimeProvider.System)
-            { Locks = _locks, ClaimsFor = Keyboard, Priority = prio };
-        var task = new ToolBroker(_reg, _taskAuth, new InMemoryJournal(), new AutoApprove(), new NoStandingRules(), new RecordingSink(), TimeProvider.System)
-            { Locks = _locks, ClaimsFor = (_, _, _) => [], Priority = prio, YieldToConversation = true };
-        await Run(conv, Mint(_convAuth), "conv_a");
-        var r = await Run(task, Mint(_taskAuth, "g"), "task_one").WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal(ToolOutcome.Success, r.Outcome);
+        var prio = new ConversationPriority { Grace = TimeSpan.FromSeconds(60) };
+        var (conv, task) = Brokers(prio);
+        Assert.Equal(ToolOutcome.Success, (await Run(conv, Mint(_convAuth), "files_list")).Outcome);   // files:user read: no lease
+        Assert.False(prio.ConversationActive);
+        Assert.Equal(ToolOutcome.Success, (await Run(task, Mint(_taskAuth, "g"), "task_one").WaitAsync(TimeSpan.FromSeconds(5))).Outcome); // even a keyboard step
         Assert.Equal(0, prio.Yields);
+
+        Assert.Equal(ToolOutcome.Success, (await Run(conv, Mint(_convAuth), "conv_a")).Outcome);       // keyboard: lease + grace
+        Assert.Equal(ToolOutcome.Success, (await Run(task, Mint(_taskAuth, "g"), "web_research").WaitAsync(TimeSpan.FromSeconds(5))).Outcome); // web:reader: no conflict
+        Assert.Equal(0, prio.Yields);
+        Assert.True(prio.ShouldYield([ResourceClaim.Foreground()]));                                   // but a keyboard step would wait
+        Assert.False(prio.ShouldYield([new ResourceClaim(DesktopResources.UserFiles, ResourceAccess.Write)]));
     }
 
     [Fact]
     public async Task StepTimingsSplitYieldLockWaitExecuteAndOverhead()
     {
-        var prio = new ConversationPriority { Grace = TimeSpan.FromMilliseconds(300) };
-        var (conv, task) = Brokers(prio);
+        var prio = new ConversationPriority { Grace = TimeSpan.Zero };
+        var (_, task) = Brokers(prio);
         var timings = new List<StepTiming>();
         task.Timed += (_, _, t) => timings.Add(t);
-        _t1.Hold = () => Task.Delay(50);
-        await Run(conv, Mint(_convAuth), "conv_a");
-        await Run(task, Mint(_taskAuth, "g"), "task_one");
+        var lease = prio.Enter([ResourceClaim.Foreground()]);       // a conversation step is using the keyboard
+        var step = Run(task, Mint(_taskAuth, "g"), "task_one");
+        await Until(() => prio.Waiting == 1);
+        var held = System.Diagnostics.Stopwatch.StartNew();
+        await Task.Delay(100);
+        var minYield = held.Elapsed.TotalMilliseconds;               // the step was already waiting before this interval began
+        lease!.Dispose();
+        await step.WaitAsync(TimeSpan.FromSeconds(5));
         var t = Assert.Single(timings);
-        Assert.True(t.YieldMs >= 150, $"yield {t.YieldMs}");           // waited out (most of) the grace period
-        Assert.True(t.ExecuteMs >= 40, $"execute {t.ExecuteMs}");
-        Assert.True(t.OverheadMs >= 0 && t.TotalMs >= t.YieldMs + t.ExecuteMs);
+        Assert.True(t.YieldMs >= minYield, $"yield {t.YieldMs} < {minYield}");
+        Assert.True(t.TotalMs >= t.YieldMs + t.ExecuteMs + t.VerifyMs && t.OverheadMs >= 0);
     }
 }

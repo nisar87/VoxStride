@@ -4,7 +4,9 @@ using VoxStride.Contracts;
 namespace VoxStride.Core.Usage;
 
 /// <summary>What a usage record measured.</summary>
-public enum UsageModality { Text, Audio, Image, Mixed }
+/// <remarks><c>Unknown</c>: the provider gave a total without saying how much was audio (priced only if audio and text
+/// rates are the same).</remarks>
+public enum UsageModality { Text, Audio, Image, Mixed, Unknown }
 
 /// <summary>
 /// One dated price: per million tokens, in one currency, with where it came from. Unknown prices are simply absent
@@ -47,6 +49,8 @@ public sealed class PriceTable
     public (decimal? Cost, string Currency, string Note) Cost(string provider, string model, long input, long output, UsageModality modality, long audioInput = 0, long audioOutput = 0)
     {
         if (Find(provider, model) is not { } p) return (null, "", "price unknown: tokens only");
+        if (modality == UsageModality.Unknown && !(p.InputPerMillion is not null && p.AudioInputPerMillion == p.InputPerMillion && p.AudioOutputPerMillion == p.OutputPerMillion))
+            return (null, p.Currency, "the provider didn't say which part was audio: tokens only");
         var textIn = input - audioInput; var textOut = output - audioOutput;
         decimal? inRate = p.InputPerMillion, outRate = p.OutputPerMillion;
         decimal? aIn = audioInput > 0 ? p.AudioInputPerMillion : 0m, aOut = audioOutput > 0 ? p.AudioOutputPerMillion : 0m;
@@ -80,7 +84,9 @@ public sealed record UsageSummary(string Provider, long InputTokens, long Output
 /// reservation is checked atomically against the daily budget (today's persisted usage + everything accounted or reserved
 /// since), the run cap and the owner (task) cap, so concurrent conversation turns and tasks can't together overshoot a cap
 /// with NEW requests. After the response the reservation is replaced by the reported counts (or the estimate, marked as
-/// such). This limits what VoxStride starts; it is not a provider-side billing cap (other apps, delayed provider accounting
+/// such). "Today" is the UTC calendar day, the same day the app's existing daily-budget checks and the stored UsageEvents
+/// queries use (for Pakistan the budget resets at 05:00 local time); it is not a provider billing period.
+/// This limits what VoxStride starts; it is not a provider-side billing cap (other apps, delayed provider accounting
 /// and an already streaming response are outside its control).
 /// </summary>
 public sealed class UsageLedger
@@ -119,18 +125,32 @@ public sealed class UsageLedger
     {
         var d = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
         if (d == _day) return;
-        _day = d; _today.Clear(); _warned.Clear();
+        _day = d; _today.Clear(); _warned.Clear(); _seeded.Clear();
     }
 
-    private long Today(string provider)
+    /// <summary>Today's count for a provider (caller holds the lock; <see cref="Prime"/> ran first, else it counts from 0).</summary>
+    private long Today(string provider) => _today.GetValueOrDefault(provider);
+
+    /// <summary>
+    /// Reads today's stored usage for a provider once per day, OUTSIDE the ledger lock (review 5: no database read under
+    /// the lock). Call it before the first record for a provider — the app primes the live provider before a live session
+    /// starts, so usage the session writes to the store afterwards is never counted twice. Idempotent.
+    /// </summary>
+    public void Prime(string provider)
     {
-        if (_today.TryGetValue(provider, out var v)) return v;
+        DateOnly day;
+        lock (_gate) { RollDay(); if (_seeded.Contains(provider)) return; day = _day; }
         long seed = 0;
-        try { seed = _persistedToday?.Invoke(provider, new DateTimeOffset(_day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)) ?? 0; }
+        try { seed = _persistedToday?.Invoke(provider, new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)) ?? 0; }
         catch (Exception ex) { Log.Warn("usage", "couldn't read today's stored usage; counting from now", ex); }
-        _today[provider] = seed;
-        return seed;
+        lock (_gate)
+        {
+            if (_day != day || !_seeded.Add(provider)) return;     // the day rolled, or someone else seeded meanwhile
+            _today[provider] = _today.GetValueOrDefault(provider) + seed;
+        }
     }
+
+    private readonly HashSet<string> _seeded = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Reserves <paramref name="estimatedTokens"/> for one provider request, or refuses with a reason (nothing is sent then).
@@ -138,6 +158,7 @@ public sealed class UsageLedger
     public Reservation? TryReserve(string provider, string model, Guid runId, string? owner, long estimatedTokens, out string? refusal)
     {
         estimatedTokens = Math.Max(1, estimatedTokens);
+        Prime(provider);
         var limits = _limits();
         lock (_gate)
         {
@@ -176,10 +197,17 @@ public sealed class UsageLedger
         Publish(rec, r.Provider, warn, frac);
     }
 
+    /// <summary>The run is over: drop its per-run counter (outstanding reservations, if any, still settle normally).</summary>
+    public void EndRun(Guid runId)
+    {
+        lock (_gate) _byRun.Remove(runId);
+    }
+
     /// <summary>Usage reported after the fact (the live conversation): counted, never reserved in advance.</summary>
     public UsageRecord RecordReported(string session, string provider, string model, long input, long output, UsageModality modality, long audioInput = 0, long audioOutput = 0)
     {
         UsageRecord rec; string? warn; double frac;
+        Prime(provider);
         lock (_gate)
         {
             RollDay();
@@ -238,7 +266,7 @@ public sealed class UsageLedger
     public IReadOnlyList<UsageSummary> Summaries() { lock (_gate) return _totals.Keys.ToList().Select(Summary).ToList(); }
 
     /// <summary>Tokens counted for a provider today (stored usage from before this start + everything since).</summary>
-    public long UsedToday(string provider) { lock (_gate) { RollDay(); return Today(provider); } }
+    public long UsedToday(string provider) { Prime(provider); lock (_gate) { RollDay(); return Today(provider); } }
 
     /// <summary>Is the daily budget for this provider used up (live sessions check this before starting and between turns)?</summary>
     public bool OverDailyBudget(string provider)

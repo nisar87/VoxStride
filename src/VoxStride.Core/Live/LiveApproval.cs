@@ -98,13 +98,26 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
         "نہیں", "نہ", "مت کرو", "رکو", "رہنے دو", "نہیں رہنے دو",   // U9: Urdu script
     };
 
-    /// <summary>Classifies a short standalone answer: true = yes, false = no, null = not an answer.</summary>
+    /// <summary>Single words that make any short answer a "no" ("ji nahi", "haan, nahi ruko", "yes— wait"). Declining is the
+    /// safe direction, so a mixed answer never counts as yes. ("na" is left out: "kar do na" means "please do".)</summary>
+    private static readonly HashSet<string> NoWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "no", "nope", "don't", "dont", "not", "stop", "cancel", "wait", "nahi", "nahin", "mat", "ruko", "نہیں", "مت", "رکو",
+    };
+
+    /// <summary>Classifies a short standalone answer: true = yes, false = no, null = not an answer (yet).</summary>
     public static bool? ClassifyAnswer(string text)
     {
-        if (Voice.ConversationCoordinator.IsConfirmation(text)) return true;
-        var words = new string(text.Select(ch => char.IsLetter(ch) || char.IsWhiteSpace(ch) || ch == '\'' ? char.ToLowerInvariant(ch) : ' ').ToArray())
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w is not ("voxstride" or "please")).ToArray();
+        var words = Words(text);
         if (words.Length is 0 or > 4) return null;
-        return Nos.Contains(string.Join(' ', words)) || Nos.Contains(words[0]) && words.All(w => Nos.Contains(w) || w is "thanks" or "thank" or "you" or "it" or "that") ? false : null;
+        if (Nos.Contains(string.Join(' ', words)) || words.Any(NoWords.Contains)
+            || Nos.Contains(words[0]) && words.All(w => Nos.Contains(w) || w is "thanks" or "thank" or "you" or "it" or "that")) return false;
+        if (words is ["ji"] or ["جی"]) return null;   // a bare "ji?" also means "pardon?": never a yes to an irreversible action
+        return Voice.ConversationCoordinator.IsConfirmation(text) ? true : null;
     }
+
+    private static string[] Words(string text) =>
+        new string(text.Where(ch => char.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark)   // Urdu diacritics
+                .Select(ch => char.IsLetter(ch) || char.IsWhiteSpace(ch) || ch == '\'' ? char.ToLowerInvariant(ch) : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w is not ("voxstride" or "please")).ToArray();
 }

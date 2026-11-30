@@ -190,14 +190,15 @@ public sealed class ToolBroker(
         IAsyncDisposable? held = null;
         var claims = Locks is not null ? ClaimsFor(request.ToolName, request.Arguments, tool.Definition.Mutates) : [];
         // U9: a conversation step marks the desktop as wanted from here to the end of this dispatch (released on every path)
-        using var conversationTurn = claims.Count > 0 && Priority is not null && !YieldToConversation ? Priority.Enter() : null;
+        // (only interactive claims — keyboard, clipboard, visible browser, windows — take a lease; file reads etc. don't)
+        using var conversationTurn = claims.Count > 0 && Priority is not null && !YieldToConversation ? Priority.Enter(claims) : null;
         var deskSw = Stopwatch.StartNew();
         double yieldMs = 0;
-        if (claims.Count > 0 && YieldToConversation && Priority is { } priority && priority.ShouldYield)
+        if (claims.Count > 0 && YieldToConversation && Priority is { } priority && priority.ShouldYield(claims))
         {
             // step boundary: nothing of this step has run yet, so waiting here never splits an effect
             Log.Info("tool", $"{request.StepId} {request.ToolName} waits: the conversation is using the desktop");
-            try { await priority.WaitAsync(ct); }
+            try { await priority.WaitAsync(claims, ct); }
             catch (OperationCanceledException) { return await BlockAsync(request, auth, "cancelled", "Cancelled before anything was done.", ct, logBlocked: false); }
             yieldMs = deskSw.Elapsed.TotalMilliseconds;
             if (authority.Check(auth) != AuthorizationStatus.Valid) return await BlockAsync(request, auth, "auth_revoked", "Run was cancelled while waiting for the conversation.", ct);

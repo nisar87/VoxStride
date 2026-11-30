@@ -677,6 +677,17 @@ public sealed class LiveApprovalTests
     [InlineData("No, don't.", false)]
     [InlineData("nahi", false)]
     [InlineData("what files are those?", null)]
+    // U9 review 1: Urdu script, a bare "ji" (can mean "pardon?") and mixed answers (any refusal word = no)
+    [InlineData("ji", null)]
+    [InlineData("جی", null)]
+    [InlineData("جی ہاں", true)]
+    [InlineData("ہاں جی", true)]
+    [InlineData("haan kar do", true)]
+    [InlineData("نہیں", false)]
+    [InlineData("ji nahi", false)]
+    [InlineData("haan nahi ruko", false)]
+    [InlineData("جی نہیں", false)]
+    [InlineData("yes no wait", false)]
     public void AnswersAreClassified(string text, bool? expected) => Assert.Equal(expected, LiveApproval.ClassifyAnswer(text));
 
     [Fact]

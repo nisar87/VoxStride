@@ -130,7 +130,61 @@ public sealed class U9UsageTests : IDisposable
         Assert.False(l.OverDailyBudget("GeminiLive"));
     }
 
+    [Fact]
+    public void PrimingBeforeTheStoreWriteNeverCountsLiveUsageTwice()
+    {
+        // review 5: the app writes live usage to the store AND the ledger; the store is read once, before the session
+        long stored = 300;
+        var l = new UsageLedger(new ManualTime(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)), () => new BudgetLimits(10_000, 0), null, (_, _) => stored);
+        l.Prime("GeminiLive");
+        stored += 500;                                            // the session's usage lands in the store…
+        l.RecordReported("live", "GeminiLive", "m", 400, 100, UsageModality.Unknown);   // …and in the ledger
+        Assert.Equal(800, l.UsedToday("GeminiLive"));             // 300 earlier + 500 now, not 1,300
+    }
+
+    [Fact]
+    public void UsageWithoutAModalityBreakdownIsNotPricedAsAudioOrText()
+    {
+        var prices = PriceTable.Default();
+        prices.Set(new PriceEntry("GeminiLive", "", 0.5m, 2m, "USD", "fixture", new DateOnly(2026, 12, 1), 3m, 12m));
+        Assert.Null(prices.Cost("GeminiLive", "m", 1000, 500, UsageModality.Unknown).Cost);
+        prices.Set(new PriceEntry("Flat", "", 1m, 1m, "USD", "fixture", new DateOnly(2026, 12, 1), 1m, 1m));
+        Assert.Equal(0.0015m, prices.Cost("Flat", "m", 1000, 500, UsageModality.Unknown).Cost);   // same rate either way: no guess needed
+    }
+
+    [Fact]
+    public void EndingARunDropsItsCounter()
+    {
+        var l = Ledger(daily: 0, perRun: 1_000);
+        var run = Guid.NewGuid();
+        l.TryReserve("Claude", "m", run, null, 900, out _)!.Commit(800, 100, 800, "classic");
+        Assert.Null(l.TryReserve("Claude", "m", run, null, 200, out _));
+        l.EndRun(run);
+        Assert.NotNull(l.TryReserve("Claude", "m", run, null, 200, out _));
+    }
+
     // ---------------- in the planner loop ----------------
+
+    [Fact]
+    public async Task TheClassicRunCapRefusalSaysRequestNotTask()
+    {
+        var p = new RecordingProvider(true, _ => Say("never"));
+        var l = new UsageLedger(TimeProvider.System, () => new BudgetLimits(0, 10));
+        var r = await Make(p, l).RunAsync(Cmd("tell me a story"), CancellationToken.None);
+        Assert.Contains("this request reached the per-request usage limit", r.SpokenSummary);
+        Assert.DoesNotContain("task", r.SpokenSummary);
+        Assert.Empty(p.Requests);
+    }
+
+    [Fact]
+    public async Task AStreamThatThrowsStillSettlesItsReservation()
+    {
+        var p = new RecordingProvider(true, _ => throw new InvalidOperationException("adapter bug"));
+        var ledger = Ledger(daily: 0);
+        try { await Make(p, ledger).RunAsync(Cmd("tell me a story"), CancellationToken.None); } catch (InvalidOperationException) { }
+        Assert.Equal(0, ledger.Summary("Claude").Reserved);
+        Assert.False(Assert.Single(ledger.Records()).Reported);   // it had started: counted as an estimate
+    }
 
     private RunCoordinator Make(IReasoningProvider p, UsageLedger ledger, Func<CommandEnvelope, string?>? owner = null) =>
         new(new IntentRouter(new FakeCatalog()), _h.Registry, _h.Broker, _h.Authority, new CountingSelector(p), new EventHub(), null, null,

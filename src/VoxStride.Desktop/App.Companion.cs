@@ -105,10 +105,11 @@ public partial class App
             var c = Host.CreateCompanion();
             if (c is null) return;
             Companion = c;
+            await Task.Run(() => Host.Usage.Prime("GeminiLive"));   // U9 review 5 (off the UI thread): seed today's stored live usage before this session writes any
             c.Usage += (input, output) => _ = Host.Store.RecordUsageAsync("GeminiLive", c.Model, input, output, DateTimeOffset.UtcNow, CancellationToken.None);
             // U9: the same usage goes into the ledger (audio counted by modality; cost shown only with a dated price)
             c.UsageReported += u => Host.Usage.RecordReported("live", "GeminiLive", c.Model ?? "", u.InputTokens, u.OutputTokens,
-                u.AudioInputTokens + u.AudioOutputTokens > 0 ? VoxStride.Core.Usage.UsageModality.Mixed : VoxStride.Core.Usage.UsageModality.Audio, u.AudioInputTokens, u.AudioOutputTokens);
+                u.AudioInputTokens + u.AudioOutputTokens > 0 ? VoxStride.Core.Usage.UsageModality.Mixed : VoxStride.Core.Usage.UsageModality.Unknown, u.AudioInputTokens, u.AudioOutputTokens);
             _companionWindow.Attach(c);
             Host.LiveActive = true;
             await Host.StopWakeAsync();

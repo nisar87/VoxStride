@@ -236,6 +236,8 @@ public sealed class RunCoordinator(
         finally
         {
             broker.Timed -= OnTimed;
+            if (!broker.YieldToConversation) broker.Priority?.EndTurn();   // U9: the conversation's turn is over
+            options.Usage?.EndRun(auth.RunId);                              // U9: per-run counters aren't kept forever
             authority.Revoke(auth.RunId);
             lock (_gate) { _activeCts = null; _activeAuth = null; }
         }
@@ -399,6 +401,8 @@ public sealed class RunCoordinator(
         else r.Commit(null, null, estimatedInput, options.UsageSession);
     }
 
+    private sealed class Finally(Action action) : IDisposable { public void Dispose() => action(); }
+
     /// <summary>Per-run totals of where step time went (from the broker's <see cref="StepTiming"/>).</summary>
     private sealed class StepTimes
     {
@@ -505,11 +509,15 @@ public sealed class RunCoordinator(
                     {
                         "daily_budget" => "You've reached today's usage limit for " + providerName + ", so I didn't send this. You can raise it in Settings.",
                         "owner_cap" => "This task reached its usage limit, so I stopped.",
-                        _ => "I stopped because this task reached the usage limit you set.",
+                        _ when options.UsageSession == "task" => "I stopped because this task attempt reached the per-request usage limit you set.",
+                        _ => "I stopped because this request reached the per-request usage limit you set (Settings › Reasoning providers).",
                     }) + Done(steps), inTok, outTok, refusal == "daily_budget" && steps.Count == 0);
                 }
             }
-            long roundIn = 0, roundOut = 0; var roundReported = false;
+            long roundIn = 0, roundOut = 0; var roundReported = false; var streamStarted = false;
+            // whatever happens below (stop, a throw, a listener failing), the reservation is settled exactly once: counted
+            // (reported, else the estimate) if the stream had started, released if nothing was sent (U9 review 4)
+            using var settleGuard = new Finally(() => Settle(reservation, roundReported, roundIn, roundOut, estimatedInput, sent: streamStarted));
             lat.Mark("t_provider_request");
             var calls = new List<ToolCallCompletedEvent>();
             var text = new StringBuilder();
@@ -520,6 +528,7 @@ public sealed class RunCoordinator(
             using var waitTimer = new PeriodicTimer(options.WaitingNoticeInterval);
             var streamTask = Task.Run(async () =>
             {
+                streamStarted = true;
                 await foreach (var ev in conv.StreamAsync(ct).ConfigureAwait(false))
                 {
                     switch (ev)
@@ -547,7 +556,6 @@ public sealed class RunCoordinator(
                 {
                     // Stop waiting at once, even if the provider's stream ignores cancellation; its late output is discarded.
                     _ = streamTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                    Settle(reservation, roundReported, roundIn, roundOut, estimatedInput, sent: true); // the request went out: count it (estimate if unreported)
                     ct.ThrowIfCancellationRequested();
                 }
                 var tick = waitTimer.WaitForNextTickAsync(ct).AsTask();
@@ -559,10 +567,13 @@ public sealed class RunCoordinator(
                 }
             }
             try { await streamTask.ConfigureAwait(false); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("ai", $"run {runTag} round {round + 1} stream threw", ex); Settle(reservation, roundReported, roundIn, roundOut, estimatedInput, sent: true); throw; }
-            catch (OperationCanceledException) { Settle(reservation, roundReported, roundIn, roundOut, estimatedInput, sent: true); throw; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("ai", $"run {runTag} round {round + 1} stream threw", ex); throw; }
             _providerMs += waitSw.Elapsed.TotalMilliseconds;
-            // a request refused before anything was processed (429, auth, network) costs nothing; otherwise count what was reported, or the estimate
+            // Counting rules: a request the provider refused before producing anything (an error event with no output and no
+            // usage: 429, auth, network) is released, not counted — a provider may still bill a request that failed after
+            // processing, which is outside what VoxStride can see. Otherwise the reported tokens count, or the estimate
+            // (marked as such) if none were reported. A stop after the stream started counts the estimate (settleGuard);
+            // a stop before it started releases the reservation.
             Settle(reservation, roundReported, roundIn, roundOut, estimatedInput, sent: error is null || roundReported || sawDelta);
             contextChars += text.Length + calls.Sum(c => c.Name.Length + c.RawArguments.Length);
             Log.Info("ai", $"run {runTag} round {round + 1} provider={providerName} ms={waitSw.ElapsedMilliseconds} firstDeltaMs={(firstDeltaMs < 0 ? "none" : firstDeltaMs.ToString(System.Globalization.CultureInfo.InvariantCulture))} " +
