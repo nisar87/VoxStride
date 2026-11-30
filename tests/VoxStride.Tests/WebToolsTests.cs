@@ -70,7 +70,8 @@ public sealed class WebToolsTests : IDisposable
     {
         await Call("browser_observe", []);
         var search = await Call("browser_fill", new JsonObject { ["elementId"] = "b1", ["text"] = "rain boots", ["pressEnter"] = true });
-        Assert.True(search.Verified || search.Outcome == ToolOutcome.Success);
+        Assert.True(search.Outcome is ToolOutcome.Success or ToolOutcome.Partial);
+        Assert.Equal(search.Verified, search.Outcome == ToolOutcome.Success); // S-07: success only when confirmed
         Assert.Empty(_h.Approvals.Requests);
         _h.Approvals.Approve = false;
         var form = await Call("browser_fill", new JsonObject { ["elementId"] = "b7", ["text"] = "hi", ["pressEnter"] = true });

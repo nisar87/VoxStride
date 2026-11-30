@@ -1,0 +1,1757 @@
+{
+  "accessDate": "2026-11-30",
+  "method": "documentation-only desk research; no hands-on tests",
+  "statusVocabulary": [
+    "DOCUMENTED",
+    "UNKNOWN"
+  ],
+  "notes": "DOCUMENTED notes prefixed 'Partial' mean the source documents only part of the capability. UNKNOWN = not mentioned in fetched sources (marketing silence), not proof of absence.",
+  "products": [
+    {
+      "id": "D1",
+      "name": "Caelia",
+      "category": "direct",
+      "urls": [
+        "https://www.askcaelia.com/"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Proprietary; one-time licence",
+      "os": "Windows 10/11 64-bit (no macOS/Linux build stated)",
+      "pricing": "One-time licence, no subscription (amount not on page); BYOK: user's own Gemini/OpenRouter/ChatGPT/Vertex AI account, or Caelia Cloud; no resale of AI credits",
+      "availability": "Downloadable installer; licence key activation, transferable between PCs",
+      "requirements": "Hardware not stated; needs an LLM provider and internet for reasoning",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Live voice channel described as conversational rather than press-and-wait."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Wake word listed."
+        },
+        "interruption_correction": {
+          "status": "DOCUMENTED",
+          "note": "User can interrupt and change their mind mid-sentence."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Partial: apps, files, folders, settings, clipboard; no diagnostics described."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Controls apps and settings on the user's machine."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Opens pages, searches, fills forms, returns results with links."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Document handling and PDF reading mentioned; Office apps not named."
+        },
+        "multitasking_background": {
+          "status": "DOCUMENTED",
+          "note": "Delegates long tasks to background agents; several can run side by side; live agent workspace view."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "States files stay local and only the needed portion goes to the chosen provider (no configurable controls described)."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "English, Urdu, or a mix of both."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "One-time licence plus BYOK provider billing."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Buy licence, install, paste key, enter name, add provider; about ten minutes."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D2",
+      "name": "MYRAA",
+      "category": "direct",
+      "urls": [
+        "https://www.aimyraa.com/"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Proprietary subscription",
+      "os": "Windows 10/11",
+      "pricing": "Single plan 'MYRAA Complete' PKR 799/month (1 device, updates while active); manual payment verification; BYOK Gemini and/or OpenAI keys",
+      "availability": "Website checkout; download/support pages linked",
+      "requirements": "Only Windows 10/11 stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "Partial: a 'MYRAA character' presented as digital companion with idle video; animation not described."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Realtime English and Urdu voice."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Partial: page invites user to say her name; no wake-word feature described."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Mouse/keyboard control and navigation of complex interfaces; screen-aware."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Browser workflows/tools listed."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "Partial: memory of user context; no workflow learning."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Partial: automation said to follow user's permissions; no approval flow described."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Keys stored in protected local storage; user controls name, identity, keys, memory."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "English and Urdu (realtime)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "PKR 799/month subscription plus BYOK provider costs."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Provider keys set up during onboarding."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D3",
+      "name": "ActionWright",
+      "category": "direct",
+      "urls": [
+        "https://actionwright.com/"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Proprietary (Microsoft Store)",
+      "os": "Windows",
+      "pricing": "Not stated on page; BYOK OpenAI/Gemini/Grok/OpenRouter/Anthropic, keys in OS credential vault",
+      "availability": "Microsoft Store",
+      "requirements": "Not stated; voice depends on provider (none for Anthropic)",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Voice mode with spoken replies and follow-up questions."
+        },
+        "dictation": {
+          "status": "DOCUMENTED",
+          "note": "Dictates into the active text field via Ctrl+Space."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Wake phrase in Voice mode."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "DOCUMENTED",
+          "note": "Partial: organizes/cleans files in a chosen folder; deletions go to Recycle Bin."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Click, type, paste, scroll, focus windows, open apps (visible actions)."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Search, click, type, scroll, form flows; pauses for login/2FA."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Reads/summarizes PDF, DOCX, XLSX, text; edits text."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Sensitive actions confirmed; file tasks limited to selected folder scopes; user can stop/deny/take over."
+        },
+        "undo": {
+          "status": "DOCUMENTED",
+          "note": "Partial: deletions go to Recycle Bin (no explicit undo feature)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Partial: credentials in OS vault; privacy policy linked."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "BYOK provider billing; app price not stated on page."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Partial: setup and first-task docs linked."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D4",
+      "name": "Jarvis Desktop (Concept Bytes)",
+      "category": "direct",
+      "urls": [
+        "https://www.jarvisdesktop.com/",
+        "https://www.jarvisdesktop.com/ai-computer-control-agent"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "Inconsistent on site: banner 'Version 2.5', footer/agent page 'v1.0.0'",
+      "license": "Proprietary; account sign-in required",
+      "os": "Windows, macOS (Linux in page title only)",
+      "pricing": "Plans on separate pricing page (not fetched); free voice minutes mentioned; 'No API keys needed' (not BYOK)",
+      "availability": "Download from site; account required; agent page lists ~6.4k downloads",
+      "requirements": "Not stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Real-time voice keeping conversation context."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Say 'Jarvis' or tap the core."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Partial: demo status widget shows CPU/memory/temperature; project file organization."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Opens apps and clicks for multi-step jobs; falls back to on-screen control."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Google Docs via connected apps (also Gmail, Calendar, Slack); MS Office not mentioned."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Delete/force-quit/install/overwrite need click approval showing exact command; timeout counts as no."
+        },
+        "undo": {
+          "status": "DOCUMENTED",
+          "note": "One-click undo for project organization."
+        },
+        "privacy_controls": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Hosted plans with free voice minutes; no API keys needed."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Five-step setup with short first-launch tour."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D5",
+      "name": "Braina",
+      "category": "direct",
+      "urls": [
+        "https://www.brainasoft.com/braina/download.html",
+        "https://www.brainasoft.com/braina/#features"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Proprietary; tiered licences",
+      "os": "Lite: Windows or macOS; Pro: Windows only; Pro Plus/Ultra: Windows and macOS (Apple Silicon); Windows 10/11 x64 needs admin",
+      "pricing": "Lite free (300 AI credits, no dictation); Pro $99/1yr; Pro Plus $199/2yr; Pro Ultra $299/3yr; BYOK OpenAI key on Pro+",
+      "availability": "Website download; Android/iOS companion apps for remote PC control",
+      "requirements": "Disk >=1.1 GB; CPU 1.8 GHz+ (2.5 GHz, 8 threads recommended for local AI); internet for some features",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Voice use of LLMs via speech-to-text and text-to-speech; voice commands."
+        },
+        "dictation": {
+          "status": "DOCUMENTED",
+          "note": "Voice typing into any app/website, online and offline, with AI correction (Pro)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "Local LLM inference on CPU/GPU (model library); offline dictation/transcription."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Partial: open programs/files/system tools, window control, startup commands, remote shutdown; no diagnostics described."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Keystroke/mouse automation and LLM-driven 'Large Action Model' computer operation."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: keystroke automation can fill web forms; no dedicated browser agent described."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Local document chat (RAG), chat with PDFs; types into MS Word; PowerPoint voice control."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "Custom voice commands, macros, hotkeys, prompts (user-defined; not automatic learning)."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "States most data stored locally; local LLM keeps data on PC."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "Dictation/commands in 90-100+ languages; Urdu not named."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free tier plus time-limited paid licences with AI credits; BYOK OpenAI."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Onboarding/training only in Pro Ultra."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D6",
+      "name": "AYO",
+      "category": "direct",
+      "urls": [
+        "https://heyayo.com/"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "Beta v3.0.1 (2026-11-23)",
+      "license": "Proprietary; installer not yet code-signed",
+      "os": "Windows 10/11 64-bit",
+      "pricing": "Credits: Free (50 day one, 20/day), Explorer $5 one-time, Plus $14.99/mo, Pro $29.99/mo, Ultra $49.99/mo, Max $99.99/mo; typed question 1 credit, spoken turn 5; BYOK not mentioned",
+      "availability": "Free beta download; sign-in required; English speech only",
+      "requirements": "Min: 4-core AVX2 CPU, 8 GB RAM, ~2 GB disk, 5 Mbps; rec: 6-8 cores, 16 GB RAM, ~5 GB disk (stated as estimates)",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Spoken turns with three voice personalities."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "On-device wake word 'AYO'."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "Partial: only wake word and saved data local; answers require cloud; offline not supported."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Partial: explains on-screen errors when asked to look at the screen."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Runs PC tasks with approval; method not described."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Reads PDF, Word, spreadsheets, text files."
+        },
+        "multitasking_background": {
+          "status": "DOCUMENTED",
+          "note": "Partial: Silent Ask (typed) lets user keep working; agent parallelism not described."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "'Your Usual' saved setups; taught steps replayable without a model call."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Asks before send/pay/delete; never types passwords."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Incognito mode, memory deletion, memory viewer."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "English only (speech)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Credit-based subscription tiers with free daily allowance."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Partial: sign-in on first launch."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D7",
+      "name": "Asyris",
+      "category": "direct",
+      "urls": [
+        "https://asyris.tech/?lang=en"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Proprietary",
+      "os": "Windows 10/11 and Linux",
+      "pricing": "One-time licence plus optional Pro subscription (amounts not captured); BYOK not mentioned",
+      "availability": "Website; Russian default locale, English alternate",
+      "requirements": "Not stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "3D avatar listed."
+        },
+        "voice_conversation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Partial: 318 system commands; diagnostics not specified."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Partial: presentation support mentioned."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "User-defined scenarios (not automatic learning)."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "Site in Russian and English; Urdu not mentioned."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "One-time licence + optional Pro subscription."
+        },
+        "onboarding": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "D8",
+      "name": "Ari VoiceCommand",
+      "category": "direct",
+      "urls": [
+        "https://github.com/DO0OG/Ari-VoiceCommand",
+        "https://github.com/DO0OG/Ari-VoiceCommand/releases"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "Latest release v1.2.3, 01 Oct (year not shown on page); ~890 commits; last commit date not captured (rate-limited)",
+      "license": "MIT; 13 stars",
+      "os": "Windows 10/11 64-bit",
+      "pricing": "Free open source; local Ollama, hosted providers or any OpenAI-compatible server (user-supplied)",
+      "availability": "GitHub releases installer or setup.bat from source",
+      "requirements": "8 GB RAM recommended; 4 GB VRAM for local GPU models; Python 3.11 for source",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "Desktop character showing activity and mood."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Speech in/out conversation."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Wake word supported."
+        },
+        "interruption_correction": {
+          "status": "DOCUMENTED",
+          "note": "Answers can be interrupted at any time."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "Ollama, offline Whisper, local CosyVoice3 TTS, local embeddings."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: PC control and multi-step desktop tasks, mechanism not detailed."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "DOCUMENTED",
+          "note": "Partial: settings/history stored in AppData; restart behaviour not described."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "Partial: memory plus SKILL.md skills; plugins."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Partial: plugins must be approved (not sandboxed); no PC-action approval flow described."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Local processing options; remote embeddings/Telegram off by default; remember/forget commands."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "Korean, English, Japanese."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free; user pays any hosted provider."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Partial: installer/setup script only."
+        }
+      },
+      "fetchErrors": [
+        "GitHub API 403 in session; commits page rate-limited"
+      ]
+    },
+    {
+      "id": "D9",
+      "name": "Tessa / WinCompanion",
+      "category": "direct",
+      "urls": [
+        "https://github.com/Elanchezhiyan-P/tessa-windows-assistant"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "README mentions 2.0.0; no GitHub releases visible; last commit date not captured (rate-limited)",
+      "license": "MIT; 0 stars",
+      "os": "Windows 10/11 64-bit (C# .NET 8 WPF)",
+      "pricing": "Free open source; BYOK free Gemini key (encrypted) or local Ollama/LM Studio/llama.cpp",
+      "availability": "Source/installer per README",
+      "requirements": "Gemini key or local model server; microphone",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "Animated reminder characters (animals, cartoon, pixel-art, superheroes)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Push-to-talk and wake phrase; replies read aloud."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Renameable wake phrase (default 'Hey Tessa')."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "Ollama/LM Studio/llama.cpp; reminders work offline without AI."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Drive free space, per-program memory use, IP address."
+        },
+        "storage_cleanup": {
+          "status": "DOCUMENTED",
+          "note": "Partial: tidy Downloads, move/rename; deletes to Recycle Bin."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: window snap/min/max/focus/close, media and volume."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "DOCUMENTED",
+          "note": "Partial: reminders/timers/focus mode run in background from tray."
+        },
+        "task_persistence_restart": {
+          "status": "DOCUMENTED",
+          "note": "Reminders survive restarts; local chat history; start-with-Windows option."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "User-taught 'Routines' triggered by a spoken phrase."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Allow/Deny approval cards; PowerShell approval modes; admin off by default; power actions always ask."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Prompts before sending screenshots/clipboard/files to cloud; opt-in clipboard history; mute; action log; no telemetry stated."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "Partial: speech language follows Windows setting; Urdu not mentioned."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free; free-tier Gemini key or local models."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "First-run setup for names, voice, and model setup."
+        }
+      },
+      "fetchErrors": [
+        "GitHub API 403 in session; commits page rate-limited"
+      ]
+    },
+    {
+      "id": "D10",
+      "name": "Aemyos (desktop-agent-ai)",
+      "category": "direct",
+      "urls": [
+        "https://github.com/YSah44/desktop-agent-ai"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "README references v1.8; release tag/date not captured (releases page rate-limited); last commit 2026-09-27",
+      "license": "MIT; 1 star",
+      "os": "Windows 10/11 (Python)",
+      "pricing": "Free app; BYOK Anthropic + Groq keys, or one OpenRouter key",
+      "availability": "Installer (no Python needed) or source",
+      "requirements": "Python 3.10+ for source; API keys",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "Partial: 'face mode' mentioned; animation not described."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Voice in (Groq STT) and spoken replies (Edge TTS)."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Opens apps, clicks UI elements, types; controls Explorer, Settings, volume."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Optional Chrome extension for tabs, forms, clicks."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Partial: spoken confirmation for emptying Recycle Bin and restart."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Partial: mic mute, push-to-talk, keys stored locally."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "English, Turkish, Spanish, German, French."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free; user pays providers."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Partial: installer and first-run key setup."
+        }
+      },
+      "fetchErrors": [
+        "GitHub API 403 in session; releases page rate-limited"
+      ]
+    },
+    {
+      "id": "D11",
+      "name": "Wyzer",
+      "category": "direct",
+      "urls": [
+        "https://github.com/XtraWyze/Wyzer-Ai"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "No releases visible; 38 commits; last commit date not captured (rate-limited)",
+      "license": "MIT; 2 stars",
+      "os": "Windows 64-bit (Python 3.11)",
+      "pricing": "Free open source; local Ollama only (no cloud/BYOK mentioned)",
+      "availability": "Windows setup ZIP / guided installer; pip extras",
+      "requirements": "Ollama and a tool-capable local model; installer sets up Python, Ollama, model, speech deps",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "Animated character with custom PNG/WebP frames."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Speech recognition (Faster-Whisper) and TTS."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Wake word supported."
+        },
+        "interruption_correction": {
+          "status": "DOCUMENTED",
+          "note": "Say or type stop/cancel."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "Local Ollama models (offline not explicitly stated)."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Read-only system diagnosis tool."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Desktop interaction pack using Windows UI Automation."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Managed Chrome profile controlled via CDP."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "DOCUMENTED",
+          "note": "Partial: multi-step task plans can be paused/resumed/stopped; not stated as background."
+        },
+        "task_persistence_restart": {
+          "status": "DOCUMENTED",
+          "note": "Partial: task plans and memory persist; restart behaviour not detailed."
+        },
+        "learning_reusable_workflows": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Yes/no confirmation bound to exact action and arguments."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Partial: on-demand screenshots to local model; sensitive text redacted."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free; local compute."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Partial: guided installer with system checks."
+        }
+      },
+      "fetchErrors": [
+        "GitHub API 403 in session; commits page rate-limited"
+      ]
+    },
+    {
+      "id": "D12",
+      "name": "Mira",
+      "category": "direct",
+      "urls": [
+        "https://wardderekreynolds.ca/mira/"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "0.5.1 (feature overview); installers on GitHub releases (not fetched)",
+      "license": "Not stated",
+      "os": "Windows x64",
+      "pricing": "Not stated; no cloud account or API key required",
+      "availability": "Public installers via GitHub releases; optional models/engines installed in-app",
+      "requirements": "Depends on chosen models; NVIDIA GPU accelerates supported workloads",
+      "capabilities": {
+        "animated_character": {
+          "status": "DOCUMENTED",
+          "note": "Animated avatar with expressions, speaking animation, voice visualization."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: optional local Whisper STT and Qwen3-TTS."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "DOCUMENTED",
+          "note": "Wake-word mode."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "Ollama-based local inference; offline not explicitly stated."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "Partial: memory vault for context/preferences (not workflows)."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Code changes proposed for review; mic/webcam/file access permission-based."
+        },
+        "undo": {
+          "status": "DOCUMENTED",
+          "note": "Partial: backups and recovery protections for source edits."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Partial: memory vault, permission settings, privacy page."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "No API key required; price not stated."
+        },
+        "onboarding": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "S1",
+      "name": "Microsoft PC Manager",
+      "category": "specialist",
+      "urls": [
+        "https://pcmanager.microsoft.com/en-us"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Proprietary, free",
+      "os": "Windows 10 (build 19042+) / Windows 11",
+      "pricing": "Free",
+      "availability": "Official site download; UI in 10 languages (en-US, zh-CN, ja, ko, zh-TW, es-MX, id, pt-BR, ru, tr)",
+      "requirements": "Not stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "One-click health check scan; startup/process/app uninstall referenced in keywords; toolbox and mini toolbar."
+        },
+        "storage_cleanup": {
+          "status": "DOCUMENTED",
+          "note": "Frees disk space, large/duplicate/download files, Storage Sense, deep cleanup."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "DOCUMENTED",
+          "note": "Partial: pop-up/ads interruption management (not data privacy)."
+        },
+        "multilingual": {
+          "status": "DOCUMENTED",
+          "note": "10 interface languages; Urdu not listed."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free."
+        },
+        "onboarding": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "S2",
+      "name": "Microsoft PowerToys (incl. Workspaces)",
+      "category": "specialist",
+      "urls": [
+        "https://learn.microsoft.com/en-us/windows/powertoys",
+        "https://learn.microsoft.com/windows/powertoys/workspaces"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "Not stated on page (links to GitHub releases)",
+      "license": "Free, open source (license not named on page)",
+      "os": "Windows 10/11",
+      "pricing": "Free",
+      "availability": "Install page linked (not fetched)",
+      "requirements": "Not stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "DOCUMENTED",
+          "note": "Partial: File Locksmith shows processes using files; Hosts/Registry/Env-variable editors."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: FancyZones window layouts, Keyboard Manager remaps, Workspaces positions windows."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "DOCUMENTED",
+          "note": "Partial: Peek previews, Advanced Paste format conversion (optional AI), Text Extractor OCR."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "Workspaces captures app sets with positions and CLI args, launch by shortcut."
+        },
+        "approvals_permissions": {
+          "status": "DOCUMENTED",
+          "note": "Workspaces asks before running unsigned EXEs (default skip); UAC for admin apps."
+        },
+        "undo": {
+          "status": "DOCUMENTED",
+          "note": "PowerRename supports undo; Workspaces can revert recapture."
+        },
+        "privacy_controls": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free."
+        },
+        "onboarding": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "S3",
+      "name": "Windows Voice Access",
+      "category": "specialist",
+      "urls": [
+        "https://support.microsoft.com/en-us/accessibility/windows/voice-access/use-voice-access-to-control-your-pc-author-text-with-your-voice"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "Windows 11 22H2 and later",
+      "license": "Built into Windows",
+      "os": "Windows 11 22H2+",
+      "pricing": "Not covered on page (built-in)",
+      "availability": "Built into Windows 11",
+      "requirements": "Not stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: voice command and control, not conversational AI."
+        },
+        "dictation": {
+          "status": "DOCUMENTED",
+          "note": "Dictation, fluid dictation, select/edit/correct text by voice."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "DOCUMENTED",
+          "note": "Correct text with voice."
+        },
+        "local_offline": {
+          "status": "DOCUMENTED",
+          "note": "On-device speech recognition; works without internet."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Open/switch apps, browse web, read/write email by voice."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "User-created voice access shortcuts."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "onboarding": {
+          "status": "DOCUMENTED",
+          "note": "Set up / Get started guides."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "S4",
+      "name": "VoiceAttack",
+      "category": "specialist",
+      "urls": [
+        "https://voiceattack.com/"
+      ],
+      "accessDate": "2026-11-30",
+      "version": "v2.2 (64-bit); beta v2.2.0.6",
+      "license": "Proprietary; paid registration key",
+      "os": "Windows 11 back to Vista; legacy 32-bit/XP builds",
+      "pricing": "Price not on page; trial limited to one profile with up to 20 commands",
+      "availability": "Website download",
+      "requirements": "Windows; others not stated",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: voice commands with TTS responses (no AI conversation)."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "Commands trigger keys, mouse clicks, joystick buttons, hotkeys."
+        },
+        "browser_automation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "User macros with loops, conditions, variables; profiles; plugin interface."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "DOCUMENTED",
+          "note": "Free limited trial; paid registration."
+        },
+        "onboarding": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        }
+      },
+      "fetchErrors": []
+    },
+    {
+      "id": "S5",
+      "name": "Power Automate Desktop",
+      "category": "specialist",
+      "urls": [
+        "https://learn.microsoft.com/en-us/power-automate/desktop-flows/desktop-automation"
+      ],
+      "accessDate": "2026-11-30",
+      "version": null,
+      "license": "Microsoft (licensing not on fetched page)",
+      "os": "Windows (requirements not on fetched page)",
+      "pricing": "Not covered on fetched page",
+      "availability": "Not covered on fetched page",
+      "requirements": "Not covered on fetched page",
+      "capabilities": {
+        "animated_character": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "voice_conversation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "dictation": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "wake_word": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "interruption_correction": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "local_offline": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "pc_management_diagnostics": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "storage_cleanup": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "unseen_gui_tasks": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "ui_automation": {
+          "status": "DOCUMENTED",
+          "note": "UI automation actions on windows and UI elements (selectors), click/keystroke simulation, data extraction, form filling."
+        },
+        "browser_automation": {
+          "status": "DOCUMENTED",
+          "note": "Partial: page notes desktop UI actions do not accept web elements (separate web actions implied)."
+        },
+        "documents_office": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multitasking_background": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "task_persistence_restart": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "learning_reusable_workflows": {
+          "status": "DOCUMENTED",
+          "note": "Desktop flows built manually or with the recorder."
+        },
+        "approvals_permissions": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "undo": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "privacy_controls": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "multilingual": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "cost_model": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        },
+        "onboarding": {
+          "status": "UNKNOWN",
+          "note": "Not mentioned in the fetched official source(s)."
+        }
+      },
+      "fetchErrors": []
+    }
+  ]
+}

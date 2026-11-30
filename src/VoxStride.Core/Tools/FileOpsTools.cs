@@ -392,14 +392,15 @@ public sealed class CopyFilesTool(FileScope scope) : FileOpsToolBase(scope)
     {
         if (!Scope.TryResolve(Str(args, "destination"), out var dest, out var err)) return ValueTask.FromResult(ToolValidation.Invalid("path_not_allowed", err));
         if (File.Exists(dest)) return ValueTask.FromResult(ToolValidation.Invalid("destination_is_file", "The destination is a file, not a folder."));
-        var plan = new List<(string src, string dst, long len)>();
+        var plan = new List<(string src, string dst, long len, DateTime written)>();
         var skipped = new JsonArray();
         foreach (var raw in Strings(args, "sources"))
         {
             if (!Scope.TryResolve(raw, out var src, out var e) || !File.Exists(src)) { skipped.Add(new JsonObject { ["path"] = raw, ["reason"] = e.Length > 0 ? e : "not a file" }); continue; }
             var dst = Path.Combine(dest, Path.GetFileName(src));
             if (File.Exists(dst) || Directory.Exists(dst) || plan.Any(p => string.Equals(p.dst, dst, StringComparison.OrdinalIgnoreCase))) { skipped.Add(new JsonObject { ["path"] = src, ["reason"] = "name already exists in destination" }); continue; }
-            plan.Add((src, dst, new FileInfo(src).Length));
+            var sfi = new FileInfo(src);
+            plan.Add((src, dst, sfi.Length, sfi.LastWriteTimeUtc));
         }
         if (plan.Count == 0) return ValueTask.FromResult(ToolValidation.Invalid("nothing_to_do", "There's nothing to copy (missing files or names already in the destination)."));
         if (plan.Sum(p => p.len) > MaxTotalBytes) return ValueTask.FromResult(ToolValidation.Invalid("too_large", "That's more than 2 GB; copy it in File Explorer instead."));
@@ -411,13 +412,23 @@ public sealed class CopyFilesTool(FileScope scope) : FileOpsToolBase(scope)
 
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        var plan = (List<(string src, string dst, long len)>)ctx.Items["plan"];
-        Directory.CreateDirectory((string)ctx.Items["dest"]);
+        var plan = (List<(string src, string dst, long len, DateTime written)>)ctx.Items["plan"];
+        var destDir = (string)ctx.Items["dest"];
+        var policy = Scope.Policy();
+        // S-06: the destination folder is rechecked before anything is written into it
+        if (policy.Check(destDir, out _) != PathDecision.Allowed || (Directory.Exists(destDir) && PathPolicy.IsReparse(destDir)))
+            return ValueTask.FromResult(ToolResult.Fail("changed_since_planned", "The destination folder changed (it is no longer allowed or is now a link), so I copied nothing."));
+        Directory.CreateDirectory(destDir);
         var copied = new List<string>();
         var failed = new JsonArray();
-        foreach (var (src, dst, len) in plan)
+        foreach (var (src, dst, len, written) in plan)
         {
             ctx.EnsureCanWrite(ct);
+            // S-06: recheck each source as close to the effect as possible: still allowed, still a plain file (a link
+            // would make the copy read whatever it now points at), unchanged since planning
+            var fi = new FileInfo(src);
+            if (policy.Check(src, out _) != PathDecision.Allowed || !fi.Exists || (fi.Attributes & FileAttributes.ReparsePoint) != 0 || fi.Length != len || fi.LastWriteTimeUtc != written)
+            { failed.Add(new JsonObject { ["path"] = src, ["reason"] = "changed since planned" }); continue; }
             try
             {
                 File.Copy(src, dst, overwrite: false);
@@ -434,7 +445,7 @@ public sealed class CopyFilesTool(FileScope scope) : FileOpsToolBase(scope)
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
     {
-        var plan = (List<(string src, string dst, long len)>)ctx.Items["plan"];
+        var plan = (List<(string src, string dst, long len, DateTime written)>)ctx.Items["plan"];
         var ok = result.ChangedResources.All(d => plan.Any(p => p.dst == d && File.Exists(d) && File.Exists(p.src) && new FileInfo(d).Length == p.len));
         return ValueTask.FromResult(new ToolVerification(ok, ok ? result.Outcome : ToolOutcome.Partial));
     }
@@ -459,7 +470,7 @@ public sealed class RecycleFilesTool(FileScope scope, IFileRemover remover) : Fi
             if (!Scope.TryResolve(raw, out var p, out var e)) { lines.Add($"Refused: {raw} ({e})"); continue; }
             if (roots.Any(r => string.Equals(PathPolicy.Normalize(r), p, StringComparison.OrdinalIgnoreCase))) { lines.Add($"Refused: {p} (a whole known folder can't be recycled)"); continue; }
             if (File.Exists(p)) { var fi = new FileInfo(p); items.Add((p, false, fi.Length, fi.LastWriteTimeUtc)); }
-            else if (Directory.Exists(p)) { var di = new DirectoryInfo(p); items.Add((p, true, -1, di.LastWriteTimeUtc)); }
+            else if (Directory.Exists(p)) { var (count, newest) = FolderFingerprint(p); items.Add((p, true, count, newest)); }
             else lines.Add($"Not found: {raw}");
         }
         if (items.Count == 0) return ValueTask.FromResult(ToolValidation.Invalid("nothing_to_do", lines.Count > 0 ? string.Join(" ", lines) : "Nothing to recycle."));
@@ -482,13 +493,42 @@ public sealed class RecycleFilesTool(FileScope scope, IFileRemover remover) : Fi
             ctx.EnsureCanWrite(ct);
             // Re-check just before the effect: unchanged and still allowed.
             if (policy.Check(i.path, out _) != PathDecision.Allowed) { problems.Add(new JsonObject { ["path"] = i.path, ["reason"] = "no longer allowed" }); continue; }
-            if (!i.dir && (!File.Exists(i.path) || new FileInfo(i.path).Length != i.size || new FileInfo(i.path).LastWriteTimeUtc != i.written)) { problems.Add(new JsonObject { ["path"] = i.path, ["reason"] = "changed since you approved" }); continue; }
+            if (!StillAsApproved(i.path, i.dir, i.size, i.written)) { problems.Add(new JsonObject { ["path"] = i.path, ["reason"] = "changed since you approved" }); continue; }
             try { remover.Remove(i.path, recycle: true); done.Add(i.path); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problems.Add(new JsonObject { ["path"] = i.path, ["reason"] = ex.Message }); }
         }
         var outcome = done.Count == items.Count ? ToolOutcome.Success : done.Count > 0 ? ToolOutcome.Partial : ToolOutcome.Failure;
         var msg = done.Count == 0 ? "I couldn't move those to the Recycle Bin." : $"I moved {Plural(done.Count, "item")} to the Recycle Bin. You can restore them from there." + (problems.Count > 0 ? $" {problems.Count} couldn't be moved." : "");
         return ValueTask.FromResult(new ToolResult(outcome, new JsonObject { ["recycled"] = done.Count, ["problems"] = problems }, null, msg, false, false, done, null, TimeSpan.Zero));
+    }
+
+    /// <summary>Bounded fingerprint of a folder's whole tree: how many entries and the newest write time (folder writes
+    /// change when entries are added, removed or renamed). Links are not followed. Capped so a huge tree stays cheap;
+    /// past the cap, changes beyond the first entries may go unnoticed (the items still go to the Recycle Bin).</summary>
+    internal static (long count, DateTime newest) FolderFingerprint(string path, int cap = 20000)
+    {
+        var di = new DirectoryInfo(path);
+        long count = 0; var newest = di.LastWriteTimeUtc;
+        var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var e in di.EnumerateFileSystemInfos("*", opts))
+        {
+            if (++count > cap) break;
+            if (e.LastWriteTimeUtc > newest) newest = e.LastWriteTimeUtc;
+        }
+        return (count, newest);
+    }
+
+    /// <summary>S-06: the item is exactly what the user approved. Files: same size and write time. Folders: same number
+    /// of entries and newest write time anywhere inside (bounded). Neither may have become a link.</summary>
+    internal static bool StillAsApproved(string path, bool dir, long size, DateTime written)
+    {
+        if (dir)
+        {
+            var di = new DirectoryInfo(path);
+            return di.Exists && (di.Attributes & FileAttributes.ReparsePoint) == 0 && FolderFingerprint(path) == (size, written);
+        }
+        var fi = new FileInfo(path);
+        return fi.Exists && (fi.Attributes & FileAttributes.ReparsePoint) == 0 && fi.Length == size && fi.LastWriteTimeUtc == written;
     }
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)

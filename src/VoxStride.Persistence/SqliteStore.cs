@@ -132,7 +132,7 @@ public sealed class SqliteStore : IExecutionJournal, IRunHistory, IDisposable
     public async Task<IReadOnlyList<JournalEntry>> GetUnresolvedAsync(CancellationToken ct) =>
         await QueryAsync("""
             SELECT t.* FROM ToolEvents t
-            WHERE t.rowid = (SELECT MAX(rowid) FROM ToolEvents x WHERE x.IdempotencyKey = t.IdempotencyKey)
+            WHERE t.rowid = (SELECT MAX(rowid) FROM ToolEvents x WHERE x.IdempotencyKey = t.IdempotencyKey AND x.Status <> 'Blocked')
               AND t.Status IN ('Intent','Unknown')
             """, _ => { }, MapEntry, ct);
 

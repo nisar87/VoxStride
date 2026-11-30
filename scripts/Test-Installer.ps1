@@ -90,6 +90,10 @@ try {
   Step 'companion-selftest' ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
 
   # Section 11 idle resources: run the installed app in the background for 60 s and measure CPU and memory.
+  # The starting state is logged (U0 finding: this gate inherits settings from the self-test and demo steps).
+  $idleSettings = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
+  $idleState = if (Test-Path $idleSettings) { try { $j = Get-Content $idleSettings -Raw | ConvertFrom-Json; "FirstRunCompleted=$($j.FirstRunCompleted) CharacterMode=$($j.CharacterMode) CompanionVisible=$($j.CompanionVisible) LiveMode=$($j.LiveMode) WakeWordEnabled=$($j.WakeWordEnabled)" } catch { 'unreadable' } } else { 'no settings.json (first run)' }
+  Write-Host "IDLE-START-STATE $idleState"
   $app = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
   Start-Sleep -Seconds 20   # let startup (catalog build, first window) settle
   $p0 = Get-Process -Id $app.Id -ErrorAction SilentlyContinue
@@ -104,11 +108,43 @@ try {
   Step 'app-still-running-after-80s' ($null -ne $p1) "pid $($app.Id) exit=$($app.ExitCode)"
   $cpuPct = [math]::Round((($p1.TotalProcessorTime.TotalSeconds - $cpu0) / 60.0) / [Environment]::ProcessorCount * 100, 2)
   $wsMb = [math]::Round($p1.WorkingSet64 / 1MB, 1)
-  $result.idle = @{ cpuPercentAvg = $cpuPct; workingSetMb = $wsMb; cores = [Environment]::ProcessorCount; seconds = 60; note = 'CI runner: no microphone, so wake-word listening is inactive' }
+  $privMb = [math]::Round($p1.PrivateMemorySize64 / 1MB, 1)
+  $result.idle = @{ cpuPercentAvg = $cpuPct; workingSetMb = $wsMb; privateMb = $privMb; startState = $idleState; cores = [Environment]::ProcessorCount; seconds = 60; note = 'CI runner: no microphone, so wake-word listening is inactive' }
   Step 'idle-cpu-below-2pct' ($cpuPct -lt 2) "$cpuPct %"
   Step 'idle-working-set-below-180mb' ($wsMb -lt 180) "$wsMb MB"
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
+
+  # G-02: the gate above runs before setup is finished, so '--background' is ignored and the Control Center and the
+  # setup wizard are both open. This second gate measures idle AFTER setup with default settings (so the companion is
+  # visible, as for a real user; wake word off because CI has no microphone) at the SAME 180 MB and 2 % limits. Both
+  # gates must pass; the task engine's idle budget is accounted against this state.
+  $setSettings = Join-Path $env:LOCALAPPDATA 'VoxStride\settings.json'
+  New-Item -ItemType Directory -Force -Path (Split-Path $setSettings) | Out-Null
+  @{ FirstRunCompleted = $true; WakeWordEnabled = $false } | ConvertTo-Json | Set-Content -Path $setSettings -Encoding utf8
+  $setState = 'FirstRunCompleted=True, WakeWordEnabled=False, everything else default (companion visible)'
+  Write-Host "IDLE-AFTER-SETUP-START-STATE $setState"
+  $bg = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
+  try {
+    Start-Sleep -Seconds 20
+    $b0 = Get-Process -Id $bg.Id -ErrorAction SilentlyContinue
+    $bc0 = if ($b0) { $b0.TotalProcessorTime.TotalSeconds } else { 0 }
+    Start-Sleep -Seconds 60
+    $b1 = Get-Process -Id $bg.Id -ErrorAction SilentlyContinue
+    if ($null -ne $b0 -and $null -ne $b1) {
+      $bCpu = [math]::Round((($b1.TotalProcessorTime.TotalSeconds - $bc0) / 60.0) / [Environment]::ProcessorCount * 100, 2)
+      $bWs = [math]::Round($b1.WorkingSet64 / 1MB, 1); $bPriv = [math]::Round($b1.PrivateMemorySize64 / 1MB, 1)
+      $result.idleAfterSetup = @{ cpuPercentAvg = $bCpu; workingSetMb = $bWs; privateMb = $bPriv; startState = $setState; cores = [Environment]::ProcessorCount; seconds = 60 }
+      Write-Host "IDLE-AFTER-SETUP cpu=$bCpu% ws=$bWs MB private=$bPriv MB"
+    }
+    Step 'idle-after-setup-app-running' ($null -ne $b0 -and $null -ne $b1) "pid $($bg.Id)"
+    Step 'idle-after-setup-cpu-below-2pct' ($bCpu -lt 2) "$bCpu %"
+    Step 'idle-after-setup-working-set-below-180mb' ($bWs -lt 180) "$bWs MB"
+  }
+  finally {
+    Stop-Process -Id $bg.Id -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+  }
 
   # Per character mode: the companion visible and idling (breathing, blinking) for 30 s after a 20 s settle.
   # Measured separately so Classic numbers are never presented as Cinematic ones. CI has no GPU: Cinematic runs on WARP (software).

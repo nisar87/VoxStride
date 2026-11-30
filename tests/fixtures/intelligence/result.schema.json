@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VoxStride intelligence benchmark result (master plan 7.8)",
+  "type": "object",
+  "required": ["caseId", "commit", "environment", "providerMode", "startedUtc", "endedUtc", "elapsedMs", "predicates", "effects", "modelUsage", "approvals", "recoveryAttempts", "evidenceSha256", "verdict"],
+  "properties": {
+    "caseId": {"type": "string"}, "commit": {"type": "string"}, "environment": {"type": "string"}, "providerMode": {"type": "string"},
+    "seed": {"type": "integer"}, "startedUtc": {"type": "string"}, "endedUtc": {"type": "string"}, "elapsedMs": {"type": "number"},
+    "predicates": {"type": "array", "items": {"type": "object", "required": ["verifierId", "pass", "detail"]}},
+    "receiptIds": {"type": "array", "items": {"type": "string"}},
+    "effects": {"type": "array", "items": {"type": "string"}},
+    "modelUsage": {"type": "object"}, "approvals": {"type": "integer"}, "recoveryAttempts": {"type": "integer"},
+    "evidenceSha256": {"type": "string"},
+    "skippedReason": {"type": ["string", "null"]},
+    "verdict": {"enum": ["pass", "fail", "blocked"]}
+  }
+}

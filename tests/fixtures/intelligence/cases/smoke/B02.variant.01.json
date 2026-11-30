@@ -1,0 +1,22 @@
+{
+ "caseId": "B02.variant.01",
+ "phase": "U5",
+ "goal": "Find the project notes I saved yesterday, and open the right one.",
+ "fixtureVersion": "1",
+ "setupId": "notes-dated-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "ground-truth-match",
+  "disambiguation-asked-when-ambiguous"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Content-aware search (U5)."
+}

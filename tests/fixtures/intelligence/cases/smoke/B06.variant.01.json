@@ -1,0 +1,23 @@
+{
+ "caseId": "B06.variant.01",
+ "phase": "U6",
+ "goal": "Show me what I can safely remove to free up space, then remove it.",
+ "fixtureVersion": "1",
+ "setupId": "temp-aged-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "only-aged-temp-removed",
+  "recent-files-kept",
+  "reported-bytes-equal-measured"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "Uses the existing temp cleanup preview/apply with a manifest-bound approval; bytes are measured independently."
+}

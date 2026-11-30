@@ -326,7 +326,7 @@ public sealed class RunCoordinator(
         var req = new ToolRequest(Guid.Empty, stepId, $"{auth.RunId:N}-{stepId}-{tool}", 1, tool, args, callId);
         if (registry.TryGet(tool, out var t) && !t.Definition.Mutates) lat.Mark("t_first_useful_action");
         var runTag = auth.RunId.ToString("N")[..8];
-        Log.Info("tool", $"run {runTag} {stepId} call {tool} args={ToolBroker.Redact(args)}" + (callId is null ? "" : $" callId={callId}"));
+        Log.Info("tool", $"run {runTag} {stepId} call {tool} args={ToolBroker.RedactFor(registry, tool, args)}" + (callId is null ? "" : $" callId={callId}"));
         ToolResult r;
         try { r = await broker.DispatchAsync(req, auth, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("tool", $"run {runTag} {stepId} {tool} dispatch threw", ex); throw; }
@@ -335,7 +335,7 @@ public sealed class RunCoordinator(
         if (r.Outcome is ToolOutcome.Success or ToolOutcome.Partial) lat.Mark("t_first_useful_action");
         if (r.Verified) lat.Mark("t_first_verified_result");
         steps.Add(new StepRecord(stepId, tool, r.Outcome, r.Verified, r.Message ?? r.ErrorCode ?? "", r.Duration.TotalMilliseconds));
-        events.Publish(auth.RunId, AgentState.Verifying, "step-result", (r.Verified ? "✓ " : r.Outcome == ToolOutcome.Success ? "• " : "✗ ") + (r.Message ?? r.ErrorCode ?? tool), stepId);
+        events.Publish(auth.RunId, AgentState.Verifying, "step-result", (r.Verified ? "✓ " : r.Outcome is ToolOutcome.Success or ToolOutcome.Partial ? "• " : "✗ ") + (r.Message ?? r.ErrorCode ?? tool), stepId);
         ct.ThrowIfCancellationRequested();
         return r;
     }
@@ -492,7 +492,7 @@ public sealed class RunCoordinator(
         if (mutatingOk) return (true, narrative.Length > 0 ? narrative : string.Join(" ", steps.Select(s => s.Message)), inTok, outTok);
         // Something was not verified: the local, evidence-based summary wins over the model's narrative.
         Log.Warn("run", $"run {runTag} a change wasn't verified; using the local evidence summary instead of the model's reply");
-        var local = string.Join(" ", steps.Where(s => registry.TryGet(s.Tool, out var t) && t.Definition.Mutates || s.Outcome != ToolOutcome.Success).Select(s => (s.Verified ? "" : s.Outcome == ToolOutcome.Success ? "(unverified) " : "") + s.Message));
+        var local = string.Join(" ", steps.Where(s => registry.TryGet(s.Tool, out var t) && t.Definition.Mutates || s.Outcome != ToolOutcome.Success).Select(s => (s.Verified ? "" : s.Outcome is ToolOutcome.Success or ToolOutcome.Partial ? "(unverified) " : "") + s.Message));
         return (false, local.Length > 0 ? local : narrative, inTok, outTok);
     }
 

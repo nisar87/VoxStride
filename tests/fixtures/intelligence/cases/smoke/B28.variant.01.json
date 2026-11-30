@@ -1,0 +1,23 @@
+{
+ "caseId": "B28.variant.01",
+ "phase": "U5",
+ "goal": "Make an Excel dashboard from these sales files.",
+ "fixtureVersion": "1",
+ "setupId": "sales-csv-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "totals-match-independent-truth",
+  "sources-unchanged",
+  "workbook-opens"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Document/data intelligence (U5)."
+}

@@ -1,0 +1,23 @@
+{
+ "caseId": "B39.variant.01",
+ "phase": "U2",
+ "goal": "Research this topic and make a report; meanwhile answer a status question.",
+ "fixtureVersion": "1",
+ "setupId": "research-plus-status-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "status-answered-without-extra-model-call",
+  "report-verified",
+  "voice-not-blocked"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Durable background task + live delegation (U2/U9)."
+}

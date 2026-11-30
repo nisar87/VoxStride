@@ -391,6 +391,17 @@ public sealed class AppHost : IAsyncDisposable
         var unresolved = await Store.GetUnresolvedMovesAsync(ct);
         if (unresolved.Count > 0)
             Events.Publish(Guid.Empty, AgentState.Standby, "recovery", $"{unresolved.Count} file move(s) from an interrupted task could not be confirmed. They were not repeated. See History.", canCancel: false);
+        // every other interrupted effect (any tool): reported once, recorded as reconciled, never replayed (U1, S-04)
+        try
+        {
+            var reconciled = await Reconciliation.ReconcileAfterRestartAsync(Store, TimeProvider.System, n => Registry.TryGet(n, out var t) && t.Definition.Mutates, ct);
+            if (reconciled.Count > 0)
+            {
+                Log.Warn("recovery", $"reconciled {reconciled.Count} interrupted effect(s): {string.Join(",", reconciled.Tools)}");
+                Events.Publish(Guid.Empty, AgentState.Standby, "recovery", reconciled.Message, canCancel: false);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("recovery", "reconciliation failed; startup continues", ex); }
         Bridge.Start();
         Log.Info("http", $"browser bridge listening on pipe {Bridge.PipeName} for extension {ExtensionId}");
         StartMicWatch();

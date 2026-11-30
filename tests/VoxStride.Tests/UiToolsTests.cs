@@ -139,7 +139,9 @@ public sealed class UiToolsTests : IDisposable
         await Call("ui_capture_window", W(new JsonObject { ["reason"] = "r" }));
         Assert.Equal("outside_capture", (await Call("ui_click", new JsonObject { ["captureId"] = "cap-0123456789ab", ["x"] = 900, ["y"] = 5, ["target"] = "OK" })).ErrorCode);
         var ok = await Call("ui_click", new JsonObject { ["captureId"] = "cap-0123456789ab", ["x"] = 100, ["y"] = 50, ["target"] = "the OK button" });
-        Assert.Equal(ToolOutcome.Success, ok.Outcome);
+        // S-07: the click happened but nothing observed its effect, so it is partial and unverified, never "success"
+        Assert.Equal(ToolOutcome.Partial, ok.Outcome);
+        Assert.False(ok.Verified);
         Assert.Contains("click 100,50", _ui.Calls);
         Assert.Equal(2, _h.Approvals.Requests.Count); // the screenshot and the click
         _h.Time.Advance(TimeSpan.FromMinutes(2));

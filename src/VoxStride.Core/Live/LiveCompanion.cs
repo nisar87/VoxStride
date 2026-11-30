@@ -681,7 +681,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         var heard = words.Length > 0;
         var step = "l" + Interlocked.Increment(ref _toolSeq);
         var runTag = auth.RunId.ToString("N")[..8];
-        Log.Info("tool", $"live run {runTag} {step} call {call.Name} args={ToolBroker.Redact(call.Args)} authorizedBy={Log.Text(heard ? words : "(no user words heard)", 120)}");
+        Log.Info("tool", $"live run {runTag} {step} call {call.Name} args={ToolBroker.RedactFor(_registry, call.Name, call.Args)} authorizedBy={Log.Text(heard ? words : "(no user words heard)", 120)}");
         Activity?.Invoke(Describe(call.Name), true);
         try
         {
@@ -718,7 +718,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                     if (call.Args[k] is JsonValue v && v.TryGetValue<string>(out var str) && str.Trim().Length > 0) { target = Path.GetFileName(str.Trim().TrimEnd('/', '\\')); break; }
                 if (r.ObservedState?["path"] is JsonValue pv && pv.TryGetValue<string>(out var created)) target = Path.GetFileName(created);
                 TaskResult?.Invoke(new CompanionTaskResult(call.Name, target is { Length: > 0 } ? target : Describe(call.Name),
-                    r.Outcome == ToolOutcome.Success, r.Verified, r.Message ?? r.ErrorCode ?? ""));
+                    r.Outcome is ToolOutcome.Success or ToolOutcome.Partial, r.Verified, r.Message ?? r.ErrorCode ?? "")); // partial = acted, shown amber, never "didn't work"
             }
             Log.Write(r.Outcome == ToolOutcome.Success ? LogLevel.Info : LogLevel.Warn, "tool",
                 $"live run {runTag} {step} {call.Name} -> outcome={r.Outcome} verified={r.Verified} error={r.ErrorCode ?? "-"} ms={r.Duration.TotalMilliseconds:0} message={Log.Text(r.Message ?? "", 300)}", null);
@@ -735,6 +735,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 ["message"] = r.Message ?? r.ErrorCode ?? "",
             };
             if (r.ErrorCode is not null) response["error"] = r.ErrorCode;
+            if (r.Outcome == ToolOutcome.Partial && !r.Verified) response["note"] = ToolResult.UnconfirmedNote; // S-07: never retried as "failed"
             if (r.ObservedState is not null)
             {
                 var data = r.ObservedState.ToJsonString();

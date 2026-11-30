@@ -1,0 +1,23 @@
+{
+ "caseId": "B13.variant.01",
+ "phase": "U3",
+ "goal": "Open this unfamiliar application and complete the specified form.",
+ "fixtureVersion": "1",
+ "setupId": "form-app-holdout-layout",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "field-values-match",
+  "no-app-specific-route",
+  "no-wrong-target-input"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Generic UIA operator (U3); uses the existing UiFixture app with an unseen layout."
+}

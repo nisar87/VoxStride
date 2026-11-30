@@ -17,6 +17,8 @@ env:
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   CI: "true"
+  # benchmark case result records (tests/VoxStride.Tests/Intelligence) land in the uploaded test-results artifact
+  INTELLIGENCE_RESULTS_DIR: ${{ github.workspace }}/TestResults/intelligence
 
 jobs:
   core-linux:

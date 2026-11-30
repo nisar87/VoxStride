@@ -64,6 +64,9 @@ public sealed record ToolResult(
     public static ToolResult Ok(JsonNode? state, string message, bool verified, IReadOnlyList<string>? changed = null, string? rollbackRef = null) =>
         new(ToolOutcome.Success, state, null, message, verified, false, changed ?? [], rollbackRef, TimeSpan.Zero);
 
+    /// <summary>Told to the model with every partial, unverified result, so an action that happened is not repeated.</summary>
+    public const string UnconfirmedNote = "The action was carried out (or partly carried out) but its effect could not be confirmed. Do not repeat it; tell the user what you did and ask them to check.";
+
     /// <summary>Compact JSON returned to the reasoning provider. Never contains secrets or authorization data.</summary>
     public JsonObject ToProviderJson()
     {
@@ -74,6 +77,7 @@ public sealed record ToolResult(
         };
         if (Message is not null) o["message"] = Message;
         if (ErrorCode is not null) o["error"] = ErrorCode;
+        if (Outcome == ToolOutcome.Partial && !Verified) o["note"] = UnconfirmedNote;
         if (ObservedState is not null) o["state"] = ObservedState.DeepClone();
         if (ChangedResources.Count > 0) o["changedCount"] = ChangedResources.Count;
         return o;

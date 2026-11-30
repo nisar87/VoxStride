@@ -283,7 +283,13 @@ public sealed class WindowsUiAutomation : IUiAutomation, IScreenCapture, IDispos
                         var ok = action == "expand" ? state != ExpandCollapseState.Collapsed : state == ExpandCollapseState.Collapsed;
                         return new UiActionResult(ok, ok ? null : "unchanged", $"{name} {action}ed.", state.ToString(), ok);
                     }
-                    case "focus": el.SetFocus(); return new UiActionResult(true, Message: $"{name} has focus.", Verified: true);
+                    case "focus":
+                    {
+                        el.SetFocus();
+                        var has = el.Current.HasKeyboardFocus; // S-07: read back instead of assuming, allowing focus a moment to settle
+                        for (var i = 0; i < 4 && !has; i++) { Thread.Sleep(50); has = el.Current.HasKeyboardFocus; }
+                        return new UiActionResult(true, Message: has ? $"{name} has focus." : $"I asked {name} to take focus.", Verified: has);
+                    }
                     default: return new UiActionResult(false, "action_unsupported", "Unknown action.");
                 }
             }, ct).ConfigureAwait(false);

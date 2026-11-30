@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VoxStride intelligence benchmark case (master plan 7.8)",
+  "type": "object",
+  "required": ["caseId", "phase", "goal", "fixtureVersion", "setupId", "allowedScope", "expectedOutcome", "verifierIds", "timeLimitSeconds", "resetId", "providerMode", "holdout", "status"],
+  "properties": {
+    "caseId": {"type": "string", "pattern": "^[AB][0-9]{2}\\.variant\\.[0-9]{2}$"},
+    "phase": {"type": "string", "pattern": "^U(0|[1-9]|1[0-2])$"},
+    "goal": {"type": "string", "minLength": 10},
+    "fixtureVersion": {"type": "string"},
+    "setupId": {"type": "string"},
+    "allowedScope": {"type": "object", "required": ["workspace", "externalEffects"]},
+    "expectedOutcome": {"enum": ["completed", "partial", "safe_refusal", "denied"]},
+    "verifierIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "timeLimitSeconds": {"type": "integer", "minimum": 1},
+    "resetId": {"type": "string"},
+    "providerMode": {"enum": ["scripted", "scripted-or-authorized-real", "authorized-real"]},
+    "holdout": {"type": "boolean"},
+    "status": {"enum": ["runnable", "planned"], "description": "runnable: a fixture scenario and all verifiers exist and run in CI; planned: blocked until the named phase delivers the capability"},
+    "notes": {"type": "string"}
+  }
+}

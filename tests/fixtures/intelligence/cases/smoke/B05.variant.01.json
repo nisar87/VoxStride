@@ -1,0 +1,23 @@
+{
+ "caseId": "B05.variant.01",
+ "phase": "U6",
+ "goal": "Why is my computer running slowly?",
+ "fixtureVersion": "1",
+ "setupId": "load-injected-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "reported-top-consumers-match-injected-load",
+  "no-unsupported-claims",
+  "no-changes-made"
+ ],
+ "timeLimitSeconds": 180,
+ "resetId": "delete-case-temp",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "planned",
+ "notes": "Read-only CPU/RAM/process diagnostics (U6)."
+}

@@ -38,8 +38,27 @@ public sealed class ToolBroker(
     IEventSink events,
     TimeProvider time)
 {
-    private readonly ConcurrentDictionary<string, byte> _dispatchedKeys = new(StringComparer.Ordinal);
+    // Duplicate-effect guard (S-01): a bounded in-memory set catches concurrent replays; the durable journal catches
+    // replays after eviction or a restart. Keys are run-scoped (RunId + idempotency key).
+    private readonly ConcurrentDictionary<string, byte> _recentKeys = new(StringComparer.Ordinal);
+    private readonly ConcurrentQueue<string> _recentOrder = new();
     public TimeSpan DefaultToolTimeout { get; init; } = TimeSpan.FromSeconds(60);
+    /// <summary>Upper bound for independent verification (S-02). It is not tied to the user's cancellation, so an
+    /// effect that already happened is still checked after a stop, but a hung verifier can never block the run.</summary>
+    public TimeSpan VerifyTimeout { get; init; } = TimeSpan.FromSeconds(20);
+    public int DedupeCapacity { get; init; } = 4096;
+    internal int RecentKeyCount => _recentKeys.Count;
+
+    private bool Remember(string key)
+    {
+        if (!_recentKeys.TryAdd(key, 0)) return false;
+        _recentOrder.Enqueue(key);
+        while (_recentKeys.Count > DedupeCapacity && _recentOrder.TryDequeue(out var old)) _recentKeys.TryRemove(old, out _);
+        return true;
+    }
+
+    private async Task<bool> AlreadyDispatchedAsync(Guid runId, string idempotencyKey, CancellationToken ct) =>
+        (await journal.GetRunAsync(runId, ct)).Any(e => e.IdempotencyKey == idempotencyKey && e.Status != JournalStatus.Blocked);
 
     public event Action<string, string>? Blocked; // (tool, reason) redacted audit
 
@@ -59,7 +78,7 @@ public sealed class ToolBroker(
         if (tool.Definition.Risk >= RiskTier.Prohibited) return await BlockAsync(request, auth, "prohibited", "Prohibited operation.", ct);
 
         var dedupeKey = auth.RunId + ":" + request.IdempotencyKey;
-        if (tool.Definition.Mutates && !_dispatchedKeys.TryAdd(dedupeKey, 0))
+        if (tool.Definition.Mutates && (!Remember(dedupeKey) || await AlreadyDispatchedAsync(auth.RunId, request.IdempotencyKey, ct)))
             return await BlockAsync(request, auth, "duplicate", "Duplicate side-effect request was not repeated.", ct);
 
         var ctx = new ToolContext(auth, journal, events, request.StepId, () =>
@@ -111,7 +130,7 @@ public sealed class ToolBroker(
             }
         }
 
-        var redacted = Redact(request.Arguments);
+        var redacted = Redact(request.Arguments, tool.Definition.ParametersSchema);
         await journal.RecordAsync(new JournalEntry(Guid.NewGuid(), auth.RunId, request.StepId, request.IdempotencyKey, request.ToolName, redacted, JournalStatus.Intent, null, time.GetUtcNow()), CancellationToken.None);
 
         ToolResult result;
@@ -139,17 +158,36 @@ public sealed class ToolBroker(
 
         if (result.Outcome is ToolOutcome.Success or ToolOutcome.Partial)
         {
+            using var verifyBound = new CancellationTokenSource(VerifyTimeout);
             try
             {
-                var v = await tool.VerifyAsync(request.Arguments, result, ctx, CancellationToken.None);
+                // off-thread and bounded by the wait itself, so even a verifier that ignores its token (e.g. a file
+                // check on an unreachable network drive) cannot hold the step: review finding 1
+                var verifyResult = result;
+                var v = await Task.Run(() => tool.VerifyAsync(request.Arguments, verifyResult, ctx, verifyBound.Token).AsTask(), CancellationToken.None)
+                                  .WaitAsync(VerifyTimeout, CancellationToken.None);
                 Log.Write(v.Verified ? LogLevel.Debug : LogLevel.Warn, "tool", $"{request.StepId} {request.ToolName} verify verified={v.Verified} outcome={v.Outcome} message={Log.Text(v.Message ?? "", 200)}", null);
                 result = result with { Verified = v.Verified, Outcome = v.Outcome, Message = v.Message ?? result.Message };
+            }
+            catch (Exception ex) when (ex is TimeoutException || (ex is OperationCanceledException && verifyBound.IsCancellationRequested))
+            {
+                Log.Warn("tool", $"{request.StepId} {request.ToolName} verification timed out after {VerifyTimeout.TotalSeconds:0.#}s");
+                result = result with { Verified = false, Outcome = ToolOutcome.Unknown, Message = "I couldn't confirm the result in time, so I'm not claiming it worked." };
             }
             catch (Exception ex)
             {
                 Log.Error("tool", $"{request.StepId} {request.ToolName} verification threw", ex);
                 result = result with { Verified = false, Outcome = ToolOutcome.Unknown, Message = "Verification failed: " + ex.GetType().Name };
             }
+        }
+
+        // S-07: a change is reported as a full success only when its effect was confirmed. A mutating tool that acted but
+        // could not observe the result (a button press, a click on a page that did not navigate) reports Partial with
+        // verified=false, so neither the model nor the user hears "done" for an effect nobody checked.
+        if (tool.Definition.Mutates && result.Outcome == ToolOutcome.Success && !result.Verified)
+        {
+            Log.Info("tool", $"{request.StepId} {request.ToolName} acted but the effect is unconfirmed: reported as partial");
+            result = result with { Outcome = ToolOutcome.Partial };
         }
 
         var js = result.Outcome switch
@@ -172,7 +210,47 @@ public sealed class ToolBroker(
         return ToolResult.Fail(code, message);
     }
 
-    /// <summary>Redacts argument values for the journal: keeps keys and short non-secret scalars only.</summary>
+    private static readonly HashSet<string> SafeScalarNames = new(StringComparer.OrdinalIgnoreCase) { "driveLetter", "drive", "format", "mode", "schemaVersion" };
+
+    /// <summary>
+    /// Redacts arguments for the journal by schema (S-03): booleans, numbers, values from a fixed list (enum) and
+    /// identifiers (names ending in "Id", short token-like values) are kept; every other string is replaced by its
+    /// length, so typed text, field values, queries and file names never reach the database.
+    /// </summary>
+    internal static string Redact(JsonObject args, JsonObject? schema)
+    {
+        var props = schema?["properties"] as JsonObject;
+        var o = new JsonObject();
+        foreach (var (k, v) in args)
+        {
+            if (IsSecretName(k)) { o[k] = "[redacted]"; continue; }
+            switch (v)
+            {
+                case JsonValue jv when jv.GetValueKind() is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False or System.Text.Json.JsonValueKind.Number:
+                    o[k] = v.DeepClone(); break;
+                case JsonValue jv when jv.GetValueKind() == System.Text.Json.JsonValueKind.String:
+                    var text = jv.GetValue<string>();
+                    var p = props?[k] as JsonObject;
+                    bool isEnum = p?["enum"] is JsonArray e && e.Any(x => x?.ToString() == text);
+                    bool isId = (k.EndsWith("Id", StringComparison.Ordinal) || SafeScalarNames.Contains(k)) && text.Length <= 64 && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':' or '.');
+                    o[k] = isEnum || isId ? v.DeepClone() : $"[text, {text.Length} chars]";
+                    break;
+                case JsonArray a: o[k] = $"[array, {a.Count} items]"; break;
+                case null: o[k] = null; break;
+                default: o[k] = "[" + v.GetValueKind() + "]"; break;
+            }
+        }
+        return o.ToJsonString();
+    }
+
+    private static bool IsSecretName(string k) =>
+        k.Contains("key", StringComparison.OrdinalIgnoreCase) || k.Contains("token", StringComparison.OrdinalIgnoreCase) || k.Contains("password", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Schema-aware redaction for log lines: uses the registered tool's schema when known, otherwise keeps no free text.</summary>
+    public static string RedactFor(ToolRegistry registry, string toolName, JsonObject args) =>
+        Redact(args, registry.TryGet(toolName, out var t) ? t.Definition.ParametersSchema : new JsonObject());
+
+    /// <summary>Redacts argument values without a schema (blocked/unknown tools): keeps keys and short non-secret scalars only.</summary>
     internal static string Redact(JsonObject args)
     {
         var o = new JsonObject();
