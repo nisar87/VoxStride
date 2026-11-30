@@ -20,9 +20,9 @@ SHAPES = {
     #            open (lower, upper)  width   pinch  spread  lift   upper teeth  lower teeth  tongue
     "A":          dict(low=16, up=3,  hw=0.86, pinch=0.0,  spread=0.0, lift=0.0, uteeth=0.28, lteeth=0.0,  tongue=0.45, pw=1.1),
     "O":          dict(low=12, up=4,  hw=0.52, pinch=0.30, spread=0.0, lift=0.0, uteeth=0.10, lteeth=0.0,  tongue=0.30, pw=0.6),
-    "E":          dict(low=5,  up=1.5, hw=0.80, pinch=0.0, spread=0.05, lift=0.0, uteeth=0.62, lteeth=0.0, tongue=0.0, pw=1.3),
+    "E":          dict(low=5,  up=1.5, hw=0.84, pinch=0.0, spread=0.10, lift=0.0, uteeth=0.62, lteeth=0.0, tongue=0.0, pw=1.3),
     "FV":         dict(low=1,  up=3,  hw=0.66, pinch=0.0, spread=0.0, lift=0.0, uteeth=1.0,  lteeth=0.0,  tongue=0.0, tuck=3, pw=1.2),
-    "smile_open": dict(low=9,  up=2,  hw=0.84, pinch=0.0,  spread=0.04, lift=5.0, uteeth=0.62, lteeth=0.0,  tongue=0.25, pw=1.2),
+    "smile_open": dict(low=7,  up=2.5,  hw=0.84, pinch=0.0,  spread=0.04, lift=5.0, uteeth=0.62, lteeth=0.0,  tongue=0.25, pw=1.2),
 }
 
 
@@ -101,29 +101,43 @@ def make_shape(master, lm, name, p, region):
     def teeth(edge, height, sign):
         if height <= 0:
             return None, None
-        th_ = np.minimum(g * height, 7.5) * np.clip(u * 1.4, 0, 1) * (np.abs(X - cx) < hw * 0.78)
-        d = (Y - edge) * sign
-        m = smoothstep(-0.4, 0.6, d) * (1 - smoothstep(th_ - 0.8, th_ + 0.4, d)) * (th_ > 0.6)
-        shade = 0.74 + 0.26 * smoothstep(0, 2.2, d) * 0 + 0.26 * np.clip(1 - d / np.maximum(th_, 1e-3), 0, 1) - 0.18 * np.clip(np.abs(X - cx) / max(1, hw * 0.78), 0, 1) ** 2
-        tw_ = 8.5
-        sep = 1 - 0.05 * np.exp(-(((X - cx) % tw_ - tw_ / 2) / 0.55) ** 2) * (np.abs(X - cx) > 2)
-        c = np.array([226, 216, 208], np.float32) * (shade * sep)[..., None]
+        span = hw * 0.80
+        th_ = np.minimum(g * height, 7.0) * np.clip(u * 1.4, 0, 1)
+        d = (Y - edge) * sign                                           # distance from the lip into the mouth
+        # tooth layout: centrals widest, narrowing towards the corners (in master pixels)
+        ax = np.abs(X - cx)
+        widths = [6.2, 5.0, 4.6, 4.2, 4.0, 4.0]
+        edges = np.cumsum([0] + widths)
+        idx = np.clip(np.searchsorted(edges, ax) - 1, 0, len(widths) - 1)
+        lo = edges[idx]; wd = np.asarray(widths)[idx]
+        f = np.clip((ax - lo) / wd, 0, 1)                                # 0..1 across one tooth
+        tip = th_ * (1 - 0.10 * idx / 5) - 0.35 * (2 * f - 1) ** 4       # rounded biting edge per tooth
+        m = smoothstep(-0.3, 0.7, d) * (1 - smoothstep(tip - 1.0, tip + 0.6, d)) * (ax < span) * (th_ > 0.6)
+        m *= 1 - smoothstep(span - 3, span, ax)
+        shade = (0.70 + 0.30 * smoothstep(0, 2.5, d)) * (1 - 0.30 * np.clip(ax / span, 0, 1) ** 1.5)
+        gap = 1 - 0.12 * np.exp(-((f - 0) / 0.10) ** 2) * smoothstep(0.3, 1, d / np.maximum(tip, 1e-3)) * (ax > 1)
+        c = np.array([222, 210, 198], np.float32) * (shade * gap)[..., None]
         return m, c
     for edge, h, sgn in ((U, p["uteeth"], 1), (L, p["lteeth"], -1)):
         m_, c_ = teeth(edge, h, sgn)
         if m_ is not None:
             col = col * (1 - m_[..., None]) + c_ * m_[..., None]
     # inner lip edges: a soft shadow line where the lips curl inwards
-    edge_shadow = 1 - 0.22 * (np.exp(-((Y - U) / 1.1) ** 2) + np.exp(-((Y - L) / 1.1) ** 2))
+    edge_shadow = np.ones_like(Y)
     # the upper lip casts a soft shadow onto whatever is just below it
-    edge_shadow *= 1 - 0.30 * np.exp(-np.maximum(Y - U, 0) / 1.6)
+    edge_shadow *= 1 - 0.18 * np.exp(-np.maximum(Y - U, 0) / 2.0)
     col = col * edge_shadow[..., None]
+    crease = np.array([128, 58, 62], np.float32)
+    thin = 1 - smoothstep(0.8, 3.5, g)
+    col = col * (1 - thin[..., None]) + crease * thin[..., None]
     col += rng.normal(0, 2.2, col.shape).astype(np.float32)           # the render's fine grain
-    a = smoothstep(U - 0.5, U + 0.5, Y) * (1 - smoothstep(L - 0.5, L + 0.5, Y)) * inside * smoothstep(0.3, 1.6, g)
+    a = smoothstep(U - 0.5, U + 0.5, Y) * (1 - smoothstep(L - 0.5, L + 0.5, Y)) * inside * smoothstep(0.2, 1.4, g)
     out = warped.copy()
     out[..., :3] = warped[..., :3] * (1 - a[..., None]) + col * a[..., None]
     out[..., 3] = np.maximum(out[..., 3], a * 255)
     small = cv2.resize(np.clip(out, 0, 255), (rx1 - rx0, ry1 - ry0), interpolation=cv2.INTER_AREA)
+    blur = cv2.GaussianBlur(small, (0, 0), 0.8)
+    small[..., :3] = small[..., :3] + 0.30 * (small[..., :3] - blur[..., :3])
     res = master.copy()
     # composite: everything outside the permitted area stays the master's; a soft 3 px border inside it
     yy, xx = np.mgrid[ry0:ry1, rx0:rx1]
@@ -152,6 +166,8 @@ def main():
         path = os.path.join(a.out, prof.file("mouth_" + name))
         Image.fromarray(res, "RGBA").save(path); made.append((name, res))
         print(path)
+    if len(made) < len(SHAPES):
+        return                                                          # the sheet is only written for a complete set
     # comparison sheet (x4)
     k = 4; x0, y0, x1, y1 = 450, 606, 582, 700
     tiles = [("master", master)] + made

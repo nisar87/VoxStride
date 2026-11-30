@@ -47,8 +47,11 @@ public sealed class ArtisticFaceDriver
     private float _open, _yawT, _pitchT, _rollT;
     private Viseme _shapeTarget = Viseme.Rest;
     private int _shown = -1, _previous = -1; private float _swap = 1; private bool _visible;
-    /// <summary>Painted shapes swap over this time (one opaque shape at a time, never a lingering blend).</summary>
-    public const float ShapeFade = 0.05f;
+    /// <summary>Painted shapes swap over this time: one opaque shape at a time, cut like hand-drawn mouth sprites. On the
+    /// production art a 50 ms dissolve left one or two frames per swap where two lip outlines showed at once (independent
+    /// review, 2026-11-30); 20 ms is under one frame at 30 fps and at most one 83/17 frame at 60 fps. The geometry
+    /// (mouthOpen/jawOpen) stays continuous, so the opening itself never jumps.</summary>
+    public const float ShapeFade = 0.02f;
     /// <summary>An open painted shape appears above this mouth opening and disappears below <see cref="HideOpen"/> (hysteresis).</summary>
     public const float ShowOpen = 0.12f, HideOpen = 0.07f;
 

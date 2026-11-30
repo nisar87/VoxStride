@@ -60,6 +60,35 @@ public class ArtisticFaceDriverTests
     }
 
     [Fact]
+    public void Painted_mouth_shapes_never_show_two_outlines_at_30_fps()
+    {
+        // production-art review 2026-11-30: a dissolve between two painted mouths shows two lip outlines (a ghost); swaps are
+        // cuts, so at 30 fps no frame has a half-transparent shape and at 60 fps at most one frame per swap
+        foreach (var dt in new[] { 1 / 30f, 1 / 60f })
+        {
+            var d = new ArtisticFaceDriver(); double t = 0; int partial = 0, swaps = 0; int last = -1;
+            var seq = new[] { Viseme.A, Viseme.E, Viseme.O, Viseme.F, Viseme.A, Viseme.Rest, Viseme.O, Viseme.E };
+            for (var i = 0; i < (int)(12 / dt); i++)
+            {
+                var v = seq[(int)(t / 0.18) % seq.Length];
+                d.Update(new CompanionPose { Mouth = v, MouthOpen = v == Viseme.Rest ? 0 : 0.9 }, t, dt, 0, 0, 0, 1); t += dt;
+                int shown = -1, half = 0;
+                for (var k = 0; k < ArtisticFaceDriver.VisemeChannels.Length; k++)
+                {
+                    var o = d[ArtisticFaceDriver.VisemeChannels[k]];
+                    if (o > 0.1f && o < 0.9f) half++;
+                    if (o >= 0.9f) shown = k;
+                }
+                if (half > 0) partial++;
+                if (shown != last && shown >= 0) { swaps++; last = shown; }
+            }
+            Assert.True(swaps > 20, $"swaps {swaps}");
+            if (dt > 1 / 40f) Assert.Equal(0, partial);
+            else Assert.True(partial <= swaps * 2, $"{partial} blended frames for {swaps} swaps at 60 fps");
+        }
+    }
+
+    [Fact]
     public void Rapid_syllables_do_not_flicker()
     {
         // alternate open/closed every 40 ms (the analysis window): the smoothed mouth must not jump by more than ~70 % in one frame
