@@ -185,28 +185,43 @@ public sealed class PdfTextExtractor
         if (_objStmsLoaded) return;
         _objStmsLoaded = true;
         foreach (var num in _offsets.Keys.ToList())
-            if (Get(num) is PdfStream s && s.Dict.GetValueOrDefault("Type") is PdfName { Value: "ObjStm" } && Decode(s, out var data, out _) && data is not null)
+            if (Get(num) is PdfStream s && s.Dict.GetValueOrDefault("Type") is PdfName { Value: "ObjStm" } && ObjStm(num) is { } e)
+                for (var i = 0; i < e.Nums.Count; i++)
+                    if (!_offsets.ContainsKey(e.Nums[i])) _inStreams.TryAdd(e.Nums[i], (num, i));
+    }
+
+    private readonly Dictionary<int, (byte[] Data, int First, List<int> Nums, List<int> Offsets)?> _objStmCache = new();
+
+    /// <summary>A compressed object stream, decoded and indexed once (decoding it again for every object inside would
+    /// multiply the decompressed byte count and trip the zip-bomb budget on normal files).</summary>
+    private (byte[] Data, int First, List<int> Nums, List<int> Offsets)? ObjStm(int streamNum)
+    {
+        if (_objStmCache.TryGetValue(streamNum, out var entry)) return entry;
+        entry = null;
+        if (Get(streamNum) is PdfStream s && Decode(s, out var data, out _) && data is not null)
+        {
+            var n = Math.Min(AsInt(s.Dict.GetValueOrDefault("N")), 100_000);
+            var p = new Parser(this, 0, data);
+            var nums = new List<int>(); var offsets = new List<int>();
+            try
             {
-                var n = AsInt(s.Dict.GetValueOrDefault("N"));
-                var p = new Parser(this, 0, data);
-                for (var i = 0; i < n && i < 100_000; i++)
+                for (var i = 0; i < n; i++)
                 {
-                    if (p.Value(0) is not double objNum || p.Value(0) is not double) break;
-                    if (!_offsets.ContainsKey((int)objNum)) _inStreams.TryAdd((int)objNum, (num, i));
+                    if (p.Value(0) is not double objNum || p.Value(0) is not double off) break;
+                    nums.Add((int)objNum); offsets.Add((int)off);
                 }
             }
+            catch (FormatException) { }
+            entry = (data, AsInt(s.Dict.GetValueOrDefault("First")), nums, offsets);
+        }
+        _objStmCache[streamNum] = entry;
+        return entry;
     }
 
     private object? FromObjectStream(int streamNum, int index)
     {
-        if (Get(streamNum) is not PdfStream s || !Decode(s, out var data, out _) || data is null) return null;
-        var n = AsInt(s.Dict.GetValueOrDefault("N"));
-        var first = AsInt(s.Dict.GetValueOrDefault("First"));
-        var p = new Parser(this, 0, data);
-        var offsets = new List<int>();
-        for (var i = 0; i < n; i++) { p.Value(0); offsets.Add(p.Value(0) is double o ? (int)o : -1); }
-        if (index >= offsets.Count || offsets[index] < 0 || first + offsets[index] >= data.Length) return null;
-        return new Parser(this, first + offsets[index], data).Value(0);
+        if (ObjStm(streamNum) is not { } e || index >= e.Offsets.Count || e.Offsets[index] < 0 || e.First + e.Offsets[index] >= e.Data.Length) return null;
+        return new Parser(this, e.First + e.Offsets[index], e.Data).Value(0);
     }
 
     internal object? Resolve(object? v)

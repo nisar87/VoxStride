@@ -144,6 +144,30 @@ public sealed class DocumentReaderTests
     }
 
     [Fact]
+    public void Pdf_many_pages_in_one_object_stream_are_decoded_once_within_budget()
+    {
+        // 200 page objects and their font live in one compressed object stream; decoding it again per object would
+        // count ~200x its size against the decompression budget and refuse a normal file
+        var b = new PdfBuilder();
+        var cat = b.Reserve(); var pages = b.Reserve();
+        var content = b.Stream("", Encoding.Latin1.GetBytes(Text("Same text")));
+        var objects = new List<(int Num, string Body)> { (5000, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>") };
+        for (var i = 0; i < 200; i++)
+            objects.Add((5001 + i, $"<< /Type /Page /Parent {pages} 0 R /Resources << /Font << /F1 5000 0 R >> /Padding ({new string('x', 200)}) >> /Contents {content} 0 R >>"));
+        var header = new StringBuilder(); var bodies = new StringBuilder();
+        foreach (var (num, body) in objects) { header.Append($"{num} {bodies.Length} "); bodies.Append(body).Append('\n'); }
+        var data = Encoding.Latin1.GetBytes(header.ToString() + bodies);
+        b.Stream($"/Type /ObjStm /N {objects.Count} /First {header.Length} /Filter /FlateDecode", Flate(data));
+        b.Set(pages, $"<< /Type /Pages /Kids [{string.Join(" ", Enumerable.Range(5001, 200).Select(n => n + " 0 R"))}] /Count 200 >>");
+        b.Set(cat, $"<< /Type /Catalog /Pages {pages} 0 R >>");
+        var limits = new DocumentLimits { MaxTotalUncompressed = data.Length * 20L };
+        var x = Read(b.Build(cat), ".pdf", limits);
+        Assert.Equal(200, x.Pages.Count);
+        Assert.All(x.Blocks, blk => Assert.Equal("Same text", blk.Text));
+        Assert.True(x.Complete);
+    }
+
+    [Fact]
     public void Pdf_encrypted_or_damaged_is_refused_with_a_reason()
     {
         Assert.Equal("encrypted", Code(() => Read(Pdf([new PdfPage(Text("secret"))], trailerExtra: "/Encrypt << /Filter /Standard /V 2 >> "), ".pdf")));
