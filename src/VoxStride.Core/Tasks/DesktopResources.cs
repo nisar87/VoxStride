@@ -65,7 +65,8 @@ public static class DesktopResources
         if (tool.StartsWith("browser_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Browser, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal) || PcUserFiles.Contains(tool))
             claims.Add(new ResourceClaim(UserFiles, mutates ? ResourceAccess.Write : ResourceAccess.Read));
-        if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates ? ResourceAccess.Write : ResourceAccess.Read));
+        if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates && tool != "memory_export" ? ResourceAccess.Write : ResourceAccess.Read));
+        if (tool == "memory_export") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write)); // U8: writes a copy into a user folder
         // U4: research reads use the private reader only; downloads and calendar files write user files; the mail draft
         // and opening a calendar file bring another app to the front
         if (tool is "web_research" or "web_extract" or "web_compare") claims.Add(new ResourceClaim(WebReader, ResourceAccess.Read));
