@@ -35,3 +35,13 @@
 | Conversation history marks classify without the error code (a declined step shows as failed there; the journal says cancelled) | Cosmetic inconsistency in History only | Store the error code with history steps (persistence schema change) |
 | Live goals use the words heard up to the tool call (now extended as more words arrive within the same turn) | A goal could still miss words spoken after the call | Owner verification with real live voice (OV list) |
 | Real Windows verification of tasks (three-app assignment) | Not run in CI: needs a real AI provider and desktop | Owner verification; CI covers the engine end to end with a scripted planner |
+
+## Next steps (exact, for resuming)
+
+1. **Close U2.** When CI for the branch head is green and `main` is fast-forwarded: write `phases/U02.md` (exit criteria vs evidence, the two independent reviews and their fixes, the known limits above), mark U2 COMPLETE (engine) with the owner-verification items (real AI provider, live voice, three-app assignment on Windows).
+2. **U3 — universal Windows and unfamiliar application control.** Start with what the U2 limits need:
+   - per-task (and per-conversation) `UiSession`/`WebSession` instances so element ids never cross between a task and the conversation; then re-enable element tools in tasks under careful mode;
+   - generic operator actions missing today (G-06): scroll, select, expand/collapse, keyboard combinations (with the terminal/Run-box refusals extended), drag, DPI-aware window arrangement, workspace save/restore, visual fallback;
+   - benchmarks B01, B13–B15, B19 and adversarial A04 from `BENCHMARK_PROTOCOL.md`.
+3. **U4–U12** in master-plan order (§6): browser research, documents (G-05), diagnostics (G-07), creative/extensible, workflows and memory (G-08), voice and API cost (U9: tasks yield to the conversation at step boundaries), premium UX and characters (U10; art per `docs/characters/OUTSTANDING_ARTWORK_REQUESTS.md`), independent benchmarking (U11), commercial readiness (U12).
+4. **Characters:** Nova's remaining art, Zara and Sage kits, Rehan replacement master and the Ayaan/Kai decision are owner deliveries; process each with `charkit batch` (installs only after 8/8 QA per voice).
