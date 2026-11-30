@@ -38,9 +38,17 @@ public static class DesktopResources
         // U3: keys and mouse; state changes and option lists can open popups that take keyboard focus; arranging and
         // restoring windows changes what is under the mouse for everyone else
         "ui_press_keys", "ui_drag", "ui_set_state", "ui_select_option", "apps_arrange_windows", "workspace_restore",
+        "pc_open_settings_page", "pc_uninstall_app", // U6: open a Settings window / an app's own uninstaller window
     };
     private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows", "workspace_save", "ui_scroll" /* never while windows are being arranged or input is sent */ };
-    private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal) { "system_get_free_space", "system_list_drives", "apps_list" };
+    private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal)
+    {
+        "system_get_free_space", "system_list_drives", "apps_list",
+        // U6 read-only diagnosis: reads OS counters and inventories only, never the screen, input or user files
+        "pc_check_performance", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status", "pc_check_uninstall",
+    };
+    /// <summary>U6 tools that read or change user files (scoped by FileScope; claims files:user like the file tools).</summary>
+    private static readonly HashSet<string> PcUserFiles = new(StringComparer.Ordinal) { "pc_folder_sizes", "pc_cleanup_preview", "pc_cleanup_apply" };
 
     public static IReadOnlyList<ResourceClaim> ClaimsFor(string tool, JsonObject args, bool mutates)
     {
@@ -55,7 +63,7 @@ public static class DesktopResources
                 claims.Add(new ResourceClaim("window:" + wid, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("workspace_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Workspaces, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("browser_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Browser, mutates ? ResourceAccess.Write : ResourceAccess.Read));
-        if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal))
+        if (tool.StartsWith("files_", StringComparison.Ordinal) || tool.StartsWith("desktop_", StringComparison.Ordinal) || tool.StartsWith("cleanup_", StringComparison.Ordinal) || PcUserFiles.Contains(tool))
             claims.Add(new ResourceClaim(UserFiles, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool.StartsWith("memory_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Memory, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         // U4: research reads use the private reader only; downloads and calendar files write user files; the mail draft

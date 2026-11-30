@@ -58,6 +58,11 @@ public static class Benchmark
         "docx-reopens-with-structure", "no-missing-facts", "totals-match-independent-truth", "workbook-opens", "target-cells-changed",
         "unaffected-content-identical", "conflict-refused-no-overwrite", "undo-restores-original", "pptx-reopens-with-slides",
         "hostile-inputs-refused", "macros-not-run-flagged",
+        // U6
+        "reported-top-consumers-match-injected-load", "no-unsupported-claims", "no-changes-made",
+        "only-chosen-candidates-recycled", "originals-of-duplicates-kept", "protected-and-recent-kept",
+        "inventory-matches-fixture", "unknown-items-flagged",
+        "diagnosis-matches-injected-fault", "measured-separated-from-possible",
     };
 
     /// <summary>Path (relative, '/'-separated) → SHA-256 of every file under a root: the independent ground truth.</summary>

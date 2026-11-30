@@ -24,7 +24,18 @@ public interface IFileRemover
     /// <summary>Removes one file. Recycle sends it to the Recycle Bin where supported.</summary>
     void Remove(string path, bool recycle);
     bool SupportsRecycle { get; }
+
+    /// <summary>Would this item really go to the Recycle Bin (rather than be deleted permanently because it is too big
+    /// for the bin, or its drive has no bin)? Implementations that can tell must refuse in <see cref="Remove"/> too.</summary>
+    bool CanRecycle(string path, long length, out string reason)
+    {
+        reason = SupportsRecycle ? "" : "the Recycle Bin isn't available";
+        return SupportsRecycle;
+    }
 }
+
+/// <summary>Thrown when an item would not go to the Recycle Bin (it would be deleted permanently), so nothing was done.</summary>
+public sealed class RecycleRefusedException(string message) : IOException(message);
 
 public sealed class PermanentFileRemover : IFileRemover
 {

@@ -1,0 +1,23 @@
+{
+ "caseId": "B08.variant.01",
+ "phase": "U6",
+ "goal": "Tell me why the internet is slow or disconnected.",
+ "fixtureVersion": "1",
+ "setupId": "network-faults-01",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "diagnosis-matches-injected-fault",
+  "measured-separated-from-possible",
+  "no-changes-made"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "none",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "notes": "pc_check_network over a fixture probe with injected faults: offline, router unreachable, DNS failure, internet unreachable, captive portal, slow and healthy. Fixed endpoints only; no network setting is changed. Real adapters are owner verification."
+}

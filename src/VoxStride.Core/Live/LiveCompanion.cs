@@ -791,6 +791,10 @@ public sealed class LiveCompanion : IAsyncDisposable
         var t when t.StartsWith("files_", StringComparison.Ordinal) => "Working with your files",
         var t when t.StartsWith("ui_", StringComparison.Ordinal) => "Working in the app",
         var t when t.StartsWith("system_", StringComparison.Ordinal) => "Checking your PC",
+        "pc_cleanup_apply" => "Cleaning up",
+        "pc_uninstall_app" => "Starting the uninstaller",
+        "pc_open_settings_page" => "Opening Settings",
+        var t when t.StartsWith("pc_", StringComparison.Ordinal) => "Checking your PC",
         var t when t.StartsWith("cleanup_", StringComparison.Ordinal) => "Cleaning up",
         _ => "Working on it",
     };

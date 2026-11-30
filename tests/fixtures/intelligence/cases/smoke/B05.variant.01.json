@@ -18,6 +18,6 @@
  "resetId": "delete-case-temp",
  "providerMode": "scripted",
  "holdout": false,
- "status": "planned",
- "notes": "Read-only CPU/RAM/process diagnostics (U6)."
+ "status": "runnable",
+ "notes": "Read-only diagnosis (pc_check_performance) over a fixture machine with an injected CPU load (one program), a memory hog and a non-responding app; verifiers compare the reported top consumers with the injected truth, scan for unsupported claims and confirm nothing was changed. Real-hardware accuracy is owner verification (OV)."
 }
