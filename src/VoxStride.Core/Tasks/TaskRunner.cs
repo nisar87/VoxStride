@@ -219,8 +219,11 @@ public sealed class TaskRunner : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel();
-        foreach (var r in _running.Values) r.Cts.Cancel();
+        // an attempt may finish and dispose its token source at the same moment: stopping it then is simply a no-op
+        foreach (var r in _running.Values) try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }
         if (_loop is not null) try { await _loop.WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { }
+        var attempts = _running.Values.Select(r => r.Run).ToArray();
+        try { await Task.WhenAll(attempts).WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { /* each attempt reports its own outcome */ }
     }
 }
 
