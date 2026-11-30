@@ -59,3 +59,24 @@ All five specs and prompt sets include these decisions.
 ## Lesson from Nova's mouth batch (2026-11-30)
 
 Nova's AI-generated mouth shapes redrew the chin and jaw line slightly differently in each file. The build now always takes the chin from the master, so it can't jump between shapes. Mouth prompts for every character still ask for the chin and jaw line to stay unchanged.
+
+## Delivering artwork: validation rules and batch processing (2026-11-30)
+
+**Validation.** Every delivered file is checked by its type:
+
+| Type | Files | Must hold |
+|---|---|---|
+| Face edit | eyes closed, five mouths, eyes wide, concerned | Same canvas. Transparency identical to the master. Every pixel outside the edit area unchanged (composite the edit onto the master, as with Nova). |
+| Body pose | wave, thumbs-up, talk hand | The silhouette may change inside the gesture area (a raised arm). Nothing outside it may change. The hand must not be cut off by the canvas edge, and the new outline must be clean, not hazy. |
+| Removal layer | arms removed | Inside the area: repaint (completed jacket) or make transparent. Never add pixels where the master is transparent. |
+| Separate layer | hair behind the head | A clean cut-out on the same canvas. |
+
+**Batch processing.** Send a zip of any files, named exactly as in the character's kit list (`<id>_mouth_A.png`, ...). One command does the rest:
+
+```
+python3 -I tools/AvatarArt/charkit.py batch <batch.zip> --profile <id> [--install]
+```
+
+It checks the files, builds the character and verifies that each face edit renders exactly as delivered. It then runs the lip-sync and animation QA, records companion-size, enlarged, close-up and diagnostic videos, and writes a review zip. A character's first batch should contain its master. Landmarks start as a draft mapped from Nova's and are confirmed on the real master.
+
+**Final judgement** is made on recordings of the actual application, at normal and moderately enlarged companion sizes.
