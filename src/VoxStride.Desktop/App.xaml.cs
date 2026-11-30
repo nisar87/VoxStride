@@ -176,7 +176,7 @@ public partial class App : Application
 
     /// <summary>Open windows for the memory report (UI thread).</summary>
     private string DescribeWindows() =>
-        string.Join(", ", Windows.OfType<Window>().Select(w => w.GetType().Name + (w.IsVisible ? "" : "(hidden)"))) + $" controlCenterBuilt={_main is not null}";
+        string.Join(", ", Windows.OfType<Window>().Select(w => w.GetType().Name + (w.IsVisible ? "" : "(hidden)"))) + $" controlCenterBuilt={_main is not null} renderTier={System.Windows.Media.RenderCapability.Tier >> 16}";
 
     private async void OnStateChanged(AgentState s)
     {

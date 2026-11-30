@@ -73,6 +73,7 @@ internal static class MemoryReport
         sb.AppendLine();
         sb.Append(inv, $"jit methods={System.Runtime.JitInfo.GetCompiledMethodCount()} ilBytes={System.Runtime.JitInfo.GetCompiledILBytes() / 1024}KB time={System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds:0}ms").AppendLine();
         sb.Append("windows ").Append(windows).AppendLine();
+        try { sb.Append(NativeHeaps()).AppendLine(); } catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException) { sb.Append("native heaps unavailable").AppendLine(); }
 
         var asms = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.IsDynamic ? a.GetName().Name + "(dynamic)" : a.GetName().Name ?? "?").Order(StringComparer.OrdinalIgnoreCase).ToList();
         sb.Append(inv, $"assemblies {asms.Count}: ").AppendJoin(", ", asms).AppendLine();
@@ -88,7 +89,7 @@ internal static class MemoryReport
             modules.Sort((a, b) => a.Start.CompareTo(b.Start));
             sb.Append(inv, $"native modules {modules.Count}").AppendLine();
             var buckets = WorkingSetAttribution.Attribute(QueryWorkingSetEntries(p.Handle), a => Resolve(p.Handle, modules, a));
-            sb.Append(WorkingSetAttribution.Format(buckets, top: 60));
+            sb.Append(WorkingSetAttribution.Format(buckets, top: 90));
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException) { sb.Append("working-set attribution failed: ").Append(ex.Message).AppendLine(); }
         return sb.ToString();
@@ -107,16 +108,49 @@ internal static class MemoryReport
         if (VirtualQuery(new IntPtr((long)address), out var mbi, (nuint)Marshal.SizeOf<MEMORY_BASIC_INFORMATION>()) == 0) return null;
         var start = (ulong)mbi.BaseAddress.ToInt64();
         var end = start + mbi.RegionSize;
-        switch (mbi.Type)
+        if (mbi.Type == MEM_IMAGE) return new MemoryRegion(start, end, MemoryRegionKind.Image, MappedName(process, address) ?? "image (unlisted)");
+        var exec = (mbi.Protect & 0xF0) != 0;  // PAGE_EXECUTE*
+        var write = (mbi.Protect & 0xCC) != 0; // PAGE_READWRITE / WRITECOPY / EXECUTE_READWRITE / EXECUTE_WRITECOPY
+        if (mbi.Type == MEM_MAPPED)
+            return new MemoryRegion(start, end, MemoryRegionKind.Mapped, MappedName(process, address)
+                ?? (exec ? "section, no file, executable (runtime W^X code view)" : write ? "section, no file, read-write (W^X data views, GPU/composition, shared memory)" : "section, no file, read-only"));
+        var reserved = ReservationSize(mbi.AllocationBase);
+        var size = reserved >= 1UL << 30 ? ">=1GB (GC heap)" : reserved >= 64UL << 20 ? "64MB-1GB" : reserved >= 4UL << 20 ? "4-64MB" : reserved >= 1UL << 20 ? "1-4MB" : "<1MB";
+        return new MemoryRegion(start, end, MemoryRegionKind.Private, (exec ? "private executable" : write ? "private read-write" : "private read-only") + " in reservations " + size);
+    }
+
+    private static readonly Dictionary<IntPtr, ulong> Reservations = new();
+
+    /// <summary>Total size of the reservation that starts at <paramref name="allocationBase"/> (walks its regions once).</summary>
+    private static ulong ReservationSize(IntPtr allocationBase)
+    {
+        if (Reservations.TryGetValue(allocationBase, out var known)) return known;
+        ulong total = 0;
+        var at = allocationBase;
+        for (var i = 0; i < 100_000; i++)
         {
-            case MEM_IMAGE: return new MemoryRegion(start, end, MemoryRegionKind.Image, MappedName(process, address) ?? "image (unlisted)");
-            case MEM_MAPPED: return new MemoryRegion(start, end, MemoryRegionKind.Mapped, MappedName(process, address) ?? "mapped section (no file: shared memory, GPU/composition)");
-            default:
-                var exec = (mbi.Protect & 0xF0) != 0; // PAGE_EXECUTE*
-                var write = (mbi.Protect & 0xCC) != 0; // PAGE_READWRITE / WRITECOPY / EXECUTE_READWRITE / EXECUTE_WRITECOPY
-                var guard = (mbi.Protect & 0x100) != 0;
-                return new MemoryRegion(start, end, MemoryRegionKind.Private, exec ? "private executable (JIT code, stubs)" : guard ? "private guard (stacks)" : write ? "private read-write (GC heap, native heaps, stacks)" : "private read-only");
+            if (VirtualQuery(at, out var m, (nuint)Marshal.SizeOf<MEMORY_BASIC_INFORMATION>()) == 0 || m.AllocationBase != allocationBase || m.State == MEM_FREE) break;
+            total += m.RegionSize;
+            at = new IntPtr(m.BaseAddress.ToInt64() + (long)m.RegionSize);
         }
+        Reservations[allocationBase] = total;
+        return total;
+    }
+
+    /// <summary>Committed bytes per native heap (HeapSummary), largest first.</summary>
+    private static string NativeHeaps()
+    {
+        var handles = new IntPtr[256];
+        var n = GetProcessHeaps((uint)handles.Length, handles);
+        var list = new List<(long Committed, long Allocated)>();
+        for (var i = 0; i < Math.Min(n, (uint)handles.Length); i++)
+        {
+            var sum = new HEAP_SUMMARY { cb = (uint)Marshal.SizeOf<HEAP_SUMMARY>() };
+            if (HeapSummary(handles[i], 0, ref sum)) list.Add(((long)sum.cbCommitted, (long)sum.cbAllocated));
+        }
+        list.Sort((a, b) => b.Committed.CompareTo(a.Committed));
+        return string.Create(CultureInfo.InvariantCulture, $"native heaps {n}: committed {list.Sum(h => h.Committed) / 1024}KB allocated {list.Sum(h => h.Allocated) / 1024}KB; largest (committed/allocated KB) ")
+            + string.Join(" ", list.Take(8).Select(h => string.Create(CultureInfo.InvariantCulture, $"{h.Committed / 1024}/{h.Allocated / 1024}")));
     }
 
     private static string? MappedName(IntPtr process, ulong address)
@@ -142,7 +176,20 @@ internal static class MemoryReport
         throw new InvalidOperationException("QueryWorkingSet kept failing (error " + Marshal.GetLastWin32Error() + ")");
     }
 
-    private const uint MEM_IMAGE = 0x1000000, MEM_MAPPED = 0x40000;
+    private const uint MEM_IMAGE = 0x1000000, MEM_MAPPED = 0x40000, MEM_FREE = 0x10000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HEAP_SUMMARY
+    {
+        public uint cb;
+        public nuint cbAllocated;
+        public nuint cbCommitted;
+        public nuint cbReserved;
+        public nuint cbMaxReserve;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern uint GetProcessHeaps(uint numberOfHeaps, [Out] IntPtr[] processHeaps);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool HeapSummary(IntPtr hHeap, uint dwFlags, ref HEAP_SUMMARY lpSummary);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MEMORY_BASIC_INFORMATION

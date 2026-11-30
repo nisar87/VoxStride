@@ -95,7 +95,10 @@ try {
     $rep = Join-Path $env:LOCALAPPDATA 'VoxStride\logs\memory-report.txt'
     $deadline = (Get-Date).AddSeconds($waitSeconds)
     while ((Get-Date) -lt $deadline) {
-      if ((Test-Path $rep) -and ((Get-Content $rep -TotalCount 1) -match "pid=$appPid ")) { Get-Content $rep | ForEach-Object { Write-Host "MEMORY-REPORT [$label] $_" }; Remove-Item $rep -ErrorAction SilentlyContinue; return }
+      if ((Test-Path $rep) -and ((Get-Content $rep -TotalCount 1) -match "pid=$appPid ")) { Get-Content $rep | ForEach-Object { Write-Host "MEMORY-REPORT [$label] $_" }; Remove-Item $rep -ErrorAction SilentlyContinue
+        $log = Join-Path $env:LOCALAPPDATA 'VoxStride\logs\voxstride.log'
+        if (Test-Path $log) { Select-String -Path $log -Pattern 'startup complete in' | Select-Object -Last 1 | ForEach-Object { Write-Host "MEMORY-REPORT [$label] $($_.Line)" } }
+        return }
       Start-Sleep -Seconds 1
     }
     Write-Host "MEMORY-REPORT [$label] not written within $waitSeconds s"
