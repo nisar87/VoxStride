@@ -13,8 +13,12 @@
 |---|---|---|---|
 | U0 Baseline, inventory, harness, research | COMPLETE | `phases/U00.md`; merged `97c8f7d` | — |
 | U1 Scoped authorization and verified effects | COMPLETE (S-05 continues in U2) | Slice 1 (S-01..S-04) merged `97c8f7d`: durable bounded dedupe, bounded verification, schema redaction, reconciliation; 10 tests; review findings fixed; CI green | Slice 2 (local, review pending): S-06 recheck-before-write for recycle folders/links and copy sources; S-07 verified-effect audit and broker invariant (unconfirmed change = Partial); memory-loss defect fixed; G-02 second idle gate (steady-state background, same 180 MB limit); harness 598/598 | Independent review → fixes → CI → merge. Then S-05 with the U2 task engine; G-02 memory reduction if the new gate shows < 25 MB headroom |
-| U2 Persistent task orchestrator and live delegation | IN_PROGRESS — slice 2 implemented, review fixed, CI pending | Slice 1 (durable tasks, grants, locks, recovery) merged `0de4c66`. Slice 2: shared status vocabulary (verified / completed / partially completed / unverified "Action attempted; outcome could not be verified." / failed / cancelled) on every surface; desktop interaction locks in ToolBroker (keyboard, mouse, focus, clipboard, windows, browser, files, memory); background tasks through the planner with task_delegate/status/control/instruct from the user's own words; careful mode in tasks after untrusted reads; restart recovery without replay. Independent review: 1 critical, 7 important, 6 minor — fixed (see U02 record when closed). Harness 653/653 | CI → merge → `phases/U02.md`. Open limits listed below |
-| U3–U12 | NOT_STARTED | — | In dependency order (master plan §6) |
+| U2 Persistent task orchestrator and live delegation | COMPLETE (engine; owner verification open) | `phases/U02.md`; merged `fe0de35`, CI 46466574576 green | Owner: real three-app task and live voice on Windows |
+| U3 Windows operator | IN_PROGRESS (parallel agent, branch feature/u3-windows-operator) | — | Integrate first |
+| U4 Web intelligence | IN_PROGRESS (parallel agent, feature/u4-browser-intelligence) | — | Integrate after U3 |
+| U5 Documents and data | IN_PROGRESS (parallel agent, feature/u5-document-intelligence) | — | Integrate after U4 |
+| U6 System and software | IN_PROGRESS (parallel agent, feature/u6-pc-diagnostics) | — | Integrate after U5 |
+| U7–U12 | NOT_STARTED | — | After the U3–U6 batch |
 | Character gate (U10) | BLOCKED on owner decision + art (five premium masters received as candidates 2026-11-30) | `docs/VoxStride_Character_Production_Benchmark.md` | Batch tool ready (`charkit batch`) |
 
 ## Restart checklist (for a new session)
