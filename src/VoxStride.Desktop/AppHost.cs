@@ -187,7 +187,8 @@ public sealed class AppHost : IAsyncDisposable
         // U6: PC diagnosis (read-only, runs only when asked), Recycle-Bin-only cleanup and user hand-offs (Settings, uninstallers)
         var pcRegistry = new ReadOnlyRegistry();
         var pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
-            new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time);
+            new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time)
+        { Uninstall = WindowsUninstallEnvironment.Create(), MsiProductName = WindowsUninstallEnvironment.MsiProductName };
         Registry
             .Add(new PcCheckPerformanceTool(pc)).Add(new PcFolderSizesTool(Scope, time)).Add(new PcListStartupAppsTool(pc)).Add(new PcListInstalledAppsTool(pc))
             .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))

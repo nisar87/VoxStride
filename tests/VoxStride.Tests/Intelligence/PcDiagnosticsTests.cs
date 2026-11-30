@@ -148,10 +148,11 @@ public sealed class PcDiagnosticsTests : IDisposable
     {
         _p.Apps.Apps.AddRange([
             new InstalledApp("app-000000000001", "Big Editor", "Edit Co", "3.1", new DateOnly(2025, 1, 2), 900_000_000, "all users", @"""C:\Program Files\BigEdit\uninst.exe""", @"C:\Program Files\BigEdit", false),
-            new InstalledApp("app-000000000002", "Small Tool", "Tool Co", "1.0", new DateOnly(2026, 6, 1), 2_000_000, "current user", "MsiExec.exe /I{11111111-2222-3333-4444-555555555555}", null, true),
+            new InstalledApp("app-000000000002", "Small Tool", "Tool Co", "1.0", new DateOnly(2026, 6, 1), 2_000_000, "current user", "MsiExec.exe /I{11111111-2222-3333-4444-555555555555}", null, true, "{11111111-2222-3333-4444-555555555555}"),
             new InstalledApp("app-000000000003", "Odd Thing", null, null, null, null, "all users", "cmd.exe /c del stuff", null, false),
         ]);
         _p.ExistingFiles.Add(@"C:\Program Files\BigEdit\uninst.exe");
+        _p.MsiProducts["{11111111-2222-3333-4444-555555555555}"] = "Small Tool";
         var r = await _p.H.Call(_p.H.Mint(), "pc_list_installed_apps", new JsonObject { ["sort"] = "size" });
         var apps = r.ObservedState!["apps"]!.AsArray();
         Assert.Equal("Big Editor", apps[0]!["name"]!.GetValue<string>());

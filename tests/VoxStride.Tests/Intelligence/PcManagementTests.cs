@@ -202,29 +202,79 @@ public sealed class PcManagementTests : IDisposable
 
     // ---------------- software management ----------------
 
+    private const string Guid1 = "{11111111-2222-3333-4444-555555555555}";
+
     [Theory]
     [InlineData("MsiExec.exe /I{11111111-2222-3333-4444-555555555555}", true, @"C:\Windows\System32\msiexec.exe", "/X{11111111-2222-3333-4444-555555555555}")]
-    [InlineData("MsiExec.exe /X{aaaaaaaa-2222-3333-4444-555555555555}", true, @"C:\Windows\System32\msiexec.exe", "/X{AAAAAAAA-2222-3333-4444-555555555555}")]
+    [InlineData("MsiExec.exe /x{11111111-2222-3333-4444-555555555555}", true, @"C:\Windows\System32\msiexec.exe", "/X{11111111-2222-3333-4444-555555555555}")]
     [InlineData(@"""C:\Program Files\App\uninstall.exe"" /user", true, @"C:\Program Files\App\uninstall.exe", "/user")]
     [InlineData(@"C:\Program Files\App\uninstall.exe", true, @"C:\Program Files\App\uninstall.exe", "")]
     [InlineData(@"C:\Program Files\App\uninstall.exe --remove now", true, @"C:\Program Files\App\uninstall.exe", "--remove now")]
+    [InlineData(@"""C:\Users\u\AppData\Local\Programs\Tool\unins000.exe""", true, @"C:\Users\u\AppData\Local\Programs\Tool\unins000.exe", "")]
+    [InlineData(@"""C:\PROGRA~1\App\UNINST~1.EXE""", true, @"C:\Program Files\App\uninstall.exe", "")]
     [InlineData("MsiExec.exe /I{11111111-2222-3333-4444-555555555555} /quiet", false, "", "")]
     [InlineData(@"cmd.exe /c del C:\stuff", false, "", "")]
     [InlineData(@"C:\Windows\System32\rundll32.exe shell32,Control_RunDLL", false, "", "")]
     [InlineData(@"""C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"" -c x", false, "", "")]
+    [InlineData(@"C:\Windows\System32\WINDOW~1\v1.0\POWERS~1.EXE -EncodedCommand AAAA", false, "", "")]
+    [InlineData(@"C:\Windows\System32\vssadmin.exe delete shadows /all", false, "", "")]
+    [InlineData(@"C:\Windows\SysWOW64\setx.exe X 1", false, "", "")]
+    [InlineData(@"C:\Users\u\AppData\Local\Temp\evil\uninstall.exe", false, "", "")]
+    [InlineData(@"C:\Users\u\Downloads\uninstall.exe", false, "", "")]
+    [InlineData(@"E:\App\uninstall.exe", false, "", "")]
+    [InlineData(@"C:\Program Files\PowerShell\7\pwsh.exe -c x", false, "", "")]
+    [InlineData(@"C:\Program Files\App\UNRES~1.EXE", false, "", "")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe"" /S", false, "", "")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe"" /SILENT", false, "", "")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe"" /VERYSILENT /SUPPRESSMSGBOXES", false, "", "")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe"" -q", false, "", "")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe"" --silent", false, "", "")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe"" /qn", false, "", "")]
     [InlineData(@"\\server\share\uninstall.exe", false, "", "")]
     [InlineData(@"uninstall.exe", false, "", "")]
     [InlineData(@"C:\Program Files\App\..\..\Windows\evil.exe", false, "", "")]
     [InlineData(@"C:\Program Files\Missing\uninstall.exe", false, "", "")]
     [InlineData(@"""C:\Program Files\App\setup.bat""", false, "", "")]
+    [InlineData("C:\\Program Files\\App\\uninstall.exe \u202Etxt.exe", false, "", "")]
     [InlineData("", false, "", "")]
-    public void Uninstall_commands_are_parsed_into_one_safe_program(string command, bool ok, string exe, string args)
+    public void Uninstall_commands_are_planned_only_for_the_apps_own_uninstaller(string command, bool ok, string exe, string args)
     {
-        var exists = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\Program Files\App\uninstall.exe", @"C:\Windows\System32\rundll32.exe", @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", @"C:\Program Files\App\setup.bat", @"C:\Windows\evil.exe" };
-        var parsed = UninstallCommandParser.TryParse(command, exists.Contains, @"C:\Windows\System32", out var plan, out var reason);
+        // covers: 8.3 names resolved before deciding, Windows folder and system tools refused, locations outside Program
+        // Files / %LOCALAPPDATA%\Programs refused, removable drives, interpreters, silent switches, bidi controls
+        foreach (var f in new[] { @"C:\Program Files\App\uninstall.exe", @"C:\Users\u\AppData\Local\Programs\Tool\unins000.exe", @"C:\Windows\System32\rundll32.exe",
+            @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", @"C:\Windows\System32\WINDOW~1\v1.0\POWERS~1.EXE", @"C:\Windows\System32\vssadmin.exe",
+            @"C:\Windows\SysWOW64\setx.exe", @"C:\Users\u\AppData\Local\Temp\evil\uninstall.exe", @"C:\Users\u\Downloads\uninstall.exe", @"E:\App\uninstall.exe",
+            @"C:\Program Files\PowerShell\7\pwsh.exe", @"C:\Program Files\App\setup.bat", @"C:\Windows\evil.exe", @"C:\PROGRA~1\App\UNINST~1.EXE", @"C:\Program Files\App\UNRES~1.EXE" })
+            _p.ExistingFiles.Add(f);
+        _p.ShortNames[@"C:\Windows\System32\WINDOW~1\v1.0\POWERS~1.EXE"] = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+        _p.ShortNames[@"C:\PROGRA~1\App\UNINST~1.EXE"] = @"C:\Program Files\App\uninstall.exe";
+        _p.ShortNames[@"C:\Program Files\App\UNRES~1.EXE"] = null;
+        _p.RemovableDrives.Add("E:");
+        var app = new InstalledApp("app-000000000001", "App", null, null, null, null, "all users", command, null, true, Guid1);
+        var parsed = UninstallCommandParser.TryPlan(app, _p.Env(), out var plan, out var reason);
         Assert.Equal(ok, parsed);
         if (ok) { Assert.Equal(exe, plan.Executable); Assert.Equal(args, plan.Arguments); }
         else Assert.True(reason.Length > 0);
+    }
+
+    [Theory]
+    [InlineData(true, "{11111111-2222-3333-4444-555555555555}", true)]
+    [InlineData(true, "{99999999-2222-3333-4444-555555555555}", false)]
+    [InlineData(true, "SomeAppKey", false)]
+    [InlineData(false, "{11111111-2222-3333-4444-555555555555}", false)]
+    public void Msi_product_code_must_be_the_registrations_own(bool windowsInstaller, string key, bool ok)
+    {
+        var app = new InstalledApp("app-000000000001", "App", null, null, null, null, "all users", "MsiExec.exe /X" + Guid1, null, windowsInstaller, key);
+        Assert.Equal(ok, UninstallCommandParser.TryPlan(app, _p.Env(), out _, out _));
+    }
+
+    [Fact]
+    public void Msiexec_in_an_odd_folder_is_normalised_and_reported()
+    {
+        var app = new InstalledApp("app-000000000001", "App", null, null, null, null, "all users", @"""C:\Users\u\AppData\Local\Temp\msiexec.exe"" /I" + Guid1, null, true, Guid1);
+        Assert.True(UninstallCommandParser.TryPlan(app, _p.Env(), out var plan, out _));
+        Assert.Equal(@"C:\Windows\System32\msiexec.exe", plan.Executable);
+        Assert.Contains(plan.Notes!, n => n.Contains("unusual folder"));
     }
 
     private InstalledApp AddApp(string id = "app-0000000000aa", string? location = @"C:\Program Files\App")
@@ -316,26 +366,15 @@ public sealed class PcManagementTests : IDisposable
         Assert.Single(_p.Settings.Opened);
     }
 
-    [Fact]
-    public async Task Settings_page_that_never_appears_is_not_reported_as_verified()
+    [Theory]
+    [InlineData(SettingsWindowCheck.AlreadyOpen, ToolOutcome.Partial)]
+    [InlineData(SettingsWindowCheck.NotRunning, ToolOutcome.Unknown)]
+    public async Task Settings_page_is_verified_only_when_a_new_window_started(SettingsWindowCheck found, ToolOutcome expected)
     {
-        var never = new NeverRunningSettings();
-        var svc = new VoxStride.Core.Tools.PcServices(_p.Perf, new FakeStartup(), _p.Apps, _p.Net, _p.Power, _p.Bin, never, _p.Uninstaller, _p.H.Drives, _p.H.Time);
-        _p.H.Registry.Add(new RenamedSettingsTool(svc));
-        var r = await _p.H.Call(_p.H.Mint(), "pc_open_settings_page_test", new JsonObject { ["page"] = "storage" });
+        _p.Settings.After = found;
+        var r = await _p.H.Call(_p.H.Mint(), "pc_open_settings_page", new JsonObject { ["page"] = "storage" });
         Assert.False(r.Verified);
-        Assert.NotEqual(ToolOutcome.Success, r.Outcome);
-    }
-
-    private sealed class NeverRunningSettings : ISettingsLauncher { public bool Open(string settingsUri) => true; public bool IsSettingsRunning() => false; }
-
-    /// <summary>Same tool under another name, so it can sit beside the harness's registration.</summary>
-    private sealed class RenamedSettingsTool(VoxStride.Core.Tools.PcServices s) : VoxStride.Core.Tools.ToolBase
-    {
-        private readonly VoxStride.Core.Tools.PcOpenSettingsPageTool _inner = new(s);
-        public override ToolDefinition Definition => _inner.Definition with { Name = "pc_open_settings_page_test" };
-        public override ValueTask<ToolValidation> ValidateAsync(JsonObject a, VoxStride.Core.Execution.ToolContext c, CancellationToken ct) => _inner.ValidateAsync(a, c, ct);
-        public override ValueTask<ToolResult> ExecuteAsync(JsonObject a, VoxStride.Core.Execution.ToolContext c, CancellationToken ct) => _inner.ExecuteAsync(a, c, ct);
-        public override ValueTask<ToolVerification> VerifyAsync(JsonObject a, ToolResult r, VoxStride.Core.Execution.ToolContext c, CancellationToken ct) => _inner.VerifyAsync(a, r, c, ct);
+        Assert.Equal(expected, r.Outcome);
+        Assert.Equal(_p.H.Time.GetUtcNow().UtcDateTime, Assert.Single(_p.Settings.CheckedSince));
     }
 }

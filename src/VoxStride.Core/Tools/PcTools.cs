@@ -38,9 +38,23 @@ public sealed class PcServices(
     public TimeProvider Time { get; } = time;
     /// <summary>Waits between the two performance readings (tests replace it so no wall-clock wait is needed).</summary>
     public Func<TimeSpan, CancellationToken, Task>? Delay { get; init; }
-    public string System32 { get; init; } = OperatingSystem.IsWindows() ? Environment.SystemDirectory : @"C:\Windows\System32";
-    public Func<string, bool> FileExists { get; init; } = File.Exists;
     public Func<string, bool> DirectoryExists { get; init; } = Directory.Exists;
+    /// <summary>Where an uninstaller may live and how paths are resolved (the Windows adapter supplies long-path
+    /// resolution and drive types; the defaults refuse anything they can't confirm).</summary>
+    public UninstallEnvironment Uninstall { get; init; } = new(
+        OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.Windows) : @"C:\Windows",
+        OperatingSystem.IsWindows() ? Environment.SystemDirectory : @"C:\Windows\System32",
+        UninstallEnvironment.DefaultRoots(), File.Exists, p => p, _ => false);
+    /// <summary>Product name Windows Installer reports for a product code, or null if it doesn't know the code.</summary>
+    public Func<string, string?> MsiProductName { get; init; } = _ => null;
+    /// <summary>Size and last write time of a program file, to bind an approval to the exact file.</summary>
+    public Func<string, (long Length, DateTime WrittenUtc)?> FileFingerprint { get; init; } =
+        p => File.Exists(p) ? (new FileInfo(p).Length, File.GetLastWriteTimeUtc(p)) : null;
+    /// <summary>VoxStride's own install folder (self-uninstall guard).</summary>
+    public string SelfInstallDirectory { get; init; } = AppContext.BaseDirectory;
+    /// <summary>Re-hash budget per cleanup apply (duplicate re-checks).</summary>
+    public long RehashMaxBytes { get; init; } = 4L * 1024 * 1024 * 1024;
+    public TimeSpan RehashMaxTime { get; init; } = TimeSpan.FromSeconds(30);
     public PcCleanupStore Cleanups { get; } = new(time);
 
     private readonly ConcurrentDictionary<string, InstalledApp> _uninstallAttempts = new(StringComparer.Ordinal);
@@ -90,6 +104,8 @@ public sealed class PcCheckPerformanceTool(PcServices s) : ToolBase
             ["measuredAt"] = PcServices.Iso(sample.MeasuredAt),
             ["windowSeconds"] = Math.Round(sample.Window.TotalSeconds, 2),
             ["cpuBusyPercent"] = sample.CpuBusyPercent,
+            ["cpuUnattributedPercent"] = sample.UnattributedCpuPercent,
+            ["processesWithoutCpuReading"] = sample.ProcessesWithoutCpu,
             ["memory"] = new JsonObject { ["totalBytes"] = sample.TotalMemoryBytes, ["availableBytes"] = sample.AvailableMemoryBytes, ["usedPercent"] = sample.MemoryUsedPercent },
             ["diskActivePercent"] = sample.DiskActivePercent,
             ["systemDrive"] = drive is null ? null : new JsonObject { ["drive"] = s.SystemDriveLetter + ":", ["freeBytes"] = drive.AvailableToUserBytes, ["totalBytes"] = drive.TotalBytes, ["freePercent"] = freePct },
@@ -127,7 +143,10 @@ public sealed class PcCheckPerformanceTool(PcServices s) : ToolBase
         if (s.MemoryUsedPercent is { } m) overall.Add($"memory is {m:0}% in use");
         if (s.DiskActivePercent is { } dk) overall.Add($"the disk was {dk:0}% busy");
         parts.Add($"I measured for {s.Window.TotalSeconds:0.#} seconds at {PcServices.Stamp(s.MeasuredAt)}: " + (overall.Count > 0 ? string.Join(", ", overall) : "overall numbers weren't available") + ".");
-        if (d.TopByCpu.FirstOrDefault() is { CpuPercent: >= 5 } top) parts.Add($"{top.Name} is using the most processor ({top.CpuPercent:0}%).");
+        if (d.TopByCpu.FirstOrDefault() is { CpuPercent: >= 5 } top && PerformanceAnalyzer.NamesTheLoad(top, s.CpuBusyPercent ?? top.CpuPercent, s.UnattributedCpuPercent ?? 0))
+            parts.Add($"{top.Name} is using the most processor ({top.CpuPercent:0}%).");
+        else if (s.UnattributedCpuPercent is >= PerformanceAnalyzer.UnattributedNote and var un)
+            parts.Add($"{un:0}% of the processor use couldn't be matched to a program I can read.");
         if (d.TopByMemory.FirstOrDefault() is { } mem) parts.Add($"{mem.Name} is using the most memory ({PerformanceAnalyzer.Gb(mem.WorkingSetBytes)}).");
         foreach (var h in d.NotResponding.Take(2)) parts.Add($"{h.Name} isn't responding.");
         var possible = d.Findings.Where(f => f.Kind == FindingKind.Possible).Take(2).Select(f => f.Text);
@@ -265,7 +284,7 @@ public sealed class PcListInstalledAppsTool(PcServices s) : ToolBase
             ["appId"] = a.Id, ["name"] = FriendlyNames.Clean(a.Name), ["publisher"] = a.Publisher is { } p ? FriendlyNames.Clean(p) : null,
             ["version"] = a.Version is { } v ? FriendlyNames.Clean(v) : null, ["installDate"] = a.InstallDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["sizeBytes"] = a.EstimatedSizeBytes, ["sizeReadable"] = a.EstimatedSizeBytes is { } b ? Bytes.Format(b) : null, ["scope"] = a.Scope,
-            ["canUninstallHere"] = UninstallCommandParser.TryParse(a.UninstallCommand, s.FileExists, s.System32, out _, out _),
+            ["canUninstallHere"] = UninstallCommandParser.LooksSupported(a, s.Uninstall) && !PcUninstallAppTool.IsSelf(a, s),
         }).ToArray());
         var state = new JsonObject
         {
@@ -386,13 +405,14 @@ public sealed class PcCleanupPreviewTool(PcServices s, FileScope scope, IKnownFo
             ["totalFiles"] = m.Items.Count, ["totalBytes"] = total, ["totalReadable"] = Bytes.Format(total),
             ["recycleBin"] = bin is null ? null : new JsonObject { ["bytes"] = bin.Bytes, ["items"] = bin.Items, ["readable"] = Bytes.Format(bin.Bytes) },
             ["scanIncomplete"] = m.Truncated,
-            ["note"] = "Sizes are measured from the files now. Chosen files go to the Recycle Bin (restorable); space is freed only when the user empties the Recycle Bin, which VoxStride never does. Browser caches are cleared with the browser's own 'clear browsing data' option.",
+            ["note"] = "Sizes are measured from the files now. Chosen files go to the Recycle Bin (restorable); space is freed only when the user empties the Recycle Bin, which VoxStride never does. 'Old installers' are judged by file type and age only, so a portable program the user runs straight from Downloads can be listed: show the list before removing. Browser caches are cleared with the browser's own 'clear browsing data' option.",
             ["untrusted"] = true,
         };
         var parts = CleanupCategories.All.Where(c => !m.UnavailableCategories.Contains(c))
             .Select(c => (c, n: m.Items.Count(i => i.Category == c), b: m.Items.Where(i => i.Category == c).Sum(i => i.Length))).Where(x => x.n > 0)
             .Select(x => $"{CleanupCategories.Describe(x.c)}: {x.n} file{(x.n == 1 ? "" : "s")}, {Bytes.Spoken(x.b)}").ToList();
         var msg = parts.Count == 0 ? "I didn't find anything that's safe to remove in your temp and Downloads folders." : "Here's what could go: " + string.Join("; ", parts) + ". Tell me which of these to move to the Recycle Bin.";
+        if (m.Items.Any(i => i.Category == CleanupCategories.OldInstallers)) msg += " The old installers are judged by type and age only, so check none of them is a program you run directly from Downloads.";
         if (bin is { Bytes: > 0 }) msg += $" Your Recycle Bin already holds {Bytes.Spoken(bin.Bytes)}; emptying it yourself frees that space.";
         return ValueTask.FromResult(ToolResult.Ok(state, msg, true));
     }
@@ -427,7 +447,10 @@ public sealed class PcCleanupApplyTool(PcServices s, FileScope scope, IFileRemov
         var chosenPaths = new HashSet<string>(chosen.Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
         foreach (var d in chosen.Where(i => i.KeptCopyPath is { } k && chosenPaths.Contains(k)).ToList())
         { chosen.Remove(d); leftAlone.Add($"Kept: {Path.GetFileName(d.Path)} (its original is also chosen, so this copy stays)"); }
-        if (chosen.Count == 0) return ValueTask.FromResult(ToolValidation.Invalid("nothing_to_do", "There's nothing in those categories to remove."));
+        // never a silent permanent delete: items too big for the Recycle Bin, or on a drive without one, stay (review U6-3)
+        foreach (var i in chosen.ToList())
+            if (!remover.CanRecycle(i.Path, i.Length, out var why)) { chosen.Remove(i); leftAlone.Add($"Kept: {Path.GetFileName(i.Path)} ({why}, so it would be deleted permanently)"); }
+        if (chosen.Count == 0) return ValueTask.FromResult(ToolValidation.Invalid("nothing_to_do", leftAlone.Count > 0 ? "Nothing there can go to the Recycle Bin: " + string.Join("; ", leftAlone.Take(3)) : "There's nothing in those categories to remove."));
         ctx.Items["manifest"] = m;
         ctx.Items["chosen"] = chosen;
         var lines = new List<string>();
@@ -455,11 +478,13 @@ public sealed class PcCleanupApplyTool(PcServices s, FileScope scope, IFileRemov
         long bytes = 0;
         var problems = new JsonArray();
         var keptChecked = new List<string>();
+        var budget = new HashBudget(s.RehashMaxBytes, s.RehashMaxTime);
         foreach (var i in chosen)
         {
             ctx.EnsureCanWrite(ct);
             var policy = i.Category == CleanupCategories.Temp && m.CategoryRoots.TryGetValue(CleanupCategories.Temp, out var t) ? PcCleanupPlanner.TempPolicy(t) : userPolicy;
-            var why = Recheck(i, policy);
+            var why = Recheck(i, policy, budget, ct);
+            if (why is null && !remover.CanRecycle(i.Path, i.Length, out var nope)) why = nope + ", so it would be deleted permanently";
             if (why is not null) { problems.Add(new JsonObject { ["path"] = i.Path, ["reason"] = why }); continue; }
             try
             {
@@ -468,10 +493,12 @@ public sealed class PcCleanupApplyTool(PcServices s, FileScope scope, IFileRemov
                 done.Add(i.Path); bytes += i.Length;
                 if (i.KeptCopyPath is { } k) keptChecked.Add(k);
             }
+            catch (RecycleRefusedException ex) { problems.Add(new JsonObject { ["path"] = i.Path, ["reason"] = ex.Message }); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { problems.Add(new JsonObject { ["path"] = i.Path, ["reason"] = ex is UnauthorizedAccessException ? "access denied" : "in use or locked" }); }
         }
         ctx.Items["kept"] = keptChecked;
+        ctx.Items["recycledBytes"] = bytes;
         var binAfter = s.RecycleBin.Query();
         var freeAfter = s.Drives.Get(letter)?.AvailableToUserBytes;
         var state = new JsonObject
@@ -492,7 +519,7 @@ public sealed class PcCleanupApplyTool(PcServices s, FileScope scope, IFileRemov
 
     /// <summary>S-06 re-check immediately before each effect: still allowed, unchanged, not a link, and for duplicates
     /// the kept copy still exists with identical content (so the last copy is never recycled).</summary>
-    internal static string? Recheck(PcCleanupItem i, PathPolicy policy)
+    internal static string? Recheck(PcCleanupItem i, PathPolicy policy, HashBudget budget, CancellationToken ct)
     {
         if (policy.Check(i.Path, out _) != PathDecision.Allowed) return "no longer in an allowed folder";
         var f = new FileInfo(i.Path);
@@ -504,7 +531,10 @@ public sealed class PcCleanupApplyTool(PcServices s, FileScope scope, IFileRemov
             if (i.KeptCopyPath is not { } k || i.Sha256 is null) return "no kept copy recorded";
             var kept = new FileInfo(k);
             if (!kept.Exists || kept.Length != i.Length || (kept.Attributes & FileAttributes.ReparsePoint) != 0) return "the original copy changed or is gone";
-            if (!string.Equals(PcCleanupPlanner.Hash(k), i.Sha256, StringComparison.Ordinal) || !string.Equals(PcCleanupPlanner.Hash(i.Path), i.Sha256, StringComparison.Ordinal))
+            var hk = PcCleanupPlanner.Hash(k, budget, ct);
+            var hi = hk is null ? null : PcCleanupPlanner.Hash(i.Path, budget, ct);
+            if (budget.Exhausted) return "too large to re-check in time; left in place";
+            if (!string.Equals(hk, i.Sha256, StringComparison.Ordinal) || !string.Equals(hi, i.Sha256, StringComparison.Ordinal))
                 return "no longer an identical copy";
         }
         return null;
@@ -514,9 +544,16 @@ public sealed class PcCleanupApplyTool(PcServices s, FileScope scope, IFileRemov
     {
         var gone = result.ChangedResources.All(p => !File.Exists(p));
         var kept = ctx.Items.TryGetValue("kept", out var k) ? ((List<string>)k).All(File.Exists) : true;
-        var ok = gone && kept && result.ChangedResources.Count > 0;
+        // the files must have arrived in the Recycle Bin, not just disappeared (a permanent delete looks the same from
+        // the folder): the bin grew by at least the bytes recycled
+        var recycled = ctx.Items.TryGetValue("recycledBytes", out var rb) ? (long)rb : 0;
+        var before = result.ObservedState?["recycleBinBytesBefore"]?.GetValue<long?>();
+        var after = s.RecycleBin.Query()?.Bytes;
+        var inBin = before is not null && after is not null && after.Value - before.Value >= recycled;
+        var ok = gone && kept && inBin && result.ChangedResources.Count > 0;
         return ValueTask.FromResult(new ToolVerification(ok, ok ? result.Outcome : ToolOutcome.Partial,
-            ok ? null : !gone ? "Some files are still in their folder." : !kept ? "An original copy is missing." : null));
+            ok ? null : !gone ? "Some files are still in their folder." : !kept ? "An original copy is missing."
+            : !inBin ? "I couldn't confirm the files are in the Recycle Bin (its size didn't grow by the amount moved)." : null));
     }
 }
 
@@ -545,14 +582,22 @@ public sealed class PcOpenSettingsPageTool(PcServices s) : ToolBase
     {
         var (uri, title) = ((string, string))ctx.Items["page"];
         ctx.EnsureCanWrite(ct);
+        ctx.Items["launchedUtc"] = s.Time.GetUtcNow().UtcDateTime;
         if (!s.Settings.Open(uri)) return ValueTask.FromResult(ToolResult.Fail("open_failed", $"Windows didn't open {title}. You can open it from the Start menu: {title}."));
         return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["page"] = title }, $"I've opened {title}. Make the change there yourself; I won't touch it.", false));
     }
 
-    public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
+    /// <summary>Verified only when a Settings window started after the request (review U6-6): if Settings was already
+    /// open, Windows switches its page but that can't be confirmed, so the result stays unverified.</summary>
+    public override async ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
     {
-        var running = s.Settings.IsSettingsRunning();
-        return ValueTask.FromResult(new ToolVerification(running, running ? result.Outcome : ToolOutcome.Unknown, running ? null : "The Settings window didn't appear."));
+        var check = await s.Settings.CheckAsync((DateTime)ctx.Items["launchedUtc"], ct).ConfigureAwait(false);
+        return check switch
+        {
+            SettingsWindowCheck.OpenedNow => new ToolVerification(true, result.Outcome),
+            SettingsWindowCheck.AlreadyOpen => new ToolVerification(false, ToolOutcome.Partial, "Settings was already open; I asked it to show the page but couldn't confirm it switched."),
+            _ => new ToolVerification(false, ToolOutcome.Unknown, "The Settings window didn't appear."),
+        };
     }
 }
 
@@ -567,38 +612,62 @@ public sealed class PcUninstallAppTool(PcServices s) : ToolBase
         Schema.Object(("appId", Schema.Str("appId from pc_list_installed_apps", "^app-[0-9a-f]{12}$", 16), true)),
         RiskTier.High, true);
 
+    /// <summary>VoxStride itself: by name, install folder or an uninstaller inside its own folder (review U6-11).</summary>
+    internal static bool IsSelf(InstalledApp app, PcServices s)
+    {
+        if (app.Name.Contains("VoxStride", StringComparison.OrdinalIgnoreCase)) return true;
+        var self = s.SelfInstallDirectory.TrimEnd('\\', '/');
+        if (self.Length < 4) return false;
+        bool Under(string? p) => p is { Length: > 3 } && UninstallCommandParser.IsUnder(p.Trim().Trim('"').TrimEnd('\\', '/'), self);
+        return Under(app.InstallLocation) || Under(CommandLines.Executable(app.UninstallCommand));
+    }
+
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var app = s.Apps.Read().FirstOrDefault(a => a.Id == Str(args, "appId"));
         if (app is null) return ValueTask.FromResult(ToolValidation.Invalid("app_not_found", "That app isn't in the installed list any more. Let me list the apps again."));
-        if (app.Name.Contains("VoxStride", StringComparison.OrdinalIgnoreCase))
+        if (IsSelf(app, s))
             return ValueTask.FromResult(ToolValidation.Invalid("self_uninstall", "I can't uninstall myself. You can remove VoxStride from Settings › Apps › Installed apps."));
-        if (!UninstallCommandParser.TryParse(app.UninstallCommand, s.FileExists, s.System32, out var plan, out var reason))
+        if (!UninstallCommandParser.TryPlan(app, s.Uninstall, out var plan, out var reason))
             return ValueTask.FromResult(ToolValidation.Invalid("uninstall_unsupported", reason + " You can remove it from Settings › Apps › Installed apps; I can open that page for you."));
+        string? msiName = null;
+        if (plan.WindowsInstaller)
+        {
+            msiName = s.MsiProductName(plan.ProductCode!);
+            if (string.IsNullOrWhiteSpace(msiName))
+                return ValueTask.FromResult(ToolValidation.Invalid("uninstall_unsupported", "Windows Installer doesn't recognise this app's product code, so I won't run it. You can remove it from Settings › Apps › Installed apps."));
+        }
+        var print = s.FileFingerprint(plan.Executable);
+        if (print is null) return ValueTask.FromResult(ToolValidation.Invalid("uninstall_unsupported", "The uninstaller file couldn't be read."));
         ctx.Items["app"] = app;
         ctx.Items["plan"] = plan;
+        ctx.Items["print"] = print.Value;
         var name = FriendlyNames.Clean(app.Name);
         var lines = new List<string>
         {
             $"App: {name}" + (app.Version is { } v ? $" {FriendlyNames.Clean(v)}" : ""),
             $"Publisher: {(app.Publisher is { } p ? FriendlyNames.Clean(p) : "unknown")}",
             app.EstimatedSizeBytes is { } b ? $"Size (publisher's estimate): {Bytes.Format(b)}" : "Size: unknown",
-            $"Starts: {plan.Executable} {plan.Arguments}".TrimEnd(),
-            "The app's own uninstaller opens; follow its steps. Windows may ask for permission. Its settings may be removed with it; other apps are not touched.",
-            "Afterwards I'll check whether it's really gone.",
         };
-        return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, Operation,
-            RunAuthority.HashTranscript($"{app.Id}|{app.Name}|{app.Version}|{plan.Executable}|{plan.Arguments}"), $"Uninstall {name}?", lines, RiskTier.High)));
+        if (msiName is not null) lines.Add($"Windows Installer product: {FriendlyNames.Clean(msiName)} {plan.ProductCode}");
+        lines.Add(FriendlyNames.Clean($"Starts: {plan.Executable} {plan.Arguments}".TrimEnd(), 600));
+        lines.AddRange((plan.Notes ?? []).Select(n => FriendlyNames.Clean(n, 300)));
+        lines.Add("The app's own uninstaller opens; follow its steps. Windows may ask for permission. Its settings may be removed with it; other apps are not touched.");
+        lines.Add("Afterwards I'll check whether it's really gone.");
+        var digest = RunAuthority.HashTranscript($"{app.Id}|{app.Name}|{app.Version}|{plan.Executable}|{plan.Arguments}|{print.Value.Length}|{print.Value.WrittenUtc.Ticks}|{msiName}");
+        return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, Operation, digest, $"Uninstall {name}?", lines, RiskTier.High)));
     }
 
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var app = (InstalledApp)ctx.Items["app"];
         var plan = (UninstallPlan)ctx.Items["plan"];
-        // re-read just before starting: the registration must still be exactly what the user approved
+        var print = ((long Length, DateTime WrittenUtc))ctx.Items["print"];
+        // re-read just before starting: the registration and the program file must still be exactly what was approved
         var now = s.Apps.Read().FirstOrDefault(a => a.Id == app.Id);
-        if (now is null || now.UninstallCommand != app.UninstallCommand || now.Version != app.Version || now.Name != app.Name)
-            return ValueTask.FromResult(ToolResult.Fail("changed_since_approved", "The app's registration changed after you approved, so I didn't start anything."));
+        if (now is null || now != app || !UninstallCommandParser.TryPlan(now, s.Uninstall, out var again, out _) || again.Executable != plan.Executable || again.Arguments != plan.Arguments
+            || s.FileFingerprint(plan.Executable) != print)
+            return ValueTask.FromResult(ToolResult.Fail("changed_since_approved", "The app's registration or its uninstaller changed after you approved, so I didn't start anything."));
         ctx.EnsureCanWrite(ct);
         var pid = s.Uninstaller.Start(plan.Executable, plan.Arguments);
         if (pid is null) return ValueTask.FromResult(ToolResult.Fail("launch_failed", $"Windows didn't start the uninstaller. You can remove {FriendlyNames.Clean(app.Name)} from Settings › Apps › Installed apps."));

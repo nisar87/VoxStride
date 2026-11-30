@@ -3,12 +3,13 @@ namespace VoxStride.Core.Diagnostics;
 // U6: read-only PC diagnosis. Every source below is read-only and runs only when a tool asks for it (no background
 // polling, no caches that outlive the call). Windows implementations live in VoxStride.Windows; tests use fakes.
 
-/// <summary>Raw, cumulative counters of one process at one instant.</summary>
+/// <summary>Raw, cumulative counters of one process at one instant. <c>CpuTime</c> is null when Windows refused to tell
+/// (protected or elevated processes), so its use is reported as unattributed rather than as zero.</summary>
 public sealed record ProcessCounters(
     int Id,
     string ImageName,
     DateTime? StartUtc,
-    TimeSpan CpuTime,
+    TimeSpan? CpuTime,
     long WorkingSetBytes,
     long PrivateBytes,
     long? IoReadBytes = null,
@@ -75,7 +76,8 @@ public sealed record InstalledApp(
     string Scope,
     string? UninstallCommand,
     string? InstallLocation,
-    bool WindowsInstaller);
+    bool WindowsInstaller,
+    string? RegistryKey = null);
 
 public interface IInstalledAppInventory
 {
@@ -123,12 +125,15 @@ public interface IRecycleBinInfo
 
 // ---- hand-offs: Windows Settings pages and an app's own uninstaller ----
 
+public enum SettingsWindowCheck { OpenedNow, AlreadyOpen, NotRunning }
+
 public interface ISettingsLauncher
 {
     /// <summary>Opens one fixed ms-settings: page from <see cref="SettingsPages"/>. Returns false if Windows refused.</summary>
     bool Open(string settingsUri);
-    /// <summary>Independent read-back: is the Settings app running now?</summary>
-    bool IsSettingsRunning();
+    /// <summary>Independent read-back without blocking a thread: did a Settings process start at or after
+    /// <paramref name="launchedUtc"/> (waits briefly), was one already running before, or is none running?</summary>
+    Task<SettingsWindowCheck> CheckAsync(DateTime launchedUtc, CancellationToken ct);
 }
 
 public interface IUninstallLauncher

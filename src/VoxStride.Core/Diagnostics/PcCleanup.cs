@@ -151,13 +151,27 @@ public sealed class PcCleanupPlanner(TempCleaner temp, TimeProvider time)
         return System.Text.RegularExpressions.Regex.IsMatch(stem, @"(\s\(\d+\)|\s-\s[Cc]opy(\s\(\d+\))?|[ _]copy\d*|\(copy\))$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
 
-    public static string? Hash(string path)
+    public static string? Hash(string path) => Hash(path, null, CancellationToken.None);
+
+    /// <summary>SHA-256 of a file, reading in chunks so it can be cancelled and bounded: <paramref name="budget"/> is
+    /// charged for every byte read and the hash gives up (null) once it is spent or its deadline has passed.</summary>
+    public static string? Hash(string path, HashBudget? budget, CancellationToken ct)
     {
         try
         {
-            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
-            return Convert.ToHexString(SHA256.HashData(s));
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buf = new byte[1 << 16];
+            int n;
+            while ((n = fs.Read(buf, 0, buf.Length)) > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (budget is not null && !budget.Spend(n)) return null;
+                sha.AppendData(buf, 0, n);
+            }
+            return Convert.ToHexString(sha.GetHashAndReset());
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception) { return null; }
     }
 
@@ -167,6 +181,20 @@ public sealed class PcCleanupPlanner(TempCleaner temp, TimeProvider time)
         foreach (var i in items.OrderBy(i => i.Path, StringComparer.Ordinal))
             sb.Append(i.Category).Append('|').Append(i.Path).Append('|').Append(i.Length).Append('|').Append(i.LastWriteUtc.Ticks).Append('|').Append(i.KeptCopyPath).Append('|').Append(i.Sha256).Append('\n');
         return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+}
+
+/// <summary>Bytes and time a sequence of hashes may use (review U6-8).</summary>
+public sealed class HashBudget(long maxBytes, TimeSpan maxTime)
+{
+    private readonly Stopwatch _sw = Stopwatch.StartNew();
+    private long _left = maxBytes;
+    public bool Exhausted { get; private set; }
+    public bool Spend(long bytes)
+    {
+        _left -= bytes;
+        if (_left < 0 || _sw.Elapsed > maxTime) Exhausted = true;
+        return !Exhausted;
     }
 }
 

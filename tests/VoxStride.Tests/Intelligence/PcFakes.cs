@@ -90,6 +90,15 @@ public sealed class FakePower(PowerStatus s) : IPowerStatusSource
 /// <summary>A recycle bin that is a folder: recycled files are moved there, so tests can count its bytes independently.</summary>
 public sealed class FolderRecycleBin : IFileRemover, IRecycleBinInfo, IDisposable
 {
+    /// <summary>Items this "drive" can't take in its bin (too big / no bin): refused like the Windows remover does.</summary>
+    public HashSet<string> NotRecyclable { get; } = new(StringComparer.Ordinal);
+    /// <summary>Simulates Windows silently deleting instead of recycling (the defect the bin-growth check must catch).</summary>
+    public bool SilentlyDeleteInstead { get; set; }
+    public bool CanRecycle(string path, long length, out string reason)
+    {
+        reason = NotRecyclable.Contains(path) ? "it is bigger than the Recycle Bin on that drive" : "";
+        return reason.Length == 0;
+    }
     public string Bin { get; } = Path.Combine(Path.GetTempPath(), "voxstride-tests", "bin-" + Guid.NewGuid().ToString("N")[..8]);
     public HashSet<string> Locked { get; } = new(StringComparer.Ordinal);
     public List<string> PermanentDeletes { get; } = [];
@@ -100,6 +109,8 @@ public sealed class FolderRecycleBin : IFileRemover, IRecycleBinInfo, IDisposabl
     {
         if (!recycle) { PermanentDeletes.Add(path); throw new InvalidOperationException("permanent delete attempted"); }
         if (Locked.Contains(path)) throw new IOException("in use");
+        if (NotRecyclable.Contains(path)) throw new RecycleRefusedException("Left in place: it is bigger than the Recycle Bin on that drive.");
+        if (SilentlyDeleteInstead) { File.Delete(path); return; }
         File.Move(path, Path.Combine(Bin, Guid.NewGuid().ToString("N")[..8] + "-" + Path.GetFileName(path)));
     }
 
@@ -116,9 +127,11 @@ public sealed class FolderRecycleBin : IFileRemover, IRecycleBinInfo, IDisposabl
 public sealed class FakeSettings : ISettingsLauncher
 {
     public List<string> Opened = [];
-    public bool Running;
-    public bool Open(string settingsUri) { Opened.Add(settingsUri); Running = true; return true; }
-    public bool IsSettingsRunning() => Running;
+    /// <summary>What the read-back finds after Open (default: a new Settings window).</summary>
+    public SettingsWindowCheck After = SettingsWindowCheck.OpenedNow;
+    public List<DateTime> CheckedSince = [];
+    public bool Open(string settingsUri) { Opened.Add(settingsUri); return true; }
+    public Task<SettingsWindowCheck> CheckAsync(DateTime launchedUtc, CancellationToken ct) { CheckedSince.Add(launchedUtc); return Task.FromResult(After); }
 }
 
 public sealed class FakeUninstaller : IUninstallLauncher
@@ -164,6 +177,16 @@ public sealed class PcHarness : IDisposable
     public FakeSettings Settings { get; } = new();
     public FakeUninstaller Uninstaller { get; } = new();
     public HashSet<string> ExistingFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Fake 8.3 short names → long paths (null entry = Windows can't resolve it).</summary>
+    public Dictionary<string, string?> ShortNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> RemovableDrives { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> MsiProducts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, (long, DateTime)> Fingerprints { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public static readonly string[] FakeRoots = [@"C:\Program Files", @"C:\Program Files (x86)", @"C:\Users\u\AppData\Local\Programs"];
+
+    public UninstallEnvironment Env() => new(@"C:\Windows", @"C:\Windows\System32", FakeRoots, p => ExistingFiles.Contains(p),
+        p => ShortNames.TryGetValue(p, out var l) ? l : p, p => !RemovableDrives.Contains(p[..2]));
     public HashSet<string> ExistingDirs { get; } = new(StringComparer.OrdinalIgnoreCase);
     public PcServices Services { get; }
     public FileScope Scope { get; }
@@ -176,9 +199,11 @@ public sealed class PcHarness : IDisposable
         Services = new PcServices(Perf, new DelegatingStartup(this), Apps, Net, Power, Bin, Settings, Uninstaller, H.Drives, H.Time)
         {
             Delay = (_, _) => Task.CompletedTask,
-            System32 = @"C:\Windows\System32",
-            FileExists = p => ExistingFiles.Contains(p),
             DirectoryExists = p => ExistingDirs.Contains(p),
+            Uninstall = Env(),
+            MsiProductName = c => MsiProducts.TryGetValue(c, out var n) ? n : null,
+            FileFingerprint = p => ExistingFiles.Contains(p) ? (Fingerprints.TryGetValue(p, out var f) ? f : (1234L, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))) : null,
+            SelfInstallDirectory = @"C:\Users\u\AppData\Local\Programs\VoxStride\",
         };
         H.Registry.Add(new PcCheckPerformanceTool(Services)).Add(new PcFolderSizesTool(Scope, H.Time)).Add(new PcListStartupAppsTool(Services)).Add(new PcListInstalledAppsTool(Services))
             .Add(new PcCheckNetworkTool(Services)).Add(new PcPowerStatusTool(Services))

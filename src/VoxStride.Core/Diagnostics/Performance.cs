@@ -4,7 +4,7 @@ using System.Globalization;
 namespace VoxStride.Core.Diagnostics;
 
 /// <summary>One process's measured use over the sampling window.</summary>
-public sealed record ProcessUsage(int Id, string ImageName, double CpuPercent, long WorkingSetBytes, long PrivateBytes, double? DiskBytesPerSecond, bool? Responding, bool HasWindow);
+public sealed record ProcessUsage(int Id, string ImageName, double CpuPercent, long WorkingSetBytes, long PrivateBytes, double? DiskBytesPerSecond, bool? Responding, bool HasWindow, bool CpuKnown = true);
 
 /// <summary>Usage summed over every process of one program (a browser runs many processes).</summary>
 public sealed record AppUsage(string Name, string ImageName, int Processes, double CpuPercent, long WorkingSetBytes, double? DiskBytesPerSecond, bool AnyNotResponding);
@@ -22,6 +22,11 @@ public sealed record PerformanceSample(
     string OsDescription,
     IReadOnlyList<ProcessUsage> Processes)
 {
+    /// <summary>Processor use Windows counted as busy but that no readable process accounts for (protected or elevated
+    /// processes, kernel work, processes that started and ended inside the window). Null when overall use is unknown.</summary>
+    public double? UnattributedCpuPercent => CpuBusyPercent is { } busy ? Math.Round(Math.Max(0, busy - Processes.Where(p => p.CpuKnown).Sum(p => p.CpuPercent)), 1) : null;
+    public int ProcessesWithoutCpu => Processes.Count(p => !p.CpuKnown);
+
     public double? MemoryUsedPercent => TotalMemoryBytes is > 0 && AvailableMemoryBytes is { } a ? Math.Round(100.0 * (TotalMemoryBytes.Value - a) / TotalMemoryBytes.Value, 1) : null;
 }
 
@@ -64,13 +69,15 @@ public sealed class PerformanceSampler(IPerformanceSource source, Func<TimeSpan,
         foreach (var p in b.Processes)
         {
             double cpu = 0; double? io = null;
+            var known = p.CpuTime is not null;
             if (before.TryGetValue((p.Id, p.StartUtc), out var q) && elapsed > TimeSpan.Zero)
             {
-                cpu = Clamp(100.0 * Math.Max(0, (p.CpuTime - q.CpuTime).TotalMilliseconds) / (elapsed.TotalMilliseconds * cores));
+                known &= q.CpuTime is not null;
+                if (known) cpu = Clamp(100.0 * Math.Max(0, (p.CpuTime!.Value - q.CpuTime!.Value).TotalMilliseconds) / (elapsed.TotalMilliseconds * cores));
                 if (p.IoReadBytes is { } r2 && p.IoWriteBytes is { } w2 && q.IoReadBytes is { } r1 && q.IoWriteBytes is { } w1)
                     io = Math.Max(0, (r2 - r1) + (w2 - w1)) / elapsed.TotalSeconds;
             }
-            list.Add(new ProcessUsage(p.Id, p.ImageName, Math.Round(cpu, 1), p.WorkingSetBytes, p.PrivateBytes, io, p.Responding, p.HasWindow));
+            list.Add(new ProcessUsage(p.Id, p.ImageName, Math.Round(cpu, 1), p.WorkingSetBytes, p.PrivateBytes, io, p.Responding, p.HasWindow, known));
         }
         return new PerformanceSample(b.At, elapsed, cpuBusy is { } c ? Math.Round(c, 1) : null, b.System.TotalMemoryBytes, b.System.AvailableMemoryBytes,
             diskActivePercent is { } d ? Math.Round(Clamp(d), 1) : null, cores, b.System.Uptime, b.System.OsDescription, list);
@@ -151,12 +158,13 @@ public static class FriendlyNames
     public static string Stem(string imageName) =>
         imageName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? imageName[..^4] : imageName;
 
-    /// <summary>Process names and file descriptions are untrusted text: one line, bounded length.</summary>
-    public static string Clean(string s)
+    /// <summary>Process names, file descriptions, app names and registry text are untrusted: one line, no control or
+    /// bidirectional-override characters (which can make a path read differently on screen), bounded length.</summary>
+    public static string Clean(string s, int max = 80)
     {
-        var chars = s.Where(c => !char.IsControl(c)).ToArray();
+        var chars = s.Where(c => !char.IsControl(c) && !UninstallCommandParser.IsBidiControl(c)).ToArray();
         var t = new string(chars).Trim();
-        return t.Length > 80 ? t[..80] : t;
+        return t.Length > max ? t[..max] : t;
     }
 }
 
@@ -174,7 +182,12 @@ public sealed record PerformanceDiagnosis(PerformanceSample Sample, IReadOnlyLis
 /// possible; there are no health, security or malware verdicts and no promises that a change will speed things up.</summary>
 public static class PerformanceAnalyzer
 {
-    public const double HighCpu = 80, HighMemory = 85, HighDisk = 80, LowDiskFreePercent = 10, BusyAppCpu = 25;
+    public const double HighCpu = 80, HighMemory = 85, HighDisk = 80, LowDiskFreePercent = 10, BusyAppCpu = 25, UnattributedNote = 10;
+
+    /// <summary>An app is named as "the" load only when it accounts for a real share of the busy time and at least as
+    /// much as the part no readable program accounts for (review U6-7: no 3 % app named on a 90 % busy machine).</summary>
+    public static bool NamesTheLoad(AppUsage top, double busy, double unattributed) =>
+        top.CpuPercent >= Math.Max(5, busy * 0.25) && top.CpuPercent >= unattributed;
     public static readonly TimeSpan LongUptime = TimeSpan.FromDays(7);
 
     public static PerformanceDiagnosis Analyze(PerformanceSample s, Func<int, string?> describe, double? systemDriveFreePercent, int top = 5)
@@ -206,8 +219,13 @@ public static class PerformanceAnalyzer
         if (s.CpuBusyPercent is { } cpu)
         {
             f.Add(new Finding(FindingKind.Measured, "cpu", $"The processor was {cpu:0}% busy over {secs} seconds."));
-            if (cpu >= HighCpu && byCpu.Count > 0)
-                f.Add(new Finding(FindingKind.Possible, "cpu", $"A busy processor makes everything feel slow. {byCpu[0].Name} used the most ({byCpu[0].CpuPercent:0}% of the whole processor)."));
+            var unattributed = s.UnattributedCpuPercent ?? 0;
+            if (unattributed >= UnattributedNote)
+                f.Add(new Finding(FindingKind.Measured, "cpu", $"{unattributed:0}% of the processor's busy time couldn't be matched to a program I can read (protected Windows processes, programs running as administrator, or very short-lived programs)."));
+            if (cpu >= HighCpu)
+                f.Add(byCpu.Count > 0 && NamesTheLoad(byCpu[0], cpu, unattributed)
+                    ? new Finding(FindingKind.Possible, "cpu", $"A busy processor makes everything feel slow. {byCpu[0].Name} used the most ({byCpu[0].CpuPercent:0}% of the whole processor).")
+                    : new Finding(FindingKind.Possible, "cpu", $"A busy processor makes everything feel slow, but no single program I can see explains it: {unattributed:0}% couldn't be attributed. Task Manager (run as administrator) can show protected processes."));
         }
         else f.Add(new Finding(FindingKind.Measured, "cpu", "Overall processor use could not be measured on this computer."));
         foreach (var a in byCpu.Where(a => a.CpuPercent >= BusyAppCpu))
@@ -266,7 +284,7 @@ public static class PortableProcessReader
                 {
                     string name; try { name = p.ProcessName; } catch (Exception) { continue; } // exited
                     DateTime? start = null; try { start = p.StartTime.ToUniversalTime(); } catch (Exception) { }
-                    var cpu = TimeSpan.Zero; try { cpu = p.TotalProcessorTime; } catch (Exception) { }
+                    TimeSpan? cpu = null; try { cpu = p.TotalProcessorTime; } catch (Exception) { } // unknown, not zero
                     long ws = 0, priv = 0; try { ws = p.WorkingSet64; priv = p.PrivateMemorySize64; } catch (Exception) { }
                     var c = new ProcessCounters(p.Id, name, start, cpu, ws, priv);
                     if (enrich is not null) { try { c = enrich(p, c); } catch (Exception) { } }

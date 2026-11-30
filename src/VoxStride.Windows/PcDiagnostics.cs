@@ -252,8 +252,10 @@ public sealed class ReadOnlyRegistry
     public const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     public const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
     public const string StartupApprovedKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+    /// <summary>Per-volume Recycle Bin settings (read to avoid a silent permanent delete).</summary>
+    public const string BitBucketKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\BitBucket";
 
-    private static readonly string[] Allowed = [UninstallKey, RunKey, StartupApprovedKey];
+    private static readonly string[] Allowed = [UninstallKey, RunKey, StartupApprovedKey, BitBucketKey];
 
     private static bool IsAllowed(string path) =>
         Allowed.Any(a => string.Equals(path, a, StringComparison.OrdinalIgnoreCase) || path.StartsWith(a + @"\", StringComparison.OrdinalIgnoreCase))
@@ -387,7 +389,7 @@ public sealed class WindowsInstalledAppInventory(ReadOnlyRegistry registry) : II
                 DateOnly? date = S(v, "InstallDate") is { Length: 8 } ds && DateOnly.TryParseExact(ds, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
                 long? size = D(v, "EstimatedSize") is { } kb and > 0 ? kb * 1024L : null;
                 list.Add(new InstalledApp(InstalledAppIds.For(hive.ToString(), view.ToString(), sub), name, S(v, "Publisher"), version, date, size, scope,
-                    S(v, "UninstallString"), S(v, "InstallLocation") is { Length: > 0 } loc ? Environment.ExpandEnvironmentVariables(loc.Trim('"')) : null, D(v, "WindowsInstaller") == 1));
+                    S(v, "UninstallString"), S(v, "InstallLocation") is { Length: > 0 } loc ? Environment.ExpandEnvironmentVariables(loc.Trim('"')) : null, D(v, "WindowsInstaller") == 1, sub));
             }
         }
         return list;
@@ -526,18 +528,30 @@ public sealed class WindowsSettingsLauncher : ISettingsLauncher
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { Log.Warn("pc", "settings page did not open", ex); return false; }
     }
 
-    /// <summary>Read-back: the Settings app is running (waits up to 3 s for it to start).</summary>
-    public bool IsSettingsRunning()
+    /// <summary>Read-back without blocking a thread: a Settings process that started at or after the request (waits up
+    /// to 3 s with Task.Delay); otherwise whether one was already running.</summary>
+    public async Task<SettingsWindowCheck> CheckAsync(DateTime launchedUtc, CancellationToken ct)
     {
         var until = Stopwatch.StartNew();
         while (true)
         {
-            var ps = Process.GetProcessesByName("SystemSettings");
-            var found = ps.Length > 0;
-            foreach (var p in ps) p.Dispose();
-            if (found || until.Elapsed > TimeSpan.FromSeconds(3)) return found;
-            Thread.Sleep(200);
+            var (any, fresh) = Scan(launchedUtc - TimeSpan.FromSeconds(1));
+            if (fresh) return SettingsWindowCheck.OpenedNow;
+            if (until.Elapsed > TimeSpan.FromSeconds(3)) return any ? SettingsWindowCheck.AlreadyOpen : SettingsWindowCheck.NotRunning;
+            await Task.Delay(200, ct).ConfigureAwait(false);
         }
+    }
+
+    private static (bool Any, bool Fresh) Scan(DateTime sinceUtc)
+    {
+        var ps = Process.GetProcessesByName("SystemSettings");
+        var fresh = false;
+        foreach (var p in ps)
+        {
+            try { if (p.StartTime.ToUniversalTime() >= sinceUtc) fresh = true; } catch (Exception) { }
+            p.Dispose();
+        }
+        return (ps.Length > 0, fresh);
     }
 }
 
@@ -555,5 +569,51 @@ public sealed class WindowsUninstallLauncher : IUninstallLauncher
         }
         catch (Win32Exception ex) { Log.Warn("pc", $"uninstaller did not start (error {ex.NativeErrorCode})"); return null; }
         catch (InvalidOperationException ex) { Log.Warn("pc", "uninstaller did not start", ex); return null; }
+    }
+}
+
+/// <summary>Where uninstallers may live on this PC, with 8.3 short names resolved and drive types checked, and the
+/// product names Windows Installer knows (review U6-1, U6-2).</summary>
+public static class WindowsUninstallEnvironment
+{
+    public static UninstallEnvironment Create() => new(
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+        Environment.SystemDirectory,
+        UninstallEnvironment.DefaultRoots(),
+        File.Exists,
+        LongPath,
+        IsFixedLocalDrive);
+
+    /// <summary>The long form of a path (resolves 8.3 short names), or null if Windows can't resolve it.</summary>
+    public static string? LongPath(string path)
+    {
+        var sb = new StringBuilder(1024);
+        var n = WindowsPathNative.GetLongPathName(path, sb, sb.Capacity);
+        if (n <= 0) return null;
+        if (n > sb.Capacity) { sb = new StringBuilder(n + 1); n = WindowsPathNative.GetLongPathName(path, sb, sb.Capacity); if (n <= 0 || n > sb.Capacity) return null; }
+        return sb.ToString(0, n);
+    }
+
+    public static bool IsFixedLocalDrive(string path)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            return !string.IsNullOrEmpty(root) && !root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(root).DriveType == DriveType.Fixed;
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>ProductName Windows Installer reports for a product code ({GUID}), or null if it doesn't know it.</summary>
+    public static string? MsiProductName(string productCode)
+    {
+        try
+        {
+            var len = 512;
+            var sb = new StringBuilder(len);
+            var rc = WindowsPathNative.MsiGetProductInfo(productCode, "ProductName", sb, ref len);
+            return rc == 0 && len > 0 ? sb.ToString(0, Math.Min(len, sb.Length)) : null;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 }
