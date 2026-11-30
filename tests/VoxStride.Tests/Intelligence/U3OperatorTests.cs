@@ -183,6 +183,15 @@ public sealed class U3OperatorTests : IDisposable
     }
 
     [Fact]
+    public async Task The_run_box_gets_no_keys_even_without_a_control()
+    {
+        var run = _d.Add("explorer", "Run", 0x10);
+        Assert.Equal("key_refused", (await Call("ui_press_keys", A(run, ("shortcut", "ctrl+v")))).ErrorCode);
+        Assert.Equal("key_refused", (await Call("ui_press_keys", A(run, ("shortcut", "enter")))).ErrorCode);
+        Assert.Empty(_d.Inputs);
+    }
+
+    [Fact]
     public async Task A_password_field_never_gets_keys_and_the_windows_key_is_never_pressed()
     {
         var w = _d.Add("bankapp", "Login", 0x10, new Ctl("edit", "PIN", "setvalue", "focus") { Password = true });
@@ -389,6 +398,25 @@ public sealed class U3OperatorTests : IDisposable
         Assert.Equal(ExecutionStatus.Verified, S(again));
         Assert.Single(_apps.Launched);
         Assert.True(_d.Inputs.Count > inputsBefore);
+    }
+
+    [Fact]
+    public async Task Two_windows_of_one_app_are_restored_as_two_windows_never_one_moved_twice()
+    {
+        _apps.Apps.Add(new AppEntry("app-np", "Notepad", @"C:\Windows\notepad.exe", [], "test"));
+        var left = _d.Add("notepad", "a.txt - Notepad", 0x10);
+        var right = _d.Add("notepad", "b.txt - Notepad", 0x20);
+        await Call("apps_arrange_windows", new JsonObject { ["windowIds"] = Ids(left, right), ["layout"] = "side_by_side" });
+        Assert.Equal(ExecutionStatus.Verified, S(await Call("workspace_save", new JsonObject { ["name"] = "two notes" })));
+        right.Gone = true;
+        left.Frame = new UiRect(10, 10, 300, 300);
+        var r = await Call("workspace_restore", new JsonObject { ["name"] = "two notes" });
+        Assert.Equal(ExecutionStatus.Verified, S(r));
+        Assert.Equal("Notepad", string.Join(",", _apps.Launched));                                                  // one more window opened
+        var open = _d.Windows.Where(x => x.Process == "notepad" && !x.Gone).Select(x => x.Frame).OrderBy(f => f.X).ToList();
+        Assert.Equal(2, open.Count);
+        Assert.Equal(new UiRect(0, 0, 960, 1040), open[0]);
+        Assert.Equal(new UiRect(960, 0, 960, 1040), open[1]);
     }
 
     [Fact]

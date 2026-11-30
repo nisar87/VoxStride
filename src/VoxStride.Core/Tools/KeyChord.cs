@@ -91,7 +91,8 @@ public static class KeyPolicy
     public static KeyDecision Evaluate(UiWindow w, UiElement? el, KeyChord k)
     {
         var proc = w.ProcessName;
-        if (el is not null && UiSession.TypingRefusal(w, el) is { } typing) return new(typing, null);
+        // the same places ui_type_text refuses (terminals, Run box, Explorer address bar), with or without a control
+        if (UiSession.TypingRefusal(w, el ?? new UiElement("", "window", "", null, null, true, false, [], 0, 0, 0, 0, 0)) is { } typing) return new(typing, null);
         if (UiSession.IsCommandProcess(proc)) return new($"{proc} runs commands, so I don't press keys there. You can do it yourself.", null);
         if (el?.IsPassword == true) return new("That's a password field, so I don't press keys there.", null);
 
