@@ -25,6 +25,16 @@ internal static class MemoryReport
 {
     public static string FilePath => Path.Combine(DiagnosticsLog.Folder, "memory-report.txt");
 
+    private static readonly List<(string Name, long Ms, long Allocated)> Marks = [];
+    private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>Records how much managed memory was allocated by a startup milestone (one counter read; always on).</summary>
+    public static void Mark(string name)
+    {
+        var allocated = GC.GetTotalAllocatedBytes(false);
+        lock (Marks) Marks.Add((name, Clock.ElapsedMilliseconds, allocated));
+    }
+
     /// <summary>Seconds after process start to take the report, or null when no report was asked for.</summary>
     public static int? RequestedDelay(string[] args)
     {
@@ -73,6 +83,12 @@ internal static class MemoryReport
         sb.AppendLine();
         sb.Append(inv, $"jit methods={System.Runtime.JitInfo.GetCompiledMethodCount()} ilBytes={System.Runtime.JitInfo.GetCompiledILBytes() / 1024}KB time={System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds:0}ms").AppendLine();
         sb.Append("windows ").Append(windows).AppendLine();
+        lock (Marks)
+        {
+            sb.Append(inv, $"allocated {GC.GetTotalAllocatedBytes(false) / 1024}KB since start; milestones (ms after app start: KB allocated):");
+            foreach (var (name, ms, allocated) in Marks) sb.Append(inv, $" {name} {ms}ms:{allocated / 1024}KB;");
+            sb.AppendLine();
+        }
         try { sb.Append(NativeHeaps()).AppendLine(); } catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException) { sb.Append("native heaps unavailable").AppendLine(); }
 
         var asms = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.IsDynamic ? a.GetName().Name + "(dynamic)" : a.GetName().Name ?? "?").Order(StringComparer.OrdinalIgnoreCase).ToList();

@@ -90,7 +90,9 @@ public partial class App : Application
             await Host!.Store.AddRuleAsync(op, scope, CancellationToken.None);
             await Host.Rules.RefreshAsync(CancellationToken.None);
         });
+        MemoryReport.Mark("settings+theme");
         Host = new AppHost(Settings, approvals, enableSpeech: true);
+        MemoryReport.Mark("host built");
         WireEvents();
         CreateTray();
         RegisterHotkeys();
@@ -104,6 +106,7 @@ public partial class App : Application
         await Host.StartAsync(CancellationToken.None);
         try { Log.Info("app", "environment\n" + DiagnosticsReport.Environment(Settings, Host)); } catch (Exception ex) { Log.Warn("app", "environment report failed", ex); }
         Log.Info("app", $"startup complete in {startup.ElapsedMilliseconds} ms");
+        MemoryReport.Mark("startup complete");
         StartHealthLog();
         if (MemoryReport.RequestedDelay(e.Args) is { } reportAt) MemoryReport.Schedule(reportAt, DescribeWindows); // G-02 diagnostics, off by default
         SetUpCompanion();
@@ -111,6 +114,7 @@ public partial class App : Application
         var background = e.Args.Contains("--background") && Settings.FirstRunCompleted;
         var companionIsTheUi = Settings.LiveMode && Host.CanTalkLive && Settings.FirstRunCompleted && Settings.CompanionVisible;
         if (!background && !companionIsTheUi) ControlCenter.Show();
+        MemoryReport.Mark("windows created");
         if (!Settings.FirstRunCompleted) _ = Dispatcher.BeginInvoke(ShowSetup); // after startup finishes, never blocking it
         if (e.Args.Contains("--updated")) _vm.AddActivity($"VoxStride was updated to version {UpdateService.CurrentVersion.ToString(3)}.", "✔");
         if (Settings.ActiveProvider is not null && !Settings.CloudSpeechConsent && Settings.MicrophoneConsent)
