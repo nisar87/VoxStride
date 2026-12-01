@@ -509,6 +509,99 @@
         }
       ],
       "url": "https://github.com/nisar87/VoxStride/actions/runs/46659758725"
+    },
+    {
+      "a11y": "UIA windows=3 elements=143 findings=0",
+      "branch": "main",
+      "conclusion": "failure",
+      "expectedFailures": [
+        "B10.variant.02 fail: task-completed-verified=FAIL (G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winge",
+        "B11.variant.01 fail: task-completed-verified=FAIL (G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winge"
+      ],
+      "idleAfterSetup": null,
+      "idleFirstRun": null,
+      "idleStartState": null,
+      "images": [
+        "probe-b-dcomp.png",
+        "probe-c-helix-desktop.png",
+        "probe-c-helix-offscreen.png"
+      ],
+      "installerChecks": {
+        "byStatus": {},
+        "count": 0,
+        "notPassed": []
+      },
+      "jobs": [
+        {
+          "conclusion": "success",
+          "name": "Cinematic renderer prototypes (B DirectComposition, C Helix)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Core + persistence tests (Linux)"
+        },
+        {
+          "conclusion": "failure",
+          "name": "Windows build, tests, installer"
+        },
+        {
+          "conclusion": "success",
+          "name": "Secret scan"
+        }
+      ],
+      "liveMock": "turns=32 toolCalls=21 localFirstAudioMs p50=15.3 p95=21.0 (scripted transport: local pipeline only, no network or model time)",
+      "modeResources": {},
+      "note": "main c215f27: Windows test step failed only on U11CMeasurementTests.Cancel_observed_latency (task pause p95 571.9 ms > 250 ms)",
+      "recordings": [],
+      "rendererFrames": [],
+      "run": 46663593785,
+      "sbomFindings": [],
+      "sha": "c215f27e2cee4584547090ec5affc89cb7d5c788",
+      "smoke": {},
+      "startupLines": [],
+      "tests": [
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 1693,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.dll",
+          "total": 1693
+        },
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.Persistence.dll",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "windows-run-1",
+          "total": 6
+        },
+        {
+          "failed": 1,
+          "job": "Windows build, tests, installer",
+          "passed": 1692,
+          "skipped": 0,
+          "suite": "windows-run-2",
+          "total": 1693
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 76,
+          "skipped": 0,
+          "suite": "windows-run-3",
+          "total": 76
+        }
+      ],
+      "url": "https://github.com/nisar87/VoxStride/actions/runs/46663593785"
     }
   ]
 }

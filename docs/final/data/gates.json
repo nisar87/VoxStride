@@ -45,9 +45,9 @@
     },
     {
       "gate": "Cancellation and effect ownership",
-      "status": "met",
-      "measured": "Stop → Cancelled p50 ${res.cancel-observed.classicCancelMs.p50} / p95 ${res.cancel-observed.classicCancelMs.p95} ms; task Pause p95 ${res.cancel-observed.taskPauseMs.p95} ms (n=${res.cancel-observed.taskPauseMs.n}); effects after stop ${res.cancel-observed.effectsAfterStop}. Local only",
-      "short": "p95 ${res.cancel-observed.classicCancelMs.p95} ms (local)",
+      "status": "partly met",
+      "measured": "Offline (Linux): Stop → Cancelled p50 ${res.cancel-observed.classicCancelMs.p50} / p95 ${res.cancel-observed.classicCancelMs.p95} ms; task Pause p95 ${res.cancel-observed.taskPauseMs.p95} ms (n=${res.cancel-observed.taskPauseMs.n}); effects after stop ${res.cancel-observed.effectsAfterStop}. Windows CI: the same test passed in run ${ci.primary.run} but **failed** in run 46663593785 at c215f27 (task Pause p95 571.9 ms, p50 69.6 ms, n=20; Stop p95 3.45 ms): over the 250 ms target on the shared runner; root cause not yet known",
+      "short": "Stop p95 met; task Pause p95 571.9 ms in one Windows CI run (c215f27)",
       "source": "`u11c-cancel-observed.json`"
     },
     {
@@ -174,6 +174,12 @@
       "case": "Masters for Ayaan, Kai (candidates), Rehan (replacement); face/body kits; owner-reviewed recordings",
       "reason": "art and owner review",
       "class": "(b) art/owner"
+    },
+    {
+      "gate": "Cancellation and effect ownership",
+      "case": "U11CMeasurementTests.Cancel_observed_latency, Windows CI run 46663593785 (c215f27)",
+      "reason": "task-center Pause → Paused p95 571.9 ms (target 250 ms); passed in earlier Windows runs and offline (p95 a few ms); intermittent",
+      "class": "(a) engineering: find what the pause waits for on a loaded runner (timer/dispatcher/step boundary) before calling it noise"
     }
   ]
 }

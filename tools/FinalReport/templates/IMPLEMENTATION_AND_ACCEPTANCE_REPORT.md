@@ -42,5 +42,8 @@ preserved: explicit-commit classic mode, live companion, broker pipeline, file o
 
 ## 5. Integration state
 
-All planned branches are on `main` (U11-D local routes, packages, image/PDF). This package was regenerated at `main`
-`96b61ba` merged into `feature/u12b-final-package` (harness commit `${harness.commit}` has the same product code).
+All planned branches are on `main` (U11-D local routes, packages, image/PDF, live-test race fix). Final base: `main`
+`c215f27`, merged into `feature/u12b-final-package` (offline harness at `${harness.commit}`, same product code). **`main` CI
+at `c215f27` (run 46663593785) is red**: the Windows test step failed only on `U11CMeasurementTests.Cancel_observed_latency`
+(task Pause p95 571.9 ms > 250 ms); every other job passed. Installer and idle numbers therefore come from run
+${ci.primary.run} at `${ci.primary.sha}` (product code identical except test files).

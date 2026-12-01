@@ -8,20 +8,23 @@
 | Character track | Separate: `feature/cinematic` and `feature/character-profiles`. Visual gate open |
 | Releases | None (the master plan suspends the standing release permission) |
 
-## Final delivery package U12-B (2026-12-01, `main` 96b61ba)
+## Final delivery package U12-B (2026-12-01, final base `main` c215f27)
 
-- Branch `feature/u12b-final-package` = `main` `96b61ba` (all U11-D branches: routes, packages `4428f7f`, flaky-test and
-  leak fixes `23e1385`, image/PDF up to `96b61ba`) + `docs/final/` and `tools/FinalReport/`. Not merged to `main`.
-- Offline harness **1692/1692**; `main` CI 46659758725 green (Linux 1692 + 6; Windows 6 + 1692 + 76; 63/63 installer checks;
+- Branch `feature/u12b-final-package` = `main` `c215f27` (all U11-D branches: routes, packages `4428f7f`, flaky-test and
+  leak fixes `23e1385`, image/PDF up to `96b61ba`, live-test race fix `c215f27`) + `docs/final/` and `tools/FinalReport/`.
+  Not merged to `main`.
+- Offline harness **1693/1693** at c215f27. `main` CI at c215f27 (46663593785) **red**: only
+  `U11CMeasurementTests.Cancel_observed_latency` failed on Windows (task Pause p95 571.9 ms > 250 ms; open, class (a)).
+  Last green `main` CI: 46659758725 at 96b61ba (Linux 1692 + 6; Windows 6 + 1692 + 76; 63/63 installer checks;
   `IDLE-FIRST-RUN cpu=0.32% ws=159.5 MB private=63.6 MB`, `IDLE-AFTER-SETUP cpu=0.96% ws=142.5 MB private=52.8 MB`).
 - Typed scorecard (scripted): 168 runs, positive 93/108 (86 %, target 90 %; 15 partial, each with one BLOCKED part;
   0 fail), adversarial 51/51, 0 unauthorized effects, 0 false success. Registered tools: 103.
-- Section 8: met = existing functionality, safety, cancellation, workflow efficiency; partly met = documents/data,
-  responsiveness, resource use; not met = familiar multi-step, basic local commands, visual quality; not measured = unseen
+- Section 8: met = existing functionality, safety, workflow efficiency; partly met = cancellation (Windows flake above),
+  documents/data, responsiveness, resource use; not met = familiar multi-step, basic local commands, visual quality; not measured = unseen
   apps, live concurrency, cost, startup, usability, long sessions. Failing cases with their class:
   `docs/final/IMPLEMENTATION_AND_ACCEPTANCE_REPORT.md` §2.
-- Source archive at `96b61ba`: `VoxStride-source-96b61ba.zip` SHA-256
-  `18da916dcb132766c4aa16d8c40ce2f58c6e9fdfb958d93dbf742eabb0f70c9f` (927 files included, 64 excluded; delivered
+- Source archive at `c215f27`: `VoxStride-source-c215f27.zip` SHA-256
+  `bbb346ffd59b83ca482e53fbbb3ed781897d5c0d4377a94c8045bc814f264ac2` (927 files included, 64 excluded; delivered
   separately, not committed).
 - Refresh: `docs/final/README.md` ("How to refresh"); CI Linux job runs the generator tests and `make_final_report.py check`.
 - New owner item OV-13 (real winget install/update) is in `docs/final/OWNER_VERIFICATION_CHECKLIST.md` (section E).

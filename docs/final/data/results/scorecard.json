@@ -2,13 +2,13 @@
   "adversarialPassed": "51/51",
   "approvalsTotal": 136,
   "blocked": 1,
-  "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
+  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
   "dataExposures": 0,
   "elapsedMs": {
-    "max": 4222.1,
+    "max": 4248.5,
     "n": 167,
-    "p50": 13.6,
-    "p95": 1260.9
+    "p50": 12,
+    "p95": 1265.3
   },
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
   "fail": 0,
@@ -713,22 +713,22 @@
       ]
     }
   ],
-  "generatedUtc": "2026-12-01T13:48:19.3493832+00:00",
+  "generatedUtc": "2026-12-01T14:16:57.7842051+00:00",
   "knownProductFailures": {},
   "localCommands": {
-    "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
+    "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
     "dev": {
       "commandsWithProviderRequest": 1,
       "exact": 100,
       "misses": [],
-      "p50Ms": 1.2341,
-      "p95Ms": 8.3929,
+      "p50Ms": 1.0526,
+      "p95Ms": 5.3299,
       "providerRequests": 1,
       "rate": "100.0 %",
       "total": 100,
       "wrongActions": 0
     },
-    "generatedUtc": "2026-12-01T13:47:31.6192952+00:00",
+    "generatedUtc": "2026-12-01T14:16:09.9751366+00:00",
     "holdout": {
       "commandsWithProviderRequest": 11,
       "exact": 50,
@@ -744,8 +744,8 @@
         "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
         "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
       ],
-      "p50Ms": 1.7482,
-      "p95Ms": 4.41,
+      "p50Ms": 1.6513,
+      "p95Ms": 4.8175,
       "providerRequests": 11,
       "rate": "83.3 %",
       "total": 60,
@@ -758,8 +758,8 @@
       "misses": [
         "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
       ],
-      "p50Ms": 1.3403,
-      "p95Ms": 5.7504,
+      "p50Ms": 1.3556,
+      "p95Ms": 5.2637,
       "providerRequests": 2,
       "rate": "92.9 %",
       "total": 14,
