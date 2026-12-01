@@ -28,22 +28,37 @@ public sealed class SafeResponse(HttpResponseMessage? response, string finalUrl,
 public sealed class SafeHttp : IDisposable
 {
     public const int MaxRedirects = 5;
-    private readonly Lazy<HttpClient> _client;
+    private readonly Lazy<Connection> _client;
     private readonly UserPermissions _permissions;
 
-    /// <summary>The HTTP stack is created on first use, so an idle app pays nothing for it (idle-memory gate).</summary>
-    public SafeHttp(UserPermissions? permissions = null, HttpMessageHandler? handler = null)
+    /// <summary>The HTTP stack is created on first use, so an idle app pays nothing for it (idle-memory gate). Final-perf:
+    /// nothing in this type's fields or in the constructor the app calls names an System.Net.Http type, so constructing it
+    /// at startup does not load that assembly (the matched startup series showed it loaded only by this build).</summary>
+    public SafeHttp(UserPermissions? permissions = null) : this(permissions, static () => Connection.Create(null)) { }
+
+    /// <summary>With a given handler (tests and in-process fakes).</summary>
+    public SafeHttp(UserPermissions? permissions, HttpMessageHandler handler) : this(permissions, () => Connection.Create(handler)) { }
+
+    private SafeHttp(UserPermissions? permissions, Func<Connection> connect)
     {
         _permissions = permissions ?? UserPermissions.Default;
-        _client = new Lazy<HttpClient>(() =>
+        _client = new Lazy<Connection>(connect, LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    /// <summary>Holds the client, so SafeHttp's own layout needs no System.Net.Http type.</summary>
+    private sealed class Connection(HttpClient client)
+    {
+        public HttpClient Client { get; } = client;
+
+        public static Connection Create(HttpMessageHandler? handler)
         {
             var c = new HttpClient(handler ?? CreateHandler(), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(60) };
             c.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStride/1.0 (reader on the user's request)");
-            return c;
-        }, LazyThreadSafetyMode.ExecutionAndPublication);
+            return new Connection(c);
+        }
     }
 
-    private HttpClient _http => _client.Value;
+    private HttpClient _http => _client.Value.Client;
 
     public UserPermissions Permissions => _permissions;
 
@@ -115,7 +130,7 @@ public sealed class SafeHttp : IDisposable
         return (enc.GetString(bytes), truncated);
     }
 
-    public void Dispose() { if (_client.IsValueCreated) _client.Value.Dispose(); }
+    public void Dispose() { if (_client.IsValueCreated) _client.Value.Client.Dispose(); }
 }
 
 /// <summary>

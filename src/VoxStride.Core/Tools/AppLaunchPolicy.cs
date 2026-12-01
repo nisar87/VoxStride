@@ -30,6 +30,11 @@ public static partial class AppLaunchPolicy
         "winget", "choco", "scoop", "setup", "install", "installer", "uninstall", "uninst", "vs_installer", "vs_setup", "vs_installershell",
     };
 
+    // final-perf: a set lookup, not a case-insensitive Regex built on the first call (the app catalogue calls this for
+    // every Start-menu shortcut while the app starts)
+    private static readonly HashSet<string> DeniedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    { ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msc", ".hta", ".scr", ".com", ".msi", ".msp", ".ahk", ".py", ".pyw", ".sh", ".reg" };
+
     private static readonly HashSet<string> DeniedNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "command prompt", "terminal", "windows terminal", "windows powershell", "powershell", "registry editor", "task manager",
@@ -51,7 +56,7 @@ public static partial class AppLaunchPolicy
             names.Add(file);
             if (DeniedExecutables.Contains(StripExe(file))) return true;
             if (InstallerWord().IsMatch(StripExe(file))) return true;                       // OneDriveSetup.exe, unins000.exe
-            if (Regex.IsMatch(Path.GetExtension(file), @"^\.(bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msc|hta|scr|com|msi|msp|ahk|py|pyw|sh|reg)$", RegexOptions.IgnoreCase)) return true;
+            if (DeniedExtensions.Contains(Path.GetExtension(file))) return true;
             if (InterpreterFolder().IsMatch(target.Replace('/', '\\'))) return true;
         }
         foreach (var n0 in names)

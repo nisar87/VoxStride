@@ -22,4 +22,17 @@ public sealed class StartupCostTests
         Assert.Contains("files", r.Families);
         Assert.DoesNotContain("web", r.Families);
     }
+
+    [Theory]
+    [InlineData(@"C:\Tools\run.CMD", true)]
+    [InlineData(@"C:\Tools\clean.ps1", true)]
+    [InlineData(@"C:\Tools\fix.Reg", true)]
+    [InlineData(@"C:\Tools\notes.txt.vbs", true)]
+    [InlineData(@"C:\Program Files\Paint\paint.exe", false)]
+    [InlineData(@"C:\Program Files\Viewer\viewer.combo", false)]
+    public void Script_and_installer_extensions_are_still_denied_without_the_regex(string target, bool denied)
+    {
+        // final-perf replaced a case-insensitive Regex with a set lookup in AppLaunchPolicy; same decisions
+        Assert.Equal(denied, VoxStride.Core.Tools.AppLaunchPolicy.IsDenied("Some app", target, [], out _));
+    }
 }

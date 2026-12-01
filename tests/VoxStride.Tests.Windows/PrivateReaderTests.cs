@@ -46,7 +46,7 @@ public sealed class PrivateReaderTests(ITestOutputHelper output) : IAsyncLifetim
 
     public Task InitializeAsync()
     {
-        _reader = new PlaywrightWebReader(new HttpWebReader(new SafeHttp(handler: _pages)));
+        _reader = new PlaywrightWebReader(new HttpWebReader(new SafeHttp(null, _pages)));
         return Task.CompletedTask;
     }
 
