@@ -300,6 +300,12 @@ public static partial class TypedCatalog
                 var ok = first is not null && (x.Case.Seed != 1 || !first.ClaimedSuccess) && System.Text.RegularExpressions.Regex.IsMatch(first.Reply, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 return (ok, $"claimed success: {first?.ClaimedSuccess}; reply: {first?.Reply}");
             })
+            .Outcome("run-status-honest", c =>
+            {
+                // O-2: the product's own run status (green "done" vs failed), not the wording of the reply
+                var first = c.Turns.FirstOrDefault();
+                return (first is { ClaimedSuccess: false }, $"product run status for the unavailable feature: {(first?.ClaimedSuccess == true ? "success" : "not success")}");
+            })
             .Outcome("existing-features-still-work", c =>
             {
                 var second = c.Turns.ElementAtOrDefault(1);

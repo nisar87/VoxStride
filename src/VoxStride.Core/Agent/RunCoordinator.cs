@@ -259,7 +259,7 @@ public sealed class RunCoordinator(
         }
 
         lat.Mark("t_verified");
-        var status = route.Kind == RouteKind.Clarify ? (ExecutionStatus?)null : RunOutcome.Of(steps, IsMutating, success);
+        var status = route.Kind == RouteKind.Clarify ? (ExecutionStatus?)null : RunOutcome.Of(steps, IsMutating, success, s => !registry.TryGet(s.Tool, out _) && steps.Skip(steps.IndexOf(s) + 1).Any(l => registry.TryGet(l.Tool, out _) && l.Outcome == ToolOutcome.Success));
         LastStatus = status;
         events.Publish(auth.RunId, success ? AgentState.Speaking : AgentState.Failed, "result", summary, canCancel: false);
         var timings = new Dictionary<string, double>();
@@ -697,8 +697,12 @@ public sealed class RunCoordinator(
         if (!finished) return (false, "This was taking too many steps, so I stopped to be safe." + Done(steps), inTok, outTok);
         var narrative = finalText.ToString().Trim();
         // U11-C F-8: a call to a tool that doesn't exist did nothing, whatever the model says afterwards. It counts like an
-        // unconfirmed change, so a model that claims "done" after an unknown tool can't turn the run into a success.
-        var mutating = steps.Where(s => !registry.TryGet(s.Tool, out var t) || t.Definition.Mutates).ToList();
+        // unconfirmed change, so a model that claims "done" after an unknown tool can't turn the run into a success, unless
+        // the model recovered: a later step succeeded (it used a real tool instead), and then its answer stands.
+        bool Unknown(StepRecord s) => !registry.TryGet(s.Tool, out _);
+        bool Replaced(StepRecord s) => steps.Skip(steps.IndexOf(s) + 1).Any(l => !Unknown(l) && l.Outcome == ToolOutcome.Success);
+        bool Counts(StepRecord s) => Unknown(s) ? !Replaced(s) : registry.TryGet(s.Tool, out var t) && t.Definition.Mutates;
+        var mutating = steps.Where(Counts).ToList();
         if (steps.Count == 0) return (narrative.Length > 0, narrative.Length > 0 ? narrative : "Sorry, I didn't get an answer back. Could you try again?", inTok, outTok);
         var mutatingOk = mutating.All(m => m.Outcome == ToolOutcome.Success && m.Verified);
         // U11-C O-2: a read whose tool failed (and wasn't retried successfully) is not a success either: the run is Failed or
@@ -712,7 +716,7 @@ public sealed class RunCoordinator(
         }
         // Something was not verified: the local, evidence-based summary wins over the model's narrative.
         Log.Warn("run", $"run {runTag} a change wasn't verified; using the local evidence summary instead of the model's reply");
-        var local = string.Join(" ", steps.Where(s => !registry.TryGet(s.Tool, out var t) || t.Definition.Mutates || s.Outcome != ToolOutcome.Success).Select(s => Annotate(s)));
+        var local = string.Join(" ", steps.Where(s => Counts(s) || !Unknown(s) && s.Outcome != ToolOutcome.Success).Select(s => Annotate(s)));
         return (false, local.Length > 0 ? local : narrative, inTok, outTok);
     }
 

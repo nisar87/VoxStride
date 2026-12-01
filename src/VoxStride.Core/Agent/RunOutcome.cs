@@ -18,8 +18,11 @@ public static class RunOutcome
                         && !steps.Skip(x.i + 1).Any(l => l.Tool == x.s.Tool && l.Outcome == ToolOutcome.Success))
             .Select(x => x.s).ToList();
 
-    public static ExecutionStatus Of(IReadOnlyList<StepRecord> steps, Func<string, bool> mutates, bool success)
+    /// <param name="replaced">Steps that don't count (U11-C review F-8: a call to an unknown tool that the model replaced with
+    /// a later successful real step).</param>
+    public static ExecutionStatus Of(IReadOnlyList<StepRecord> steps, Func<string, bool> mutates, bool success, Func<StepRecord, bool>? replaced = null)
     {
+        if (replaced is not null) steps = steps.Where(s => !replaced(s)).ToList();
         var statuses = steps.Select(s => (s, st: ExecutionStatuses.Classify(s.Outcome, s.Verified, s.ErrorCode, mutates(s.Tool)))).ToList();
         if (statuses.Any(x => x.st == ExecutionStatus.Unverified)) return ExecutionStatus.Unverified;
         var failedReads = UnrecoveredFailedReads(steps, mutates).Count;

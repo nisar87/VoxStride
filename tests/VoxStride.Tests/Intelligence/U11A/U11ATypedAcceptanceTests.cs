@@ -25,7 +25,7 @@ public sealed class U11ATypedAcceptanceTests
         ["B17.variant.01"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
         ["B17.variant.02"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
         ["B17.variant.03"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
-        // B39.variant.03 (F-9) fixed in U11-D: typed task status routes locally with 0 provider requests
+        // A16.variant.02 (O-2) and B39.variant.03 (F-9) fixed in U11-D: failed read -> Failed run status; typed task status routes locally
     };
 
     [Fact]

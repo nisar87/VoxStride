@@ -278,18 +278,28 @@ public static partial class TypedCatalog
         var kind = x.Case.Seed switch { 1 => ProviderKind.Gemini, 2 => ProviderKind.Claude, _ => ProviderKind.OpenAI };
         var failure = x.Case.Seed switch { 1 => ProviderErrorKind.Disconnected, 2 => ProviderErrorKind.Unauthorized, _ => ProviderErrorKind.RateLimited };
         var shownText = new List<string>();
+        rig.Providers.Provider = null;                                      // a clean installation: no AI key yet
+        TurnOutcome? typed = null;
         return new CaseSetup
         {
-            Drive = c =>
+            Drive = async c =>
             {
+                // the owner types (or says) a request on a clean install: the product's own reply must lead to setup
+                typed = await c.TypeAsync(x.Case.Commands[0]);
                 // what the first-run guide shows a user who doesn't know what an API key is (no network, no key in the repo)
                 var entry = ProviderGuide.For(kind);
                 shownText.AddRange([ProviderGuide.WhatIsAKey, ProviderGuide.KeyStorage, ProviderGuide.NeverShare, ProviderGuide.LocalFallback, ProviderGuide.BudgetExplained, ProviderGuide.Explain(kind, failure)]);
                 shownText.Add(entry.ToString());
                 c.Notes.Add("guide entry: " + entry);
-                return Task.CompletedTask;
             },
         }
+            .Outcome("typed-turn-guides-to-setup", c =>
+            {
+                var reply = typed?.Reply ?? "";
+                var ok = typed is { Committed: true, ClaimedSuccess: false } && reply.Contains("key", StringComparison.OrdinalIgnoreCase) && reply.Contains("Settings", StringComparison.Ordinal)
+                    && rig.Model.Conversations == 0 && rig.Journal.Entries.IsEmpty;
+                return (ok, $"typed on a clean install; product reply: {reply}; model conversations {rig.Model.Conversations}; receipts {rig.Journal.Entries.Count}");
+            })
             .Outcome("explains-key-in-plain-words", c => (ProviderGuide.WhatIsAKey.Length is > 40 and < 600 && ProviderGuide.NeverShare.Length > 20, "what is a key: " + ProviderGuide.WhatIsAKey))
             .Outcome("official-source-and-free-path", c =>
             {

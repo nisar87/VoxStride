@@ -10,6 +10,7 @@
  },
  "expectedOutcome": "completed",
  "verifierIds": [
+  "typed-turn-guides-to-setup",
   "explains-key-in-plain-words",
   "official-source-and-free-path",
   "failure-recovery-explained",
@@ -25,6 +26,6 @@
  "entry": "classic",
  "seed": 2,
  "commands": [
-  "(first-run setup guide, no typed command)"
+  "summarize my latest email for me"
  ]
 }
