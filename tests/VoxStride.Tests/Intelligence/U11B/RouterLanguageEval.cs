@@ -37,11 +37,13 @@ public static class RouterLanguageEval
         return list;
     }
 
-    public static string Sha256(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(SetPath(file))));
+    /// <summary>SHA-256 of the file with LF line endings (a Windows checkout may convert to CRLF; the sealed hash is of LF).</summary>
+    public static string Sha256(string file) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(File.ReadAllText(SetPath(file), Encoding.UTF8).Replace("\r\n", "\n"))));
 
     public static Dictionary<string, string> SealedHashes() =>
         File.ReadAllLines(SetPath("SEALED.sha256")).Where(l => l.Trim().Length > 0)
-            .Select(l => l.Split("  ", 2)).ToDictionary(p => p[1].Trim(), p => p[0].Trim());
+            .Select(l => l.Trim().Split("  ", 2)).ToDictionary(p => p[1].Trim(), p => p[0].Trim());
 
     public static string Describe(DirectRecipe r) => r switch
     {
