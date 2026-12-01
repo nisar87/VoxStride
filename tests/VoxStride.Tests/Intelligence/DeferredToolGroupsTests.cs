@@ -20,6 +20,10 @@ public sealed class DeferredToolGroupsTests
         (DeferredToolGroups.PcTools, () => DeferredToolGroups.Pc(() => rig.Pc, rig.Scope, rig.Folders, rig.Bin, rig.Time)),
         (DeferredToolGroups.PackageTools, () => DeferredToolGroups.Packages(() => new PackageHarness().Services)),
         (DeferredToolGroups.CodeTools, () => DeferredToolGroups.Code(() => rig.Code, rig.Scope)),
+        (DeferredToolGroups.TaskTools, () => DeferredToolGroups.Tasks(() => rig.TaskToolServices)),
+        (DeferredToolGroups.WorkflowTools, () => DeferredToolGroups.Workflows(() => rig.WorkflowServices)),
+        (DeferredToolGroups.WebTools, () => DeferredToolGroups.Web(() => rig.Research, rig.Web, () => new VoxStride.Core.Web.HttpWebDownloader(new VoxStride.Core.Web.SafeHttp()),
+            VoxStride.Core.Policy.UserPermissions.Default, rig.Scope, rig.Handoff, rig.Time)),
     ];
 
     private static string Show(IEnumerable<(string Name, bool Mutates)> xs) => string.Join(",", xs.Select(x => x.Name + (x.Mutates ? "*" : "")));

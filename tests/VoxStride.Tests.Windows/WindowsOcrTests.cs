@@ -157,9 +157,18 @@ public sealed class WindowsOcrTests
         using var png = await RenderPage(pdf, 1700);
         var decoder = await global::Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(png);
         var pixels = await decoder.GetPixelDataAsync(
-            global::Windows.Graphics.Imaging.BitmapPixelFormat.Gray8, global::Windows.Graphics.Imaging.BitmapAlphaMode.Ignore,
+            global::Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, global::Windows.Graphics.Imaging.BitmapAlphaMode.Straight,
             new global::Windows.Graphics.Imaging.BitmapTransform(), global::Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
             global::Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
-        return (pixels.DetachPixelData(), decoder.PixelWidth, decoder.PixelHeight);
+        var bgra = pixels.DetachPixelData();
+        var gray = new byte[bgra.Length / 4];
+        for (var i = 0; i < gray.Length; i++)
+        {
+            // transparent pixels are paper (white); others by luminance
+            var a = bgra[i * 4 + 3];
+            var y = (bgra[i * 4 + 2] * 299 + bgra[i * 4 + 1] * 587 + bgra[i * 4] * 114) / 1000;
+            gray[i] = (byte)((y * a + 255 * (255 - a)) / 255);
+        }
+        return (gray, decoder.PixelWidth, decoder.PixelHeight);
     }
 }

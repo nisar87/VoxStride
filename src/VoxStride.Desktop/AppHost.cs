@@ -106,11 +106,16 @@ public sealed class AppHost : IAsyncDisposable
     public VoxStride.Core.Tasks.ConversationPriority DesktopPriority { get; } = new();
     /// <summary>U9: app-side usage accounting and budget reservations for every provider request (classic, tasks, live).</summary>
     public VoxStride.Core.Usage.UsageLedger Usage { get; private set; } = null!;
-    public TaskService Tasks { get; }
-    public TaskGrantIssuer TaskGrants { get; }
-    public TaskRunner TaskRunner { get; }
+    public TaskService Tasks => _taskSystem.Value.Tasks;
+    public TaskGrantIssuer TaskGrants => _taskSystem.Value.Grants;
+    public TaskRunner TaskRunner => _taskSystem.Value.Runner;
     /// <summary>Background task progress (separate from the conversation's events).</summary>
-    public EventHub TaskEvents { get; }
+    public EventHub TaskEvents => _taskSystem.Value.Events;
+    /// <summary>The task and workflow system, built on first use (startup).</summary>
+    private readonly Lazy<TaskSystemParts> _taskSystem;
+    private sealed record TaskSystemParts(TaskService Tasks, TaskGrantIssuer Grants, TaskRunner Runner, EventHub Events, VoxStride.Core.Ux.ActiveSteps ActiveSteps,
+        VoxStride.Core.Workflows.WorkflowLibrary Workflows, VoxStride.Core.Workflows.WorkflowScheduler Reminders, TaskToolServices TaskTools,
+        VoxStride.Core.Workflows.WorkflowServices WorkflowServices);
 
     /// <summary>Paths a task step would write, resolved inside the allowed folders, for the grant's write-root check.</summary>
     private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args) => Scope.PathsIn(tool, args);
@@ -127,8 +132,7 @@ public sealed class AppHost : IAsyncDisposable
     public string MicrophoneLabel { get; private set; } = "none";
     public WindowsWakeWordDetector? Wake { get; private set; }
     public PlaywrightBrowserController Browser { get; }
-    private readonly PlaywrightWebReader _reader;
-    private readonly HttpWebDownloader _downloader;
+    private readonly Lazy<PlaywrightWebReader> _reader;
     private readonly SafeHttp _safeHttp;
     public FileToolServices FileServices { get; }
     /// <summary>Folders the general file tools may use (Settings › Permissions).</summary>
@@ -150,10 +154,10 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>U10: approvals waiting for the user (task center list); a pass-through decorator.</summary>
     public VoxStride.Core.Ux.PendingApprovals PendingApprovals { get; }
     /// <summary>U10: background-task steps that are executing right now.</summary>
-    public VoxStride.Core.Ux.ActiveSteps ActiveSteps { get; }
+    public VoxStride.Core.Ux.ActiveSteps ActiveSteps => _taskSystem.Value.ActiveSteps;
     /// <summary>U8: saved workflows and their opt-in reminders.</summary>
-    public VoxStride.Core.Workflows.WorkflowLibrary Workflows { get; }
-    public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders { get; }
+    public VoxStride.Core.Workflows.WorkflowLibrary Workflows => _taskSystem.Value.Workflows;
+    public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders => _taskSystem.Value.Reminders;
     public CompanionMemory Memory { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "memory.json"));
 
     /// <summary>Where the constructor's time goes (ms per phase, in order), for the smoke test's startup evidence. Measured
@@ -223,16 +227,11 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new RecallMemoryTool(Memory, Authority)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, Authority, time));
         StartupMark("tools-memory");
         // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
-        _safeHttp = new SafeHttp(Permissions);
-        _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));
-        _downloader = new HttpWebDownloader(_safeHttp);
-        var research = new WebResearchService(_reader, Permissions, time);
-        var downloadPlans = new DownloadPlans(time);
-        var handoff = new ShellHandoff(Scope);
-        Registry.Add(new WebResearchTool(research)).Add(new WebExtractTool(research)).Add(new WebCompareTool(research))
-            .Add(new WebFillFormTool(Web)).Add(new WebSubmitFormTool(Web))
-            .Add(new WebDownloadCheckTool(_downloader, downloadPlans, Permissions)).Add(new WebDownloadTool(_downloader, downloadPlans, Scope))
-            .Add(new MailDraftTool(handoff)).Add(new CalendarEventTool(Scope, handoff, time));
+        // Startup (handoff item 2): built on first use as a deferred group (same names and order).
+        _safeHttp = new SafeHttp(Permissions);   // its connection is itself made on first request
+        _reader = new Lazy<PlaywrightWebReader>(() => new PlaywrightWebReader(new HttpWebReader(_safeHttp)), LazyThreadSafetyMode.ExecutionAndPublication);
+        Registry.AddDeferred(DeferredToolGroups.WebTools, () => DeferredToolGroups.Web(() => new WebResearchService(_reader.Value, Permissions, time), Web,
+            () => new HttpWebDownloader(_safeHttp), Permissions, Scope, new ShellHandoff(Scope), time));
         StartupMark("web");
         // U5 documents: read/compare (bounded, untrusted content), workbook edits with an app-owned backup folder for undo
         var documentBackups = new VoxStride.Core.Documents.DocumentBackups(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "document-backups"), time);
@@ -297,55 +296,17 @@ public sealed class AppHost : IAsyncDisposable
         StartupMark("runs");
         // Background tasks (U2): their own non-exclusive authority (a new conversation turn never revokes a task), a broker
         // gated by each task's grant, the same registry, journal, approvals and desktop locks, and a planner per attempt
-        // that never speaks (the voice stays with the conversation).
-        var taskAuthority = new RunAuthority(time) { Exclusive = false };
-        TaskGrants = new TaskGrantIssuer(time);
-        Tasks = new TaskService(new JsonFileTaskStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "tasks.json")), TaskGrants, time);
-        TaskRunner? runner = null;
-        // task progress goes to its own event hub (logged), not the conversation's: no Cancel button that cancels nothing and
-        // no task replies shown as conversation replies; the user asks for status or sees the task list
-        TaskEvents = new EventHub();
-        var taskBroker = new ToolBroker(Registry, taskAuthority, Store, LiveApprovals, Rules, TaskEvents, time)
-        {
-            Locks = DesktopLocks,
-            Priority = DesktopPriority, YieldToConversation = true,
-            Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, TaskWritePaths),
-            RequireConfirmation = (a, t, m) => runner!.RequiresConfirmation(a, t, m),
-            ApprovalTitlePrefix = "Background task: ",
-        };
-        var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false,
-            ToolSelection = toolSelection, ToolFilter = t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t), Usage = Usage, UsageSession = "task", UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
-        // U8: saved workflows replay as ordinary tasks through the same task broker, without the AI
-        Workflows = new VoxStride.Core.Workflows.WorkflowLibrary(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workflows.json"), time);
-        var workflowEngine = new VoxStride.Core.Workflows.WorkflowEngine(Workflows, Registry, taskAuthority, () => taskBroker);
-        var workflowRecorder = new VoxStride.Core.Workflows.WorkflowRecorder(time);
-        runner = new TaskRunner(Tasks, taskAuthority,
-            new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, TaskEvents, null, Store, taskOptions, time)), time)
-        { PlannerFor = workflowEngine.PlannerFor };
-        taskBroker.Completed += runner.OnStepCompleted;
-        // U10: "working" in the task center and on the companion comes only from steps the task broker really runs
-        ActiveSteps = new VoxStride.Core.Ux.ActiveSteps(time);
-        taskBroker.Started += (a, r, claims) => { if (runner.TaskIdOf(a) is { } id) ActiveSteps.Begin(id, r.StepId, r.ToolName, claims); };
-        taskBroker.Completed += (a, r, _, _) => { if (runner.TaskIdOf(a) is { } id) ActiveSteps.End(id, r.StepId, r.ToolName); };
-        Tasks.Changed += t => { if (t.State != TaskState.Running) ActiveSteps.Clear(t.Id); };
-        taskBroker.Completed += workflowRecorder.Listener(runner.TaskIdOf);
-        runner.IsolateElementSessions(elementScopes, Authority);
-        runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };
-        TaskRunner = runner;
-        var taskTools = new TaskToolServices(Tasks, TaskGrants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
-        Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));
-        WorkflowReminders = new VoxStride.Core.Workflows.WorkflowScheduler(Workflows, time);
-        WorkflowReminders.Notice += n => Events.Publish(Guid.Empty, AgentState.Standby, "reminder", n.Text, canCancel: false);   // a notice only; never runs anything
-        var workflowServices = new VoxStride.Core.Workflows.WorkflowServices(Workflows, workflowEngine, workflowRecorder, WorkflowReminders, taskTools, Registry, Scope, time);
-        Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
-            .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
-            .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));
+        // that never speaks (the voice stays with the conversation). Startup (handoff item 2): the task and workflow system
+        // is built on first use (task recovery in StartAsync, the task center, a task/workflow tool or local route); the
+        // matched series attributed ~5.8 ms of this constructor to building it. Tool names and order are unchanged.
+        var undoLedger = new VoxStride.Core.Routing.UndoLedger(time);
+        _taskSystem = new Lazy<TaskSystemParts>(() => BuildTaskSystem(settings, time, toolSelection, elementScopes, undoLedger), LazyThreadSafetyMode.ExecutionAndPublication);
+        Registry.AddDeferred(DeferredToolGroups.TaskTools, () => DeferredToolGroups.Tasks(() => _taskSystem.Value.TaskTools));
+        Registry.AddDeferred(DeferredToolGroups.WorkflowTools, () => DeferredToolGroups.Workflows(() => _taskSystem.Value.WorkflowServices));
         StartupMark("tasks-workflows");
         // U11-D: the conversation's local routes (task status/control, saved workflows by name, scoped undo); no new tool
-        var undoLedger = new VoxStride.Core.Routing.UndoLedger(time);
         Broker.Completed += undoLedger.OnStepCompleted;
-        Runs.Local = new VoxStride.Core.Routing.LocalRoutes(new VoxStride.Core.Routing.CoreLocalRouteSources(Tasks, Workflows, Scope, time), undoLedger);
-        taskBroker.Completed += undoLedger.OnTaskStepCompleted;      // a newer task change is never skipped over by "undo that"
+        Runs.Local = new VoxStride.Core.Routing.LocalRoutes(new VoxStride.Core.Routing.CoreLocalRouteSources(() => Tasks, () => Workflows, Scope, time), undoLedger);
         Broker.Completed += Runs.Local.OnStepCompleted;               // the task list read out = the order "the second task" counts in
 
         StartupMark("local-routes");
@@ -368,6 +329,51 @@ public sealed class AppHost : IAsyncDisposable
             NaturalTurnPause = settings.NaturalMode ? TimeSpan.FromSeconds(Math.Clamp(settings.NaturalPauseSeconds, 0.8, 5)) : null,
         }, time);
         StartupMark("speech-conversation");
+    }
+
+    private TaskSystemParts BuildTaskSystem(AppSettings settings, TimeProvider time, ToolSelector toolSelection, ElementScopes elementScopes, VoxStride.Core.Routing.UndoLedger undoLedger)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var taskAuthority = new RunAuthority(time) { Exclusive = false };
+        var grants = new TaskGrantIssuer(time);
+        var tasks = new TaskService(new JsonFileTaskStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "tasks.json")), grants, time);
+        TaskRunner? runner = null;
+        // task progress goes to its own event hub (logged), not the conversation's: no Cancel button that cancels nothing and
+        // no task replies shown as conversation replies; the user asks for status or sees the task list
+        var taskEvents = new EventHub();
+        var taskBroker = new ToolBroker(Registry, taskAuthority, Store, LiveApprovals, Rules, taskEvents, time)
+        {
+            Locks = DesktopLocks,
+            Priority = DesktopPriority, YieldToConversation = true,
+            Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, TaskWritePaths),
+            RequireConfirmation = (a, t, m) => runner!.RequiresConfirmation(a, t, m),
+            ApprovalTitlePrefix = "Background task: ",
+        };
+        var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false,
+            ToolSelection = toolSelection, ToolFilter = t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t), Usage = Usage, UsageSession = "task", UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
+        // U8: saved workflows replay as ordinary tasks through the same task broker, without the AI
+        var workflows = new VoxStride.Core.Workflows.WorkflowLibrary(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workflows.json"), time);
+        var workflowEngine = new VoxStride.Core.Workflows.WorkflowEngine(workflows, Registry, taskAuthority, () => taskBroker);
+        var workflowRecorder = new VoxStride.Core.Workflows.WorkflowRecorder(time);
+        runner = new TaskRunner(tasks, taskAuthority,
+            new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, taskAuthority, Providers, taskEvents, null, Store, taskOptions, time)), time)
+        { PlannerFor = workflowEngine.PlannerFor };
+        taskBroker.Completed += runner.OnStepCompleted;
+        // U10: "working" in the task center and on the companion comes only from steps the task broker really runs
+        var activeSteps = new VoxStride.Core.Ux.ActiveSteps(time);
+        taskBroker.Started += (a, r, claims) => { if (runner.TaskIdOf(a) is { } id) activeSteps.Begin(id, r.StepId, r.ToolName, claims); };
+        taskBroker.Completed += (a, r, _, _) => { if (runner.TaskIdOf(a) is { } id) activeSteps.End(id, r.StepId, r.ToolName); };
+        tasks.Changed += t => { if (t.State != TaskState.Running) activeSteps.Clear(t.Id); };
+        taskBroker.Completed += workflowRecorder.Listener(runner.TaskIdOf);
+        runner.IsolateElementSessions(elementScopes, Authority);
+        runner.AttemptEnded += scope => { Ui.EndScope(scope); Web.EndScope(scope); };
+        var taskTools = new TaskToolServices(tasks, grants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
+        var reminders = new VoxStride.Core.Workflows.WorkflowScheduler(workflows, time);
+        reminders.Notice += n => Events.Publish(Guid.Empty, AgentState.Standby, "reminder", n.Text, canCancel: false);   // a notice only; never runs anything
+        var workflowServices = new VoxStride.Core.Workflows.WorkflowServices(workflows, workflowEngine, workflowRecorder, reminders, taskTools, Registry, Scope, time);
+        taskBroker.Completed += undoLedger.OnTaskStepCompleted;      // a newer task change is never skipped over by "undo that"
+        Log.Info("startup", $"task and workflow system built on first use in {sw.Elapsed.TotalMilliseconds:0.0} ms");
+        return new TaskSystemParts(tasks, grants, runner, taskEvents, activeSteps, workflows, reminders, taskTools, workflowServices);
     }
 
     /// <summary>Opens the chosen microphone, falling back to the Windows default if it's no longer connected.</summary>
@@ -704,14 +710,17 @@ public sealed class AppHost : IAsyncDisposable
     {
         _micWatch?.Dispose();
         await Runs.CancelActiveAsync("shutdown");
-        WorkflowReminders.Dispose();
-        await TaskRunner.DisposeAsync();   // stop background task attempts before the services they use go away
+        if (_taskSystem.IsValueCreated)
+        {
+            WorkflowReminders.Dispose();
+            await TaskRunner.DisposeAsync();
+        }   // stop background task attempts before the services they use go away
         await Conversation.DisposeAsync();
         if (Wake is not null) await Wake.DisposeAsync();
         await Recognizer.DisposeAsync();
         Microphone.Dispose();
         await Browser.DisposeAsync();
-        await _reader.DisposeAsync();
+        if (_reader.IsValueCreated) await _reader.Value.DisposeAsync();
         _safeHttp.Dispose();
         UiAutomation.Dispose();
         Bridge.Dispose();

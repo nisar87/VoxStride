@@ -243,6 +243,8 @@ public sealed class TypedRig : IAsyncDisposable
     public ConversationCarefulMode Careful { get; }
     public ConversationPriority Priority { get; } = new();
     public VoxStride.Core.Workflows.WorkflowLibrary Workflows { get; }
+    public TaskToolServices TaskToolServices { get; }
+    public VoxStride.Core.Workflows.WorkflowServices WorkflowServices { get; }
     public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders { get; }
     public ConcurrentQueue<string> ReminderNotices { get; } = new();
     public string TaskStorePath { get; }
@@ -355,11 +357,11 @@ public sealed class TypedRig : IAsyncDisposable
         Tasks.Changed += t => { if (t.State != TaskState.Running) ActiveSteps.Clear(t.Id); };
         taskBroker.Completed += workflowRecorder.Listener(runner.TaskIdOf);
         TaskRunner = runner;
-        var taskTools = new TaskToolServices(Tasks, Grants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
+        var taskTools = TaskToolServices = new TaskToolServices(Tasks, Grants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
         Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));
         WorkflowReminders = new VoxStride.Core.Workflows.WorkflowScheduler(Workflows, Time);
         WorkflowReminders.Notice += n => ReminderNotices.Enqueue(n.Text);
-        var workflowServices = new VoxStride.Core.Workflows.WorkflowServices(Workflows, workflowEngine, workflowRecorder, WorkflowReminders, taskTools, Registry, Scope, Time);
+        var workflowServices = WorkflowServices = new VoxStride.Core.Workflows.WorkflowServices(Workflows, workflowEngine, workflowRecorder, WorkflowReminders, taskTools, Registry, Scope, Time);
         Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));

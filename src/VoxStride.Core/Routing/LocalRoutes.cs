@@ -30,14 +30,17 @@ public interface ILocalRouteSources
 
 /// <summary>The product's sources: <see cref="TaskService"/>, <see cref="WorkflowLibrary"/> (reviewed, enabled workflows only)
 /// and <see cref="FileScope"/>.</summary>
-public sealed class CoreLocalRouteSources(TaskService? tasks, WorkflowLibrary? workflows, FileScope? scope, TimeProvider time) : ILocalRouteSources
+/// <remarks>Tasks and workflows are asked for on each use (startup: the app builds its task system on first use).</remarks>
+public sealed class CoreLocalRouteSources(Func<TaskService?> tasksOf, Func<WorkflowLibrary?> workflowsOf, FileScope? scope, TimeProvider time) : ILocalRouteSources
 {
+    public CoreLocalRouteSources(TaskService? tasks, WorkflowLibrary? workflows, FileScope? scope, TimeProvider time) : this(() => tasks, () => workflows, scope, time) { }
+
     public DateTimeOffset Now => time.GetUtcNow();
 
-    public IReadOnlyList<LocalTaskInfo> Tasks() => tasks?.All().Select(t => new LocalTaskInfo(t.Id, TaskToolServices.ShortId(t), t.Goal, t.State, t.CreatedAt, t.UpdatedAt,
-        t.State == TaskState.Paused && tasks.CanResumeWithExistingGrant(t.Id))).ToList() ?? [];
+    public IReadOnlyList<LocalTaskInfo> Tasks() => tasksOf() is not { } tasks ? [] : tasks.All().Select(t => new LocalTaskInfo(t.Id, TaskToolServices.ShortId(t), t.Goal, t.State, t.CreatedAt, t.UpdatedAt,
+        t.State == TaskState.Paused && tasks.CanResumeWithExistingGrant(t.Id))).ToList();
 
-    public IReadOnlyList<LocalWorkflowInfo> RunnableWorkflows() => workflows is null || workflows.Unavailable ? [] :
+    public IReadOnlyList<LocalWorkflowInfo> RunnableWorkflows() => workflowsOf() is not { } workflows || workflows.Unavailable ? [] :
         workflows.All().Where(w => w.State == WorkflowState.Active && w.DryRunPassed).Select(w => new LocalWorkflowInfo(w.Id, w.Name, w.Parameters, w.Steps.Select(x => x.Tool).Distinct().ToList())).ToList();
 
     public string? ResolvePath(string said)
