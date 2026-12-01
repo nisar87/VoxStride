@@ -215,6 +215,8 @@ public sealed class TaskCenterModel : IDisposable
         return t.Receipts.Reverse().Select(r => Receipt(r, _mutates(r.Tool) && r.Mutates)).ToList();
     }
 
+    public const string UnconfirmedPrefix = "Reported by the tool, not confirmed: ";
+
     public static ReceiptRow Receipt(StepReceipt r, bool mutates)
     {
         var status = r.Status;
@@ -227,7 +229,11 @@ public sealed class TaskCenterModel : IDisposable
                 ExecutionStatus.Cancelled => "Stopped before it ran.",
                 _ => "Read information.",
             };
-        if (status == ExecutionStatus.Unverified && !summary.Contains(ExecutionStatuses.UnverifiedText, StringComparison.Ordinal)) summary = ExecutionStatuses.UnverifiedText + " " + summary;
+        // the status label right above already says "Action attempted; outcome could not be verified." — the tool's own
+        // summary ("Moved 2 files…") must still not read as done, so it is marked as an unconfirmed report, not repeated
+        if (status == ExecutionStatus.Unverified)
+            summary = summary.Replace(ExecutionStatuses.UnverifiedText, "", StringComparison.Ordinal).Trim() is { Length: > 0 } rest
+                ? UnconfirmedPrefix + rest : UnconfirmedPrefix.TrimEnd(' ', ':');
         var evidence = r.ChangedResources.Take(MaxEvidence).Select(p => Clean(p, 260)).ToList();
         if (r.ChangedResources.Count > MaxEvidence) evidence.Add($"… and {r.ChangedResources.Count - MaxEvidence} more");
         return new ReceiptRow(r.At.ToLocalTime().ToString("t", CultureInfo.CurrentCulture), ToolLabels.Describe(r.Tool), status, ExecutionStatuses.Label(status),
