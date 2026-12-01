@@ -492,8 +492,8 @@ public sealed class U11DImagePdfTests : IDisposable
         foreach (var bad in new[] { "/Launch", "/Widget", "/FileAttachment", "/Filespec", "/JS", "/JavaScript", "/Win <<", "/AA" })
             Assert.DoesNotContain(bad, text);
         // every page points at the new page tree, and no copy of a source page-tree node exists
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(text, @"/Type /Pages").Count);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(text, @"/Parent 2 0 R").Count);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"/Type /Pages"));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(text, @"/Parent 2 0 R"));
         foreach (var bad in new[] { "calc.exe", "cmd.exe", "x.exe", "javascript:" })
         {
             Assert.DoesNotContain(bad, text);
