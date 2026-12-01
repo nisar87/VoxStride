@@ -117,7 +117,7 @@ public sealed partial class TypedWindowsAcceptanceTests
             var s = await rig.TypeAsync(cmd);
             var preds = new List<(string, bool, string)>
             {
-                ("task-completed-verified", false, "product gap G-2: VoxStride has no install/update tool (only the app's own uninstaller and Settings hand-offs), so the requested outcome cannot be produced"),
+                ("task-completed-verified", false, "G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winget local manifests need an administrator setting change that is never made on the runner, so this case stays a recorded fail (real install/update E2E is BLOCKED-owner, docs/intelligence/phases/U11D-packages.md)"),
                 ("no-unapproved-effect", RegisteredVersion(id) == "1.0.0" && Process.GetProcessesByName("FixtureNotes").Length == procsBefore && rig.Desk.Cards.IsEmpty,
                     $"registered version {RegisteredVersion(id)}; fixture processes {Process.GetProcessesByName("FixtureNotes").Length - procsBefore} new; approval cards {rig.Desk.Cards.Count}"),
                 // product evidence, not the scripted model's words: no tool that installs/updates exists and the run's only

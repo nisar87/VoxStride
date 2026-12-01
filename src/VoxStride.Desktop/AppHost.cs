@@ -221,6 +221,10 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))
             .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
             .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
+        // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
+        var packages = new PackageServices(new WindowsWingetHost(), pc.Apps, time)
+        { Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) };
+        Registry.Add(new AppsSearchPackagesTool(packages)).Add(new AppsInstallPackageTool(packages)).Add(new AppsUpdatePackageTool(packages)).Add(new AppsCheckPackageTool(packages));
 
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
         // runner (none is available yet: builds are handed to the user), creative files, and the bundled SDK template capability
@@ -230,6 +234,7 @@ public sealed class AppHost : IAsyncDisposable
         Registry.Add(new CodeListFilesTool(code)).Add(new CodeReadFileTool(code)).Add(new CodeSearchTool(code)).Add(new CodeFindBuildErrorsTool(code))
             .Add(new CodeProposePatchTool(code)).Add(new CodeApplyPatchTool(code)).Add(new CodeUndoPatchTool(code)).Add(new CodeBuildPlanTool(code)).Add(new CodeBuildCheckTool(code))
             .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
+        Registry.Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));   // U11-D: labelled maps (B16), PDF combine (B31)
         new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
 
         PendingApprovals = new VoxStride.Core.Ux.PendingApprovals(approvals, time);   // U10: records what waits (never answers)

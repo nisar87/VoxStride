@@ -13,6 +13,12 @@ Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/T
   verification → journal. An effect that could not be verified is reported as not confirmed, never as done.
 - There is no tool for arbitrary shell/PowerShell commands, registry writes, killing processes, scripts or unrestricted
   HTTP. AI models never approve anything; only the user's click, Proceed, or (in live mode) spoken yes.
+- Software install/update (G-2) only through the Windows Package Manager found as Microsoft's App Installer package
+  (Microsoft Authenticode signer checked), with fixed argument templates: exact package id and pinned version, source
+  from an allow-list (default: the winget community source only; the Microsoft Store source is off), never `--force`,
+  `--override`, `--custom`, `--ignore-security-hash`, local manifests, custom locations or headers. Package or source
+  agreements are accepted only when the approval card showed them. VoxStride never elevates and never answers UAC; it
+  never stops a running installer. No purchases.
 - Windows sign-in/UAC/security screens and VoxStride's own window cannot be controlled
   (`UiTools.cs:100` `ProtectedProcesses`).
 - Files: only inside allowed folders (known folders such as Desktop/Documents/Downloads unless switched off, plus folders
@@ -25,10 +31,10 @@ Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/T
 
 | Tier | Typed / classic voice command | Live conversation (user's own words this turn) | Tools |
 |---|---|---|---|
-| Read (28 tools) | runs; `screen_look` asks each time unless the screen policy is changed | runs (also without user words) | `apps_list`, `apps_list_windows`, `browser_observe`, `cleanup_preview_temp`, `desktop_preview_organization`, `files_compare_documents`, `files_list`, `files_read_document`, `files_search`, `pc_check_network`, `pc_check_performance`, `pc_check_uninstall`, `pc_cleanup_preview`, `pc_folder_sizes`, `pc_list_installed_apps`, `pc_list_startup_apps`, `pc_power_status`, `screen_look`, `system_get_free_space`, `system_list_drives`, `task_status`, `ui_capture_window`, `ui_observe`, `web_compare`, `web_download_check`, `web_extract`, `web_research`, `workspace_list` |
+| Read (30 tools; G-2 adds `apps_search_packages`, `apps_check_package`) | runs; `screen_look` asks each time unless the screen policy is changed | runs (also without user words) | `apps_list`, `apps_list_windows`, `browser_observe`, `cleanup_preview_temp`, `desktop_preview_organization`, `files_compare_documents`, `files_list`, `files_read_document`, `files_search`, `pc_check_network`, `pc_check_performance`, `pc_check_uninstall`, `pc_cleanup_preview`, `pc_folder_sizes`, `pc_list_installed_apps`, `pc_list_startup_apps`, `pc_power_status`, `screen_look`, `system_get_free_space`, `system_list_drives`, `task_status`, `ui_capture_window`, `ui_observe`, `web_compare`, `web_download_check`, `web_extract`, `web_research`, `workspace_list` |
 | LowReversible (34) | runs after the command is committed (finish phrase / Proceed / push-to-talk release / Enter); a tool may still ask for a specific case | runs | `apps_arrange_windows`, `apps_focus_window`, `apps_launch`, `browser_back`, `browser_chatgpt_draft`, `browser_click`, `browser_fill`, `browser_fill_form`, `browser_open_url`, `browser_search`, `browser_youtube_play`, `calendar_create_event`, `editor_write_new_document`, `files_copy`, `files_create_document`, `files_create_folder`, `files_edit_workbook`, `files_undo_document_edit`, `mail_draft_open`, `memory_forget`, `memory_remember`, `pc_open_settings_page`, `task_control`, `task_delegate`, `task_instruct`, `ui_invoke`, `ui_press_keys`, `ui_scroll`, `ui_select_option`, `ui_set_state`, `ui_set_value`, `ui_type_text`, `workspace_restore`, `workspace_save` |
 | Moderate (11) | **always asks** with the exact list of what will change (manifest-bound approval; a saved standing rule can cover only same-folder reversible moves) | reversible moves/renames/organising are auto-approved because the user asked for them; everything else is asked once (spoken yes/no or click) | `browser_submit_form`, `cleanup_apply_temp`, `desktop_apply_organization`, `files_move`, `files_recycle`, `files_rename`, `files_undo_organization`, `pc_cleanup_apply`, `ui_click` (screen coordinates), `ui_drag`, `web_download` |
-| High (1) | always asks | always asks | `pc_uninstall_app` (opens the app's own uninstaller; Windows/the uninstaller asks again) |
+| High (3) | always asks | always asks (never auto-approved in live mode) | `pc_uninstall_app` (opens the app's own uninstaller; Windows/the uninstaller asks again); `apps_install_package`, `apps_update_package` (G-2: one exact winget package and version; card shows id, publisher, version or old → new, source, licence, cost note, agreements, installer host and checksum, scope; the installer and Windows' administrator prompt ask again; conversation only) |
 | Prohibited | refused | refused | — |
 
 In live mode, with no user words in the turn only Read tools run; chat (Twitch) and screen updates never get tools;

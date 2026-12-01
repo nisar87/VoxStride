@@ -10,7 +10,8 @@
       "LicenseRef-Public-Domain",
       "LicenseRef-InnoSetup",
       "LicenseRef-VRM-1.0",
-      "LicenseRef-VoxStride-Proprietary"
+      "LicenseRef-VoxStride-Proprietary",
+      "LicenseRef-DejaVu-Fonts"
     ],
     "review": [
       "LicenseRef-AI-Output-Terms",
@@ -407,6 +408,19 @@
       "shipped": true,
       "provenance": "original-generated-by-code",
       "evidence": "tools/CharacterArt/build.py, src/VoxStride.Desktop/VoxStride.Desktop.csproj comment"
+    },
+    {
+      "ref": "asset-font-dejavu-subset",
+      "path": "src/VoxStride.Core/Creative/Fonts/DejaVuSans-subset.ttf",
+      "name": "DejaVu Sans 2.37, subset (Latin, Latin-1, Latin Extended-A, punctuation; hinting and layout tables removed) for text in PNG pictures (U11-D)",
+      "licence": "LicenseRef-DejaVu-Fonts",
+      "shipped": true,
+      "provenance": "third-party-licensed-modified",
+      "evidence": "DejaVu fonts licence = Bitstream Vera Fonts licence (SPDX Bitstream-Vera) AND Arev Fonts licence (c) 2006 Tavmjong Bah (glyphs imported from Arev); DejaVu changes public domain: full upstream text in src/VoxStride.Core/Creative/Fonts/LICENSE-DejaVu.txt; subset with fontTools pyftsubset from Debian fonts-dejavu-core 2.37 DejaVuSans.ttf (sha256 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280); embedded in VoxStride.Core.dll and loaded lazily",
+      "files": [
+        "VoxStride.Core.dll"
+      ],
+      "note": "Modified (subset), not renamed to a name containing 'Bitstream', 'Vera', 'Tavmjong Bah' or 'Arev', as the licences require; may be sold only as part of the larger software, never on its own."
     }
   ],
   "devOnlyTools": [

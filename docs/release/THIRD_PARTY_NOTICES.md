@@ -33,6 +33,7 @@ How this was audited, and its limits:
 | System.ComponentModel.Annotations | 5.0.0 | MIT | v0.10.0 SBOM | MIT notice |
 | Vortice.Direct3D11, .D3DCompiler, .DXGI | 3.8.3 | MIT | props | MIT notice |
 | Vortice.DirectX, Vortice.Mathematics, SharpGen.Runtime, SharpGen.Runtime.COM | **unresolved** | MIT (repository record) | payload DLLs | MIT notice; versions to be filled from CI |
+| DejaVu Sans 2.37, **subset** embedded in `VoxStride.Core.dll` (U11-D: text in PNG diagrams, maps, compositions) | 2.37 | DejaVu fonts licence = Bitstream Vera Fonts licence (`Bitstream-Vera`, © 2003 Bitstream, Inc.) **and** Arev Fonts licence (`LicenseRef-Arev-Fonts`, © 2006 Tavmjong Bah, for glyphs imported from Arev); DejaVu changes public domain. Redistribution, modification and sale as part of larger software allowed; a modified font must not be named "Bitstream", "Vera", "Tavmjong Bah" or "Arev"; may not be sold on its own | `src/VoxStride.Core/Creative/Fonts/LICENSE-DejaVu.txt`; subset by fontTools from Debian `fonts-dejavu-core` 2.37 (source sha256 `ae7b7855…837280`) | Both copyright + permission notices must accompany it: ship the full `LICENSE-DejaVu.txt` text in the root notices (**to add before a commercial release**, like L-1) |
 | Inno Setup (installer engine inside the setup .exe) | 6.x (release fallback pins 6.7.1) | Inno Setup licence (commercial use permitted) | `installer/VoxStride.iss` | keep its copyright notice |
 | Prototype Cinematic Nova `Assets/Characters3D/nova.vrm` (modified VRM1_Constraint_Twist_Sample v1.0.1, © 2022 pixiv Inc.) | — | VRM Public License 1.0 (redistribution + modification allowed, corporate commercial use allowed, credit not required) | `docs/licenses/cinematic-assets.md` | compatible; prototype art |
 | Classic/premium 2D characters (XAML from `tools/CharacterArt`) | — | own | generator code in repo | — |
@@ -72,7 +73,7 @@ against its `SHA256SUMS.txt` (all OK, 2026-12-01).
 ## 4. Licence compatibility with closed-source commercial distribution
 
 - **No GPL/LGPL/AGPL or non-commercial licence** in the shipped set. All shipped licences are MIT, Apache-2.0, public
-  domain, Inno Setup or VRM-1.0 (corporate commercial use allowed).
+  domain, Inno Setup, VRM-1.0 (corporate commercial use allowed) or the DejaVu font licence (Bitstream Vera + Arev; U11-D font subset).
 - **L-1 Notices incomplete.** MIT and Apache-2.0 require the licence/copyright text to travel with binaries. The
   shipped root `THIRD-PARTY-NOTICES.md` lists components but includes no licence texts, omits Node.js and the Playwright
   driver, and misstates Microsoft.Playwright's licence. Fix before a commercial release: replace it with this list plus

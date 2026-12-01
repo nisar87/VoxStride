@@ -44,11 +44,74 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
         return new ImageAsset(Path.GetFileName(path), mime, bytes, Developer.CodeWorkspace.Sha256(bytes));
     }
 
-    protected static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct)
+    /// <summary>
+    /// Writes a NEW file atomically (U11-D review): the bytes go to a temporary file in the same folder, which is flushed to
+    /// disk and then moved to the target name without overwriting (an existing file makes the move fail; nothing is
+    /// replaced). On any failure or cancellation the temporary file is deleted, so a partial file never appears under the
+    /// target name.
+    /// </summary>
+    internal static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct)
     {
-        await using var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await fs.WriteAsync(bytes, ct);
-        await fs.FlushAsync(ct);
+        var dir = Path.GetDirectoryName(target)!;
+        CleanStaleTemps(dir);
+        var temp = Path.Combine(dir, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.vxtmp");
+        try
+        {
+            await using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                // hidden while it is being written (Windows), so the user never sees the half-written copy
+                if (OperatingSystem.IsWindows()) File.SetAttributes(temp, File.GetAttributes(temp) | FileAttributes.Hidden);
+                await fs.WriteAsync(bytes, ct);
+                await fs.FlushAsync(ct);
+                fs.Flush(flushToDisk: true);
+            }
+            ct.ThrowIfCancellationRequested();
+            if (OperatingSystem.IsWindows()) File.SetAttributes(temp, File.GetAttributes(temp) & ~FileAttributes.Hidden);   // the new file itself is visible
+            File.Move(temp, target, overwrite: false);
+        }
+        finally
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); }
+            catch (IOException) { /* best effort; the temp name is hidden-style and never the target */ }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex OwnTemp = new(@"^\..+\.[0-9a-f]{32}\.vxtmp$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    /// <summary>Temp files of OUR pattern left by a crash (older than 10 minutes, so a write in progress is never touched).</summary>
+    internal static void CleanStaleTemps(string dir, DateTime? nowUtc = null)
+    {
+        try
+        {
+            var limit = (nowUtc ?? DateTime.UtcNow) - TimeSpan.FromMinutes(10);
+            foreach (var f in Directory.EnumerateFiles(dir, "*.vxtmp").Take(200))
+                if (OwnTemp.IsMatch(Path.GetFileName(f)) && File.GetLastWriteTimeUtc(f) < limit)
+                    try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// U11-D: independent read-back of a written picture: the file must be exactly what was written, decode as a PNG of
+    /// the planned size and show every planned mark; every planned label must be legible on the decoded pixels. A missing
+    /// label makes the step Partial (the file is there, the rest verified), so a picture without its labels is never
+    /// reported as a success.
+    /// </summary>
+    internal static ToolVerification VerifyPicture(string target, byte[] written, RasterPlan plan, string what, CancellationToken ct)
+    {
+        var disk = ReadBack(target, RasterLimits.MaxFileBytes);
+        if (disk is null) return new ToolVerification(false, ToolOutcome.Unknown, $"The saved {what} isn't there.");
+        if (!disk.AsSpan().SequenceEqual(written)) return new ToolVerification(false, ToolOutcome.Unknown, $"The saved {what} isn't what was written.");
+        RgbaImage pic;
+        try { pic = Png.Decode(disk, ct); }
+        catch (CreativeRejectedException ex) { return new ToolVerification(false, ToolOutcome.Unknown, $"The saved {what} doesn't open as a picture: " + ex.Message); }
+        var problems = SceneRaster.Check(pic, plan, out var missing);
+        if (problems.Count > 0) return new ToolVerification(false, ToolOutcome.Unknown, $"The saved {what} didn't check out: " + string.Join("; ", problems.Take(3)));
+        if (missing.Count > 0)
+            return new ToolVerification(true, ToolOutcome.Partial, $"I saved the {what} as {Path.GetFileName(target)}, but {missing.Count} label(s) aren't legible in it, so it isn't finished: " +
+                string.Join("; ", missing.Take(4)) + (missing.Count > 4 ? $"; and {missing.Count - 4} more" : "") + ".");
+        return new ToolVerification(true, ToolOutcome.Success, $"I saved the {what} as {Path.GetFileName(target)} ({plan.Width}×{plan.Height}); all {plan.Labels.Count} labels match the planned rendering in the saved file.");
     }
 
     protected static byte[]? ReadBack(string target, int max)
@@ -60,8 +123,11 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
 
 /// <summary>
 /// create_diagram: draws a flowchart (automatic layout) or a canvas (explicit shapes, optionally the user's own images) as
-/// an SVG file. Deterministic geometry; verified by parsing the written file back (size, every label, every arrow, no
-/// active content, no overlapping boxes).
+/// a PNG picture (U11-D, G-1: opens in Paint, Photos and every viewer; files_open allows it) or an SVG file. Deterministic
+/// geometry. SVG is verified by parsing the written file back (size, every label, every arrow, no active content, no
+/// overlapping boxes); PNG by decoding the written file and checking its size, every node outline and arrowhead, and that
+/// every label is legible at its place (<see cref="LabelInk"/>). A label that isn't legible makes the result Partial,
+/// never a success.
 /// </summary>
 public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
 {
@@ -69,11 +135,12 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
 
     public override ToolDefinition Definition { get; } = new(
         "create_diagram",
-        "Draw a diagram as a NEW SVG image file. kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. " +
-        "kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. Opens in any browser; never overwrites.",
+        "Draw a diagram as a NEW picture: format 'png' (default; opens in Paint, Photos and any image editor) or 'svg' (browsers, vector editors). kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. " +
+        "kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. PNG text uses Latin letters only (use svg for other scripts). For maps from coordinates use create_map. Never overwrites.",
         Schema.Object(
             ("folder", FolderArg, true),
             ("name", NameArg, true),
+            ("format", Schema.Str("png (default) or svg", null, 3, "png", "svg"), false),
             ("kind", Schema.Str("flowchart or canvas", null, 10, "flowchart", "canvas"), true),
             ("title", Schema.Str("Title shown at the top", null, 120), false),
             ("direction", Schema.Str("Flowchart direction: down (default) or right", null, 6, "down", "right"), false),
@@ -116,18 +183,48 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
         return new DiagramScene(S(a, "kind"), S(a, "title"), nodes, edges, shapes, S(a, "direction", "down"), (int)N(a, "width"), (int)N(a, "height"), a["attribution"]?.GetValue<string>());
     }
 
+    /// <summary>A plain-text account of what the picture shows (stored in the PNG, like the SVG's own text), for search
+    /// and accessibility: node labels, arrows, canvas texts.</summary>
+    internal static string Describe(DiagramScene s)
+    {
+        string One(string t) => t.Replace("\r", "", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
+        if (s.Kind == "flowchart")
+            return "Nodes: " + string.Join(" | ", s.Nodes.Select(n => $"{n.Id}={One(n.Label)}")) + ". Arrows: " +
+                   string.Join(" | ", s.Edges.Select(e => $"{e.From}->{e.To}" + (e.Label is { Length: > 0 } l ? $" ({One(l)})" : ""))) + ".";
+        return "Texts: " + string.Join(" | ", s.Shapes.Where(x => x.Type == "text").Select(x => One(x.Text!))) + ".";
+    }
+
+    private static string Format(JsonObject args) => args["format"]?.GetValue<string>() == "svg" ? "svg" : "png";
+
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        if (!TryTarget(args, "svg", out var target, out var err)) return Invalid("path_not_allowed", err);
+        var format = Format(args);
+        if (!TryTarget(args, format, out var target, out var err)) return Invalid("path_not_allowed", err);
         long total = 0;
         try
         {
             var scene = Scene(args, p => ReadAsset(p, ref total));
-            var svg = DiagramRenderer.Render(scene);
-            // checked before anything is written: a drawing that wouldn't pass verification never reaches the disk
-            var problems = CheckBytes(svg, scene);
-            if (problems.Count > 0) return Invalid("render_failed", "The drawing didn't check out, so nothing was saved: " + string.Join("; ", problems.Take(3)));
-            ctx.Items["target"] = target; ctx.Items["scene"] = scene; ctx.Items["svg"] = svg;
+            if (format == "png")
+            {
+                var (img, plan) = SceneRaster.Render(scene, ct);
+                var meta = new Dictionary<string, string> { ["Software"] = "VoxStride", ["Title"] = scene.Title.Length > 0 ? scene.Title : "Diagram" };
+                if (scene.Attribution is { Length: > 0 } attr) meta["Source"] = attr;
+                meta["Description"] = Describe(scene);
+                var png = Png.Encode(img, meta);
+                // the structure (size, outlines, arrows) is checked before anything is written; labels are checked after
+                // writing, on the file, and a missing one makes the result Partial (it is never hidden)
+                var problems = SceneRaster.Check(Png.Decode(png, ct), plan, out _);
+                if (problems.Count > 0) return Invalid("render_failed", "The drawing didn't check out, so nothing was saved: " + string.Join("; ", problems.Take(3)));
+                ctx.Items["target"] = target; ctx.Items["scene"] = scene; ctx.Items["bytes"] = png; ctx.Items["plan"] = plan;
+            }
+            else
+            {
+                var svg = DiagramRenderer.Render(scene);
+                // checked before anything is written: a drawing that wouldn't pass verification never reaches the disk
+                var problems = CheckBytes(svg, scene);
+                if (problems.Count > 0) return Invalid("render_failed", "The drawing didn't check out, so nothing was saved: " + string.Join("; ", problems.Take(3)));
+                ctx.Items["target"] = target; ctx.Items["scene"] = scene; ctx.Items["bytes"] = svg;
+            }
         }
         catch (CreativeRejectedException ex) { return Invalid(ex.Code, ex.Message); }
         return ValueTask.FromResult(ToolValidation.Valid());
@@ -135,16 +232,27 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        var target = (string)ctx.Items["target"]; var svg = (byte[])ctx.Items["svg"]; var scene = (DiagramScene)ctx.Items["scene"];
+        var target = (string)ctx.Items["target"]; var bytes = (byte[])ctx.Items["bytes"]; var scene = (DiagramScene)ctx.Items["scene"];
         ctx.EnsureCanWrite(ct);
-        try { await WriteNewAsync(target, svg, ct); }
+        try { await WriteNewAsync(target, bytes, ct); }
         catch (IOException) when (File.Exists(target)) { return ToolResult.Fail("exists", "A file with that name appeared just now; nothing was overwritten."); }
-        var r = SvgInspector.Inspect(svg);
+        var images = new JsonArray(scene.Shapes.Where(s => s.Image is not null).Select(s => (JsonNode)new JsonObject { ["file"] = s.Image!.Name, ["sha256"] = s.Image.Sha256 }).ToArray());
+        if (ctx.Items.TryGetValue("plan", out var pl))
+        {
+            var plan = (RasterPlan)pl;
+            var st = new JsonObject
+            {
+                ["path"] = target, ["format"] = "png", ["width"] = plan.Width, ["height"] = plan.Height, ["nodes"] = scene.Nodes.Count, ["edges"] = scene.Edges.Count,
+                ["labels"] = plan.Labels.Count, ["images"] = images, ["note"] = "PNG picture: opens in Paint, Photos and any image editor.",
+            };
+            return ToolResult.Ok(st, $"I drew the diagram and saved it as {Path.GetFileName(target)} ({plan.Width}×{plan.Height}).", false, [target]);
+        }
+        var r = SvgInspector.Inspect(bytes);
         var state = new JsonObject
         {
-            ["path"] = target, ["width"] = r.Width, ["height"] = r.Height, ["nodes"] = r.Nodes.Count, ["edges"] = r.Edges.Count,
-            ["images"] = new JsonArray(scene.Shapes.Where(s => s.Image is not null).Select(s => (JsonNode)new JsonObject { ["file"] = s.Image!.Name, ["sha256"] = s.Image.Sha256 }).ToArray()),
-            ["note"] = "SVG opens in a web browser and most drawing apps; Paint can't open SVG.",
+            ["path"] = target, ["format"] = "svg", ["width"] = r.Width, ["height"] = r.Height, ["nodes"] = r.Nodes.Count, ["edges"] = r.Edges.Count,
+            ["images"] = images,
+            ["note"] = "SVG opens in a web browser and most drawing apps; Paint can't open SVG (use format png for Paint).",
         };
         return ToolResult.Ok(state, $"I drew the diagram and saved it as {Path.GetFileName(target)} ({r.Width:0}×{r.Height:0}).", false, [target]);
     }
@@ -152,7 +260,10 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
     {
         if (result.Outcome != ToolOutcome.Success) return ValueTask.FromResult(new ToolVerification(false, result.Outcome));
-        var problems = Check((string)ctx.Items["target"], (byte[])ctx.Items["svg"], (DiagramScene)ctx.Items["scene"]);
+        var target = (string)ctx.Items["target"]; var bytes = (byte[])ctx.Items["bytes"];
+        if (ctx.Items.TryGetValue("plan", out var pl))
+            return ValueTask.FromResult(VerifyPicture(target, bytes, (RasterPlan)pl, "diagram", ct));
+        var problems = Check(target, bytes, (DiagramScene)ctx.Items["scene"]);
         return ValueTask.FromResult(problems.Count == 0 ? new ToolVerification(true, ToolOutcome.Success)
             : new ToolVerification(false, ToolOutcome.Unknown, "The saved drawing didn't check out: " + string.Join("; ", problems.Take(3))));
     }
@@ -200,8 +311,8 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
 {
     public override ToolDefinition Definition { get; } = new(
         "create_image_composition",
-        "Make a NEW PNG image by placing the user's own PNG or BMP images (and coloured rectangles or frames) on a canvas, e.g. a collage, a banner or photos side by side. " +
-        "Images are scaled into their box (fit contain, cover or stretch). No text (use create_diagram with kind canvas for labels). JPEG inputs aren't supported here. Never overwrites.",
+        "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, and text labels on a canvas, e.g. a collage, a banner or photos side by side with captions. " +
+        "Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
         Schema.Object(
             ("folder", FolderArg, true),
             ("name", NameArg, true),
@@ -209,14 +320,17 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
             ("height", Schema.Int("Canvas height in pixels", 1, RasterLimits.MaxSide), true),
             ("background", Schema.Str("Background colour (#RRGGBB, #RRGGBBAA, white, transparent…; default white)", null, 12), false),
             ("layers", Schema.Array("Drawn in order", Schema.Object(
-                ("type", Schema.Str("image or rect", null, 6, "image", "rect"), true),
+                ("type", Schema.Str("image, rect or text", null, 6, "image", "rect", "text"), true),
                 ("path", Schema.Str("image: the user's PNG/BMP file", null, 400), false),
                 ("x", Schema.Int("Left", -RasterLimits.MaxSide, RasterLimits.MaxSide), true),
                 ("y", Schema.Int("Top", -RasterLimits.MaxSide, RasterLimits.MaxSide), true),
-                ("w", Schema.Int("Box width", 1, RasterLimits.MaxSide), true),
-                ("h", Schema.Int("Box height", 1, RasterLimits.MaxSide), true),
+                ("w", Schema.Int("Box width (image, rect)", 1, RasterLimits.MaxSide), false),
+                ("h", Schema.Int("Box height (image, rect)", 1, RasterLimits.MaxSide), false),
+                ("text", Schema.Str("text: the words to draw (\\n for a new line)", null, 300), false),
+                ("fontSize", Schema.Int("text: size in pixels (default 16)", 6, 200), false),
+                ("plate", Schema.Str("text: colour of a plate behind the text, for contrast", null, 12), false),
                 ("fit", Schema.Str("contain (default), cover or stretch", null, 8, "contain", "cover", "stretch"), false),
-                ("fill", Schema.Str("rect: fill colour", null, 12), false),
+                ("fill", Schema.Str("rect: fill colour; text: text colour (default black)", null, 12), false),
                 ("stroke", Schema.Str("rect: frame colour", null, 12), false),
                 ("strokeWidth", Schema.Int("rect: frame width", 0, 200), false),
                 ("opacity", Schema.Int("0-100 (default 100)", 0, 100), false)), 40), true),
@@ -231,6 +345,7 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
             long total = 0;
             var sources = new JsonArray();
             var layers = new List<CompositionLayer>();
+            var labels = new List<ExpectedLabel>();
             var decoded = new Dictionary<string, RgbaImage>(StringComparer.Ordinal);     // each distinct image is decoded once
             long pixelBudget = maxPixelsPerCall - (long)Int(args, "width", 1) * Int(args, "height", 1);
             foreach (var o in args["layers"]!.AsArray().OfType<JsonObject>())
@@ -255,7 +370,20 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
                     }
                     sources.Add(new JsonObject { ["file"] = asset.Name, ["sha256"] = asset.Sha256, ["width"] = img.Width, ["height"] = img.Height });
                 }
+                else if (type == "text")
+                {
+                    if (o["text"]?.GetValue<string>() is not { } t || t.Trim().Length == 0) throw new CreativeRejectedException("invalid_layer", "A text layer needs 'text'.");
+                    var size = Int(o, "fontSize", 16);
+                    var color = ImageComposer.ParseColor(o["fill"]?.GetValue<string>(), (0, 0, 0, 255));
+                    var plate = o["plate"] is null ? ((byte, byte, byte, byte)?)null : ImageComposer.ParseColor(o["plate"]!.GetValue<string>(), default);
+                    var words = t.Replace("\r", "", StringComparison.Ordinal);
+                    layers.Add(new CompositionLayer("text", Int(o, "x", 0), Int(o, "y", 0), 1, 1, null, "contain", color, plate, 0, 1, words, size));   // labels are always fully opaque
+                    foreach (var line in TextRaster.Layout(words, Int(o, "x", 0), Int(o, "y", 0) + TextRaster.AscentPx(size), size, "start"))
+                        if (line.Text.Trim().Length > 0) labels.Add(new ExpectedLabel("text", line, color));
+                    continue;
+                }
                 else if (o["fill"] is null && o["stroke"] is null) throw new CreativeRejectedException("invalid_layer", "A rect layer needs a fill or a stroke colour.");
+                if (o["w"] is null || o["h"] is null) throw new CreativeRejectedException("invalid_layer", $"An {type} layer needs 'w' and 'h'.");
                 layers.Add(new CompositionLayer(type, Int(o, "x", 0), Int(o, "y", 0), Int(o, "w", 1), Int(o, "h", 1), img, o["fit"]?.GetValue<string>() ?? "contain",
                     o["fill"] is null ? null : ImageComposer.ParseColor(o["fill"]!.GetValue<string>(), default),
                     o["stroke"] is null ? null : ImageComposer.ParseColor(o["stroke"]!.GetValue<string>(), default),
@@ -267,6 +395,7 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
             if (args["attribution"]?.GetValue<string>() is { Length: > 0 } attr) text["Source"] = attr;
             ctx.Items["target"] = target; ctx.Items["png"] = Png.Encode(composed, text); ctx.Items["pixels"] = Developer.CodeWorkspace.Sha256(composed.Pixels);
             ctx.Items["size"] = (composed.Width, composed.Height); ctx.Items["sources"] = sources;
+            ctx.Items["labels"] = new RasterPlan(composed.Width, composed.Height, labels, []);
         }
         catch (CreativeRejectedException ex) { return Invalid(ex.Code, ex.Message); }
         return ValueTask.FromResult(ToolValidation.Valid());
@@ -299,7 +428,12 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
             }
             catch (CreativeRejectedException ex) { problem = ex.Message; }
         }
-        return ValueTask.FromResult(problem is null ? new ToolVerification(true, ToolOutcome.Success) : new ToolVerification(false, ToolOutcome.Unknown, "The saved image didn't check out: " + problem));
+        if (problem is not null) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved image didn't check out: " + problem));
+        // U11-D: text layers must be legible on the saved pixels (not covered by a later layer, not on a same-coloured
+        // background, not with characters the font can't draw); otherwise the result is Partial, never a success
+        var plan = (RasterPlan)ctx.Items["labels"];
+        return ValueTask.FromResult(plan.Labels.Count == 0 ? new ToolVerification(true, ToolOutcome.Success)
+            : VerifyPicture((string)ctx.Items["target"], (byte[])ctx.Items["png"], plan, "image", ct));
     }
 }
 
@@ -399,4 +533,172 @@ public sealed class TemplateCapability : ICapabilityAdapter
 
     public ValueTask<bool> RollbackAsync(JsonObject args, CapabilityEffect effect, CapabilityContext ctx, CancellationToken ct) =>
         ValueTask.FromResult(false); // a wrong new file is reported, not deleted; the user decides (no permanent delete through the SDK)
+}
+
+/// <summary>
+/// create_map (U11-D, B16): a NEW labelled point map from named coordinates the user supplied (e.g. read from their CSV):
+/// one marker and one label per point, plate carrée projection of a lon/lat box, a footer that names the data source and
+/// states that no borders are drawn. PNG (default; Paint/Photos) or SVG. Verified on the saved file: size, every marker
+/// at its projected pixel and, inverted, within half a pixel's worth of degrees of the source coordinates, every label
+/// legible and next to its own marker, the footer legible. A label that couldn't be placed or drawn makes it Partial.
+/// </summary>
+public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
+{
+    public override ToolDefinition Definition { get; } = new(
+        "create_map",
+        "Draw a NEW labelled point map picture from named coordinates (latitude/longitude in degrees, e.g. cities read from the user's file): a marker and a label per point, " +
+        "plate carrée projection, a footer with the data source and 'no borders drawn'. It draws points only, never borders. format png (default; opens in Paint/Photos) or svg. Never overwrites.",
+        Schema.Object(
+            ("folder", FolderArg, true),
+            ("name", NameArg, true),
+            ("title", Schema.Str("Title at the top", null, 120), false),
+            ("points", Schema.Array("Named points", Schema.Object(
+                ("name", Schema.Str("Label, e.g. a city name", null, 60), true),
+                ("lat", Schema.Num("Latitude in degrees (north positive)", -85, 85), true),
+                ("lon", Schema.Num("Longitude in degrees (east positive)", -180, 180), true)), MapRenderer.MaxPoints), true),
+            ("west", Schema.Num("Map area: west longitude (optional; default fits the points)", -180, 180), false),
+            ("east", Schema.Num("Map area: east longitude", -180, 180), false),
+            ("south", Schema.Num("Map area: south latitude", -85, 85), false),
+            ("north", Schema.Num("Map area: north latitude", -85, 85), false),
+            ("width", Schema.Int("Picture width in pixels (default 800)", MapRenderer.MinWidth, MapRenderer.MaxWidth), false),
+            ("format", Schema.Str("png (default) or svg", null, 3, "png", "svg"), false),
+            ("attribution", Schema.Str("The actual source of these coordinates (the user's file or the website they came from) and its licence if known; printed on the map. Never invent a source.", null, 300), true)),
+        RiskTier.LowReversible, true);
+
+    internal static MapSpec Spec(JsonObject a)
+    {
+        double D(JsonNode? n) => n is JsonValue v ? double.Parse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : double.NaN;
+        var pts = (a["points"] as JsonArray ?? []).OfType<JsonObject>().Select(o => new MapPoint((o["name"]?.GetValue<string>() ?? "").Trim(), D(o["lat"]), D(o["lon"]))).ToList();
+        if (pts.Count == 0) throw new CreativeRejectedException("invalid_map", "A map needs at least one point.");
+        var given = new[] { "west", "east", "south", "north" }.Count(k => a[k] is not null);
+        if (given is > 0 and < 4) throw new CreativeRejectedException("invalid_map", "Give all four of west, east, south and north, or none.");
+        var (w, e, s, n) = given == 4 ? (D(a["west"]), D(a["east"]), D(a["south"]), D(a["north"])) : MapRenderer.AutoBounds(pts);
+        return new MapSpec(a["title"]?.GetValue<string>() ?? "", pts, w, e, s, n, a["width"] is null ? 800 : (int)Math.Round(D(a["width"])), a["attribution"]?.GetValue<string>() ?? "");
+    }
+
+    public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    {
+        var format = args["format"]?.GetValue<string>() == "svg" ? "svg" : "png";
+        if (!TryTarget(args, format, out var target, out var err)) return Invalid("path_not_allowed", err);
+        try
+        {
+            var layout = MapRenderer.Plan(Spec(args));
+            ctx.Items["target"] = target; ctx.Items["layout"] = layout;
+            if (format == "png")
+            {
+                var (img, plan) = MapRenderer.RenderPng(layout, ct);
+                var png = Png.Encode(img, new Dictionary<string, string> { ["Software"] = "VoxStride", ["Title"] = layout.Spec.Title.Length > 0 ? layout.Spec.Title : "Map", ["Source"] = layout.Spec.Attribution.Trim(), ["Comment"] = MapRenderer.FooterText(layout.Spec) });
+                var problems = SceneRaster.Check(Png.Decode(png, ct), plan, out _);
+                if (problems.Count > 0) return Invalid("render_failed", "The map didn't check out, so nothing was saved: " + string.Join("; ", problems.Take(3)));
+                ctx.Items["bytes"] = png; ctx.Items["plan"] = plan;
+            }
+            else
+            {
+                var scene = MapRenderer.SvgScene(layout);
+                var svg = DiagramRenderer.Render(scene);
+                var problems = CreateDiagramTool.CheckBytes(svg, scene);
+                if (problems.Count > 0) return Invalid("render_failed", "The map didn't check out, so nothing was saved: " + string.Join("; ", problems.Take(3)));
+                ctx.Items["bytes"] = svg; ctx.Items["scene"] = scene;
+            }
+        }
+        catch (CreativeRejectedException ex) { return Invalid(ex.Code, ex.Message); }
+        return ValueTask.FromResult(ToolValidation.Valid());
+    }
+
+    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    {
+        var target = (string)ctx.Items["target"]; var bytes = (byte[])ctx.Items["bytes"]; var l = (MapRenderer.Layout)ctx.Items["layout"];
+        ctx.EnsureCanWrite(ct);
+        try { await WriteNewAsync(target, bytes, ct); }
+        catch (IOException) when (File.Exists(target)) { return ToolResult.Fail("exists", "A file with that name appeared just now; nothing was overwritten."); }
+        var state = new JsonObject
+        {
+            ["path"] = target, ["format"] = Path.GetExtension(target).TrimStart('.'), ["width"] = l.Width, ["height"] = l.Height, ["points"] = l.Points.Count,
+            ["labelsPlaced"] = l.Points.Count(p => p.Label is { Drawn: true }),
+            ["projection"] = "plate carrée (equirectangular)", ["bordersDrawn"] = false, ["attribution"] = l.Spec.Attribution.Trim(),
+            ["note"] = "Points and labels only; no borders or boundaries are drawn or claimed.",
+        };
+        return ToolResult.Ok(state, $"I drew the map and saved it as {Path.GetFileName(target)} ({l.Width}×{l.Height}).", false, [target]);
+    }
+
+    public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
+    {
+        if (result.Outcome != ToolOutcome.Success) return ValueTask.FromResult(new ToolVerification(false, result.Outcome));
+        var target = (string)ctx.Items["target"]; var bytes = (byte[])ctx.Items["bytes"]; var l = (MapRenderer.Layout)ctx.Items["layout"];
+        var where = Positions(target, l, ct, out var problem);
+        if (problem is not null) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved map didn't check out: " + problem));
+        // every marker found on the saved file, inverted back to degrees, must match its source coordinates
+        var tol = 0.75 / l.Scale;
+        var unverifiable = l.Points.Where(p => Crowded(l, p)).Select(p => p.Point.Name).ToList();
+        var off = l.Points.Where(p => !Crowded(l, p) && (!where.TryGetValue(p.Point.Name, out var ll) || Math.Abs(ll.Lat - p.Point.Lat) > tol || Math.Abs(ll.Lon - p.Point.Lon) > tol)).Select(p => p.Point.Name).ToList();
+        if (off.Count > 0) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved map has markers away from their coordinates: " + string.Join(", ", off.Take(5))));
+        // each placed label must sit next to its own marker
+        var far = l.Points.Where(p => p.Label is { } lb && Distance(lb, p.X, p.Y) > MapRenderer.LabelGap + 4).Select(p => p.Point.Name).ToList();
+        if (far.Count > 0) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "Labels aren't next to their markers: " + string.Join(", ", far.Take(5))));
+        ToolVerification Unverifiable(ToolVerification v) => unverifiable.Count == 0 || !v.Verified ? v
+            : new ToolVerification(true, ToolOutcome.Partial, (v.Outcome == ToolOutcome.Partial ? v.Message + " Also, " : $"I saved the map as {Path.GetFileName(target)}, but ") +
+                $"{unverifiable.Count} marker(s) overlap others, so their positions couldn't be checked on the saved file: {string.Join(", ", unverifiable.Take(6))}" + (unverifiable.Count > 6 ? "…" : "") + ".");
+        if (ctx.Items.TryGetValue("plan", out var pl)) return ValueTask.FromResult(Unverifiable(VerifyPicture(target, bytes, (RasterPlan)pl, "map", ct)));
+        var problems = CreateDiagramTool.Check(target, bytes, (DiagramScene)ctx.Items["scene"]);
+        if (problems.Count > 0) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved map didn't check out: " + string.Join("; ", problems.Take(3))));
+        var unplaced = l.Points.Where(p => p.Label is not { Drawn: true }).Select(p => p.Point.Name).ToList();
+        return ValueTask.FromResult(Unverifiable(unplaced.Count == 0 ? new ToolVerification(true, ToolOutcome.Success, $"I saved the map as {Path.GetFileName(target)}; every point and label matches the planned rendering in the saved file.")
+            : new ToolVerification(true, ToolOutcome.Partial, $"I saved the map as {Path.GetFileName(target)}, but {unplaced.Count} label(s) couldn't be drawn, so it isn't finished: " + string.Join(", ", unplaced.Take(6)) + ".")));
+    }
+
+    /// <summary>A marker that touches another one: its own centre can't be measured on the saved picture.</summary>
+    internal static bool Crowded(MapRenderer.Layout l, PlacedPoint p) =>
+        l.Points.Any(o => !ReferenceEquals(o, p) && Math.Abs(o.X - p.X) < 2 * MapRenderer.MarkerRadius + 8 && Math.Abs(o.Y - p.Y) < 2 * MapRenderer.MarkerRadius + 8);
+
+    private static double Distance(TextLine b, double x, double y)
+    {
+        var dx = Math.Max(Math.Max(b.BoxX - x, 0), x - (b.BoxX + b.BoxW));
+        var dy = Math.Max(Math.Max(b.BoxY - y, 0), y - (b.BoxY + b.BoxH));
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>Marker centres found in the SAVED file (red-pixel centroid near each expected spot for PNG; ellipse centres
+    /// for SVG), inverted to degrees.</summary>
+    private static Dictionary<string, (double Lat, double Lon)> Positions(string target, MapRenderer.Layout l, CancellationToken ct, out string? problem)
+    {
+        problem = null;
+        var res = new Dictionary<string, (double, double)>(StringComparer.Ordinal);
+        var disk = ReadBack(target, RasterLimits.MaxFileBytes);
+        if (disk is null) { problem = "the file isn't there"; return res; }
+        if (Png.IsPng(disk))
+        {
+            RgbaImage pic;
+            try { pic = Png.Decode(disk, ct); } catch (CreativeRejectedException ex) { problem = ex.Message; return res; }
+            foreach (var p in l.Points)
+            {
+                // a marker that overlaps another one has no centroid of its own: its colour at its pixel is checked by
+                // the picture's marks instead (VerifyPicture); every separate marker is located and inverted here
+                if (Crowded(l, p)) continue;     // no position of its own can be measured: reported as unverifiable, never assumed
+                double sx = 0, sy = 0, n = 0;
+                for (var y = (int)p.Y - 8; y <= (int)p.Y + 8; y++)
+                    for (var x = (int)p.X - 8; x <= (int)p.X + 8; x++)
+                    {
+                        if (x < 0 || y < 0 || x >= pic.Width || y >= pic.Height) continue;
+                        var c = pic.Get(x, y);
+                        if (c.R > 180 && c.G < 90 && c.B < 90) { sx += x + 0.5; sy += y + 0.5; n++; }
+                    }
+                if (n >= 9) res[p.Point.Name] = MapRenderer.Unproject(l, sx / n, sy / n);
+            }
+            return res;
+        }
+        try
+        {
+            using var ms = new MemoryStream(disk);
+            var doc = System.Xml.Linq.XDocument.Load(System.Xml.XmlReader.Create(ms, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit }));
+            var dots = doc.Descendants().Where(e => e.Name.LocalName == "ellipse")
+                .Select(e => (X: double.Parse((string?)e.Attribute("cx") ?? "NaN", System.Globalization.CultureInfo.InvariantCulture), Y: double.Parse((string?)e.Attribute("cy") ?? "NaN", System.Globalization.CultureInfo.InvariantCulture))).ToList();
+            foreach (var p in l.Points)
+            {
+                var near = dots.Where(d => Math.Abs(d.X - p.X) < 8 && Math.Abs(d.Y - p.Y) < 8).ToList();
+                if (near.Count > 0) res[p.Point.Name] = MapRenderer.Unproject(l, near[0].X, near[0].Y);
+            }
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or FormatException) { problem = "the SVG doesn't parse"; }
+        return res;
+    }
 }

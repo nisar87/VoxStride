@@ -13,6 +13,8 @@ namespace Xunit
     public sealed class InlineDataAttribute(params object?[] data) : Attribute { public object?[] Data { get; } = data; }
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class CollectionAttribute(string name) : Attribute { public string Name { get; } = name; } // shim runs tests sequentially anyway
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class CollectionDefinitionAttribute(string name) : Attribute { public string Name { get; } = name; public bool DisableParallelization { get; set; } }
 
     public sealed class AssertException(string m) : Exception(m);
 

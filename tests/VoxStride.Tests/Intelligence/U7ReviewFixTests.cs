@@ -273,7 +273,7 @@ public sealed class U7ReviewFixTests : IDisposable
             doc.Descendants().First(e => e.Name.LocalName == "g" && (string?)e.Attribute("class") == "edge").Remove();
             doc.Save(target);
         }), "create_diagram_tampered"));
-        var r = await _c.Call("create_diagram_tampered", Args(("folder", "Desktop"), ("name", "flow"), ("kind", "flowchart"),
+        var r = await _c.Call("create_diagram_tampered", Args(("folder", "Desktop"), ("name", "flow"), ("format", "svg"), ("kind", "flowchart"),
             ("nodes", new JsonArray(new JsonObject { ["id"] = "a", ["label"] = "A" }, new JsonObject { ["id"] = "b", ["label"] = "B" })),
             ("edges", new JsonArray(new JsonObject { ["from"] = "a", ["to"] = "b" }))));
         Assert.False(r.Verified);
@@ -287,7 +287,7 @@ public sealed class U7ReviewFixTests : IDisposable
     public async Task M9_a_bmp_on_a_canvas_is_embedded_and_verified()
     {
         _c.PutBytes("photo.bmp", IndependentImages.SolidBmp(3, 2, 10, 20, 30));
-        var r = await _c.Call("create_diagram", Args(("folder", "Desktop"), ("name", "b"), ("kind", "canvas"), ("width", 50), ("height", 50),
+        var r = await _c.Call("create_diagram", Args(("folder", "Desktop"), ("name", "b"), ("format", "svg"), ("kind", "canvas"), ("width", 50), ("height", 50),
             ("shapes", new JsonArray(new JsonObject { ["type"] = "image", ["x"] = 0, ["y"] = 0, ["w"] = 30, ["h"] = 20, ["imagePath"] = "Desktop/photo.bmp" }))));
         Assert.True(r.Verified, r.Message);
         Assert.Contains("data:image/bmp;base64,", File.ReadAllText(Path.Combine(_c.Desk, "b.svg")), StringComparison.Ordinal);

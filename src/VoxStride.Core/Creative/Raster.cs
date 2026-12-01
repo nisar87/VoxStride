@@ -252,7 +252,7 @@ public static class Bmp
 
 /// <summary>A layer of a composition: an image placed in a box (fit contain/cover/stretch) or a filled/outlined rectangle.</summary>
 public sealed record CompositionLayer(string Type, int X, int Y, int W, int H, RgbaImage? Image = null, string Fit = "contain", (byte R, byte G, byte B, byte A)? Fill = null,
-    (byte R, byte G, byte B, byte A)? Stroke = null, int StrokeWidth = 0, double Opacity = 1);
+    (byte R, byte G, byte B, byte A)? Stroke = null, int StrokeWidth = 0, double Opacity = 1, string? Text = null, double FontSize = 0);
 
 /// <summary>Deterministic compositor: background, then each layer in order with alpha blending and bilinear scaling.</summary>
 public static class ImageComposer
@@ -264,6 +264,7 @@ public static class ImageComposer
         {
             "white" => "#ffffff", "black" => "#000000", "gray" => "#808080", "lightgray" => "#d3d3d3", "red" => "#ff0000", "green" => "#008000", "blue" => "#0000ff",
             "orange" => "#ffa500", "yellow" => "#ffff00", "purple" => "#800080", "teal" => "#008080", "navy" => "#000080", "transparent" => "#00000000",
+            "lightblue" => "#add8e6", "lightyellow" => "#ffffe0", "lightgreen" => "#90ee90", "pink" => "#ffc0cb",
             _ => c,
         };
         if (System.Text.RegularExpressions.Regex.IsMatch(named, "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"))
@@ -278,13 +279,15 @@ public static class ImageComposer
     {
         if (width is < 1 or > RasterLimits.MaxSide || height is < 1 or > RasterLimits.MaxSide) throw new CreativeRejectedException("invalid_size", $"Width and height must be between 1 and {RasterLimits.MaxSide}.");
         var img = new RgbaImage(width, height);
+        var budget = new RasterBudget();          // U11-D review: rect/image/text layers share one bounded work budget
         for (var i = 0; i < img.Pixels.Length; i += 4) { img.Pixels[i] = background.R; img.Pixels[i + 1] = background.G; img.Pixels[i + 2] = background.B; img.Pixels[i + 3] = background.A; }
         foreach (var l in layers)
         {
             ct.ThrowIfCancellationRequested();
-            if (l.W <= 0 || l.H <= 0) throw new CreativeRejectedException("invalid_layer", "Every layer needs a positive width and height.");
+            if (l.Type != "text" && (l.W <= 0 || l.H <= 0)) throw new CreativeRejectedException("invalid_layer", "Every layer needs a positive width and height.");
             if (l.Type == "rect")
             {
+                budget.Charge((long)Math.Max(0, Math.Min(width, (long)l.X + l.W) - Math.Max(0, l.X)) * Math.Max(0, Math.Min(height, (long)l.Y + l.H) - Math.Max(0, l.Y)));
                 int rx0 = Math.Max(0, l.X), rx1 = (int)Math.Min(width, (long)l.X + l.W), ry0 = Math.Max(0, l.Y), ry1 = (int)Math.Min(height, (long)l.Y + l.H);
                 if (l.Fill is { } f)
                     for (var y = ry0; y < ry1; y++) { if ((y & 255) == 0) ct.ThrowIfCancellationRequested(); for (var x = rx0; x < rx1; x++) Blend(img, x, y, f, l.Opacity); }
@@ -315,7 +318,20 @@ public static class ImageComposer
                     }
                 }
             }
-            else throw new CreativeRejectedException("invalid_layer", "Layers are 'image' or 'rect'.");
+            else if (l.Type == "text" && l.Text is { Length: > 0 } text)
+            {
+                // U11-D (G-1): labels drawn with the bundled font; the top of the text box is at (X, Y)
+                var color = l.Fill ?? (0, 0, 0, 255);
+                var canvas = new RasterCanvas(img, budget, ct);
+                var size = l.FontSize > 0 ? l.FontSize : 16;
+                if (l.Stroke is { } plate)
+                {
+                    var (w, h) = TextRaster.Measure(text, size);
+                    canvas.FillRect(l.X - 4, l.Y - 2, w + 8, h + 4, plate, l.Opacity);
+                }
+                canvas.DrawText(text, l.X, l.Y + TextRaster.AscentPx(size), size, color, "start", l.Opacity);
+            }
+            else throw new CreativeRejectedException("invalid_layer", "Layers are 'image', 'rect' or 'text'.");
         }
         return img;
     }
@@ -334,7 +350,7 @@ public static class ImageComposer
         return (Ch(0), Ch(1), Ch(2), Ch(3));
     }
 
-    private static void Blend(RgbaImage img, int x, int y, (byte R, byte G, byte B, byte A) c, double opacity)
+    internal static void Blend(RgbaImage img, int x, int y, (byte R, byte G, byte B, byte A) c, double opacity)
     {
         if (x < 0 || y < 0 || x >= img.Width || y >= img.Height) return;
         var i = (y * img.Width + x) * 4;

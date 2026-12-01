@@ -45,6 +45,7 @@ public sealed class IntegrationU7U9Tests
     {
         "system_get_free_space", "system_list_drives", "apps_list", "web_download_check",
         "pc_check_performance", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status", "pc_check_uninstall",
+        "apps_search_packages", "apps_check_package",                                                                   // G-2 read-only package queries
     };
 
     /// <summary>Changing tools whose only claim is the keyboard/mouse/focus: they deliberately take the foreground (input,
@@ -66,6 +67,7 @@ public sealed class IntegrationU7U9Tests
         "memory_remember", "memory_forget", "memory_correct", "memory_recall", "memory_settings", "memory_export",           // U8: the user's own words only
         "workflow_save", "workflow_review", "workflow_run", "workflow_list", "workflow_manage", "workflow_schedule",       // U8: replays run as tasks, the library doesn't
         "code_build_check",                                                                                                // U7: runs project build code
+        "apps_install_package", "apps_update_package",                                                                     // G-2: installers and Windows' permission prompt need the user
     };
 
     [Fact]

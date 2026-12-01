@@ -246,7 +246,9 @@ public sealed class WebExtractTool(WebResearchService research) : WebResearchToo
             if (next is null) stopped = "no_next_link";
         }
 
-        var complete = stopped is "no_next_link" or "loop_detected" or null;
+        // U11-D (O-1): "complete" means every page was read AND rows were found; zero rows (e.g. a page whose table is
+        // filled in by script after loading) is never complete
+        var complete = (stopped is "no_next_link" or "loop_detected" or null) && rows.Count > 0;
         var outRows = new JsonArray();
         if (header is not null)
         {
@@ -268,6 +270,7 @@ public sealed class WebExtractTool(WebResearchService research) : WebResearchToo
             var s when s?.StartsWith("page_", StringComparison.Ordinal) == true => " A page couldn't be read: " + pagesJson[^1]?["detail"]?.GetValue<string>(),
             "no_table_found" or "no_list_found" => " I didn't find a matching " + (list ? "list" : "table") + " on the page.",
             "table_missing_on_page" or "list_missing_on_page" => " A later page didn't have the " + (list ? "list" : "table") + ".",
+            _ when rows.Count == 0 => " The " + (list ? "list" : "table") + " had no rows I could read (it may be filled in by the page later), so nothing was extracted.",
             _ => "",
         };
         var msg = $"Extracted {rows.Count} row(s) from {pagesOk} page(s)" + (duplicates > 0 ? $", {duplicates} duplicate(s) removed" : "") + "." + why;

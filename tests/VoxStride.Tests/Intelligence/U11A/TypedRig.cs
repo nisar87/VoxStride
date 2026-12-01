@@ -387,7 +387,8 @@ public sealed class TypedRig : IAsyncDisposable
             new VoxStride.Core.Developer.UnavailableBuildRunner(), Time, Path.Combine(AppData, "build-sandbox"));
         Registry.Add(new CodeListFilesTool(Code)).Add(new CodeReadFileTool(Code)).Add(new CodeSearchTool(Code)).Add(new CodeFindBuildErrorsTool(Code))
             .Add(new CodeProposePatchTool(Code)).Add(new CodeApplyPatchTool(Code)).Add(new CodeUndoPatchTool(Code)).Add(new CodeBuildPlanTool(Code)).Add(new CodeBuildCheckTool(Code))
-            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
+            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope))
+            .Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));
         Capabilities = new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope);
         Capabilities.Register(new TemplateCapability());
         Ui = new UiSession(Desktop, null, Time);

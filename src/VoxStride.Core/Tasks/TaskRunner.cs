@@ -32,6 +32,8 @@ public sealed class TaskRunner : IAsyncDisposable
     private readonly SemaphoreSlim _wake = new(0);
     private readonly ConcurrentDictionary<Guid, byte> _requeueAfterStop = new();
     private readonly ConcurrentDictionary<Guid, byte> _careful = new();      // task read untrusted content in this attempt
+    internal int CarefulCount => _careful.Count;
+    internal int CommandMapCount => _taskOfCommand.Count;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
 
@@ -123,7 +125,10 @@ public sealed class TaskRunner : IAsyncDisposable
         || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
         || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page" // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
         || tool is "files_open"       // U11-A: opens a window for the user to look at; only when they asked in the conversation
-        || tool is "code_build_check"; // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
+        || tool is "code_build_check" // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
+        // G-2: installing or updating software opens an installer and may need Windows' permission prompt: the user must be
+        // there, so only from the conversation. Search and check are read-only and may run in tasks (untrusted output).
+        || tool is "apps_install_package" or "apps_update_package";
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still
@@ -215,6 +220,9 @@ public sealed class TaskRunner : IAsyncDisposable
         finally
         {
             _taskOfCommand.TryRemove(cmd.CommandId, out _);
+            // careful mode is per attempt (cleared when an attempt starts); once this attempt's command is unmapped no later
+            // step can be attributed to it, so its flag is dropped too (soak finding: one entry per task was kept forever)
+            _careful.TryRemove(task.Id, out _);
             try { AttemptEnded?.Invoke($"task:{task.Id:N}:{cmd.CommandId:N}"); } catch (Exception ex) { Log.Warn("tasks", "attempt-ended listener failed", ex); }
             _requeueAfterStop.TryRemove(task.Id, out _);
             if (_running.TryRemove(task.Id, out var r)) r.Cts.Dispose();

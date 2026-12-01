@@ -7,6 +7,10 @@
     <ProjectReference Include="..\VoxStride.Contracts\VoxStride.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- U11-D (G-1): subset of DejaVu Sans (Bitstream Vera licence; docs/release/THIRD_PARTY_NOTICES.md), read lazily -->
+    <EmbeddedResource Include="Creative\Fonts\DejaVuSans-subset.ttf" LogicalName="VoxStride.Core.Creative.Fonts.DejaVuSans-subset.ttf" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="VoxStride.Tests" />
   </ItemGroup>
 </Project>

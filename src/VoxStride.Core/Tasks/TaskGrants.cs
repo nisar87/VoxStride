@@ -15,6 +15,10 @@ public sealed class TaskGrantIssuer(TimeProvider time)
     /// <summary>Identifies this run of the app; grants issued by an earlier run are never valid for writes.</summary>
     public Guid ProcessInstance { get; } = Guid.NewGuid();
     private readonly ConcurrentDictionary<Guid, byte> _revoked = new();
+    private readonly ConcurrentQueue<Guid> _revokedOrder = new();
+    /// <summary>Revoked ids kept only to report "revoked" rather than "not issued"; a revoked grant is also removed from
+    /// the issued set, so an evicted id is still refused (soak finding: the set grew by one per task forever).</summary>
+    public const int RevokedMemory = 1024;
     // The exact grant objects this issuer minted. A copy made with `with { ... }` (wider roots, more tools, later expiry)
     // is a different object and is refused: a grant cannot be widened or forged by any other code path (review finding 3).
     private readonly ConcurrentDictionary<Guid, TaskGrant> _issued = new();
@@ -43,7 +47,14 @@ public sealed class TaskGrantIssuer(TimeProvider time)
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
     }
 
-    public void Revoke(Guid grantId) { _revoked[grantId] = 0; _issued.TryRemove(grantId, out _); }
+    public void Revoke(Guid grantId)
+    {
+        _issued.TryRemove(grantId, out _);
+        if (_revoked.TryAdd(grantId, 0)) _revokedOrder.Enqueue(grantId);
+        while (_revoked.Count > RevokedMemory && _revokedOrder.TryDequeue(out var old)) _revoked.TryRemove(old, out _);
+    }
+
+    internal int RevokedCount => _revoked.Count;
 
     /// <summary>May this task, under this grant, run this tool and write these paths?</summary>
     public GrantDecision Check(TaskGrant? grant, Guid taskId, string tool, IEnumerable<string> writePaths)

@@ -32,6 +32,8 @@ public static class DesktopResources
     public const string WebReader = "web:reader";
     /// <summary>U7: the isolated build sandbox (one build at a time).</summary>
     public const string BuildSandbox = "build:sandbox";
+    /// <summary>G-2: the Windows Package Manager (one install/update at a time; installers share Windows Installer).</summary>
+    public const string Packages = "apps:packages";
 
     private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft", "ui_press_keys" /* ctrl+c/v/x */ };
     private static readonly HashSet<string> TakesInput = new(StringComparer.Ordinal)
@@ -43,6 +45,7 @@ public static class DesktopResources
         // restoring windows changes what is under the mouse for everyone else
         "ui_press_keys", "ui_drag", "ui_set_state", "ui_select_option", "apps_arrange_windows", "workspace_restore",
         "pc_open_settings_page", "pc_uninstall_app", // U6: open a Settings window / an app's own uninstaller window
+        "apps_install_package", "apps_update_package", // G-2: the installer's window and Windows' permission prompt come to the front
     };
     private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows", "workspace_save", "ui_scroll" /* never while windows are being arranged or input is sent */ };
     private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal)
@@ -50,6 +53,8 @@ public static class DesktopResources
         "system_get_free_space", "system_list_drives", "apps_list",
         // U6 read-only diagnosis: reads OS counters and inventories only, never the screen, input or user files
         "pc_check_performance", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status", "pc_check_uninstall",
+        // G-2 read-only package queries (a winget child process with no window; never the screen, input or user files)
+        "apps_search_packages", "apps_check_package",
     };
     /// <summary>U6 tools that read or change user files (scoped by FileScope; claims files:user like the file tools).</summary>
     private static readonly HashSet<string> PcUserFiles = new(StringComparer.Ordinal) { "pc_folder_sizes", "pc_cleanup_preview", "pc_cleanup_apply" };
@@ -100,6 +105,7 @@ public static class DesktopResources
         // U8: the workflow library and reminders (bookkeeping, not the desktop); export writes and import reads a user file
         if (tool.StartsWith("workflow_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Workflows, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool == "workflow_manage") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write));
+        if (tool is "apps_install_package" or "apps_update_package") claims.Add(new ResourceClaim(Packages, ResourceAccess.Write));
         if (tool.StartsWith("task_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(TaskList, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // task bookkeeping, not the desktop
         if (claims.Count == 0 && mutates && !ReadOnlyNoDesktop.Contains(tool)) claims.Add(ResourceClaim.Foreground()); // unknown change: strictest
         return claims;

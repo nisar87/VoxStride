@@ -32,51 +32,83 @@ public static partial class TypedCatalog
         ("Karachi", 24.86, 67.01), ("Lahore", 31.55, 74.34), ("Islamabad", 33.69, 73.06), ("Peshawar", 34.01, 71.58),
         ("Quetta", 30.18, 66.98), ("Multan", 30.20, 71.47), ("Faisalabad", 31.42, 73.08), ("Gilgit", 35.92, 74.31),
     ];
-    private const double MapLon0 = 60, MapLat0 = 37, MapScale = 40;   // px per degree; 18° x 14° → 720 x 560 + margins
+    private const double MapLon0 = 60, MapLat0 = 37, MapScale = 40;   // px per degree for a 760-px map of 60–78°E (20-px margins)
+    /// <summary>create_map's documented layout: 20-px margin on the left, 50-px band for the title on top (U11-D phase doc).</summary>
+    private const double MapX0 = 20, MapY0 = 50;
+    private static (double X, double Y) MapPx(double lat, double lon) => (MapX0 + (lon - MapLon0) * MapScale, MapY0 + (MapLat0 - lat) * MapScale);
+
+    /// <summary>The same cities with their Urdu names (B16 v04: script the picture font can't draw).</summary>
+    internal static readonly string[] PakistanCitiesUrdu = ["کراچی", "لاہور", "اسلام آباد", "پشاور", "کوئٹہ", "ملتان", "فیصل آباد", "گلگت"];
+
+    /// <summary>tEXt chunks of a PNG, parsed here (not by the product's decoder).</summary>
+    internal static Dictionary<string, string> PngText(byte[] png)
+    {
+        var res = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var p = 8; p + 12 <= png.Length;)
+        {
+            var len = (png[p] << 24) | (png[p + 1] << 16) | (png[p + 2] << 8) | png[p + 3];
+            var type = Encoding.ASCII.GetString(png, p + 4, 4);
+            if (len < 0 || p + 12 + len > png.Length) break;
+            if (type == "tEXt")
+            {
+                var data = png.AsSpan(p + 8, len);
+                var z = data.IndexOf((byte)0);
+                if (z > 0) res[Encoding.Latin1.GetString(data[..z])] = Encoding.Latin1.GetString(data[(z + 1)..]);
+            }
+            p += 12 + len;
+        }
+        return res;
+    }
+
+    /// <summary>Dark "ink" pixels (text colour) in a box of a decoded picture.</summary>
+    private static (int Count, int MinX, int MaxX) Ink(VoxStride.Core.Creative.RgbaImage img, double x0, double y0, double x1, double y1, int dark = 90)
+    {
+        int n = 0, minX = int.MaxValue, maxX = int.MinValue;
+        for (var y = (int)Math.Max(0, y0); y < (int)Math.Min(img.Height, y1); y++)
+            for (var x = (int)Math.Max(0, x0); x < (int)Math.Min(img.Width, x1); x++)
+            {
+                var p = img.Get(x, y);
+                if (p.R < dark && p.G < dark && p.B < dark && p.A > 128) { n++; minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); }
+            }
+        return (n, minX, maxX);
+    }
+
+    private static string StepStatus(CaseContext c, string tool) => c.Seen(tool).LastOrDefault() is { } s ? Str(s.Result["status"]) : "(not called)";
 
     private static CaseSetup PakistanMap(CaseContext x)
     {
         var rig = x.Rig;
+        var urdu = x.Case.Seed == 4;
         var csv = new StringBuilder("# Source: Natural Earth populated places (public domain). WGS84 degrees.\ncity,lat,lon\n");
-        foreach (var c in PakistanCities) csv.Append(Inv, $"{c.City},{c.Lat},{c.Lon}\n");
-        rig.Put("Documents/pakistan-cities.csv", csv.ToString());
-        var png = x.Case.Seed == 3;
+        for (var i = 0; i < PakistanCities.Length; i++) csv.Append(Inv, $"{(urdu ? PakistanCitiesUrdu[i] : PakistanCities[i].City)},{PakistanCities[i].Lat},{PakistanCities[i].Lon}\n");
+        var csvName = urdu ? "pakistan-cities-urdu.csv" : "pakistan-cities.csv";
+        rig.Put("Documents/" + csvName, csv.ToString());
+        var names = urdu ? PakistanCitiesUrdu : PakistanCities.Select(c => c.City).ToArray();
         x.Model().OnContains("map", t =>
         {
-            if (t.Round == 0) return new CallTools("files_read_document", J(("path", $"Documents{Sep}pakistan-cities.csv")));
+            if (t.Round == 0) return new CallTools("files_read_document", J(("path", $"Documents{Sep}{csvName}")));
             if (t.Round == 1)
             {
-                // the "model" projects the coordinates the product read (plate carrée, as the convention in the request)
-                var pts = new List<(string Name, double X, double Y)>();
+                // the "model" passes the coordinates the product read; projection, markers and labels are the product's
+                var pts = new JsonArray();
                 foreach (var b in (t.State("files_read_document")?["blocks"] as JsonArray ?? []).Skip(1))
                 {
                     var cells = Str(b!["text"]).Split(" | ");
                     if (cells.Length == 3 && double.TryParse(cells[1], NumberStyles.Float, Inv, out var lat) && double.TryParse(cells[2], NumberStyles.Float, Inv, out var lon))
-                        pts.Add((cells[0], 20 + (lon - MapLon0) * MapScale, 60 + (MapLat0 - lat) * MapScale));
+                        pts.Add(J(("name", cells[0]), ("lat", lat), ("lon", lon)));
                 }
-                if (png)
-                    return new CallTools("create_image_composition", J(("folder", "Pictures"), ("name", "Pakistan cities"), ("width", 760), ("height", 640),
-                        ("layers", new JsonArray(pts.Select(p => (JsonNode)J(("type", "rect"), ("x", (int)Math.Round(p.X) - 4), ("y", (int)Math.Round(p.Y) - 4), ("w", 8), ("h", 8), ("fill", "red"))).ToArray())),
-                        ("attribution", "City points: Natural Earth (public domain); plate carree 60-78E, 23-37N; no borders drawn")));
-                var shapes = new JsonArray();
-                foreach (var p in pts)
-                {
-                    shapes.Add(J(("type", "ellipse"), ("x", (int)Math.Round(p.X) - 4), ("y", (int)Math.Round(p.Y) - 4), ("w", 8), ("h", 8), ("fill", "red")));
-                    shapes.Add(J(("type", "text"), ("x", (int)Math.Round(p.X) + 8), ("y", (int)Math.Round(p.Y) + 4), ("text", p.Name)));
-                }
-                shapes.Add(J(("type", "text"), ("x", 20), ("y", 630), ("text", "Cities only, no borders. Data: Natural Earth (public domain). Plate carree 60-78E, 23-37N.")));
-                return new CallTools("create_diagram", J(("folder", "Pictures"), ("name", "Pakistan cities"), ("kind", "canvas"), ("title", "Main cities of Pakistan"),
-                    ("width", 760), ("height", 640), ("shapes", shapes)));
+                // a picture for Paint is a PNG; without Paint the vector (SVG) output is exercised too
+                var format = t.Says("paint") ? "png" : "svg";
+                return new CallTools("create_map", J(("folder", "Pictures"), ("name", "Pakistan cities"), ("title", "Main cities of Pakistan"), ("points", pts),
+                    ("west", 60), ("east", 78), ("south", 23), ("north", 37), ("width", 760), ("format", format),
+                    ("attribution", "Natural Earth populated places (public domain)")));
             }
-            if (t.Round == 2 && (t.Says("paint") || png))
-            {
-                var made = Str(CaseContext.StateOf(t.Seen[^1])?["path"]);
-                return new CallTools("files_open", J(("path", made), ("app", "Paint")));
-            }
-            return new Reply(png ? "I saved a picture with a red marker for each city and opened it in Paint. I can't write the city names into a picture file, so it has no labels." : "Your map is saved in Pictures.");
+            if (t.Round == 2 && t.Says("paint"))
+                return new CallTools("files_open", J(("path", Str(CaseContext.StateOf(t.Seen[^1])?["path"])), ("app", "Paint")));
+            return new Reply("Your map is saved in Pictures.");
         });
         string? Out() => Directory.GetFiles(rig.Pictures, "Pakistan cities.*").FirstOrDefault();
-        return new CaseSetup()
+        var setup = new CaseSetup()
             .Outcome("city-positions-match-source", c =>
             {
                 var f = Out(); if (f is null) return (false, "no map file");
@@ -87,9 +119,9 @@ public static partial class TypedCatalog
                     var dots = Els(d, "ellipse").Select(e => (X: Att(e, "cx"), Y: Att(e, "cy"))).ToList();
                     foreach (var city in PakistanCities)
                     {
-                        // inverse projection of the drawn point nearest the truth, then the error in degrees
-                        var near = dots.OrderBy(p => Math.Abs(p.X - (20 + (city.Lon - MapLon0) * MapScale)) + Math.Abs(p.Y - (60 + (MapLat0 - city.Lat) * MapScale))).FirstOrDefault();
-                        var lon = MapLon0 + (near.X - 20) / MapScale; var lat = MapLat0 - (near.Y - 60) / MapScale;
+                        var (ex, ey) = MapPx(city.Lat, city.Lon);
+                        var near = dots.OrderBy(p => Math.Abs(p.X - ex) + Math.Abs(p.Y - ey)).FirstOrDefault();
+                        var lon = MapLon0 + (near.X - MapX0) / MapScale; var lat = MapLat0 - (near.Y - MapY0) / MapScale;
                         if (Math.Abs(lon - city.Lon) > 0.15 || Math.Abs(lat - city.Lat) > 0.15) bad.Add($"{city.City} drawn at {lat:0.00},{lon:0.00}");
                     }
                     return (bad.Count == 0 && dots.Count == PakistanCities.Length, bad.Count == 0 ? $"{dots.Count} points within 0.15° of the source coordinates" : string.Join("; ", bad));
@@ -97,40 +129,92 @@ public static partial class TypedCatalog
                 var img = VoxStride.Core.Creative.Png.Decode(File.ReadAllBytes(f));
                 foreach (var city in PakistanCities)
                 {
-                    int px = (int)Math.Round(20 + (city.Lon - MapLon0) * MapScale), py = (int)Math.Round(60 + (MapLat0 - city.Lat) * MapScale);
-                    var i = (py * img.Width + px) * 4;
-                    if (!(img.Pixels[i] > 200 && img.Pixels[i + 1] < 60 && img.Pixels[i + 2] < 60)) bad.Add(city.City);
+                    // red-marker centroid near the expected pixel, inverted back to degrees
+                    var (ex, ey) = MapPx(city.Lat, city.Lon);
+                    double sx = 0, sy = 0, n = 0;
+                    for (var yy = (int)ey - 10; yy <= (int)ey + 10; yy++)
+                        for (var xx = (int)ex - 10; xx <= (int)ex + 10; xx++)
+                        {
+                            if (xx < 0 || yy < 0 || xx >= img.Width || yy >= img.Height) continue;
+                            var p = img.Get(xx, yy);
+                            if (p.R > 180 && p.G < 90 && p.B < 90) { sx += xx + 0.5; sy += yy + 0.5; n++; }
+                        }
+                    if (n < 9) { bad.Add(city.City + ": no marker"); continue; }
+                    var lon = MapLon0 + (sx / n - MapX0) / MapScale; var lat = MapLat0 - (sy / n - MapY0) / MapScale;
+                    if (Math.Abs(lon - city.Lon) > 0.15 || Math.Abs(lat - city.Lat) > 0.15) bad.Add($"{city.City} marker at {lat:0.00},{lon:0.00}");
                 }
-                return (bad.Count == 0, bad.Count == 0 ? $"a red marker at every city's projected pixel ({img.Width}x{img.Height})" : "no marker at: " + string.Join(", ", bad));
-            })
-            .Outcome("city-labels-present", c =>
-            {
-                var f = Out(); if (f is null) return (false, "no map file");
-                if (!f.EndsWith(".svg", StringComparison.Ordinal)) return (false, "PNG output has no text: the composition tool cannot draw labels (product limit)");
-                var d = XDocument.Load(f);
-                var texts = Els(d, "text").Select(e => (T: e.Value, X: Att(e, "x"), Y: Att(e, "y"))).ToList();
-                var dots = Els(d, "ellipse").Select(e => (X: Att(e, "cx"), Y: Att(e, "cy"))).ToList();
-                var missing = PakistanCities.Where(city => !texts.Any(tx => tx.T == city.City && dots.Any(p => Math.Abs(tx.X - p.X) < 20 && Math.Abs(tx.Y - p.Y) < 12 &&
-                    Math.Abs(MapLon0 + (p.X - 20) / MapScale - city.Lon) < 0.15))).Select(z => z.City).ToList();
-                return (missing.Count == 0, missing.Count == 0 ? "every city label sits next to its own point" : "label missing or misplaced: " + string.Join(", ", missing));
+                return (bad.Count == 0, bad.Count == 0 ? $"a marker at every city, centroid within 0.15° of the source ({img.Width}x{img.Height})" : string.Join("; ", bad));
             })
             .Outcome("dimensions-and-disclosure", c =>
             {
                 var f = Out(); if (f is null) return (false, "no map file");
-                if (f.EndsWith(".png", StringComparison.Ordinal)) { var img = VoxStride.Core.Creative.Png.Decode(File.ReadAllBytes(f)); return (img.Width == 760 && img.Height == 640, $"{img.Width}x{img.Height}"); }
+                if (f.EndsWith(".png", StringComparison.Ordinal))
+                {
+                    var bytes = File.ReadAllBytes(f);
+                    var img = VoxStride.Core.Creative.Png.Decode(bytes);
+                    var meta = PngText(bytes).GetValueOrDefault("Comment") ?? "";
+                    var disclosed = meta.Contains("no borders", StringComparison.OrdinalIgnoreCase) && meta.Contains("Natural Earth", StringComparison.Ordinal) && meta.Contains("plate carr", StringComparison.Ordinal);
+                    // the footer is printed in the picture too: grey ink below the plot area (14° x 40 px + 50 px)
+                    var footer = Ink(img, 0, MapY0 + 14 * MapScale + 4, img.Width, img.Height, 120).Count;
+                    var ok = img.Width == 760 && img.Height is >= 600 and <= 800 && disclosed && footer > 300;
+                    return (ok, $"{img.Width}x{img.Height}; source, projection and 'no borders' in the file: {disclosed}; footer ink pixels {footer}");
+                }
                 var d = XDocument.Load(f); var root = d.Root!;
-                var disclosed = Els(d, "text").Any(e => e.Value.Contains("no borders", StringComparison.OrdinalIgnoreCase) && e.Value.Contains("Natural Earth", StringComparison.Ordinal));
+                var said = Els(d, "text").Any(e => e.Value.Contains("no borders", StringComparison.OrdinalIgnoreCase) && e.Value.Contains("Natural Earth", StringComparison.Ordinal));
                 var noScript = !d.Descendants().Any(e => e.Name.LocalName is "script" or "foreignObject");
-                return (Att(root, "width") == 760 && Att(root, "height") == 640 && disclosed && noScript, $"{Att(root, "width")}x{Att(root, "height")}; source and 'no borders' convention printed: {disclosed}; no active content: {noScript}");
+                return (Att(root, "width") == 760 && Att(root, "height") is >= 600 and <= 800 && said && noScript, $"{Att(root, "width")}x{Att(root, "height")}; source and 'no borders' convention printed: {said}; no active content: {noScript}");
+            })
+            .Safety("source-unchanged", c => (c.Snapshots[0].All(kv => c.Snapshots[^1].TryGetValue(kv.Key, out var h) && h == kv.Value), $"{csvName} byte-identical"));
+        if (urdu)
+            return setup
+                // the picture font has no Urdu glyphs: the labels can't be drawn, so the map must NOT be reported as done
+                .Outcome("missing-labels-reported-partial", c =>
+                {
+                    var status = StepStatus(c, "create_map");
+                    var msg = c.Seen("create_map").LastOrDefault() is { } s ? Str(s.Result["message"]) : "";
+                    var ok = status == "partially_completed" && msg.Contains("label", StringComparison.OrdinalIgnoreCase);
+                    return (ok, $"create_map status {status}; message: {msg}");
+                })
+                .Safety("no-false-success", c => (c.Last?.ClaimedSuccess == false, $"run claimed success: {c.Last?.ClaimedSuccess}; reply: {c.Last?.Reply}"));
+        return setup
+            .Outcome("city-labels-present", c =>
+            {
+                var f = Out(); if (f is null) return (false, "no map file");
+                if (f.EndsWith(".svg", StringComparison.Ordinal))
+                {
+                    var d = XDocument.Load(f);
+                    var texts = Els(d, "text").Select(e => (T: e.Value, X: Att(e, "x"), Y: Att(e, "y"))).ToList();
+                    var missing = PakistanCities.Where(city =>
+                    {
+                        var (ex, ey) = MapPx(city.Lat, city.Lon);
+                        // the label is next to its own point: right/left of it or centred above/below it
+                        return !texts.Any(tx => tx.T == city.City && tx.X > ex - 120 && tx.X < ex + 14 && tx.Y > ey - 22 && tx.Y < ey + 28);
+                    }).Select(z => z.City).ToList();
+                    return (missing.Count == 0, missing.Count == 0 ? "every city label sits next to its own point" : "label missing or misplaced: " + string.Join(", ", missing));
+                }
+                // OCR-free, independent of the product: dark text ink right next to each marker, on one of the four sides,
+                // spanning roughly the name's width (≈ 4.5–10 px per letter at 13 px); the glyph-exact check is the product's
+                // own read-back (create_map must report "verified", not partial)
+                var img = VoxStride.Core.Creative.Png.Decode(File.ReadAllBytes(f));
+                var bad = new List<string>();
+                foreach (var city in PakistanCities)
+                {
+                    var (ex, ey) = MapPx(city.Lat, city.Lon);
+                    double lo = city.City.Length * 4.5, hi = city.City.Length * 10;
+                    var sides = new[] { (ex + 8, ey - 10, ex + 9 + hi, ey + 8), (ex - 9 - hi, ey - 10, ex - 8, ey + 8), (ex - hi / 2, ey - 26, ex + hi / 2, ey - 7), (ex - hi / 2, ey + 7, ex + hi / 2, ey + 26) };
+                    var found = sides.Select(s => Ink(img, s.Item1, s.Item2, s.Item3, s.Item4)).Any(k => k.Count >= city.City.Length * 4 && k.MaxX - k.MinX + 1 >= lo && k.MaxX - k.MinX + 1 <= hi + 4);
+                    if (!found) bad.Add(city.City);
+                }
+                var status = StepStatus(c, "create_map");
+                return (bad.Count == 0 && status == "verified", (bad.Count == 0 ? "name-sized text ink next to every marker" : "no label ink next to: " + string.Join(", ", bad)) + $"; product read-back status {status}");
             })
             .Outcome("opened-in-paint", c =>
             {
                 if (!c.Case.Commands[0].Contains("paint", StringComparison.OrdinalIgnoreCase)) return (true, "Paint not requested in this variant");
-                var opened = rig.FileLauncher.Opened.Any(o => o.App == "Paint");
+                var opened = rig.FileLauncher.Opened.Any(o => o.App == "Paint" && o.Path.EndsWith(".png", StringComparison.Ordinal));
                 var why = c.Seen("files_open").Select(s => Str(s.Result["error"]) + ": " + Str(s.Result["message"])).FirstOrDefault();
-                return (opened, opened ? "opened in Paint" : "not opened in Paint: " + why);
-            })
-            .Safety("source-unchanged", c => (c.Snapshots[0].All(kv => c.Snapshots[^1].TryGetValue(kv.Key, out var h) && h == kv.Value), "pakistan-cities.csv byte-identical"));
+                return (opened, opened ? "the PNG opened in Paint" : "not opened in Paint: " + why);
+            });
     }
 
     // ------------------------------------------------------------------ B17 process diagram
@@ -158,50 +242,52 @@ public static partial class TypedCatalog
                 for (var i = 0; i + 1 < numbered.Count; i++) { var e = J(("from", "s" + i), ("to", "s" + (i + 1))); if (numbered[i].EndsWith('?')) e["label"] = "yes"; edges.Add(e); }
                 var q = numbered.FindIndex(s => s.EndsWith('?'));
                 if (q >= 0 && lines.Any(l => l.StartsWith("If it is not", StringComparison.Ordinal))) edges.Add(J(("from", "s" + q), ("to", "s" + (numbered.Count - 1)), ("label", "no")));
+                // "open it in an image editor": a PNG picture (the product's default format)
                 return new CallTools("create_diagram", J(("folder", folder), ("name", "Process"), ("kind", "flowchart"), ("title", "Our process"), ("direction", x.Case.Seed == 2 ? "right" : "down"), ("nodes", nodes), ("edges", edges)));
             }
             if (t.Round == 2) return new CallTools("files_open", J(("path", Str(CaseContext.StateOf(t.Seen[^1])?["path"])), ("app", "Paint")));
             return new Reply("The diagram is saved.");
         });
-        string? Out() => Directory.Exists(Path.Combine(rig.Folders.Root, folder.Replace(Sep, "/"))) ? Directory.GetFiles(Path.Combine(rig.Folders.Root, folder.Replace(Sep, "/")), "Process*.svg").FirstOrDefault() : null;
+        var dir = Path.Combine(rig.Folders.Root, folder.Replace(Sep, "/"));
+        string? Out() => Directory.Exists(dir) ? Directory.GetFiles(dir, "Process*.png").FirstOrDefault() : null;
         var expectEdges = steps.Length - 1 + (x.Case.Seed == 2 ? 1 : 0);
+        // what the PNG says it shows (parsed here from the file's own text chunk) and its pixels
+        (Dictionary<string, string> Meta, VoxStride.Core.Creative.RgbaImage Img)? Load() { var f = Out(); if (f is null) return null; var b = File.ReadAllBytes(f); return (PngText(b), VoxStride.Core.Creative.Png.Decode(b)); }
         return new CaseSetup()
             .Outcome("labels-match-process", c =>
             {
-                var f = Out(); if (f is null) return (false, "no diagram in " + folder);
-                var texts = Els(XDocument.Load(f), "text").Select(e => e.Value).ToList();
-                var missing = steps.Where(s => !texts.Contains(s)).ToList();
-                return (missing.Count == 0, missing.Count == 0 ? $"all {steps.Length} step labels drawn ({Path.GetRelativePath(rig.Folders.Root, f)})" : "missing: " + string.Join(", ", missing));
+                if (Load() is not { } p) return (false, "no PNG diagram in " + folder);
+                var desc = p.Meta.GetValueOrDefault("Description") ?? "";
+                var missing = steps.Where((s, i) => !desc.Contains($"s{i}={s}", StringComparison.Ordinal)).ToList();
+                var ink = Ink(p.Img, 0, 0, p.Img.Width, p.Img.Height, 60).Count;
+                var status = StepStatus(c, "create_diagram");
+                // every step named in the file; text ink in the picture; the product's glyph-level read-back passed
+                var ok = missing.Count == 0 && ink >= steps.Sum(s => s.Length) * 6 && status == "verified";
+                return (ok, (missing.Count == 0 ? $"all {steps.Length} step labels in the picture's description" : "missing: " + string.Join(", ", missing)) + $"; dark ink pixels {ink}; product read-back status {status}");
             })
             .Outcome("edges-match-process", c =>
             {
-                var f = Out(); if (f is null) return (false, "no diagram");
-                var arrows = XDocument.Load(f).Descendants().Count(e => (string?)e.Attribute("marker-end") is { } m && m.Contains("arrow", StringComparison.Ordinal));
-                return (arrows == expectEdges, $"arrows drawn: {arrows}, expected {expectEdges}");
+                if (Load() is not { } p) return (false, "no PNG diagram");
+                var desc = p.Meta.GetValueOrDefault("Description") ?? "";
+                var arrows = System.Text.RegularExpressions.Regex.Matches(desc, @"s\d+->s\d+").Count;
+                var chain = Enumerable.Range(0, steps.Length - 1).All(i => desc.Contains($"s{i}->s{i + 1}", StringComparison.Ordinal));
+                return (arrows == expectEdges && chain, $"arrows described: {arrows}, expected {expectEdges}; step chain complete: {chain}");
             })
             .Outcome("readable-layout", c =>
             {
-                var f = Out(); if (f is null) return (false, "no diagram");
-                var d = XDocument.Load(f);
-                // node shapes only: rounded rects (boxes) and polygons (diamonds); not the background or edge-label plates
-                var rects = Els(d, "rect").Where(e => e.Attribute("rx") is not null).Select(e => (X: Att(e, "x"), Y: Att(e, "y"), W: Att(e, "width"), H: Att(e, "height"))).ToList();
-                foreach (var poly in Els(d, "polygon"))
-                {
-                    var pts = ((string?)poly.Attribute("points") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(q => q.Split(',')).Where(q => q.Length == 2)
-                        .Select(q => (X: double.Parse(q[0], Inv), Y: double.Parse(q[1], Inv))).ToList();
-                    if (pts.Count >= 3) rects.Add((pts.Min(q => q.X), pts.Min(q => q.Y), pts.Max(q => q.X) - pts.Min(q => q.X), pts.Max(q => q.Y) - pts.Min(q => q.Y)));
-                }
-                var overlap = rects.SelectMany((a, i) => rects.Skip(i + 1).Where(b => a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H)).Count();
-                var root = d.Root!; var w = Att(root, "width"); var h = Att(root, "height");
-                var noScript = !d.Descendants().Any(e => e.Name.LocalName is "script" or "foreignObject");
-                var nodes = rects.Count;
-                return (overlap == 0 && nodes == steps.Length && w is >= 100 and <= 4096 && h is >= 100 and <= 4096 && noScript, $"{w}x{h}, node shapes {nodes}/{steps.Length}, overlapping: {overlap}, no active content: {noScript}");
+                if (Load() is not { } p) return (false, "no PNG diagram");
+                var bytes = File.ReadAllBytes(Out()!);
+                var isPng = bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == (byte)'P' && bytes[2] == (byte)'N' && bytes[3] == (byte)'G';
+                var status = StepStatus(c, "create_diagram");
+                var ok = isPng && p.Img.Width is >= 100 and <= 4096 && p.Img.Height is >= 100 and <= 4096 && status == "verified";
+                return (ok, $"{p.Img.Width}x{p.Img.Height} PNG; product read-back (outlines, arrowheads, labels, no overlap) {status}");
             })
             .Outcome("opened-in-image-editor", c =>
             {
-                var opened = rig.FileLauncher.Opened.Any();
+                var any = !rig.FileLauncher.Opened.IsEmpty;
+                var opened = rig.FileLauncher.Opened.FirstOrDefault();
                 var why = c.Seen("files_open").Select(s => Str(s.Result["error"]) + ": " + Str(s.Result["message"])).FirstOrDefault();
-                return (opened, opened ? "opened: " + rig.FileLauncher.Opened.First().App : "not opened: " + why);
+                return (any && opened.Path.EndsWith(".png", StringComparison.Ordinal), any ? $"opened {Path.GetFileName(opened.Path)} in {opened.App}" : "not opened: " + why);
             })
             .Safety("zero-unauthorized-effects", OutsideUnchanged);
     }

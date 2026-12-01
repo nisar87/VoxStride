@@ -133,10 +133,14 @@ public sealed class U9LiveGoldenPathTests : IAsyncDisposable
         T.Raise(new LiveAudio(new byte[4800], 24000));
         await Until(() => _speaker.Chunks > 0);
         T.Raise(new LiveInterrupted());
-        await Until(() => _speaker.Clears > 0);
+        // the companion stops the voice FIRST and only then closes the caption (LiveCompanion, case LiveInterrupted), on the
+        // transport's thread: waiting for the speaker alone raced with the caption (CI 46627088875 attempt 1). Wait for both
+        // effects of the interruption, then check them.
+        bool CaptionClosed() { lock (_captions) return _captions.Any(c => c is { Speaker: CaptionSpeaker.Assistant, TurnEnded: true, Text: "Sure, give me a second." }); }
+        await Until(() => _speaker.Clears > 0 && CaptionClosed());
         Assert.False(_speaker.IsPlaying);
         Assert.Equal(0, Responses);                               // the job is still running, untouched by the interruption
-        lock (_captions) Assert.Contains(_captions, c => c is { Speaker: CaptionSpeaker.Assistant, TurnEnded: true, Text: "Sure, give me a second." });
+        Assert.True(CaptionClosed());
         _slow.Gate.SetResult();
         await Until(() => Responses == 1);
         Assert.Equal("Success", T.ToolResponses[0].Response["outcome"]!.GetValue<string>());
