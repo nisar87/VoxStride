@@ -141,39 +141,6 @@ public sealed class U11DImagePdfTests : IDisposable
         Assert.Contains(launcher.Opened, o => o.App == "Paint" && o.Path.EndsWith("forpaint.png", StringComparison.Ordinal));
     }
 
-    // ------------------------------------------------------------------ bounded rendering work (review, important)
-    private static DiagramScene BigCanvas(bool filled) => new("canvas", "", [], [],
-        Enumerable.Range(0, 300).Select(i => new CanvasShape("rect", i % 7, i % 5, 4990, 4990, Fill: filled ? "red" : null)).ToList(), "down", 5000, 5000);
-
-    [Fact]
-    public void The_worst_case_canvas_is_refused_quickly_with_bounded_memory_and_outlines_cost_their_perimeter()
-    {
-        // 300 filled 5000x5000 rectangles: before the fix about 10 minutes and ~100 GB of temporary buffers
-        var alloc0 = GC.GetAllocatedBytesForCurrentThread();
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var ex = Assert.Throws<CreativeRejectedException>(() => SceneRaster.Render(BigCanvas(filled: true)));
-        Assert.Equal("too_large", ex.Code);
-        var mb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / (1024.0 * 1024);
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(30), $"took {sw.Elapsed.TotalSeconds:0.0} s");
-        Assert.True(mb < 400, $"allocated {mb:0} MB");                     // the 95 MB picture + one reused band buffer
-        // 300 unfilled frames of the same size: each side is its own thin fill, so it fits the budget and finishes
-        alloc0 = GC.GetAllocatedBytesForCurrentThread();
-        sw.Restart();
-        var (img, _) = SceneRaster.Render(BigCanvas(filled: false));
-        Assert.Equal(5000, img.Width);
-        mb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / (1024.0 * 1024);
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), $"took {sw.Elapsed.TotalSeconds:0.0} s");
-        Assert.True(mb < 400, $"allocated {mb:0} MB");
-        // cancellation is observed inside the drawing loops
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-        Assert.Throws<OperationCanceledException>(() => SceneRaster.Render(BigCanvas(filled: true), cts.Token));
-        // the budget itself
-        var budget = new RasterBudget(100);
-        budget.Charge(100);
-        Assert.Equal("too_large", Assert.Throws<CreativeRejectedException>(() => budget.Charge(1)).Code);
-    }
-
     // ------------------------------------------------------------------ atomic new-file writes (review, important)
     [Fact]
     public async Task A_cancelled_or_refused_write_leaves_no_partial_or_temporary_file()
@@ -532,4 +499,49 @@ public sealed class U11DImagePdfTests : IDisposable
         public async ValueTask<ToolResult> ExecuteAsync(JsonObject a, ToolContext c, CancellationToken ct) { var r = await inner.ExecuteAsync(a, c, ct); tamper(); return r; }
         public ValueTask<ToolVerification> VerifyAsync(JsonObject a, ToolResult r, ToolContext c, CancellationToken ct) => inner.VerifyAsync(a, r, c, ct);
     }
+}
+
+/// <summary>Runs alone (not in parallel with other test classes): it deliberately builds 25-megapixel pictures, which must
+/// not show up in process-wide measurements of other tests (the soak's managed-heap check).</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class U11DHeavyRenderingCollection { public const string Name = "U11-D heavy rendering (not parallel)"; }
+
+[Collection(U11DHeavyRenderingCollection.Name)]
+public sealed class U11DHeavyRenderingTests
+{
+    // ------------------------------------------------------------------ bounded rendering work (review, important)
+    private static DiagramScene BigCanvas(bool filled) => new("canvas", "", [], [],
+        Enumerable.Range(0, 300).Select(i => new CanvasShape("rect", i % 7, i % 5, 4990, 4990, Fill: filled ? "red" : null)).ToList(), "down", 5000, 5000);
+
+    [Fact]
+    public void The_worst_case_canvas_is_refused_quickly_with_bounded_memory_and_outlines_cost_their_perimeter()
+    {
+        // 300 filled 5000x5000 rectangles: before the fix about 10 minutes and ~100 GB of temporary buffers
+        var alloc0 = GC.GetAllocatedBytesForCurrentThread();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ex = Assert.Throws<CreativeRejectedException>(() => SceneRaster.Render(BigCanvas(filled: true)));
+        Assert.Equal("too_large", ex.Code);
+        var mb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / (1024.0 * 1024);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(30), $"took {sw.Elapsed.TotalSeconds:0.0} s");
+        Assert.True(mb < 400, $"allocated {mb:0} MB");                     // the 95 MB picture + one reused band buffer
+        // 300 unfilled frames of the same size: each side is its own thin fill, so it fits the budget and finishes
+        alloc0 = GC.GetAllocatedBytesForCurrentThread();
+        sw.Restart();
+        var (img, _) = SceneRaster.Render(BigCanvas(filled: false));
+        Assert.Equal(5000, img.Width);
+        mb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / (1024.0 * 1024);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), $"took {sw.Elapsed.TotalSeconds:0.0} s");
+        Assert.True(mb < 400, $"allocated {mb:0} MB");
+        // cancellation is observed inside the drawing loops
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Throws<OperationCanceledException>(() => SceneRaster.Render(BigCanvas(filled: true), cts.Token));
+        // the budget itself
+        var budget = new RasterBudget(100);
+        budget.Charge(100);
+        Assert.Equal("too_large", Assert.Throws<CreativeRejectedException>(() => budget.Charge(1)).Code);
+        img = null!;
+        GC.Collect();
+    }
+
 }
