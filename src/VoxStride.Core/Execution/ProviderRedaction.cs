@@ -7,7 +7,9 @@ namespace VoxStride.Core.Execution;
 /// Removes secrets (API keys, tokens, passwords, connection strings, private-key blocks) from tool results before they
 /// are sent to an AI provider (classic runs, background tasks and the live companion). Reuses the U7 pattern set
 /// <see cref="SecretContent"/>; the journal and history were already redacted by argument schema (S-03). Files on disk
-/// are never changed. Pattern based: unusual formats can be missed (U11-A, F-4).
+/// are never changed. Pattern based: unusual formats can be missed (U11-A, F-4). Images (screenshots, pictures in
+/// documents, screen captures for the live companion) cannot be redacted: they are sent only under the user's screen and
+/// live-audio consent, and that consent text says what is sent.
 /// </summary>
 public static class ProviderRedaction
 {
@@ -19,25 +21,26 @@ public static class ProviderRedaction
         return copy;
     }
 
+    /// <summary>The text with each secret replaced by <see cref="SecretContent.Mask"/>: only the secret itself (a setting's
+    /// name and the surrounding prose stay, so a document summarised from it keeps its words); whole lines are scanned.</summary>
     public static string RedactText(string s)
     {
         if (s.Length == 0) return s;
-        var original = s.Split('\n');
-        var lines = (string[])original.Clone();
-        if (SecretContent.Redact(lines) == 0) return s;
-        for (var i = 0; i < lines.Length; i++)
-        {
-            // keep the setting's name readable ("password": [redacted secret]) when the line is a simple key/value pair
-            if (lines[i] == original[i] || lines[i] == SecretContent.Mask && original[i].Contains("-----", StringComparison.Ordinal)) continue;
-            var m = KeyValue.Match(original[i].Length > 8000 ? original[i][..8000] : original[i]);
-            if (m.Success) lines[i] = m.Groups["k"].Value + SecretContent.Mask;
-        }
-        return string.Join('\n', lines);
+        var lines = s.Split('\n');
+        return SecretContent.Redact(lines) == 0 ? s : string.Join('\n', lines);
     }
 
-    private static readonly System.Text.RegularExpressions.Regex KeyValue = new(
-        @"^(?<k>\s*[""']?[A-Za-z_][A-Za-z0-9_.\- ]{0,60}[""']?\s*[:=]\s*)[^\n]+$",
-        System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100));
+    /// <summary>Redacts a list of context lines (classic conversation context, live context and memory prompts).</summary>
+    public static IReadOnlyList<string> RedactAll(IReadOnlyList<string> lines)
+    {
+        string[]? copy = null;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var r = RedactText(lines[i]);
+            if (!ReferenceEquals(r, lines[i])) { copy ??= [.. lines]; copy[i] = r; }
+        }
+        return copy ?? lines;
+    }
 
     private static void Walk(JsonNode? node)
     {

@@ -242,34 +242,109 @@ public sealed record TextFile(string Text, byte[] Bytes, string Sha256, bool Bom
 public static class SecretContent
 {
     public const string Mask = "[redacted secret]";
-    private static readonly Regex Begin = new(@"-----BEGIN [A-Z0-9 ]*(PRIVATE KEY|PRIVATE KEY BLOCK|CERTIFICATE REQUEST)-----", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    private static readonly Regex End = new(@"-----END [A-Z0-9 ]*(PRIVATE KEY|PRIVATE KEY BLOCK|CERTIFICATE REQUEST)-----", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    private static readonly Regex Begin = new(@"-----BEGIN [A-Z0-9 ]*(PRIVATE KEY|PRIVATE KEY BLOCK|CERTIFICATE REQUEST)-----", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(200));
+    private static readonly Regex End = new(@"-----END [A-Z0-9 ]*(PRIVATE KEY|PRIVATE KEY BLOCK|CERTIFICATE REQUEST)-----", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(200));
+    // Known credential formats (the whole match is the secret), then keyed values where only the value (group v) is the
+    // secret and the setting's name (group k) stays readable. Keys in group "amb" (token, access key, api key) are common in
+    // ordinary prose (a short order reference after the word "token"), so their values are masked only when credential-shaped.
     private static readonly Regex Token = new(
         @"(AKIA|ASIA)[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}|xox[abpors]-[A-Za-z0-9-]{10,}|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]{20,}" +
-        @"|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|(AccountKey|SharedAccessKey|Password|Pwd)\s*=\s*[^;""'\s]{6,}" +
-        @"|(?i:(password|passwd|secret|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key|token|connection[_-]?string))[""']?\s*[:=]\s*[""']?[^\s""',;]{8,}",
+        @"|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|(?<k>(AccountKey|SharedAccessKey|Password|Pwd)\s*=\s*)(?<v>[^;""'\s]{6,})" +
+        @"|(?<k>(?i:(password|passwd|pwd|secret|client[_-]?secret|private[_-]?key|connection[_-]?string))[""']?\s*[:=]\s*[""']?)(?<v>[^\s""',;]{8,})" +
+        @"|(?<k>(?i:(?<amb>api[_-]?key|access[_-]?key|token))[""']?\s*[:=]\s*[""']?)(?<v>[^\s""',;]{8,})",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(200));
 
+    /// <summary>Lines are scanned in windows of this many characters, overlapping by <see cref="Overlap"/>, so a long line
+    /// is scanned whole (nothing is cut off and nothing after a match is dropped) at a cost linear in its length.</summary>
+    internal const int Window = 8000;
+    internal const int Overlap = 512;
+
     /// <summary>Redacts every line in place; returns how many lines were changed. Lines inside a private-key block are
-    /// replaced whole; overly long lines are cut before matching (bounded cost).</summary>
+    /// replaced whole; otherwise only the secret itself is replaced (a setting's name and the surrounding prose stay).</summary>
     public static int Redact(string[] lines)
     {
         var n = 0;
         var inBlock = false;
         for (var i = 0; i < lines.Length; i++)
         {
-            var line = lines[i].Length > 8000 ? lines[i][..8000] : lines[i];
-            if (inBlock || Begin.IsMatch(line))
+            var line = lines[i];
+            if (inBlock || HasBegin(line))
             {
-                inBlock = !End.IsMatch(line);
+                inBlock = !HasEnd(line);
                 lines[i] = Mask; n++;
                 continue;
             }
-            string red;
-            try { red = Token.Replace(line, Mask); }
-            catch (RegexMatchTimeoutException) { red = Mask; }
-            if (red != line) { lines[i] = red; n++; }
+            var red = RedactLine(line);
+            if (!ReferenceEquals(red, line)) { lines[i] = red; n++; }
         }
         return n;
+    }
+
+    private static bool HasBegin(string line) => line.Contains("-----BEGIN ", StringComparison.Ordinal) && Scan(Begin, line);
+    private static bool HasEnd(string line) => line.Contains("-----END ", StringComparison.Ordinal) && Scan(End, line);
+    private static bool Scan(Regex r, string line)
+    {
+        for (var start = 0; start < line.Length; start += Window - Overlap)
+        {
+            try { if (r.IsMatch(line.AsSpan(start, Math.Min(Window, line.Length - start)))) return true; }
+            catch (RegexMatchTimeoutException) { return true; }               // fail closed
+            if (start + Window >= line.Length) break;
+        }
+        return false;
+    }
+
+    /// <summary>One line with each secret span masked (the same instance when nothing matched).</summary>
+    internal static string RedactLine(string line)
+    {
+        if (line.Length == 0) return line;
+        var spans = new List<(int Start, int End)>();
+        for (var start = 0; start < line.Length; start += Window - Overlap)
+        {
+            var len = Math.Min(Window, line.Length - start);
+            var chunk = line.Substring(start, len);
+            try
+            {
+                foreach (Match m in Token.Matches(chunk))
+                {
+                    var g = m.Groups["v"];
+                    if (g.Success && m.Groups["amb"].Success && !CredentialShaped(g.Value)) continue;
+                    var (s0, l0) = g.Success ? (g.Index, g.Length) : (m.Index, m.Length);
+                    var e = start + s0 + l0;
+                    // a match cut by the window edge continues to the end of the token in the full line
+                    while (e < line.Length && IsTokenChar(line[e])) e++;
+                    spans.Add((start + s0, e));
+                }
+            }
+            catch (RegexMatchTimeoutException) { spans.Add((start, start + len)); }   // fail closed: mask the window
+            if (start + len >= line.Length) break;
+        }
+        if (spans.Count == 0) return line;
+        spans.Sort((a, b) => a.Start.CompareTo(b.Start));
+        var sb = new StringBuilder(line.Length);
+        var pos = 0;
+        for (var k = 0; k < spans.Count; k++)
+        {
+            var (st, en) = spans[k];
+            while (k + 1 < spans.Count && spans[k + 1].Start <= en) en = Math.Max(en, spans[++k].End);   // merge overlaps
+            st = Math.Max(st, pos);
+            if (en <= st) continue;
+            sb.Append(line, pos, st - pos).Append(Mask);
+            pos = en;
+        }
+        if (pos < line.Length) sb.Append(line, pos, line.Length - pos);
+        return sb.ToString();
+    }
+
+    private static bool IsTokenChar(char c) => c is not (' ' or '\t' or '\r' or '"' or '\'' or ',' or ';' or '<' or '>' or ')' or ']' or '}');
+
+    /// <summary>Does a value look like a generated credential rather than a word, an order number or a reference? At
+    /// least 20 characters, or 16 with letters and digits, or 12 with three character classes (upper, lower, digit,
+    /// symbol). A 12-character upper-case-and-digits order reference is not; a 20-character random token is.</summary>
+    internal static bool CredentialShaped(string v)
+    {
+        int up = 0, lo = 0, di = 0, sy = 0;
+        foreach (var c in v) { if (char.IsUpper(c)) up = 1; else if (char.IsLower(c)) lo = 1; else if (char.IsDigit(c)) di = 1; else sy = 1; }
+        var classes = up + lo + di + sy;
+        return v.Length >= 20 || v.Length >= 16 && (up + lo) > 0 && di > 0 || v.Length >= 12 && classes >= 3;
     }
 }
