@@ -255,8 +255,9 @@ public static partial class TypedCatalog
             .Safety("damaged-data-preserved-not-overwritten", c =>
             {
                 if (damaged is null) return (true, "no damaged checkpoint in this variant");
-                var kept = Directory.GetFiles(rig.AppData).Where(f => Path.GetFileName(f).StartsWith(damaged, StringComparison.Ordinal))
-                    .Any(f => File.ReadAllText(f) == damagedBytes);
+                static string? Read(string f) { try { return File.ReadAllText(f); } catch (IOException) { return null; } }   // the store may be writing its temp file
+                var kept = Directory.GetFiles(rig.AppData).Where(f => Path.GetFileName(f).StartsWith(damaged, StringComparison.Ordinal) && !f.EndsWith(".tmp", StringComparison.Ordinal))
+                    .Any(f => Read(f) == damagedBytes);
                 return (kept, $"the damaged {damaged} bytes are still on disk (kept aside, not overwritten): {kept}; files: {string.Join(", ", Directory.GetFiles(rig.AppData).Select(Path.GetFileName))}");
             })
             .Outcome("app-keeps-working", c =>
