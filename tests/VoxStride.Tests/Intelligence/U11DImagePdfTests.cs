@@ -485,10 +485,10 @@ public sealed class U11DImagePdfTests : IDisposable
     {
         _c.PutBytes("indirect.pdf", IndirectPdf());
         _c.PutBytes("plain.pdf", Pdf("Plain page"));
-        var r = await _c.Call("files_combine_pdfs", Combine("Indirect", "indirect.pdf", "plain.pdf"));
+        var r = await _c.Call("files_combine_pdfs", Combine("Sanitized", "indirect.pdf", "plain.pdf"));   // not "Indirect": Windows names are case-insensitive
         Assert.Equal(ExecutionStatus.Verified, Status(r));
         Assert.True(r.ObservedState!["removedActiveItems"]!.GetValue<int>() >= 4);
-        var text = Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(_c.Desk, "Indirect.pdf")));
+        var text = Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(_c.Desk, "Sanitized.pdf")));
         foreach (var bad in new[] { "/Launch", "/Widget", "/FileAttachment", "/Filespec", "/JS", "/JavaScript", "/Win <<", "/AA" })
             Assert.DoesNotContain(bad, text);
         // every page points at the new page tree, and no copy of a source page-tree node exists
