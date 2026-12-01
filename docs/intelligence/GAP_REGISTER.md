@@ -54,3 +54,15 @@ Effort scale: S < 1 day, M a few days, L about a week or more. Priority runs 1 (
 | 8 | G-11 browser research and extraction | Frequent; extends an existing verified base |
 | 9 | G-08 workflows and schedules | Cost reduction and retention; needs U2 receipts first |
 | 10 | G-09 Urdu and mixed language | The owner's market; only two competitors document it |
+
+## U10 + U11 integration: decisions and residual gaps (2026-12-01)
+
+| Item | Status | Detail / owner decision |
+|---|---|---|
+| U11-A F-1 `files_open` | Closed (fixture) | Viewer/editor app allow-list (no interpreters/script hosts/shells/installers), ':' streams refused, verified by a new window of the named app. **Decision recorded:** legacy .doc/.xls/.ppt stay allowed (Office: macros off by default, Protected View); low risk |
+| U11-A F-2 careful mode vs standing rules | Closed (careful mode wins) | After an untrusted read in a classic run, a saved same-folder move rule no longer approves organization apply/undo. Because `desktop_preview_organization` (file names) itself counts as untrusted, a saved organize rule no longer skips the card in a classic run that previewed first. **Owner decision:** keep (safer) or treat the run's own preview as trusted |
+| U11-A F-4 redaction | Closed for text; images open | Whole-line scanning, span-only masks, credential-shape check for ambiguous keys; context and memory prompts redacted. Images (screenshots, live screen updates, pictures in documents) cannot be redacted; they are sent only under the user's screen/live consent. Pattern-based: unusual secret formats can still be missed |
+| U11-A F-7 press verification | Closed (fixture) | Requires the pressed control, a new same-app window, the window closing or a settled non-ticking text change; otherwise Unverified. Real apps: Windows CI B13 + owner verification. Focus changes are not observable through the snapshot model yet (would need `HasFocus` in `UiElement`) |
+| U11-B "clean up my <folder>" | Open (owner decision) | U11-B's "clean"/"saaf"/"safai" + folder now defer (could mean delete). The legacy English "clean up my desktop" (main since before U11, approval card lists the moves) still organizes; decide whether it should defer too (U11-A dev corpus has three such phrasings) |
+| U11-B holdout | Partially seen | Review-driven changes and one display of the holdout misses: a fresh sealed holdout is needed for a clean generalization estimate |
+| Local paraphrases | Open | "get X open", "I want to use X, open it", "remains", "list every drive" defer to the model (U11-A holdout 50/60) |
