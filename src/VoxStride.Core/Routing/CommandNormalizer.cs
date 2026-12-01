@@ -20,6 +20,7 @@ public static class CommandNormalizer
         ("پی ڈی ایف", "pdf"), ("ان ڈو", "undo"), ("واٹس ایپ", "whatsapp"), ("واٹس اپ", "whatsapp"),
         ("کون کون سی", "kaun kaun si"), ("کون سی", "kaun si"), ("کے علاوہ", "ke ilawa"), ("کے سوا", "ke siwa"),
         // Drive letters are spelled as letter names; only before the singular word "drive" (سی is also a postposition).
+        ("ورک فلو", "workflow"),
         ("سی ڈرائیو", "c drive"), ("ڈی ڈرائیو", "d drive"), ("ای ڈرائیو", "e drive"), ("ایف ڈرائیو", "f drive"), ("جی ڈرائیو", "g drive"),
     ];
 
@@ -47,6 +48,14 @@ public static class CommandNormalizer
         ["پھر"] = "phir", ["اور"] = "aur", ["یہ"] = "ye", ["وہ"] = "wo", ["جو"] = "jo", ["لیکن"] = "lekin", ["مگر"] = "lekin",
         ["زپ"] = "zip", ["ویڈیوز"] = "videos", ["گانے"] = "gaane", ["سپیس"] = "space", ["اسپیس"] = "space", ["سٹوریج"] = "storage",
         ["اسٹوریج"] = "storage", ["فری"] = "free", ["چیک"] = "check", ["آرگنائز"] = "organize", ["ہوئی"] = "hui", ["بھری"] = "bhari",
+        // U11-D: task status/control and undo vocabulary (task names and workflow names stay as they are)
+        ["کام"] = "kaam", ["ٹاسک"] = "task", ["ٹاسکس"] = "tasks", ["روکو"] = "roko", ["روک"] = "rok", ["روکیں"] = "roko", ["روکیے"] = "roko",
+        ["پہلا"] = "pehla", ["پہلی"] = "pehli", ["دوسرا"] = "doosra", ["دوسری"] = "doosri", ["دوسرے"] = "doosre", ["تیسرا"] = "teesra",
+        ["تیسری"] = "teesri", ["تیسرے"] = "teesre", ["چوتھا"] = "chautha", ["چوتھی"] = "chauthi", ["کینسل"] = "cancel", ["منسوخ"] = "mansookh",
+        ["ختم"] = "khatam", ["جاری"] = "jari", ["دوبارہ"] = "dobara", ["شروع"] = "shuru", ["کہاں"] = "kahan", ["تک"] = "tak",
+        ["پہنچا"] = "pohncha", ["پہنچی"] = "pohnchi", ["چل"] = "chal", ["رہا"] = "raha", ["رہی"] = "rahi", ["رہے"] = "rahe", ["ہو"] = "ho",
+        ["ہوا"] = "hua", ["حال"] = "haal", ["اسٹیٹس"] = "status", ["سٹیٹس"] = "status", ["پچھلا"] = "pichla", ["پچھلی"] = "pichli",
+        ["پچھلے"] = "pichle", ["نام"] = "naam",
         ["ذرا"] = "zara", ["براہ"] = "barah", ["مہربانی"] = "meherbani", ["مجھے"] = "mujhe", ["ابھی"] = "abhi", ["گیا"] = "gaya", ["گئی"] = "gayi",
     };
 

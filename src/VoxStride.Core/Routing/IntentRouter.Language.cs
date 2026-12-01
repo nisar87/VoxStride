@@ -201,12 +201,42 @@ public sealed partial class IntentRouter
         return t.All(DrivesVocab.Contains) ? new ListDrivesRecipe() : null;
     }
 
+    // U11-D: words that name WHICH change to undo (one kind only; several kinds or anything else defers)
+    private static readonly Dictionary<string, UndoScope> UndoScopeWords = new(StringComparer.Ordinal)
+    {
+        ["organize"] = UndoScope.Organize, ["organizing"] = UndoScope.Organize, ["organization"] = UndoScope.Organize, ["organisation"] = UndoScope.Organize,
+        ["organized"] = UndoScope.Organize, ["tidy"] = UndoScope.Organize, ["tidying"] = UndoScope.Organize, ["sort"] = UndoScope.Organize,
+        ["sorting"] = UndoScope.Organize, ["sorted"] = UndoScope.Organize, ["arrange"] = UndoScope.Organize, ["arranging"] = UndoScope.Organize,
+        ["tarteeb"] = UndoScope.Organize, ["desktop"] = UndoScope.Organize, ["downloads"] = UndoScope.Organize, ["download"] = UndoScope.Organize,
+        ["documents"] = UndoScope.Organize,
+        ["move"] = UndoScope.Move, ["moves"] = UndoScope.Move, ["moved"] = UndoScope.Move, ["moving"] = UndoScope.Move,
+        ["rename"] = UndoScope.Rename, ["renaming"] = UndoScope.Rename, ["renamed"] = UndoScope.Rename, ["name"] = UndoScope.Rename, ["naam"] = UndoScope.Rename,
+        ["edit"] = UndoScope.Edit, ["edits"] = UndoScope.Edit, ["edited"] = UndoScope.Edit, ["editing"] = UndoScope.Edit, ["spreadsheet"] = UndoScope.Edit,
+        ["workbook"] = UndoScope.Edit, ["excel"] = UndoScope.Edit, ["sheet"] = UndoScope.Edit, ["cells"] = UndoScope.Edit, ["cell"] = UndoScope.Edit,
+    };
+    private static readonly HashSet<string> UndoExtra = new(StringComparer.Ordinal)
+    {
+        "pichla", "pichle", "pichli", "kaam", "kam", "wala", "wali", "wale", "usay", "isay", "use", "ise", "usko", "isko", "abhi", "made", "to", "of",
+        "you", "your", "ki", "ka", "ke", "ko", "file", "previous", "recent", "most", "the", "a", "up",
+    };
+    private static readonly HashSet<string> BackVerbs = new(StringComparer.Ordinal) { "put", "change", "set", "turn" };
+
     private static DirectRecipe? MatchUndo(List<string> t)
     {
-        var cue = t.Count(UndoCue.Contains);
-        var putBack = t.Contains("put") && t.Contains("back");
+        // "wapas pehle jaisa": both words mean undo; the cue is the meaning, so repeats count once
+        var cue = t.Where(UndoCue.Contains).Distinct().Count() > 0 ? 1 : 0;
+        var putBack = t.Contains("back") && t.Any(BackVerbs.Contains);
         if (cue + (putBack ? 1 : 0) != 1) return null;
-        return t.All(w => UndoCue.Contains(w) || UndoVocab.Contains(w)) ? new UndoRecipe() : null;
+        var scopes = new HashSet<UndoScope>();
+        foreach (var w in t)
+        {
+            // the kind of change first: "move"/"organization" are also in the U11-B vocabulary, where they named no kind
+            if (UndoScopeWords.TryGetValue(w, out var sc)) { scopes.Add(sc); continue; }
+            if (UndoCue.Contains(w) || UndoVocab.Contains(w) || UndoExtra.Contains(w) || putBack && BackVerbs.Contains(w)) continue;
+            return null;
+        }
+        if (scopes.Count > 1) return null;
+        return new UndoRecipe(scopes.Count == 0 ? UndoScope.Last : scopes.First());
     }
 
     private static DirectRecipe? MatchTemp(List<string> t)

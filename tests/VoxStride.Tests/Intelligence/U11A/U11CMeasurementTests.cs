@@ -289,9 +289,50 @@ public sealed class U11CMeasurementTests
         o["taskExecutionWithoutModelOnRepeat"] = $"{taskOnly}/{Kinds.Length}";
         o["gate"] = reduced >= Kinds.Length ? "met end-to-end" : $"NOT met end-to-end ({reduced}/{Kinds.Length} reach 50 %); met for the task execution itself ({taskOnly}/{Kinds.Length} replays used no model)";
         Out("workflow-efficiency", o);
-        // what this test guards: every replay is correct and its task needs no model; the end-to-end ratio is reported, not asserted
+        // what this test guards: every replay is correct and its task needs no model; U11-D: the request itself is routed
+        // locally ("run the workflow X with <file> called <name>"), so the end-to-end gate (>= 50 % fewer) is asserted too
         Assert.True(correct == Kinds.Length, "a workflow run was wrong: " + o.ToJsonString());
         Assert.True(taskOnly == Kinds.Length, "a replay used the model: " + o.ToJsonString());
+        Assert.True(reduced == Kinds.Length, "end-to-end reduction below 50 %: " + o.ToJsonString());
+    }
+
+    /// <summary>U11-D G-3: a task that copies a file (files_copy with a list of sources), alone or after creating a folder,
+    /// is learned as a workflow and replays correctly with new values, without a model call (it produced no workflow before).</summary>
+    [Fact]
+    public async Task Copy_tasks_become_workflows_and_replay()
+    {
+        const string name = "Archive copy";
+        var k = new WfKind(name, "date,payee,category,amount", 3, "", "copy");
+        await using var rig = new TypedRig();
+        await rig.StartupAsync();
+        KindPlans(rig, k);
+        var r = new Random(77);
+        rig.Put("Documents/in-a9.csv", Csv(r, k, 4));
+        rig.Put("Documents/in-b9.csv", Csv(r, k, 5));
+        Directory.CreateDirectory(Path.Combine(rig.Docs, "Archive"));
+        await rig.TypeAsync("start a background task: make it from in-a9.csv called 'out-a9'");
+        await TypedCatalog.Until(() => rig.Tasks.All().Any(tk => TaskStates.IsTerminal(tk.State) || tk.State == TaskState.NeedsAttention), 15000);
+        var first = rig.Tasks.All().Single();
+        Assert.True(first.State == TaskState.Completed, $"first run {first.State}: {first.StatusNote} [{string.Join(", ", first.Receipts.Select(x => x.Tool + ":" + x.Status))}]");
+        await rig.TypeAsync($"remember how you did that as {name}");
+        var wf = rig.Workflows.Find(name);
+        Assert.True(wf is not null, "no workflow learned from a files_copy task (G-3)");
+        Assert.Contains(wf!.Parameters, p => p.Kind == "path" && p.Name.Contains("sources", StringComparison.Ordinal));
+        Assert.DoesNotContain("in-a9", wf.Steps.Select(x => x.Args.ToJsonString()).Aggregate("", string.Concat), StringComparison.Ordinal);   // no learned file name replayed
+        await rig.TypeAsync($"that looks right, save {name}");
+        var calls = rig.Providers.Calls; var n = rig.Tasks.All().Count;
+        // two places to give (the file and the folder): asked one by one, answered without a model call
+        var q1 = await rig.TypeAsync($"run the workflow {name}");
+        Assert.Contains("Which file or folder", q1.Reply, StringComparison.Ordinal);
+        var q2 = await rig.TypeAsync("in-b9.csv");
+        Assert.Contains("Which file or folder", q2.Reply, StringComparison.Ordinal);
+        await rig.TypeAsync("Documents/Archive");
+        await TypedCatalog.Until(() => rig.Tasks.All().Count > n && rig.Tasks.All().Skip(n).All(tk => TaskStates.IsTerminal(tk.State) || tk.State == TaskState.NeedsAttention), 15000);
+        var replay = rig.Tasks.All().Skip(n).Single();
+        Assert.True(replay.State == TaskState.Completed, $"replay {replay.State}: {replay.StatusNote}");
+        var (ok, detail) = CheckOutput(rig, k, "in-b9.csv", "out-b9");
+        Assert.True(ok, detail);
+        Assert.Equal(calls, rig.Providers.Calls);
     }
 
     // ------------------------------------------------------------------ unseen applications: held-out layouts, generic UI tools only

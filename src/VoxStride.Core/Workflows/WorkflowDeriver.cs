@@ -129,19 +129,45 @@ public static class WorkflowDeriver
                 if (Bind(c, s, text) is { } b) return new(b, null);
                 if (KnownFolders.Contains(text.Trim())) return new(v.DeepClone(), null);
                 return new(Param(c, s, key, text), null);
+            case JsonArray list when PathList(key, schema, list):
+            {
+                // U11-D G-3: a top-level list of paths ("sources" of files_copy/files_move) holds the files the user chose,
+                // exactly like a single "path": each entry is bound to an earlier result, kept as a bare known folder, or
+                // becomes a path parameter given each run. It used to fall into the nested-data rule, which refuses any
+                // free string, so a copy task could never be learned.
+                var outA = new JsonArray();
+                foreach (var item in list)
+                {
+                    var entry = item!.GetValue<string>();
+                    if (Bind(c, s, entry) is { } bound) outA.Add(bound);
+                    else if (KnownFolders.Contains(entry.Trim())) outA.Add(JsonValue.Create(entry));
+                    else outA.Add(Param(c, s, key, entry, path: true));
+                }
+                return new(outA, null);
+            }
             default:
                 return Nested(c, s, key, v);
         }
     }
 
-    private static JsonObject Param(Ctx c, StepCtx s, string key, string value)
+    /// <summary>A top-level argument that is a short list of path strings: its name says so (sources, paths, files) and the
+    /// schema's items are strings. Rows, cells and other nested data never qualify (they are not path-named).</summary>
+    internal static bool PathList(string key, JsonObject? schema, JsonArray list) =>
+        list.Count is > 0 and <= 20
+        && Regex.IsMatch(key, "^(sources?|paths?|files?)$", RegexOptions.IgnoreCase)
+        && (schema is null || schema["items"]?["type"]?.GetValue<string>() is null or "string")
+        && list.All(x => x is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() is { Length: > 0 and <= 400 });
+
+    private static JsonObject Param(Ctx c, StepCtx s, string key, string value, bool path = false)
     {
         if (!c.ParamByValue.TryGetValue(value, out var name))
         {
             var baseName = (s.Mutates ? "output_" : "input_") + Snake(key);
             name = baseName;
             for (var i = 2; c.Params.Any(p => p.Name == name); i++) name = baseName + i;
-            var isPath = key.Contains("path", StringComparison.OrdinalIgnoreCase) || key.Contains("folder", StringComparison.OrdinalIgnoreCase) || key.Contains("file", StringComparison.OrdinalIgnoreCase);
+            // U11-D: "destination"/"source"/"parent"/"dir" are places too (files_copy/files_move/files_create_folder); a text
+            // parameter for them invited a name where a folder belongs
+            var isPath = path || IsPathKey(key);
             // nothing from the learned run is kept as a default (a sub-folder can name a client or a person); the user gives
             // the value each run. Only the bare known folders (Desktop, Documents…) stay as constants, decided by the caller.
             c.Params.Add(new WorkflowParameter(name, isPath ? "path" : "text", $"{key} for step {s.Index + 1}"));
@@ -149,6 +175,10 @@ public static class WorkflowDeriver
         }
         return new JsonObject { ["$param"] = name };
     }
+
+    /// <summary>An argument naming a place (whole words of its snake_case name: "path", "destination", "parentFolder"; not
+    /// "direction" or "resource").</summary>
+    internal static bool IsPathKey(string key) => Regex.IsMatch(Snake(key), "(^|_)(paths?|folders?|files?|destination|sources?|parent|dir)(_|$)");
 
     private static string Snake(string key) =>
         Regex.Replace(key, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant() is var s && Regex.IsMatch(s, "^[a-z][a-z0-9_]{0,30}$") ? s : "value";

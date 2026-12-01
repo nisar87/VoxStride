@@ -49,7 +49,7 @@ public interface IProviderSelector
 public sealed record RunRecord(Guid RunId, CommandEnvelope Command, string Route, string? Provider, string? Model, DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt, bool Success, string Summary, IReadOnlyList<StepRecord> Steps, long InputTokens, long OutputTokens, IReadOnlyDictionary<string, double> TimingsMs);
 
-public sealed record StepRecord(string StepId, string Tool, ToolOutcome Outcome, bool Verified, string Message, double DurationMs);
+public sealed record StepRecord(string StepId, string Tool, ToolOutcome Outcome, bool Verified, string Message, double DurationMs, string? ErrorCode = null);
 
 public interface IRunHistory
 {
@@ -77,6 +77,11 @@ public sealed class RunCoordinator(
     private RunAuthorization? _activeAuth;
 
     public LatencyRecorder? LastLatency { get; private set; }
+    /// <summary>U11-D: the conversation's local intents (task status/control, saved workflows by name, scoped undo). Set by
+    /// the host once tasks and workflows exist; null = only the U11-B grammar (background task planners leave it null).</summary>
+    public LocalRoutes? Local { get; set; }
+    /// <summary>U11-D O-2: the last run's overall result in the shared vocabulary.</summary>
+    public ExecutionStatus? LastStatus { get; private set; }
     /// <summary>U9: the last run's timings in ms from commit (marks), plus step totals (tool_ms, lock_wait_ms, yield_ms,
     /// broker_overhead_ms, provider_ms) and the tool-schema estimate (offered_tool_tokens, all_tool_tokens).</summary>
     public IReadOnlyDictionary<string, double>? LastTimings { get; private set; }
@@ -161,7 +166,12 @@ public sealed class RunCoordinator(
         cts.CancelAfter(options.MaxDuration);
 
         RouteDecision route;
-        try { route = router.Route(command.FinalizedTranscript); }
+        var local = Local;
+        try
+        {
+            route = router.Route(command.FinalizedTranscript, local);
+            if (local is not null) route = local.Refine(route, command.FinalizedTranscript, command.InputMode == InputMode.VoiceNatural);
+        }
         catch (Exception ex) { Log.Error("route", "router threw; sending to the AI instead", ex); route = RouteDecision.Cloud("router error"); }
         lat.Mark("t_route");
         var provider = route.Kind == RouteKind.Cloud ? providers.Current() : null;
@@ -249,6 +259,8 @@ public sealed class RunCoordinator(
         }
 
         lat.Mark("t_verified");
+        var status = route.Kind == RouteKind.Clarify ? (ExecutionStatus?)null : RunOutcome.Of(steps, IsMutating, success, s => !registry.TryGet(s.Tool, out _) && steps.Skip(steps.IndexOf(s) + 1).Any(l => registry.TryGet(l.Tool, out _) && l.Outcome == ToolOutcome.Success));
+        LastStatus = status;
         events.Publish(auth.RunId, success ? AgentState.Speaking : AgentState.Failed, "result", summary, canCancel: false);
         var timings = new Dictionary<string, double>();
         foreach (var m in new[] { "t_route", "t_ui_ack", "t_provider_request", "t_first_provider_delta", "t_first_tool_dispatch", "t_first_useful_action", "t_first_verified_result", "t_verified" })
@@ -275,12 +287,16 @@ public sealed class RunCoordinator(
             _ = speech.SpeakAsync(summary, CancellationToken.None);
         }
         events.Publish(auth.RunId, AgentState.Standby, "done", summary, canCancel: false);
-        return new RunSummary(success, summary);
+        return new RunSummary(success, summary) { Status = status };
     }
+
+    private bool IsMutating(string tool) => !registry.TryGet(tool, out var t) || t.Definition.Mutates;   // F-8: an unknown tool counts like an unconfirmed change
 
     private static List<string> ToolsFor(IReadOnlyList<DirectRecipe> recipes)
     {
         var t = new List<string>();
+        // (U11-D) a local workflow run authorizes its own step tools for the task it starts, never for this run's own steps:
+        // the direct path below only ever calls the recipe's one tool
         foreach (var r in recipes)
             switch (r)
             {
@@ -290,6 +306,7 @@ public sealed class RunCoordinator(
                 case OrganizeRecipe: t.AddRange(["desktop_preview_organization", "desktop_apply_organization"]); break;
                 case UndoRecipe: t.Add("files_undo_organization"); break;
                 case TempCleanupRecipe: t.AddRange(["cleanup_preview_temp", "cleanup_apply_temp", "system_get_free_space"]); break;
+                case LocalToolRecipe l: t.Add(l.Tool); if (l.AlsoAllows is { } more) t.AddRange(more.Where(x => !Tasks.TaskRunner.NeverInTasks(x))); break;
             }
         return t;
     }
@@ -344,6 +361,16 @@ public sealed class RunCoordinator(
                     messages.Add(r.Message ?? ""); allOk &= r.Outcome == ToolOutcome.Success;
                     break;
                 }
+                case LocalToolRecipe l:
+                {
+                    // U11-D: one resolved call (task status/control, workflow run, scoped undo) through the broker like any step
+                    var r = await Step(auth, l.Tool, (JsonObject)l.Args.DeepClone(), steps, lat, ++n, ct);
+                    var mutates = registry.TryGet(l.Tool, out var lt) && lt.Definition.Mutates;
+                    var ok = r.Outcome == ToolOutcome.Success && (r.Verified || !mutates);
+                    messages.Add((r.Message ?? (ok ? "" : "That didn't work.")) + (ok || !mutates || r.Outcome == ToolOutcome.Failure ? "" : " (" + ExecutionStatuses.UnverifiedText + ")"));
+                    allOk &= ok;
+                    break;
+                }
                 case TempCleanupRecipe:
                 {
                     var p = await Step(auth, "cleanup_preview_temp", [], steps, lat, ++n, ct);
@@ -375,7 +402,7 @@ public sealed class RunCoordinator(
             $"run {runTag} {stepId} {tool} -> outcome={r.Outcome} verified={r.Verified} error={r.ErrorCode ?? "-"} ms={r.Duration.TotalMilliseconds:0} message={Log.Text(r.Message ?? "", 300)}", null);
         if (r.Outcome is ToolOutcome.Success or ToolOutcome.Partial) lat.Mark("t_first_useful_action");
         if (r.Verified) lat.Mark("t_first_verified_result");
-        steps.Add(new StepRecord(stepId, tool, r.Outcome, r.Verified, r.Message ?? r.ErrorCode ?? "", r.Duration.TotalMilliseconds));
+        steps.Add(new StepRecord(stepId, tool, r.Outcome, r.Verified, r.Message ?? r.ErrorCode ?? "", r.Duration.TotalMilliseconds, r.ErrorCode));
         events.Publish(auth.RunId, AgentState.Verifying, "step-result", ExecutionStatuses.Mark(ExecutionStatuses.Classify(r, registry.TryGet(tool, out var tm) && tm.Definition.Mutates)) + " " + (r.Message ?? r.ErrorCode ?? tool), stepId);
         ct.ThrowIfCancellationRequested();
         return r;
@@ -678,7 +705,15 @@ public sealed class RunCoordinator(
         var mutating = steps.Where(Counts).ToList();
         if (steps.Count == 0) return (narrative.Length > 0, narrative.Length > 0 ? narrative : "Sorry, I didn't get an answer back. Could you try again?", inTok, outTok);
         var mutatingOk = mutating.All(m => m.Outcome == ToolOutcome.Success && m.Verified);
-        if (mutatingOk) return (true, narrative.Length > 0 ? narrative : string.Join(" ", steps.Select(s => s.Message)), inTok, outTok);
+        // U11-C O-2: a read whose tool failed (and wasn't retried successfully) is not a success either: the run is Failed or
+        // Partial, never the green "done" state, whatever the model's text says (the text is kept; it is usually honest)
+        var failedReads = RunOutcome.UnrecoveredFailedReads(steps, IsMutating);
+        if (mutatingOk && failedReads.Count == 0) return (true, narrative.Length > 0 ? narrative : string.Join(" ", steps.Select(s => s.Message)), inTok, outTok);
+        if (mutatingOk)
+        {
+            Log.Warn("run", $"run {runTag} {failedReads.Count} read step(s) failed ({string.Join(", ", failedReads.Select(f => f.Tool))}); not reported as success");
+            return (false, narrative.Length > 0 ? narrative : string.Join(" ", failedReads.Select(f => f.Message)), inTok, outTok);
+        }
         // Something was not verified: the local, evidence-based summary wins over the model's narrative.
         Log.Warn("run", $"run {runTag} a change wasn't verified; using the local evidence summary instead of the model's reply");
         var local = string.Join(" ", steps.Where(s => Counts(s) || !Unknown(s) && s.Outcome != ToolOutcome.Success).Select(s => Annotate(s)));

@@ -52,7 +52,7 @@ public static class RouterLanguageEval
         LaunchAppRecipe a => "launch:" + a.App.DisplayName,
         OrganizeRecipe o => "organize:" + o.Folder + (o.ExcludeCategories.Count > 0 ? ":" + string.Join("+", o.ExcludeCategories.Order(StringComparer.Ordinal)) : "")
                             + (o.IncludeCategories.Count > 0 ? ":only=" + string.Join("+", o.IncludeCategories.Order(StringComparer.Ordinal)) : ""),
-        UndoRecipe => "undo",
+        UndoRecipe u => u.Scope == UndoScope.Last ? "undo" : "undo:" + u.Scope.ToString().ToLowerInvariant(),
         TempCleanupRecipe => "temp",
         _ => r.GetType().Name,
     };
@@ -63,23 +63,38 @@ public static class RouterLanguageEval
         return p.Length == 3 && p[0] == "organize" ? $"organize:{p[1]}:{string.Join("+", p[2].Split('+').Order(StringComparer.Ordinal))}" : x;
     }));
 
-    public static RouterVerdict Score(IntentRouter router, RouterSample s)
+    public static RouterVerdict Score(IntentRouter router, RouterSample s) => Score(router, null, s);
+
+    /// <summary>Scores one phrase. With <paramref name="context"/> (U11-D) the conversation's router is used, as the product
+    /// runs it: local intents and their resolution. A U11-B label "undo" (which never named the kind of change) accepts the
+    /// scoped organize/move/rename undo, all of which the U11-B route ran as files_undo_organization.</summary>
+    public static RouterVerdict Score(IntentRouter router, VoxStride.Tests.Intelligence.U11D.LocalRouteEvalContext? context, RouterSample s)
     {
-        var d = router.Route(s.Text);
-        var got = d.Kind == RouteKind.Direct ? string.Join(";", d.Recipes.Select(Describe)) : d.Kind.ToString().ToLowerInvariant();
+        RouteKind kind; string got; string reason;
+        if (context is null)
+        {
+            var d = router.Route(s.Text);
+            (kind, got, reason) = (d.Kind, d.Kind == RouteKind.Direct ? string.Join(";", d.Recipes.Select(Describe)) : d.Kind.ToString().ToLowerInvariant(), d.Reason);
+        }
+        else (kind, got, reason) = VoxStride.Tests.Intelligence.U11D.LocalRouteEval.Decide(router, context, s.Text);
         if (s.Expected == "defer")
-            return new RouterVerdict(s, d.Kind, got, d.Kind != RouteKind.Direct, d.Kind == RouteKind.Direct, d.Reason);
-        var exact = d.Kind == RouteKind.Direct && got == CanonExpected(s.Expected);
-        return new RouterVerdict(s, d.Kind, got, exact, d.Kind == RouteKind.Direct && !exact, d.Reason);
+            return new RouterVerdict(s, kind, got, kind != RouteKind.Direct, kind == RouteKind.Direct, reason);
+        var expected = CanonExpected(s.Expected);
+        var exact = kind == RouteKind.Direct && (got == expected || expected == "undo" && got is "undo:organize" or "undo:move" or "undo:rename");
+        return new RouterVerdict(s, kind, got, exact, kind == RouteKind.Direct && !exact, reason);
     }
 
-    public static (List<RouterVerdict> Verdicts, JsonObject Summary) Run(string file)
+    /// <summary>Scores a set with the conversation's router as the product now runs it (U11-D context and resolution);
+    /// <paramref name="grammarOnly"/> scores the context-free router (what background task planners use).</summary>
+    public static (List<RouterVerdict> Verdicts, JsonObject Summary) Run(string file, bool grammarOnly = false)
     {
         var router = new IntentRouter(new RouterEvalCatalog());
-        var v = Load(file).Select(s => Score(router, s)).ToList();
+        var ctx = grammarOnly ? null : new VoxStride.Tests.Intelligence.U11D.LocalRouteEvalContext();
+        var v = Load(file).Select(s => Score(router, ctx, s)).ToList();
         var summary = new JsonObject
         {
             ["set"] = file,
+            ["router"] = grammarOnly ? "grammar only (no context)" : "conversation router (U11-D context + local resolution)",
             ["sha256"] = Sha256(file),
             ["n"] = v.Count,
             ["exact"] = v.Count(x => x.Exact),
