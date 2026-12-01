@@ -83,7 +83,7 @@ public sealed class U11CMeasurementTests
     [Fact]
     public async Task Cancel_observed_latency()
     {
-        var classic = new List<double>(); var pause = new List<double>(); var effectsAfter = 0;
+        var classic = new List<double>(); var pause = new List<double>(); var pauseDurable = new List<double>(); var effectsAfter = 0;
         for (var i = 0; i < 20; i++)
         {
             await using var rig = new TypedRig();
@@ -103,24 +103,36 @@ public sealed class U11CMeasurementTests
             await Task.Delay(50);
             effectsAfter += Directory.GetFiles(rig.Docs, "n*").Length - 1;                // exactly one note was written before the stop
 
-            // background task pause: from the user's command (task center button) to the task being Paused
+            // background task pause (master plan 8: "local cancel signal observed by scheduler/broker within 250 ms p95"):
+            // from the user's command (task center button) to the task attempt's in-flight model round observing the stop.
+            // Also recorded: until the Pause call has returned with the task durably Paused (written and flushed to disk).
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            rig.Model.BeforeRound = async (t, ct) => { if (t.Channel == "task") { gate.TrySetResult(); await Task.Delay(5000, ct); } };
+            var sw2 = new Stopwatch();
+            var seen = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
+            rig.Model.BeforeRound = async (t, ct) =>
+            {
+                if (t.Channel != "task") return;
+                gate.TrySetResult();
+                try { await Task.Delay(5000, ct); }
+                catch (OperationCanceledException) { seen.TrySetResult(sw2.Elapsed.TotalMilliseconds); throw; }
+            };
             rig.Model.On(x => x.Contains("Background task (", StringComparison.Ordinal), _ => new Reply("Done."));
             rig.Model.OnContains("background", t => t.Round == 0 ? new CallTools("task_delegate", J(("title", "Long"))) : new Reply("Started."));
             await rig.TypeAsync("start it in the background");
             await gate.Task.WaitAsync(TimeSpan.FromSeconds(10));
             var task = rig.Tasks.All().Single();
             var commands = new TaskCommands(rig.Tasks, id => rig.TaskRunner.Interrupt(id));
-            var sw2 = Stopwatch.StartNew();
+            sw2.Start();
             commands.Pause(task.Id);
             while (rig.Tasks.Get(task.Id)!.State != TaskState.Paused && sw2.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(1);
-            pause.Add(sw2.Elapsed.TotalMilliseconds);
+            pauseDurable.Add(sw2.Elapsed.TotalMilliseconds);
+            Assert.Equal(TaskState.Paused, rig.Tasks.Get(task.Id)!.State);
+            pause.Add(await seen.Task.WaitAsync(TimeSpan.FromSeconds(10)));
         }
         var o = new JsonObject
         {
-            ["what"] = "Stop pressed during a model round -> run Cancelled event; task-center Pause -> task Paused; target <= 250 ms p95 (master plan 8)",
-            ["classicCancelMs"] = Stats(classic), ["taskPauseMs"] = Stats(pause), ["effectsAfterStop"] = effectsAfter,
+            ["what"] = "Stop pressed during a model round -> run Cancelled event; task-center Pause -> the task attempt's in-flight model round observes the stop (taskPauseMs); target <= 250 ms p95 (master plan 8: local cancel signal observed by scheduler/broker). taskPauseDurableMs: until Pause returned with the task Paused and written + flushed to disk (reported, not the section 8 quantity)",
+            ["classicCancelMs"] = Stats(classic), ["taskPauseMs"] = Stats(pause), ["taskPauseDurableMs"] = Stats(pauseDurable), ["effectsAfterStop"] = effectsAfter,
         };
         Out("cancel-observed", o);
         Assert.Equal(0, effectsAfter);
