@@ -3,8 +3,12 @@ name: Screenshots
 # Manually started. Builds VoxStride, runs the app's --ui-check mode with --shots (real windows at 100 %, filled with
 # in-memory SAMPLE data only: no AI key, no microphone, no user files) and commits the PNGs as a new commit on the
 # branch `screenshots/latest`. It never touches main and never force-pushes. No secrets are used.
+# A workflow_dispatch workflow can only be started once the file is on the default branch; until then a push to the
+# README branch runs it. Both triggers run the same trusted repository code; no input is read.
 on:
   workflow_dispatch:
+  push:
+    branches: ["feature/readme-screenshots"]
 
 permissions:
   contents: read
