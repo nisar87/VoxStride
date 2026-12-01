@@ -27,12 +27,17 @@ public sealed class ConversationCarefulMode(RunAuthority authority, TimeProvider
         if (!untrusted) return;
         var now = time.GetUtcNow();
         _careful[auth.RunId] = now;
-        if (_careful.Count > 256)                                    // bounded: runs last minutes, never keep old ones
-            foreach (var (id, at) in _careful) if (now - at > TimeSpan.FromHours(1)) _careful.TryRemove(id, out _);
+        // bounded: a run that is no longer active can't act any more (the broker refuses its authorization), so its flag is
+        // dropped; so is anything older than an hour (soak finding: with many short runs the set grew without bound)
+        if (_careful.Count > 256)
+            foreach (var (id, at) in _careful)
+                if (now - at > TimeSpan.FromHours(1) || authority.CommandOf(id) is null) _careful.TryRemove(id, out _);
     }
 
     /// <summary>For <see cref="ToolBroker.RequireConfirmation"/>: must this change be confirmed before it runs?</summary>
     public bool RequiresConfirmation(RunAuthorization auth, string tool, bool mutates) => mutates && _careful.ContainsKey(auth.RunId);
 
     public bool IsCareful(Guid runId) => _careful.ContainsKey(runId);
+
+    internal int Count => _careful.Count;
 }

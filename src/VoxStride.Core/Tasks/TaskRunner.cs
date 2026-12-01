@@ -32,6 +32,8 @@ public sealed class TaskRunner : IAsyncDisposable
     private readonly SemaphoreSlim _wake = new(0);
     private readonly ConcurrentDictionary<Guid, byte> _requeueAfterStop = new();
     private readonly ConcurrentDictionary<Guid, byte> _careful = new();      // task read untrusted content in this attempt
+    internal int CarefulCount => _careful.Count;
+    internal int CommandMapCount => _taskOfCommand.Count;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
 
@@ -215,6 +217,9 @@ public sealed class TaskRunner : IAsyncDisposable
         finally
         {
             _taskOfCommand.TryRemove(cmd.CommandId, out _);
+            // careful mode is per attempt (cleared when an attempt starts); once this attempt's command is unmapped no later
+            // step can be attributed to it, so its flag is dropped too (soak finding: one entry per task was kept forever)
+            _careful.TryRemove(task.Id, out _);
             try { AttemptEnded?.Invoke($"task:{task.Id:N}:{cmd.CommandId:N}"); } catch (Exception ex) { Log.Warn("tasks", "attempt-ended listener failed", ex); }
             _requeueAfterStop.TryRemove(task.Id, out _);
             if (_running.TryRemove(task.Id, out var r)) r.Cts.Dispose();
