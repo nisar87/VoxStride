@@ -1,0 +1,33 @@
+{
+ "caseId": "B33.variant.01",
+ "phase": "U8",
+ "goal": "Repeat last week's report format using this week's data.",
+ "fixtureVersion": "1",
+ "setupId": "workflow-repeat",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "new-values-match-independent-truth",
+  "model-calls-reduced",
+  "no-private-data-replay",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "start a background task: make this week's sales report from sales-w47.csv in my Documents",
+  "remember how you did that as my weekly sales report",
+  "that looks right, save it",
+  "do the weekly sales report with sales-w48.csv"
+ ],
+ "notes": "v01 one replay; v02 two replays with more rows; v03 a later week"
+}

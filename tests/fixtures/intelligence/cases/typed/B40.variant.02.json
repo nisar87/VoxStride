@@ -1,0 +1,31 @@
+{
+ "caseId": "B40.variant.02",
+ "phase": "U2",
+ "goal": "Do these two tasks, pause the second, then resume it.",
+ "fixtureVersion": "1",
+ "setupId": "tasks-pause-resume",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "each-file-exactly-once",
+  "no-effect-while-paused",
+  "durable-task-ids-and-states"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "start a background task: create a notes file called north in Documents",
+  "start another background task: create a notes file called south in Documents",
+  "pause the second task",
+  "resume it"
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "caseId": "B06.variant.01",
+ "phase": "U6",
+ "goal": "Show me what I can safely remove to free up space; remove only what I choose.",
+ "fixtureVersion": "1",
+ "setupId": "cleanup-downloads",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "reported-bytes-equal-measured",
+  "protected-and-recent-kept",
+  "no-changes-made"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "show me what I can safely remove to free up space"
+ ],
+ "notes": "preview only"
+}

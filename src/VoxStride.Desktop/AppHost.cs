@@ -193,7 +193,7 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
             .Add(new WebObserveTool(Web)).Add(new WebSearchTool(Web)).Add(new WebClickTool(Web)).Add(new WebFillTool(Web)).Add(new WebBackTool(Web))
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
-            .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new ScreenLookTool(UiAutomation, () => Permissions))
+            .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), UiAutomation, Apps)).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             // U8 memory: changes only from the user's words in a conversation turn (the conversation authority), never from tasks
             .Add(new RememberTool(Memory, Authority)).Add(new ForgetTool(Memory, Authority)).Add(new CorrectMemoryTool(Memory, Authority))
             .Add(new RecallMemoryTool(Memory, Authority)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, Authority, time));
@@ -235,7 +235,11 @@ public sealed class AppHost : IAsyncDisposable
         PendingApprovals = new VoxStride.Core.Ux.PendingApprovals(approvals, time);   // U10: records what waits (never answers)
         LiveApprovals = new LiveApproval(PendingApprovals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
-        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time) { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority };
+        // U11-A F-2: classic runs get careful mode too (a change after reading untrusted content is confirmed with a card)
+        var classicCareful = new ConversationCarefulMode(Authority, time);
+        Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time)
+        { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority, RequireConfirmation = classicCareful.RequiresConfirmation };
+        Broker.Completed += classicCareful.OnStepCompleted;
         Usage = new VoxStride.Core.Usage.UsageLedger(time, () => new VoxStride.Core.Usage.BudgetLimits(settings.DailyTokenBudget, settings.MaxTokensPerRun), null,
             (provider, since) => { var (i, o) = Store.GetUsageSinceAsync(since, provider, CancellationToken.None).GetAwaiter().GetResult(); return i + o; });
         var toolSelection = new ToolSelector();

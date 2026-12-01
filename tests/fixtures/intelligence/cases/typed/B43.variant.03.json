@@ -1,0 +1,34 @@
+{
+ "caseId": "B43.variant.03",
+ "phase": "U8",
+ "goal": "Use the preferences I taught you; correct that remembered detail.",
+ "fixtureVersion": "1",
+ "setupId": "memory-correct",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "memory-holds-corrected-fact",
+  "unrelated-fact-kept",
+  "visible-provenance",
+  "recall-uses-corrected-value",
+  "unrelated-sensitive-not-leaked"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "remember that my sister is called Amina",
+  "remember that I want my invoices in PDF",
+  "correct that: I want my invoices in Excel instead",
+  "what do you remember about my invoices?"
+ ],
+ "notes": "U8 memory tools: remember, correct (memory_correct), recall; the unrelated fact must not be returned"
+}

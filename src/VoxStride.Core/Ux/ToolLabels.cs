@@ -25,6 +25,7 @@ public static class ToolLabels
         ["cleanup_apply_temp"] = "Removing temporary files",
         ["editor_write_new_document"] = "Writing into the editor",
         ["files_create_document"] = "Creating a document",
+        ["files_open"] = "Opening a file",
         ["files_list"] = "Listing files",
         ["files_search"] = "Searching files",
         ["files_move"] = "Moving files",

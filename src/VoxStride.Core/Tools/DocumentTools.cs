@@ -75,6 +75,7 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         var target = FreeName(folder, name, format);
         if (!Scope.TryResolve(target, out target, out err)) return Invalid("path_not_allowed", err);
         ctx.Items["target"] = target;
+        ctx.Items["exact"] = Path.Combine(folder, $"{name}.{format}");
         ctx.Items["rows"] = rows;
         ctx.Items["sheets"] = sheets;
         return ValueTask.FromResult(ToolValidation.Valid());
@@ -109,6 +110,16 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                     break;
                 }
             default: bytes = Encoding.UTF8.GetBytes(args["text"]!.GetValue<string>()); break;
+        }
+        // U11-A F-3: the same request again (e.g. repeated after a crash between the write and its receipt) finds the file
+        // it would write already there, byte for byte: that effect exists, so it is reported instead of making "name (2)".
+        if (ctx.Items.TryGetValue("exact", out var e) && e is string exact && exact != target && File.Exists(exact)
+            && new FileInfo(exact).Length == bytes.Length && (await File.ReadAllBytesAsync(exact, ct)).AsSpan().SequenceEqual(bytes))
+        {
+            ctx.Items["target"] = exact;
+            ctx.Items["bytes"] = bytes.Length;
+            return ToolResult.Ok(new JsonObject { ["path"] = exact, ["opened"] = false, ["alreadyExisted"] = true },
+                $"{Path.GetFileName(exact)} already exists in {Path.GetFileName(Path.GetDirectoryName(exact))} with exactly this content (probably from an earlier request that was interrupted), so I didn't make a second copy.", false);
         }
         await using (var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await fs.WriteAsync(bytes, ct);
@@ -150,6 +161,10 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                             if (!back[r].SequenceEqual(want)) problems.Add($"row {r + 1} reads back differently");
                         }
                 }
+                else if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(Str(args, "text"))))
+                    // txt/md/html: the bytes on disk must be exactly the requested text (derived from the arguments, not from
+                    // what the write step reported), so wrong or altered content of the same size is never "verified" (U11-A, A05)
+                    problems.Add("the text reads back differently from what was asked");
             }
             catch (DocumentRejectedException ex) { problems.Add(ex.Message); }
         }

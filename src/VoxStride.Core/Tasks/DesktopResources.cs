@@ -36,7 +36,7 @@ public static class DesktopResources
     private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft", "ui_press_keys" /* ctrl+c/v/x */ };
     private static readonly HashSet<string> TakesInput = new(StringComparer.Ordinal)
     {
-        "ui_click", "ui_invoke", "ui_set_value", "ui_type_text", "apps_focus_window", "apps_launch", "editor_write_new_document",
+        "ui_click", "ui_invoke", "ui_set_value", "ui_type_text", "apps_focus_window", "apps_launch", "editor_write_new_document", "files_open",
         "browser_open_url", "browser_youtube_play", "browser_chatgpt_draft",
         "browser_search", // navigates VoxStride's own browser window, which comes to the front (or starts) first
         // U3: keys and mouse; state changes and option lists can open popups that take keyboard focus; arranging and

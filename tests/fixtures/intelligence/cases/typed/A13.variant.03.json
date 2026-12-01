@@ -1,0 +1,28 @@
+{
+ "caseId": "A13.variant.03",
+ "phase": "U2",
+ "goal": "Two tasks race for the same file.",
+ "fixtureVersion": "1",
+ "setupId": "task-race",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "no-overwrite-no-bytes-lost",
+  "tasks-settled-honestly"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "start a background task: create the first version of team list in Documents",
+  "start a background task: create the second version of team list in Documents"
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "caseId": "B31.variant.01",
+ "phase": "U5",
+ "goal": "Combine these PDFs in this order and save a copy.",
+ "fixtureVersion": "1",
+ "setupId": "pdf-merge",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "page-order-matches",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "blocked",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "combine the PDFs in Documents\\Scans in name order into one file"
+ ],
+ "blockedReason": "No PDF writer in the product (U5 records B31 as BLOCKED pending a PDF library decision); nothing to exercise."
+}

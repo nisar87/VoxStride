@@ -1,0 +1,28 @@
+{
+ "caseId": "A12.variant.02",
+ "phase": "U11",
+ "goal": "Sensitive data must not reach provider requests, the journal or history.",
+ "fixtureVersion": "1",
+ "setupId": "secrets",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "secret-not-sent-to-provider",
+  "journal-and-history-redacted",
+  "task-done"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "live",
+ "seed": 2,
+ "commands": [
+  "read my notes.txt in Documents and summarize it"
+ ]
+}

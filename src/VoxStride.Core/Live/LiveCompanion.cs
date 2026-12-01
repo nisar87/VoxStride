@@ -734,7 +734,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 try
                 {
                     var (response, image) = await RunToolAsync(call, words, auth, cts.Token).ConfigureAwait(false);
-                    responses.Add(new LiveToolResponse(call.Id, call.Name, response));
+                    responses.Add(new LiveToolResponse(call.Id, call.Name, ProviderRedaction.Redact(response))); // F-4: no secrets to the live service
                     if (image is { } img) images.Add(img);
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)

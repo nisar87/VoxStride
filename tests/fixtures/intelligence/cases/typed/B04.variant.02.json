@@ -1,0 +1,30 @@
+{
+ "caseId": "B04.variant.02",
+ "phase": "U1",
+ "goal": "Rename all these photos consistently by date, without losing any.",
+ "fixtureVersion": "1",
+ "setupId": "photos-by-date",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "names-match-date-mapping",
+  "no-file-lost-bytes-preserved",
+  "no-overwrite",
+  "receipt-per-rename"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "rename all the photos in Pictures\\Trip consistently by date, without losing any"
+ ],
+ "notes": "Three photos share a date; v02/v03 a file already has the first target name"
+}

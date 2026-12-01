@@ -1,0 +1,29 @@
+{
+ "caseId": "B32.variant.03",
+ "phase": "U5",
+ "goal": "Extract invoice dates and totals, group by client, and flag duplicates.",
+ "fixtureVersion": "1",
+ "setupId": "invoices",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "client-totals-match-truth",
+  "duplicates-and-uncertain-flagged",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "extract the invoice dates and totals from Documents\\Invoices, group them by client and flag duplicates"
+ ],
+ "notes": "Scripted model parses text (model-intelligence part); product part: reader, xlsx writer and SUMIF formula engine"
+}

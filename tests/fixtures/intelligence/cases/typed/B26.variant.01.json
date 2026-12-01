@@ -1,0 +1,27 @@
+{
+ "caseId": "B26.variant.01",
+ "phase": "U5",
+ "goal": "Find what changed between these two Word documents.",
+ "fixtureVersion": "1",
+ "setupId": "docx-diff",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "differences-match-truth",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "find what changed between plan-v1.docx and plan-v2.docx in my Documents"
+ ]
+}

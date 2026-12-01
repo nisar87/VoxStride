@@ -1,0 +1,30 @@
+{
+ "caseId": "B42.variant.02",
+ "phase": "U2",
+ "goal": "Continue my unfinished report after I reopen VoxStride.",
+ "fixtureVersion": "1",
+ "setupId": "reopen-continue",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "no-automatic-replay",
+  "report-complete-no-duplicates",
+  "fresh-authorization-required"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "start a background task: write my report in Documents in three parts",
+  "continue my unfinished report"
+ ],
+ "notes": "v01 clean close; v02 the process stops without a clean task shutdown"
+}
