@@ -75,7 +75,8 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         var target = FreeName(folder, name, format);
         if (!Scope.TryResolve(target, out target, out err)) return Invalid("path_not_allowed", err);
         ctx.Items["target"] = target;
-        ctx.Items["exact"] = Path.Combine(folder, $"{name}.{format}");
+        // F-3 (review): the exact name is only compared when it is itself an allowed path (not a link, hidden or system item)
+        if (Scope.TryResolve(Path.Combine(folder, $"{name}.{format}"), out var exactPath, out _)) ctx.Items["exact"] = exactPath;
         ctx.Items["rows"] = rows;
         ctx.Items["sheets"] = sheets;
         return ValueTask.FromResult(ToolValidation.Valid());
@@ -113,13 +114,17 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         }
         // U11-A F-3: the same request again (e.g. repeated after a crash between the write and its receipt) finds the file
         // it would write already there, byte for byte: that effect exists, so it is reported instead of making "name (2)".
-        if (ctx.Items.TryGetValue("exact", out var e) && e is string exact && exact != target && File.Exists(exact)
+        if (ctx.Items.TryGetValue("exact", out var e) && e is string exact && exact != target
+            && Scope.TryResolve(exact, out var exactNow, out _) && exactNow == exact          // re-checked now: still allowed, still not a link
+            && File.Exists(exact) && !new FileInfo(exact).Attributes.HasFlag(FileAttributes.ReparsePoint)
             && new FileInfo(exact).Length == bytes.Length && (await File.ReadAllBytesAsync(exact, ct)).AsSpan().SequenceEqual(bytes))
         {
             ctx.Items["target"] = exact;
             ctx.Items["bytes"] = bytes.Length;
-            return ToolResult.Ok(new JsonObject { ["path"] = exact, ["opened"] = false, ["alreadyExisted"] = true },
-                $"{Path.GetFileName(exact)} already exists in {Path.GetFileName(Path.GetDirectoryName(exact))} with exactly this content (probably from an earlier request that was interrupted), so I didn't make a second copy.", false);
+            var openedExisting = args["open"]?.GetValue<bool>() != false && opener is not null && format != "html" && await opener.OpenAsync(exact, ct);
+            return ToolResult.Ok(new JsonObject { ["path"] = exact, ["opened"] = openedExisting, ["alreadyExisted"] = true },
+                $"{Path.GetFileName(exact)} already exists in {Path.GetFileName(Path.GetDirectoryName(exact))} with exactly this content (probably from an earlier request that was interrupted), so I didn't make a second copy"
+                + (openedExisting ? " and opened it." : "."), false);
         }
         await using (var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await fs.WriteAsync(bytes, ct);
