@@ -43,6 +43,9 @@ public static class SmokeTest
             foreach (var (phase, ms) in host.StartupPhases) phases["host:" + phase] = ms;
             phases["host:unattributed"] = Math.Round(hostBuilt - beforeHost - host.StartupPhases.Sum(x => x.Ms), 2);
             phases["app-catalog"] = Math.Round(startupMs - hostBuilt, 2);
+            var startupSplit = new { loggerMs = Math.Round(beforeHost, 2), hostMs = Math.Round(hostBuilt - beforeHost, 2), catalogMs = Math.Round(startupMs - hostBuilt, 2) };
+            // what was loaded by the time the app was ready (the matched series compares this with the baseline build)
+            var assembliesAtReady = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name ?? "?").OrderBy(n => n, StringComparer.Ordinal).ToArray();
             foreach (var (text, expectSuccess) in new[] { ("how much space is left on C", true), ("list my drives", true), ("write a poem about rain", false) })
             {
                 var t = Stopwatch.StartNew();
@@ -103,6 +106,8 @@ public static class SmokeTest
                 dotnet = Environment.Version.ToString(),
                 startupMs,
                 startupPhases = phases,
+                startupSplit,
+                assembliesAtReady,
                 workingSetMb = proc.WorkingSet64 / 1048576.0,
                 apps = host.Apps.Snapshot().Count,
                 hasNotepad = host.Apps.Resolve("notepad").App is not null,

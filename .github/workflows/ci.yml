@@ -148,6 +148,9 @@ jobs:
         shell: pwsh
         working-directory: baseline
         run: |
+          # measurement only: the baseline smoke test also reports its startup split and loaded assemblies
+          python -I ../scripts/patch_baseline_smoke.py src/VoxStride.Desktop/SmokeTest.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish src/VoxStride.Desktop/VoxStride.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o artifacts/publish/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1

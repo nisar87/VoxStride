@@ -42,7 +42,7 @@ function Uninstall-App {
 }
 
 $samples = [ordered]@{}
-foreach ($k in $Order) { $samples[$k] = [ordered]@{ startupMs = New-Object System.Collections.Generic.List[double]; directP95Ms = New-Object System.Collections.Generic.List[double]; directP50Ms = New-Object System.Collections.Generic.List[double]; failed = 0; phases = [ordered]@{} } }
+foreach ($k in $Order) { $samples[$k] = [ordered]@{ startupMs = New-Object System.Collections.Generic.List[double]; directP95Ms = New-Object System.Collections.Generic.List[double]; directP50Ms = New-Object System.Collections.Generic.List[double]; failed = 0; phases = [ordered]@{}; split = [ordered]@{ loggerMs = New-Object System.Collections.Generic.List[double]; hostMs = New-Object System.Collections.Generic.List[double]; catalogMs = New-Object System.Collections.Generic.List[double] }; assemblies = $null } }
 
 Uninstall-App
 for ($round = 1; $round -le $Rounds; $round++) {
@@ -60,6 +60,8 @@ for ($round = 1; $round -le $Rounds; $round++) {
       $samples[$k].startupMs.Add([math]::Round([double]$j.startupMs, 1))
       $samples[$k].directP95Ms.Add([double]$j.latency.p95Ms)
       $samples[$k].directP50Ms.Add([double]$j.latency.p50Ms)
+      if ($j.startupSplit) { foreach ($n in 'loggerMs', 'hostMs', 'catalogMs') { $samples[$k].split[$n].Add([double]$j.startupSplit.$n) } }
+      if ($j.assembliesAtReady -and $null -eq $samples[$k].assemblies) { $samples[$k].assemblies = @($j.assembliesAtReady) }
       if ($j.startupPhases) { foreach ($ph in $j.startupPhases.PSObject.Properties) { if (-not $samples[$k].phases.Contains($ph.Name)) { $samples[$k].phases[$ph.Name] = New-Object System.Collections.Generic.List[double] }; $samples[$k].phases[$ph.Name].Add([double]$ph.Value) } }
       Write-Host "STARTUP-SAMPLE $k round=$round run=$i startupMs=$([math]::Round([double]$j.startupMs, 1)) directP50Ms=$($j.latency.p50Ms) directP95Ms=$($j.latency.p95Ms)"
       Remove-Item $outFile -ErrorAction SilentlyContinue
@@ -83,6 +85,11 @@ foreach ($k in $Order) {
     startupMs = $st; directP95Ms = $dp
   }
   Write-Host ("STARTUP-SERIES {0} n={1} failed={2} p50={3} ms p95={4} ms min={5} max={6} (installed smoke startup, cold process each)" -f $k, $st.Count, $s.failed, (Pct $st 0.50), (Pct $st 0.95), $summary.series[$k].startupMinMs, $summary.series[$k].startupMaxMs)
+  if ($s.split.hostMs.Count -gt 0) {
+    $summary.series[$k].splitMedianMs = [ordered]@{ loggerMs = Pct ([double[]]$s.split.loggerMs) 0.50; hostMs = Pct ([double[]]$s.split.hostMs) 0.50; catalogMs = Pct ([double[]]$s.split.catalogMs) 0.50 }
+    Write-Host ("STARTUP-SPLIT {0} median ms: logger={1} host={2} catalog={3}" -f $k, $summary.series[$k].splitMedianMs.loggerMs, $summary.series[$k].splitMedianMs.hostMs, $summary.series[$k].splitMedianMs.catalogMs)
+  }
+  if ($s.assemblies) { $summary.series[$k].assembliesAtReady = $s.assemblies }
   if ($s.phases.Count -gt 0) {
     $summary.series[$k].phaseMedianMs = [ordered]@{}
     foreach ($ph in $s.phases.Keys) { $summary.series[$k].phaseMedianMs[$ph] = Pct ([double[]]$s.phases[$ph]) 0.50 }
@@ -97,6 +104,11 @@ if ($Order.Count -ge 2) {
     $summary.directP95Change = [math]::Round(($b.directP95P95Ms / $a.directP95P95Ms - 1) * 100, 1)
     Write-Host ("STARTUP-MATCHED {0} vs {1}: startup p95 {2:+0.0;-0.0} %, p50 {3:+0.0;-0.0} %; direct per-run p95 (p95 of runs) {4:+0.0;-0.0} % (section 8 target: <= +10 % p95)" -f $Order[-1], $Order[0], $summary.startupP95Change, (($b.startupP50Ms / $a.startupP50Ms - 1) * 100), $summary.directP95Change)
   }
+}
+if ($Order.Count -ge 2 -and $samples[$Order[0]].assemblies -and $samples[$Order[-1]].assemblies) {
+  $added = @($samples[$Order[-1]].assemblies | Where-Object { $samples[$Order[0]].assemblies -notcontains $_ })
+  $gone = @($samples[$Order[0]].assemblies | Where-Object { $samples[$Order[-1]].assemblies -notcontains $_ })
+  Write-Host ("STARTUP-ASSEMBLIES {0} {1} vs {2} {3}; loaded only by {0}: {4}; only by {2}: {5}" -f $Order[-1], $samples[$Order[-1]].assemblies.Count, $Order[0], $samples[$Order[0]].assemblies.Count, ($added -join ','), ($gone -join ','))
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -Path $Out -Encoding utf8
 foreach ($k in $Order) { if ($samples[$k].startupMs.Count -lt [math]::Ceiling($Runs * $Rounds * 0.8)) { throw "too few successful samples for $k" } }
