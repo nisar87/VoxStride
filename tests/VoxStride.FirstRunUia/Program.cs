@@ -168,7 +168,9 @@ try
     var diag = Uia.WaitText(() => Uia.Value(Uia.ById(main, "DiagnosticsText")), s => s.Length > 200, TimeSpan.FromSeconds(20));
     var diagHits = KeyScan.Find(System.Text.Encoding.UTF8.GetBytes(diag), fakeKey);
     P("diagnostics-view-has-no-key", diag.Length > 200 && diagHits.Count == 0, $"{diag.Length} chars shown; key hits: [{string.Join(", ", diagHits)}]");
-    var zip = Path.Combine(Path.GetTempPath(), $"vx-diag-{v.Id}-{Guid.NewGuid():N}.zip");
+    var zipDir = Path.Combine(Path.GetTempPath(), $"vx-diag-{v.Id}-{Guid.NewGuid():N}");
+    Directory.CreateDirectory(zipDir);
+    var zip = Path.Combine(zipDir, "voxstride-diagnostics.zip");
     string exportDetail;
     try
     {
@@ -176,19 +178,27 @@ try
         _ = Task.Run(() => Uia.Invoke(save));   // opens a modal save dialog
         var dlg = Uia.WaitWindow(app.Id, w => w.Current.ClassName == "#32770", TimeSpan.FromSeconds(20), "save dialog");
         var nameBox = Uia.Wait(dlg, e => e.Current.AutomationId == "1001" && e.Current.ControlType == ControlType.Edit, TimeSpan.FromSeconds(10), "file name box");
+        var clickedAt = DateTime.UtcNow.AddSeconds(-2);
         Uia.SetValue(nameBox, zip);
+        Note("save dialog file name box now reads: " + Uia.Safe(() => Uia.Value(nameBox)));
         Uia.Invoke(Uia.Wait(dlg, e => e.Current.AutomationId == "1" && e.Current.ControlType == ControlType.Button, TimeSpan.FromSeconds(10), "Save button"));
-        var ok = Uia.WaitText(() => File.Exists(zip) && new FileInfo(zip).Length > 0 ? "yes" : "no", s => s == "yes", TimeSpan.FromSeconds(30)) == "yes";
+        // The dialog may keep its own default name/folder (Desktop) when the box is set programmatically: accept the
+        // report wherever the dialog wrote it, as long as it is a new zip, and say where.
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        string? Written() => File.Exists(zip) && new FileInfo(zip).Length > 0 ? zip
+            : Directory.Exists(desktop) ? Directory.EnumerateFiles(desktop, "*.zip").Select(f => new FileInfo(f)).Where(f => f.LastWriteTimeUtc >= clickedAt && f.Length > 0).OrderByDescending(f => f.LastWriteTimeUtc).Select(f => f.FullName).FirstOrDefault() : null;
+        var ok = Uia.WaitText(() => Written() ?? "", s => s.Length > 0, TimeSpan.FromSeconds(30)).Length > 0;
         Thread.Sleep(1000);
+        if (ok && Written() is { } w && w != zip) { File.Copy(w, zip, true); Note("report written by the dialog to " + w); File.Delete(w); }
         var scanned = new List<string>();
-        var zipHits = ok ? KeyScan.FindInTree(Path.GetDirectoryName(zip)!, fakeKey, scanned).Where(h => h.StartsWith(zip, StringComparison.OrdinalIgnoreCase)).ToList() : [];
+        var zipHits = ok ? KeyScan.FindInTree(zipDir, fakeKey, scanned) : [];
         var entries = new List<string>();
         if (ok) { using var za = System.IO.Compression.ZipFile.OpenRead(zip); entries = za.Entries.Select(e => e.FullName).ToList(); }
         exportDetail = ok ? $"report saved through the Save dialog: {new FileInfo(zip).Length} B, entries [{string.Join(", ", entries)}]; key hits: [{string.Join(", ", zipHits)}]" : "report file not written";
         P("diagnostics-report-has-no-key", ok && zipHits.Count == 0 && entries.Count >= 2, exportDetail);
     }
     catch (StepFailed ex) { P("diagnostics-report-has-no-key", false, "export not driven: " + ex.Message); }
-    finally { try { File.Delete(zip); } catch (IOException) { } }
+    finally { try { Directory.Delete(zipDir, true); } catch (IOException) { } }
 }
 catch (Exception ex)
 {
