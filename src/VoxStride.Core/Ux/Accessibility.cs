@@ -36,9 +36,17 @@ public static class AccessibilityAudit
 
     /// <summary>The same naming rule over a UI Automation snapshot (out of process).</summary>
     public static IReadOnlyList<A11yFinding> CheckUia(IEnumerable<UiElement> elements) =>
-        Check(elements.Select(e => new A11yElement($"{e.Role}#{e.Id}@{e.X},{e.Y}", e.Role, e.Name,
+        Check(elements.Where(e => !IsCaptionButton(e)).Select(e => new A11yElement($"{e.Role}#{e.Id}@{e.X},{e.Y} '{e.Name}' id={e.AutomationId}", e.Role, e.Name,
             e.Actions.Any(Acting.Contains) && e.Role is not ("scrollbar" or "thumb" or "list" or "tree" or "pane" or "window"),
             e.Actions.Contains("focus"), e.Enabled, e.Width > 0 && e.Height > 0)));
+
+    private static readonly HashSet<string> CaptionNames = new(StringComparer.OrdinalIgnoreCase) { "Minimize", "Minimise", "Maximize", "Maximise", "Restore", "Close" };
+
+    /// <summary>The window's own title-bar buttons (system chrome): mouse targets by design; the keyboard uses Alt+Space
+    /// and Alt+F4 for the same actions, so they are not expected to take focus.</summary>
+    public static bool IsCaptionButton(UiElement e) =>
+        e.Role == "button" && (CaptionNames.Contains(e.Name) || (e.AutomationId is { } id && (CaptionNames.Contains(id) || id.Contains("Minimize", StringComparison.OrdinalIgnoreCase)
+            || id.Contains("Maximize", StringComparison.OrdinalIgnoreCase) || id.Contains("Close", StringComparison.OrdinalIgnoreCase) || id.Contains("Restore", StringComparison.OrdinalIgnoreCase))));
 
     public static bool LooksLikeTypeName(string name) =>
         name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("VoxStride.", StringComparison.Ordinal) || name.StartsWith("MS.Internal", StringComparison.Ordinal)

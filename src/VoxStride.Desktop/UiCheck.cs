@@ -204,6 +204,7 @@ public partial class App
     /// <summary>Where Tab "reaches" an element: list items, tabs and radio groups through their container.</summary>
     private static string ReachKey(FrameworkElement e) => e switch
     {
+        _ when e.TemplatedParent is ComboBox combo => Key(combo),      // an editable combo box takes focus in its text part
         ListBoxItem li when ItemsControl.ItemsControlFromItemContainer(li) is { } list => Key(list),
         TabItem ti when ti.Parent is TabControl tc => Key(tc),
         RadioButton rb when !string.IsNullOrEmpty(rb.GroupName) => "radio:" + rb.GroupName,

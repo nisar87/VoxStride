@@ -508,7 +508,8 @@ public sealed class U10TaskUxTests : IDisposable
         var uia = AccessibilityAudit.CheckUia([
             new UiElement("e1", "button", "", null, null, true, false, ["invoke", "focus"], 1, 1, 10, 10, 2),
             new UiElement("e2", "button", "Run", null, null, true, false, ["invoke", "focus"], 1, 1, 10, 10, 2),
-            new UiElement("e3", "scrollbar", "", null, null, true, false, ["scroll"], 1, 1, 10, 10, 2)]);
+            new UiElement("e3", "scrollbar", "", null, null, true, false, ["scroll"], 1, 1, 10, 10, 2),
+            new UiElement("e4", "button", "Close", "Close", null, true, false, ["invoke"], 1, 1, 10, 10, 2)]);   // title-bar chrome
         Assert.Equal("name-missing", Assert.Single(uia).Rule);
     }
 
