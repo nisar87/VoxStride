@@ -132,7 +132,6 @@ public static class AppNameTransliteration
         {
             if (u.IsConsonant)
             {
-                if (cons.Length > 0 && cons[^1] == u.C && gaps[^1] == 0) continue;   // a doubled consonant is one sound
                 cons.Append(u.C); gaps.Add(0);
             }
             else gaps[^1] = Math.Max(gaps[^1], u.VowelKind);

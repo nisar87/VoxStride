@@ -104,6 +104,7 @@ public sealed class FinalRouterTests
     [InlineData("وی ایل سی", "VLC media player")]
     [InlineData("فوٹو شاپ", "Photoshop")]
     [InlineData("ورڈ پیڈ", "WordPad")]
+    [InlineData("ون نوٹ", "OneNote")]      // two words with the same consonant at the join (n + n): not one sound
     public void Urdu_script_app_names_resolve_by_transliteration(string urdu, string app)
     {
         var hit = AppNameTransliteration.Resolve(new FinalEvalCatalog(), urdu.Split(' '));
