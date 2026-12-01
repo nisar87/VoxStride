@@ -159,7 +159,7 @@ public partial class App
     /// <summary>Synthetic tasks in every state, with receipts, a running step and an approval-free fixture.</summary>
     private static void Seed(TaskService tasks, TaskGrantIssuer grants, ActiveSteps steps)
     {
-        CommandEnvelope Said(string w) => new(Guid.NewGuid(), Guid.NewGuid(), w, RunAuthority.HashTranscript(w), "en-US", [], DateTimeOffset.UtcNow, InputMode.Typed, null, null);
+        CommandEnvelope Said(string w) => new(Guid.NewGuid(), Guid.NewGuid(), w, RunAuthority.HashTranscript(w), "en-US", [], DateTimeOffset.UtcNow, VoxStride.Contracts.InputMode.Typed, null, null);
         var root = Path.Combine(Path.GetTempPath(), "voxstride-ui-check-fixture");
         TaskRecord Add(string goal, int priority = 0)
         {
