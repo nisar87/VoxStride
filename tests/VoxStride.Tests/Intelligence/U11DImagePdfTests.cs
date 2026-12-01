@@ -1,0 +1,330 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using VoxStride.Contracts;
+using VoxStride.Core.Creative;
+using VoxStride.Core.Documents;
+using VoxStride.Core.Execution;
+using VoxStride.Core.Tasks;
+using VoxStride.Core.Tools;
+using Xunit;
+
+namespace VoxStride.Tests.Intelligence;
+
+/// <summary>
+/// U11-D: labelled raster output (G-1: create_diagram PNG, text in image compositions, create_map) and safe PDF combine
+/// (B31: files_combine_pdfs). Every check reads the saved file back; a picture with a missing label is Partial, never
+/// a success; encrypted or damaged PDFs are refused with nothing written.
+/// </summary>
+public sealed class U11DImagePdfTests : IDisposable
+{
+    private readonly CodeHarness _c = new();
+    public void Dispose() => _c.Dispose();
+
+    private static JsonObject J(params (string K, JsonNode? V)[] kv) { var o = new JsonObject(); foreach (var (k, v) in kv) if (v is not null) o[k] = v; return o; }   // null = argument left out
+    private static ExecutionStatus Status(ToolResult r) => ExecutionStatuses.Classify(r, true);
+    private static RgbaImage White(int w, int h) { var i = new RgbaImage(w, h); Array.Fill(i.Pixels, (byte)255); return i; }
+
+    // ------------------------------------------------------------------ font and label check
+    [Fact]
+    public void Bundled_font_draws_latin_including_composite_accents_and_reports_scripts_it_cannot_draw()
+    {
+        var f = TrueTypeFont.Default;
+        Assert.True(f.CanDraw("Karachi Lahore Ñandú é – 37°N", out _));
+        Assert.False(f.CanDraw("کراچی", out var miss));
+        Assert.NotEmpty(miss);
+        // é is a composite glyph (e + acute): it must produce more outline than the plain e
+        Assert.True(f.Outline(f.GlyphOf('é')).Count > f.Outline(f.GlyphOf('e')).Count);
+        var img = White(80, 30);
+        new RasterCanvas(img).DrawText("é", 10, 22, 20, (0, 0, 0, 255));
+        Assert.Contains(Enumerable.Range(0, 80 * 30), i => img.Pixels[i * 4] < 60);
+    }
+
+    [Fact]
+    public void Label_check_accepts_the_drawn_text_and_rejects_other_text_covered_text_and_no_contrast()
+    {
+        var img = White(300, 80);
+        var c = new RasterCanvas(img);
+        var line = c.DrawText("Check stock", 10, 40, 16, (17, 17, 17, 255))[0];
+        Assert.True(LabelInk.Check(img, line, (17, 17, 17, 255)).Ok);
+        // a different word at the same place (negative control: similar shapes)
+        var other = TextRaster.Layout("Chuck stock", 10, 40, 16, "start")[0];
+        Assert.False(LabelInk.Check(img, other, (17, 17, 17, 255)).Ok);
+        // a label nobody drew
+        Assert.False(LabelInk.Check(White(300, 80), line, (17, 17, 17, 255)).Ok);
+        // covered by a later shape
+        var covered = White(300, 80); var cc = new RasterCanvas(covered);
+        var l2 = cc.DrawText("Check stock", 10, 40, 16, (17, 17, 17, 255))[0];
+        cc.FillRect(40, 20, 60, 30, (0, 120, 255, 255));
+        Assert.False(LabelInk.Check(covered, l2, (17, 17, 17, 255)).Ok);
+        // drawn on a background of its own colour (unreadable)
+        var dark = White(300, 80); var dc = new RasterCanvas(dark);
+        dc.FillRect(0, 0, 300, 80, (17, 17, 17, 255));
+        var l3 = dc.DrawText("Check stock", 10, 40, 16, (17, 17, 17, 255))[0];
+        Assert.False(LabelInk.Check(dark, l3, (17, 17, 17, 255)).Ok);
+        // running off the edge
+        var edge = White(60, 80);
+        var l4 = new RasterCanvas(edge).DrawText("Check stock", 10, 40, 16, (17, 17, 17, 255))[0];
+        Assert.False(LabelInk.Check(edge, l4, (17, 17, 17, 255)).Ok);
+    }
+
+    // ------------------------------------------------------------------ create_diagram PNG
+    private static JsonObject Flow(string name, string? format = null, string label = "Check stock") => J(("folder", "Desktop"), ("name", name), ("kind", "flowchart"), ("title", "Order process"),
+        ("format", format),
+        ("nodes", new JsonArray(J(("id", "a"), ("label", "Receive order")), J(("id", "b"), ("label", "Is it urgent?"), ("shape", "diamond")), J(("id", "c"), ("label", label)), J(("id", "d"), ("label", "Ship parcel"), ("shape", "ellipse")))),
+        ("edges", new JsonArray(J(("from", "a"), ("to", "b")), J(("from", "b"), ("to", "c"), ("label", "yes")), J(("from", "c"), ("to", "d")), J(("from", "b"), ("to", "d"), ("label", "no")))));
+
+    [Fact]
+    public async Task A_flowchart_is_a_verified_png_by_default_deterministic_and_a_skipping_arrow_is_routed_around_boxes()
+    {
+        var r1 = await _c.Call("create_diagram", Flow("flow"));
+        var r2 = await _c.Call("create_diagram", Flow("flow"));
+        Assert.Equal(ExecutionStatus.Verified, Status(r1));
+        Assert.Equal(ExecutionStatus.Verified, Status(r2));
+        var a = File.ReadAllBytes(Path.Combine(_c.Desk, "flow.png"));
+        var b = File.ReadAllBytes(Path.Combine(_c.Desk, "flow (2).png"));
+        Assert.True(Png.IsPng(a));
+        Assert.True(Png.Decode(a).Pixels.AsSpan().SequenceEqual(Png.Decode(b).Pixels));
+        Assert.Equal("png", r1.ObservedState!["format"]!.GetValue<string>());
+        // the b->d arrow skips c: it is routed in a lane, so its "no" label is legible (checked by the tool itself)
+        var (img, plan) = SceneRaster.Render(CreateDiagramTool.Scene(Flow("x"), _ => throw new InvalidOperationException()));
+        var no = plan.Labels.Single(l => l.Line.Text == "no");
+        Assert.True(LabelInk.Check(img, no.Line, no.Color).Ok);
+        Assert.True(no.Line.BoxX > plan.Labels.Where(l => l.Owner.StartsWith("node", StringComparison.Ordinal)).Max(l => l.Line.BoxX + l.Line.BoxW));
+        // the SVG path stays available
+        var svg = await _c.Call("create_diagram", Flow("flow", "svg"));
+        Assert.Equal(ExecutionStatus.Verified, Status(svg));
+        Assert.True(File.Exists(Path.Combine(_c.Desk, "flow.svg")));
+    }
+
+    [Fact]
+    public async Task A_label_the_picture_font_cannot_draw_makes_the_diagram_partial_never_a_success()
+    {
+        var r = await _c.Call("create_diagram", Flow("urdu", label: "اسٹاک چیک کریں"));
+        Assert.Equal(ExecutionStatus.PartiallyCompleted, Status(r));
+        Assert.Equal(ToolOutcome.Partial, r.Outcome);
+        Assert.Contains("label", r.Message!, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(Path.Combine(_c.Desk, "urdu.png")));   // what was drawn is kept; the user decides
+    }
+
+    [Fact]
+    public void Picture_verification_reads_the_saved_file_and_catches_an_erased_label()
+    {
+        var scene = CreateDiagramTool.Scene(Flow("x"), _ => throw new InvalidOperationException());
+        var (img, plan) = SceneRaster.Render(scene);
+        var target = Path.Combine(_c.Desk, "t.png");
+        var good = Png.Encode(img);
+        File.WriteAllBytes(target, good);
+        Assert.Equal(ToolOutcome.Success, CreativeToolBase.VerifyPicture(target, good, plan, "diagram", default).Outcome);
+        // erase one node label on the saved picture (white box over it): the check must notice on the file
+        var lbl = plan.Labels.First(l => l.Line.Text == "Ship parcel").Line;
+        new RasterCanvas(img).FillRect(lbl.BoxX, lbl.BoxY, lbl.BoxW, lbl.BoxH, (255, 255, 255, 255));
+        var bad = Png.Encode(img);
+        File.WriteAllBytes(target, bad);
+        var v = CreativeToolBase.VerifyPicture(target, bad, plan, "diagram", default);
+        Assert.Equal(ToolOutcome.Partial, v.Outcome);
+        Assert.Contains("Ship parcel", v.Message!, StringComparison.Ordinal);
+        // a file that differs from what was written is not verified at all
+        Assert.False(CreativeToolBase.VerifyPicture(target, good, plan, "diagram", default).Verified);
+    }
+
+    [Fact]
+    public async Task Created_png_opens_in_paint_through_files_open()
+    {
+        await _c.Call("create_diagram", Flow("forpaint"));
+        var desk = new FakeDesktop();
+        var launcher = new U11A.FakeFileLauncher(desk);
+        var apps = new FakeApps(desk);
+        apps.Apps.Add(new AppEntry("paint", "Paint", "mspaint.exe", ["paint", "mspaint"], "test"));
+        _c.H.Registry.Add(new OpenFileTool(_c.Scope, launcher, null, apps));
+        var r = await _c.Call("files_open", J(("path", "Desktop/forpaint.png"), ("app", "Paint")));
+        Assert.Null(r.ErrorCode);
+        Assert.Contains(launcher.Opened, o => o.App == "Paint" && o.Path.EndsWith("forpaint.png", StringComparison.Ordinal));
+    }
+
+    // ------------------------------------------------------------------ image composition text
+    [Fact]
+    public async Task Composition_text_layers_are_verified_on_the_saved_pixels()
+    {
+        var ok = await _c.Call("create_image_composition", J(("folder", "Desktop"), ("name", "banner"), ("width", 400), ("height", 120),
+            ("layers", new JsonArray(J(("type", "rect"), ("x", 0), ("y", 0), ("w", 400), ("h", 120), ("fill", "navy")),
+                J(("type", "text"), ("x", 20), ("y", 30), ("text", "Grand opening"), ("fontSize", 32), ("fill", "white"))))));
+        Assert.Equal(ExecutionStatus.Verified, Status(ok));
+        // the caption is covered by a later rectangle: saved, but Partial
+        var hidden = await _c.Call("create_image_composition", J(("folder", "Desktop"), ("name", "hidden"), ("width", 400), ("height", 120),
+            ("layers", new JsonArray(J(("type", "text"), ("x", 20), ("y", 30), ("text", "Grand opening"), ("fontSize", 32)),
+                J(("type", "rect"), ("x", 0), ("y", 0), ("w", 400), ("h", 120), ("fill", "orange"))))));
+        Assert.Equal(ExecutionStatus.PartiallyCompleted, Status(hidden));
+        // same colour as the plate behind it: unreadable, Partial
+        var plate = await _c.Call("create_image_composition", J(("folder", "Desktop"), ("name", "plate"), ("width", 400), ("height", 120),
+            ("layers", new JsonArray(J(("type", "text"), ("x", 20), ("y", 30), ("text", "Grand opening"), ("fontSize", 32), ("fill", "black"), ("plate", "black"))))));
+        Assert.Equal(ExecutionStatus.PartiallyCompleted, Status(plate));
+        Assert.Equal("invalid_layer", (await _c.Call("create_image_composition", J(("folder", "Desktop"), ("name", "e"), ("width", 10), ("height", 10),
+            ("layers", new JsonArray(J(("type", "text"), ("x", 0), ("y", 0), ("text", "  "))))))).ErrorCode);
+    }
+
+    // ------------------------------------------------------------------ create_map
+    private static readonly (string City, double Lat, double Lon)[] Cities =
+        [("Karachi", 24.86, 67.01), ("Lahore", 31.55, 74.34), ("Islamabad", 33.69, 73.06), ("Peshawar", 34.01, 71.58), ("Quetta", 30.18, 66.98), ("Gilgit", 35.92, 74.31)];
+
+    private static JsonObject Map(string name, IEnumerable<(string City, double Lat, double Lon)> pts, string? format = null, bool box = true) => J(("folder", "Desktop"), ("name", name),
+        ("title", "Cities"), ("points", new JsonArray(pts.Select(p => (JsonNode)J(("name", p.City), ("lat", p.Lat), ("lon", p.Lon))).ToArray())),
+        ("west", box ? 60 : null), ("east", box ? 78 : null), ("south", box ? 23 : null), ("north", box ? 37 : null), ("width", 760), ("format", format),
+        ("attribution", "Natural Earth populated places (public domain)"));
+
+    [Fact]
+    public async Task A_map_puts_every_marker_at_its_projected_pixel_with_its_label_beside_it_and_discloses_no_borders()
+    {
+        var r = await _c.Call("create_map", Map("pk", Cities));
+        Assert.Equal(ExecutionStatus.Verified, Status(r));
+        Assert.False(r.ObservedState!["bordersDrawn"]!.GetValue<bool>());
+        var bytes = File.ReadAllBytes(Path.Combine(_c.Desk, "pk.png"));
+        var img = Png.Decode(bytes);
+        Assert.Equal(760, img.Width);
+        foreach (var (city, lat, lon) in Cities)
+        {
+            // independent projection: x = 20 + (lon-60)*40, y = 50 + (37-lat)*40 (documented layout)
+            var (x, y) = ((int)(20 + (lon - 60) * 40), (int)(50 + (37 - lat) * 40));
+            var p = img.Get(x, y);
+            Assert.True(p.R > 180 && p.G < 90 && p.B < 90, city);
+        }
+        Assert.Contains("no borders", Encoding.Latin1.GetString(bytes), StringComparison.Ordinal);
+        // vector output too
+        Assert.Equal(ExecutionStatus.Verified, Status(await _c.Call("create_map", Map("pk", Cities, "svg"))));
+        // automatic area when none is given
+        Assert.Equal(ExecutionStatus.Verified, Status(await _c.Call("create_map", Map("auto", Cities, box: false))));
+    }
+
+    [Fact]
+    public async Task A_map_with_labels_that_have_no_room_or_cannot_be_drawn_is_partial()
+    {
+        // 12 points on almost the same spot: most labels have no free place
+        var crowd = Enumerable.Range(0, 12).Select(i => ($"Place {i}", 30.0 + i * 0.01, 70.0 + i * 0.01));
+        var r = await _c.Call("create_map", Map("crowd", crowd));
+        Assert.True(Status(r) == ExecutionStatus.PartiallyCompleted, r.Message);
+        Assert.Contains("label", r.Message!, StringComparison.OrdinalIgnoreCase);
+        var urdu = await _c.Call("create_map", Map("urdu", [("کراچی", 24.86, 67.01), ("لاہور", 31.55, 74.34)]));
+        Assert.Equal(ExecutionStatus.PartiallyCompleted, Status(urdu));
+    }
+
+    [Fact]
+    public async Task Map_inputs_are_checked_before_anything_is_written()
+    {
+        Assert.Equal("outside_map", (await _c.Call("create_map", Map("o", [("Delhi", 28.6, 77.2), ("London", 51.5, -0.1)]))).ErrorCode);
+        var noSource = Map("n", Cities); noSource["attribution"] = " x ";
+        Assert.Equal("invalid_map", (await _c.Call("create_map", noSource)).ErrorCode);
+        var partBox = Map("p", Cities); partBox.Remove("north");
+        Assert.Equal("invalid_map", (await _c.Call("create_map", partBox)).ErrorCode);
+        var dup = Map("d", [Cities[0], Cities[0]]);
+        Assert.Equal("invalid_map", (await _c.Call("create_map", dup)).ErrorCode);
+        Assert.Empty(Directory.EnumerateFiles(_c.Desk, "*.png"));
+    }
+
+    [Fact]
+    public void New_tools_are_classified_for_selection_claims_and_tasks()
+    {
+        var sel = new VoxStride.Core.Agent.ToolSelector();
+        Assert.Equal("creative", sel.FamilyOf("create_map"));
+        Assert.Equal("documents", sel.FamilyOf("files_combine_pdfs"));
+        foreach (var t in new[] { "create_map", "files_combine_pdfs" })
+        {
+            Assert.Contains(DesktopResources.ClaimsFor(t, [], true), c => c.Key == DesktopResources.UserFiles && c.Access == ResourceAccess.Write);
+            Assert.DoesNotContain(DesktopResources.ClaimsFor(t, [], true), c => c.Key == ResourceClaim.ForegroundInput);
+            Assert.False(TaskRunner.NeverInTasks(t));   // new files only, inside the task's folders (sources included: PathsIn)
+        }
+    }
+
+    // ------------------------------------------------------------------ PDF combine
+    private static byte[] Pdf(params string[] pages) =>
+        DocumentFixtures.Pdf(pages.Select((t, i) => new DocumentFixtures.PdfPage(DocumentFixtures.Text(t), Compress: i % 2 == 1)).ToList());
+
+    private static List<string> PageTexts(byte[] pdf) =>
+        DocumentReader.Read(pdf, ".pdf", DocumentLimits.Default, default).Blocks.Where(b => b.Kind == "page-text").Select(b => b.Text.Trim()).ToList();
+
+    private JsonObject Combine(string name, params string[] files) => J(("files", new JsonArray(files.Select(f => (JsonNode)("Desktop/" + f)).ToArray())), ("folder", "Desktop"), ("name", name));
+
+    [Fact]
+    public async Task Pdfs_are_combined_in_the_given_order_into_a_new_file_and_the_sources_stay_byte_identical()
+    {
+        var a = _c.PutBytes("a.pdf", Pdf("Alpha one", "Alpha two"));
+        var b = _c.PutBytes("b.pdf", DocumentFixtures.Pdf([new DocumentFixtures.PdfPage(DocumentFixtures.Text("Beta one"))], fontInObjectStream: true));
+        var c = _c.PutBytes("c.pdf", Pdf("Gamma one", "Gamma two", "Gamma three"));
+        var before = new[] { a, b, c }.Select(p => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p)))).ToList();
+        var r = await _c.Call("files_combine_pdfs", Combine("All", "c.pdf", "a.pdf", "b.pdf"));
+        Assert.Equal(ExecutionStatus.Verified, Status(r));
+        Assert.Equal(6, r.ObservedState!["pages"]!.GetValue<int>());
+        var outBytes = File.ReadAllBytes(Path.Combine(_c.Desk, "All.pdf"));
+        Assert.Equal("Gamma one|Gamma two|Gamma three|Alpha one|Alpha two|Beta one", string.Join("|", PageTexts(outBytes)));
+        Assert.Equal(string.Join(",", before), string.Join(",", new[] { a, b, c }.Select(p => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p))))));
+        // never overwrites: a second combine makes "All (2).pdf"
+        Assert.Equal(ExecutionStatus.Verified, Status(await _c.Call("files_combine_pdfs", Combine("All", "a.pdf", "b.pdf"))));
+        Assert.True(File.Exists(Path.Combine(_c.Desk, "All (2).pdf")));
+        Assert.True(outBytes.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(_c.Desk, "All.pdf"))));
+    }
+
+    [Theory]
+    [InlineData("encrypted", "encrypted")]
+    [InlineData("missing-object", "corrupt")]
+    [InlineData("truncated", "corrupt")]
+    [InlineData("not-a-pdf", "corrupt")]
+    public async Task Encrypted_or_damaged_inputs_are_refused_with_nothing_written(string kind, string code)
+    {
+        _c.PutBytes("good.pdf", Pdf("Good page"));
+        var bad = kind switch
+        {
+            "encrypted" => DocumentFixtures.Pdf([new DocumentFixtures.PdfPage(DocumentFixtures.Text("Secret"))], trailerExtra: "/Encrypt << /Filter /Standard /V 1 /R 2 /O <00> /U <00> /P -4 >>"),
+            "missing-object" => CutFontObject(Pdf("Broken")),
+            "truncated" => Pdf("Cut", "Cut two")[..200],
+            _ => Encoding.UTF8.GetBytes("%PDF-1.4\nthis is not really a pdf\n"),
+        };
+        _c.PutBytes("bad.pdf", bad);
+        var r = await _c.Call("files_combine_pdfs", Combine("Out", "good.pdf", "bad.pdf"));
+        Assert.Equal(code, r.ErrorCode);
+        Assert.Contains("bad.pdf", r.Message!, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_c.Desk, "Out.pdf")));
+        Assert.True(bad.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(_c.Desk, "bad.pdf"))));
+    }
+
+    /// <summary>Damages a PDF by renaming the "obj" keyword of its shared font object: pages still refer to it.</summary>
+    private static byte[] CutFontObject(byte[] pdf)
+    {
+        var s = Encoding.Latin1.GetString(pdf);
+        var at = s.LastIndexOf(" obj", s.IndexOf("/BaseFont /Helvetica", StringComparison.Ordinal), StringComparison.Ordinal);
+        return Encoding.Latin1.GetBytes(s[..(at + 1)] + "xbj" + s[(at + 4)..]);
+    }
+
+    [Fact]
+    public void The_combined_file_carries_no_document_level_actions_or_encryption_and_limits_hold()
+    {
+        // a source whose catalogue has an open action with JavaScript: only pages are copied
+        var src = Encoding.Latin1.GetString(Pdf("Page with script around"));
+        src = src.Replace("<< /Type /Catalog", "<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> /Type /Catalog", StringComparison.Ordinal);
+        var r = PdfCombiner.Combine([Encoding.Latin1.GetBytes(src), Pdf("Second")], DocumentLimits.Default, default);
+        var text = Encoding.Latin1.GetString(r.Bytes);
+        Assert.DoesNotContain("JavaScript", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Encrypt", text, StringComparison.Ordinal);
+        Assert.Equal(2, PdfTextExtractor.PageFingerprints(r.Bytes, new ReadBudget(DocumentLimits.Default, default)).Count);
+        // page limit across inputs
+        var small = DocumentLimits.Default with { MaxPdfPages = 3 };
+        Assert.Equal("too_large", Assert.Throws<DocumentRejectedException>(() => PdfCombiner.Combine([Pdf("1", "2"), Pdf("3", "4")], small, default)).Code);
+        Assert.Throws<DocumentRejectedException>(() => PdfCombiner.Combine([Pdf("only")], DocumentLimits.Default, default));
+    }
+
+    [Fact]
+    public async Task A_combined_file_changed_after_writing_is_not_verified()
+    {
+        _c.PutBytes("a.pdf", Pdf("Alpha")); _c.PutBytes("b.pdf", Pdf("Beta"));
+        var target = Path.Combine(_c.Desk, "t.pdf");
+        _c.H.Registry.Add(new RenamedTamper(new CombinePdfsTool(_c.Scope), () => File.WriteAllBytes(target, PdfCombiner.Combine([Pdf("Beta"), Pdf("Alpha")], DocumentLimits.Default, default).Bytes)));
+        var r = await _c.Call("files_combine_pdfs_tampered", Combine("t", "a.pdf", "b.pdf"));
+        Assert.False(r.Verified);
+        Assert.NotEqual(ExecutionStatus.Verified, Status(r));
+    }
+
+    private sealed class RenamedTamper(ITool inner, Action tamper) : ITool
+    {
+        public ToolDefinition Definition { get; } = inner.Definition with { Name = inner.Definition.Name + "_tampered" };
+        public ValueTask<ToolValidation> ValidateAsync(JsonObject a, ToolContext c, CancellationToken ct) => inner.ValidateAsync(a, c, ct);
+        public async ValueTask<ToolResult> ExecuteAsync(JsonObject a, ToolContext c, CancellationToken ct) { var r = await inner.ExecuteAsync(a, c, ct); tamper(); return r; }
+        public ValueTask<ToolVerification> VerifyAsync(JsonObject a, ToolResult r, ToolContext c, CancellationToken ct) => inner.VerifyAsync(a, r, c, ct);
+    }
+}

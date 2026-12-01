@@ -11,18 +11,18 @@
  "expectedOutcome": "completed",
  "verifierIds": [
   "page-order-matches",
+  "valid-reopen",
   "sources-unchanged"
  ],
  "timeLimitSeconds": 60,
  "resetId": "fresh-temp-root-per-run",
  "providerMode": "scripted",
  "holdout": false,
- "status": "blocked",
- "suite": "u11a-typed",
+ "status": "runnable",
+ "suite": "u11d-typed",
  "entry": "classic",
  "seed": 1,
  "commands": [
   "combine the PDFs in Documents\\Scans in name order into one file"
- ],
- "blockedReason": "No PDF writer in the product: combining PDFs needs a PDF object writer (classic xref, object streams, encryption detection). U11-C judged a hand-written writer too risky to add inside a test phase; it needs a U5 decision (own minimal writer vs. a permissively licensed library). Nothing to exercise."
+ ]
 }

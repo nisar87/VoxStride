@@ -51,6 +51,7 @@ public static partial class TypedCatalog
         "web-download" => DownloadReport(ctx),
         "web-reply" => ReplyFromPage(ctx),
         "pakistan-map" => PakistanMap(ctx),
+        "pdf-merge" => PdfMerge(ctx),
         "process-diagram" => ProcessDiagram(ctx),
         "three-apps" => ThreeAppTransfer(ctx),
         "word-report" => WordReport(ctx),

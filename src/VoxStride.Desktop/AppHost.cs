@@ -230,6 +230,7 @@ public sealed class AppHost : IAsyncDisposable
         Registry.Add(new CodeListFilesTool(code)).Add(new CodeReadFileTool(code)).Add(new CodeSearchTool(code)).Add(new CodeFindBuildErrorsTool(code))
             .Add(new CodeProposePatchTool(code)).Add(new CodeApplyPatchTool(code)).Add(new CodeUndoPatchTool(code)).Add(new CodeBuildPlanTool(code)).Add(new CodeBuildCheckTool(code))
             .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
+        Registry.Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));   // U11-D: labelled maps (B16), PDF combine (B31)
         new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
 
         PendingApprovals = new VoxStride.Core.Ux.PendingApprovals(approvals, time);   // U10: records what waits (never answers)

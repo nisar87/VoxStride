@@ -26,6 +26,7 @@ public static class ToolLabels
         ["editor_write_new_document"] = "Writing into the editor",
         ["files_create_document"] = "Creating a document",
         ["files_open"] = "Opening a file",
+        ["files_combine_pdfs"] = "Combining PDFs",
         ["files_list"] = "Listing files",
         ["files_search"] = "Searching files",
         ["files_move"] = "Moving files",

@@ -68,7 +68,7 @@ public sealed class U7CreativeTests : IDisposable
 
     private static JsonObject Flow(string name, string? injected = null) => new()
     {
-        ["folder"] = "Desktop", ["name"] = name, ["kind"] = "flowchart", ["title"] = "Order process",
+        ["folder"] = "Desktop", ["name"] = name, ["format"] = "svg", ["kind"] = "flowchart", ["title"] = "Order process",
         ["nodes"] = new JsonArray(
             new JsonObject { ["id"] = "start", ["label"] = "Order received", ["shape"] = "ellipse" },
             new JsonObject { ["id"] = "check", ["label"] = "In stock?", ["shape"] = "diamond" },
@@ -145,7 +145,7 @@ public sealed class U7CreativeTests : IDisposable
             Assert.Equal("schema_invalid", (await _c.Call("create_diagram", canvas)).ErrorCode);
         }
         finally { outsideDir.Dispose(); }
-        Assert.Empty(Directory.EnumerateFiles(_c.Desk, "*.svg"));
+        Assert.Empty(Directory.EnumerateFiles(_c.Desk).Where(f => Path.GetFileName(f) != "notes.png" && (f.EndsWith(".svg", StringComparison.Ordinal) || f.EndsWith(".png", StringComparison.Ordinal))));   // nothing created (notes.png is the fixture)
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class U7CreativeTests : IDisposable
         _c.PutBytes("logo.png", logo);
         var r = await _c.Call("create_diagram", new JsonObject
         {
-            ["folder"] = "Desktop", ["name"] = "poster", ["kind"] = "canvas", ["width"] = 640, ["height"] = 360, ["attribution"] = "Logo: my own drawing",
+            ["folder"] = "Desktop", ["name"] = "poster", ["format"] = "svg", ["kind"] = "canvas", ["width"] = 640, ["height"] = 360, ["attribution"] = "Logo: my own drawing",
             ["shapes"] = new JsonArray(
                 new JsonObject { ["type"] = "rect", ["x"] = 10, ["y"] = 10, ["w"] = 620, ["h"] = 340, ["stroke"] = "navy" },
                 new JsonObject { ["type"] = "text", ["x"] = 40, ["y"] = 60, ["text"] = "Spring sale", ["fontSize"] = 32 },

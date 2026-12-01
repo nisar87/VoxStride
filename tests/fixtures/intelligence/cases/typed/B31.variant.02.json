@@ -1,0 +1,28 @@
+{
+ "caseId": "B31.variant.02",
+ "phase": "U5",
+ "goal": "Combine these PDFs in this order and save a copy.",
+ "fixtureVersion": "1",
+ "setupId": "pdf-merge",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "page-order-matches",
+  "valid-reopen",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11d-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "combine 03 appendix.pdf, 01 cover.pdf and 02 body.pdf from Documents\\Scans as one pdf in that order and save a copy"
+ ]
+}

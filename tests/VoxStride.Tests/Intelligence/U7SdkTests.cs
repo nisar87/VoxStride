@@ -229,7 +229,7 @@ public sealed class U7SdkTests : IDisposable
     public void Every_bundled_U7_tool_publishes_a_manifest_that_matches_what_runs()
     {
         var names = new[] { "code_list_files", "code_read_file", "code_search", "code_find_build_errors", "code_propose_patch", "code_apply_patch", "code_undo_patch",
-            "code_build_plan", "code_build_check", "create_diagram", "create_image_composition" };
+            "code_build_plan", "code_build_check", "create_diagram", "create_image_composition", "create_map" };
         Assert.Equal(names.OrderBy(n => n).ToArray().Length, BundledManifests.Tools.Count);
         foreach (var n in names)
         {

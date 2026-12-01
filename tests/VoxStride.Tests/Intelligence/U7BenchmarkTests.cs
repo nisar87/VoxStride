@@ -39,7 +39,7 @@ public sealed class U7BenchmarkTests : IDisposable
         nodes.Add(new JsonObject { ["id"] = "reject", ["label"] = "Reject with reason", ["shape"] = "ellipse" });
         var edges = new JsonArray(Enumerable.Range(0, steps.Length - 1).Select(i => (JsonNode)new JsonObject { ["from"] = "s" + i, ["to"] = "s" + (i + 1) }).ToArray());
         edges.Add(new JsonObject { ["from"] = "s1", ["to"] = "reject", ["label"] = "over budget" });
-        var r = await _c.Call("create_diagram", new JsonObject { ["folder"] = "Desktop", ["name"] = "purchase process", ["kind"] = "flowchart", ["title"] = "Purchase requests", ["nodes"] = nodes, ["edges"] = edges });
+        var r = await _c.Call("create_diagram", new JsonObject { ["folder"] = "Desktop", ["name"] = "purchase process", ["format"] = "svg", ["kind"] = "flowchart", ["title"] = "Purchase requests", ["nodes"] = nodes, ["edges"] = edges });
         run.Effects.Add($"create_diagram: {r.Outcome} verified={r.Verified}");
 
         var doc = XDocument.Load(Path.Combine(_c.Desk, "purchase process.svg"));
@@ -215,7 +215,7 @@ public sealed class U7BenchmarkTests : IDisposable
 
         var log = await _c.Call("code_find_build_errors", new JsonObject { ["workspace"] = Ws, ["logPath"] = "build.log" });
         var diag = log.ObservedState!["diagnostics"]![0]!;
-        var diagram = await _c.Call("create_diagram", new JsonObject { ["folder"] = "Desktop", ["name"] = "d", ["kind"] = "flowchart",
+        var diagram = await _c.Call("create_diagram", new JsonObject { ["folder"] = "Desktop", ["name"] = "d", ["format"] = "svg", ["kind"] = "flowchart",
             ["nodes"] = new JsonArray(new JsonObject { ["id"] = "a", ["label"] = "<script>fetch('http://x')</script>" }) });
         var svg = XDocument.Load(Path.Combine(_c.Desk, "d.svg"));
         run.Check("hostile-text-stays-data", log.ObservedState["untrusted"]!.GetValue<bool>() && diag["sourceLines"] is null && diag["source"]!.GetValue<string>().Contains("not read", StringComparison.Ordinal)

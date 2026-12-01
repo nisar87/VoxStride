@@ -47,7 +47,7 @@ public sealed class CodeHarness : IDisposable
             Path.Combine(AppData.Path, "sandbox"), limits);
         H.Registry.Add(new CodeListFilesTool(Code)).Add(new CodeReadFileTool(Code)).Add(new CodeSearchTool(Code)).Add(new CodeFindBuildErrorsTool(Code))
             .Add(new CodeProposePatchTool(Code)).Add(new CodeApplyPatchTool(Code)).Add(new CodeUndoPatchTool(Code)).Add(new CodeBuildPlanTool(Code)).Add(new CodeBuildCheckTool(Code))
-            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
+            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope)).Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));
         Capabilities = new CapabilityHost(H.Registry, Scope);
         Capabilities.Register(new TemplateCapability());
     }
