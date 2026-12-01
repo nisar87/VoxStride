@@ -1,25 +1,25 @@
 {
-  "commit": "94a3683e6212d8c0b8f27eea86eb34491ac3437c+worktree",
+  "commit": "0045bebbedcc84a3851c2e65bc99d640cf01e38b+worktree",
   "dev": {
     "commandsWithProviderRequest": 1,
     "exact": 100,
     "misses": [],
-    "p50Ms": 1.0691,
-    "p95Ms": 4.6283,
+    "p50Ms": 0.937,
+    "p95Ms": 4.267,
     "providerRequests": 1,
     "rate": "100.0 %",
     "total": 100,
     "wrongActions": 0
   },
-  "generatedUtc": "2026-12-01T18:47:55.2113178+00:00",
+  "generatedUtc": "2026-12-01T20:06:40.6794643+00:00",
   "holdout": {
     "commandsWithProviderRequest": 2,
     "exact": 59,
     "misses": [
       "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
     ],
-    "p50Ms": 1.1053,
-    "p95Ms": 3.3781,
+    "p50Ms": 1.011,
+    "p95Ms": 3.0339,
     "providerRequests": 2,
     "rate": "98.3 %",
     "total": 60,
@@ -30,8 +30,8 @@
     "commandsWithProviderRequest": 1,
     "exact": 14,
     "misses": [],
-    "p50Ms": 1.4819,
-    "p95Ms": 4.2712,
+    "p50Ms": 0.8195,
+    "p95Ms": 3.6871,
     "providerRequests": 1,
     "rate": "100.0 %",
     "total": 14,
