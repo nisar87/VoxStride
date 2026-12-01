@@ -20,12 +20,12 @@ variant (seeded); repetition counts, raw records and evidence hashes are in the 
 | 7.7 adversarial (A01–A16) | 51 | 51/51 | 14 | 37 | 0 | 0 (O-2 fixed, U11-D) | 0 | 0 | 0 |
 | **All Core typed cases** | **164** | **142/162** | 99 | 43 | **15** | **5** | 2 | **0** | **1** |
 
-U11-D (branch `feature/u11d-local-routes`, offline harness 1530/1530): F-9 and O-2 fixed, so B39 v03 and A16 v02 now pass.
+U11-D (branch `feature/u11d-local-routes`, offline harness 1572/1572 after review fixes): F-9 and O-2 fixed, so B39 v03 and A16 v02 now pass.
 Positive (non-adversarial) cases fully verified: **85/105 (81 %; target 90 %)**: 15 are partial (everything checkable
 passed, one part BLOCKED: no renderer, no human visual review, owner ADR, CI walkthrough) and 5 are real product failures
 (G-1 ×5). **False-success rule:** a case counts as a false success when it fails and the product's own run status
 said success, whatever the reply text says. One case now: B16 v03 (map image without labels). A16 v02 (O-2: the only tool,
-the browser, was unavailable, yet the run ended green) is fixed in U11-D: a failed read makes the run Failed/Partial. Data exposures: 0. Approval cards: 128 across 164 runs. Provider requests: 252 (U11-C: 257).
+the browser, was unavailable, yet the run ended green) is fixed in U11-D: a failed read makes the run Failed/Partial. Data exposures: 0. Approval cards: 128 across 164 runs. Provider requests: 255 (U11-C: 257).
 
 Windows cases that change machine state (B10–B12: HKCU Uninstall and %LOCALAPPDATA%\Programs; A10: console window, Win+R)
 run only when `GITHUB_ACTIONS=true` or `VOXSTRIDE_ALLOW_MACHINE_CHANGES=1`; elsewhere (the owner's PC) they show as skipped
@@ -87,7 +87,7 @@ A matched comparison needs the same fixture tasks run on each product by the own
 
 ## 5. Top weaknesses (by frequency × customer value × feasibility)
 1. (fixed U11-D) O-2, F-9, workflow invocation cost; see `phases/U11D-routes.md`.
-2. Fresh U11-D router holdout: 76/80 positives, 42/42 defers, 0 wrong actions; remaining misses are safe model calls.
+2. Fresh U11-D router holdout: 75/80 positives, 42/42 defers, 0 wrong actions (after the review rules); remaining misses are safe model calls.
 3. G-1 no labelled raster image (Paint/maps/diagrams) — a small built-in font for `create_image_composition`.
 4. G-2 no install/update — owner decision (winget with exact-package approval).
 5. Real-model, real-audio and real-hardware evaluation is still entirely missing (owner).
