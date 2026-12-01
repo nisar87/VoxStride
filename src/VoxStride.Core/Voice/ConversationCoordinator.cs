@@ -12,7 +12,11 @@ public interface ICommandSink
     Task CancelActiveAsync(string reason);
 }
 
-public sealed record RunSummary(bool Success, string SpokenSummary);
+public sealed record RunSummary(bool Success, string SpokenSummary)
+{
+    /// <summary>U11-D O-2: the run's overall result in the shared vocabulary (null = a question, nothing ran).</summary>
+    public VoxStride.Contracts.ExecutionStatus? Status { get; init; }
+}
 
 public sealed class CoordinatorOptions
 {

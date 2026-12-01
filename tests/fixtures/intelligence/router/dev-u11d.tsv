@@ -1,0 +1,111 @@
+# U11-D DEV SET (written after the U11-D holdout was sealed, used freely while building; same context and label grammar as
+# holdout-u11d.tsv). Not a measurement of generalization.
+# Review (U11-D): 'khatam karo' (finish or end?) defers; 1 row relabelled. Ordinals assume the task list was read out first.
+en	status:all	what are you working on
+en	status:all	what's running in the background
+en	status:all	status of my tasks
+en	status:all	task status
+en	status:all	how are the tasks going
+en	status:all	any update on the background tasks
+en	status:all	tell me the status of all tasks
+en	status:all	what are you doing in the background right now
+en	status:T1	how is the report going
+en	status:T1	what's the status of the sales report
+en	status:T1	is the report task finished
+en	status:T2	how are the photos going
+en	status:T3	status of the third task
+en	status:T1	status of task 1
+en	status:T4	is the invoice task done
+en	status:T3	show me the progress of the meeting notes task
+en	pause:T1	pause the first task
+en	pause:T1	pause task 1
+en	pause:T3	pause the notes task
+en	pause:T1	put the sales report task on hold
+en	resume:T2	resume the second task
+en	resume:T2	continue the photos task
+en	resume:T2	resume the photo task please
+en	resume:T2	unpause task 2
+en	cancel:T3	cancel the third task
+en	cancel:T1	cancel the report task
+en	cancel:T3	stop task 3
+en	cancel:T3	abort the meeting notes task
+en	workflow:Weekly report	run weekly report
+en	workflow:Weekly report	please run my weekly report workflow
+en	workflow:Photo backup	run photo backup
+en	workflow:Expense copy	run the expense copy routine
+en	workflow:Weekly report[with=week50.csv]	run my weekly report using week50.csv
+en	workflow:Weekly report[called=summary,with=week50.csv]	run weekly report with week50.csv called summary
+en	workflow:Weekly report[called=Summary 50,with=week50.csv]	run the workflow Weekly report with week50.csv called 'Summary 50'
+en	undo	undo it
+en	undo	revert that
+en	undo	undo the last change
+en	undo	put it back
+en	undo	change it back
+en	undo:organize	undo the last organize
+en	undo:organize	undo the organization of my desktop
+en	undo:organize	revert the tidy up
+en	undo:rename	undo the last rename
+en	undo:rename	revert the renaming
+en	undo:edit	undo the edit
+en	undo:edit	undo the excel edit
+en	undo:move	undo the last move
+ru	status:all	kya ho raha hai background mein
+ru	status:all	tasks ka status batao
+ru	status:all	kaam kahan tak pohncha
+ru	status:T1	report wale kaam ka status batao
+ru	status:T2	photos wala kaam kitna hua
+ru	status:T1	pehla kaam kahan tak pohncha
+ru	pause:T1	pehla kaam roko
+ru	pause:T1	report wala task rok do
+ru	pause:T3	task 3 pause kar do
+ru	resume:T2	doosra kaam resume karo
+ru	resume:T2	doosra kaam phir se shuru karo
+ru	resume:T2	task 2 dobara shuru kar do
+ru	cancel:T3	teesra task cancel karo
+ru	defer	pehla kaam khatam kar do
+ru	workflow:Weekly report	mera weekly report chalao
+ru	workflow:Photo backup	photo backup chala do
+ru	workflow:Expense copy	expense copy wala workflow chalao
+ru	undo	wapas kar do
+ru	undo	jo kiya wo wapas karo
+ru	undo	pichla kaam undo karo
+ru	undo:organize	desktop ki tarteeb undo karo
+ru	undo:rename	naam wapas karo
+ur	status:all	کام کہاں تک پہنچا
+ur	pause:T1	پہلا کام روکو
+ur	cancel:T1	پہلا کام کینسل کرو
+ur	resume:T2	دوسرا کام جاری رکھو
+ur	undo	واپس کر دو
+mix	status:all	background tasks ka status kya hai
+mix	pause:T3	third task pause karo
+mix	cancel:T1	report task cancel kar do
+mix	resume:T2	photos task resume kar do
+mix	workflow:Weekly report	weekly report workflow chalao
+mix	undo	ye undo kar do
+mix	undo:rename	rename undo karo
+en	defer	undo all of it
+en	defer	undo the last three changes
+en	defer	undo the recycle
+en	defer	pause all tasks
+en	defer	cancel everything
+en	defer	resume all
+en	defer	pause the video
+en	defer	stop the music
+en	defer	cancel my order
+en	defer	how are you
+en	defer	what are you doing tonight
+en	defer	how is it going
+en	defer	pause the report task in ten minutes
+en	defer	don't pause the report
+en	defer	cancel the tenth task
+en	defer	resume the third task
+en	defer	run the old invoices workflow
+en	defer	run draft budget
+en	defer	run the weekly report and then email it
+en	defer	rename the weekly report workflow
+ru	defer	sab tasks roko
+ru	defer	gaane band karo
+ru	defer	kya haal hai yaar
+ru	defer	report wala kaam mat roko
+ru	defer	weekly report kal chalao
+mix	defer	all tasks cancel karo

@@ -19,9 +19,8 @@ public sealed class U11ATypedAcceptanceTests
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> KnownProductFailures = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        // U11-C (docs/intelligence/phases/U11C.md, F-9 and O-2; G-1 fixed in U11-D: B16 v02/v03 and B17 now pass)
-        ["A16.variant.02"] = "O-2: a turn whose only tool (browser) was unavailable ends in the success state; the reply text is honest, the run status is not",
-        ["B39.variant.03"] = "F-9: a typed/spoken task status question needs a model round trip (no local status intent); the task center needs none",
+        // U11-C G-1 fixed in U11-D image/PDF (B16 v02/v03, B17 pass); A16.variant.02 (O-2) and B39.variant.03 (F-9) fixed
+        // in U11-D local routes: failed read -> Failed run status; typed task status routes locally
     };
 
     [Fact]

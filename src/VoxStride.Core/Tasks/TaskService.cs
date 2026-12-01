@@ -131,6 +131,19 @@ public sealed class TaskService
     public bool Requeue(Guid taskId, string why) => Get(taskId)?.State == TaskState.Running && TryMove(taskId, TaskState.Queued, why);
     public bool Cancel(Guid taskId, string why = "Cancelled.") => TryMove(taskId, TaskState.Cancelled, why);
 
+    /// <summary>U11-D: would <see cref="Resume"/> re-queue this task with its existing grant (read-only check; changes nothing)?
+    /// The local "resume it" route only acts when this is true; otherwise the user's words go to the normal turn, which
+    /// can give a fresh OK.</summary>
+    public bool CanResumeWithExistingGrant(Guid taskId)
+    {
+        lock (_gate)
+        {
+            var cur = _tasks.FirstOrDefault(x => x.Id == taskId);
+            return cur is { State: TaskState.Paused } && _activeGrants.TryGetValue(taskId, out var g)
+                && _grants.Check(g, taskId, "", []) is GrantDecision.Allowed or GrantDecision.ToolNotGranted;
+        }
+    }
+
     /// <summary>Resumes a paused task. Without a grant that is still valid it needs the user's OK first.</summary>
     public bool Resume(Guid taskId)
     {

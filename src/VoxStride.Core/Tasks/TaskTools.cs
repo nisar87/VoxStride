@@ -90,9 +90,11 @@ public sealed class TaskStatusTool(TaskToolServices s) : TaskToolBase(s)
                 ? ToolResult.Ok(new JsonObject { ["taskId"] = TaskToolServices.ShortId(t), ["state"] = t.State.ToString() }, S.Tasks.Describe(t.Id), true)
                 : NoTask(id));
         var all = S.Tasks.All();
-        var show = all.Where(t => !TaskStates.IsTerminal(t.State)).Concat(all.Where(t => TaskStates.IsTerminal(t.State)).OrderByDescending(t => t.UpdatedAt).Take(1)).ToList();
+        // the shared order (task center = readout = what "the second task" counts in), numbered as read out
+        var ordered = TaskOrdering.ForUser(all);
+        var show = ordered.Where(t => !TaskStates.IsTerminal(t.State)).Concat(ordered.Where(t => TaskStates.IsTerminal(t.State)).Take(1)).ToList();
         var list = new JsonArray(show.Select(t => (JsonNode)new JsonObject { ["taskId"] = TaskToolServices.ShortId(t), ["state"] = t.State.ToString(), ["priority"] = t.Priority }).ToArray());
-        var text = show.Count == 0 ? "There are no background tasks." : string.Join(" ", show.Select(t => $"[{TaskToolServices.ShortId(t)}] {S.Tasks.Describe(t.Id)}"));
+        var text = show.Count == 0 ? "There are no background tasks." : string.Join(" ", show.Select((t, i) => $"{i + 1}. [{TaskToolServices.ShortId(t)}] {S.Tasks.Describe(t.Id)}"));
         return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["tasks"] = list }, text, true));
     }
 }

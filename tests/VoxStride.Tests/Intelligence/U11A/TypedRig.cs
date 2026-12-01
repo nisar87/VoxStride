@@ -227,6 +227,7 @@ public sealed class TypedRig : IAsyncDisposable
     public CountingProviders Providers { get; }
     public MemoryRunHistory History { get; } = new();
     public IntentRouter Router { get; }
+    public VoxStride.Core.Routing.UndoLedger UndoLedger { get; }
     public RunCoordinator Runs { get; }
     public SinkTap Tap { get; }
     public TextOnlyRecognizer Recognizer { get; } = new();
@@ -362,6 +363,12 @@ public sealed class TypedRig : IAsyncDisposable
         Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));
+        // U11-D (AppHost lines after "U11-D"): the conversation's local routes
+        UndoLedger = new VoxStride.Core.Routing.UndoLedger(Time);
+        Broker.Completed += UndoLedger.OnStepCompleted;
+        Runs.Local = new VoxStride.Core.Routing.LocalRoutes(new VoxStride.Core.Routing.CoreLocalRouteSources(Tasks, Workflows, Scope, Time), UndoLedger);
+        taskBroker.Completed += UndoLedger.OnTaskStepCompleted;
+        Broker.Completed += Runs.Local.OnStepCompleted;
 
         // U11-C: the rest of AppHost's Core tools (lines after "U4: private reader", "U7: code workspaces", UI automation).
         // Only the OS boundary is replaced: the web reader/downloader run the product's real SafeHttp over an in-process

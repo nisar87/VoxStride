@@ -9,7 +9,10 @@ public sealed record FreeSpaceRecipe(string DriveLetter) : DirectRecipe;
 public sealed record ListDrivesRecipe : DirectRecipe;
 public sealed record LaunchAppRecipe(AppEntry App) : DirectRecipe;
 public sealed record OrganizeRecipe(string Folder, IReadOnlyList<string> ExcludeCategories, IReadOnlyList<string> IncludeCategories) : DirectRecipe;
-public sealed record UndoRecipe : DirectRecipe;
+/// <summary>Undo one step. <see cref="UndoScope.Last"/> = whatever was changed last; the others name the kind of change
+/// ("undo the rename"). Resolved to one concrete undo at run time (U11-D, <see cref="LocalRoutes"/>).</summary>
+public sealed record UndoRecipe(UndoScope Scope = UndoScope.Last) : DirectRecipe;
+public enum UndoScope { Last, Organize, Move, Rename, Edit }
 public sealed record TempCleanupRecipe : DirectRecipe;
 
 public enum RouteKind { Direct, Cloud, Clarify }
@@ -29,11 +32,29 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
 {
     private static readonly RegexOptions O = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    public RouteDecision Route(string transcript)
+    public RouteDecision Route(string transcript) => Route(transcript, null);
+
+    /// <summary>
+    /// Routes one committed instruction. With a <paramref name="context"/> (the conversation's own runs, never a background
+    /// task's planner) the U11-D intents are understood too: task status and control, running a saved workflow by name,
+    /// and undo of one named kind of change. Their references ("the second task", "it", a workflow name) are only parsed
+    /// here; <see cref="LocalRoutes"/> resolves them, and anything ambiguous still goes to the model.
+    /// </summary>
+    public RouteDecision Route(string transcript, IRouteContext? context)
     {
         var text = NormalizeText(CommandNormalizer.Canonicalize(transcript ?? ""));
         if (text.Length == 0) return RouteDecision.Clarify("I didn't get an instruction. What would you like me to do?");
         if (CorrectionMarker().IsMatch(text)) return RouteDecision.Cloud("contains a correction");
+        var local = context is null ? null : MatchLocalIntent(transcript ?? "", text, context);
+        if (local is WorkflowRunRecipe) return new RouteDecision(RouteKind.Direct, [local], "direct grammar (saved workflow)");
+        // task intents come after the U11-B commands: "d drive kitni bhari hui hai" is free space, not a task called "d drive"
+        var grammar = RouteGrammar(transcript ?? "", text, context);
+        if (local is not null && grammar.Kind != RouteKind.Direct) return new RouteDecision(RouteKind.Direct, [local], "direct grammar (task)");
+        return grammar;
+    }
+
+    private RouteDecision RouteGrammar(string transcript, string text, IRouteContext? context)
+    {
         if (text.Contains('"', StringComparison.Ordinal) || text.Contains('\'', StringComparison.Ordinal) && QuotedContent().IsMatch(transcript ?? "")) return RouteDecision.Cloud("contains quoted content");
 
         if (HardStop(text) is { } stop) return RouteDecision.Cloud(stop);
@@ -61,6 +82,9 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         }
         recipes = recipes.Distinct().ToList();
         if (recipes.Count == 0) return RouteDecision.Cloud("no actionable clause");
+        // a named undo (rename, move, edit) needs the conversation's undo history; without it only the legacy undo runs
+        if (recipes.Any(r => r is UndoRecipe { Scope: UndoScope.Move or UndoScope.Rename or UndoScope.Edit }) && context is null) return RouteDecision.Cloud("scoped undo without undo history");
+        if (recipes.OfType<UndoRecipe>().Count() > 1 || recipes.Count > 1 && recipes.Any(r => r is UndoRecipe)) return RouteDecision.Cloud("undo combined with another command");
         if (recipes.Count > 3) return RouteDecision.Cloud("too many direct clauses");
         return new RouteDecision(RouteKind.Direct, recipes, "direct grammar");
     }
@@ -81,7 +105,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         m = CheckDrive().Match(c);
         if (m.Success && !Article(m, c) && DriveLetter(m.Groups["d"].Value) is { } l2) return new FreeSpaceRecipe(l2);
         if (ListDrives().IsMatch(c)) return new ListDrivesRecipe();
-        if (Undo().IsMatch(c)) return new UndoRecipe();
+        if (Undo().IsMatch(c)) return new UndoRecipe(c.Contains("organi", StringComparison.Ordinal) ? UndoScope.Organize : c.Contains("move", StringComparison.Ordinal) ? UndoScope.Move : UndoScope.Last);
         if (TempCleanup().IsMatch(c)) return new TempCleanupRecipe();
 
         m = Organize().Match(c);

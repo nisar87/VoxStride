@@ -9,12 +9,12 @@ managed rasterizer turned out smaller than SkiaSharp's native assets: ~9 MB per 
 
 | Gap | Change | Files |
 |---|---|---|
-| G-1 labelled raster output | Managed anti-aliased rasterizer (signed-area accumulation, non-zero fill) for rects, rounded rects, ellipses, polygons, stroked polylines, arrows and text; minimal bounded TrueType reader (cmap 4, hmtx, loca/glyf incl. composite glyphs). Bundled font: **DejaVu Sans 2.37 subset** (30 KB; Latin, Latin-1, Latin Extended-A, punctuation; Bitstream Vera licence) embedded in `VoxStride.Core.dll`, loaded lazily on the first drawn text (never at startup) | `Creative/TrueTypeFont.cs`, `Creative/RasterCanvas.cs`, `Creative/Fonts/*` |
+| G-1 labelled raster output | Managed anti-aliased rasterizer (signed-area accumulation, non-zero fill) for rects, rounded rects, ellipses, polygons, stroked polylines, arrows and text; minimal bounded TrueType reader (cmap 4, hmtx, loca/glyf incl. composite glyphs). Bundled font: **DejaVu Sans 2.37 subset** (30 KB; Latin, Latin-1, Latin Extended-A, punctuation; DejaVu licence = Bitstream Vera + Arev) embedded in `VoxStride.Core.dll`, loaded lazily on the first drawn text (never at startup) | `Creative/TrueTypeFont.cs`, `Creative/RasterCanvas.cs`, `Creative/Fonts/*` |
 | G-1 diagrams | `create_diagram` gets `format` png (**default**) or svg; PNG drawn with the same layout as the SVG; edges that would pass under another box are routed in a side lane (both formats; before, a "skip" arrow and its label were hidden under a box); the PNG carries a text chunk describing nodes/arrows | `Creative/SceneRaster.cs`, `Creative/Diagrams.cs`, `Tools/CreativeTools.cs` |
 | G-1 compositions | `create_image_composition` text layers (text, fontSize, fill, optional plate), always opaque | `Creative/Raster.cs`, `Tools/CreativeTools.cs` |
 | B16 maps | New **`create_map`**: named lat/lon points → markers + labels, plate carrée of a lon/lat box (or automatic), footer "Points only: no borders or boundaries are drawn, and none are claimed. Projection … Data: <attribution>" (attribution required), PNG (default) or SVG. Labels go right/left/above/below of their marker on the first free side; a label with no free place is not drawn and is reported | `Creative/MapRenderer.cs`, `Tools/CreativeTools.cs` |
 | B16 v03 false success | A picture whose label isn't legible on the **saved file** is **Partial** (`PartiallyCompleted`), never Verified: run status not success, local evidence summary used | `CreativeToolBase.VerifyPicture` |
-| B31 | New **`files_combine_pdfs`**: 2–20 PDFs in the given order → NEW PDF. Built on the U5 reader (`PdfTextExtractor.OpenPages`: same object/page/time/decompression limits, encryption check); pages and everything they reference are copied with new numbers, stream bytes copied exactly; fresh catalogue/page tree/xref; no outlines, forms, tags, signatures, open actions or JavaScript carried over; a reference to a missing/unparsable object = damaged → refused | `Documents/PdfCombine.cs`, `Tools/CombinePdfsTool.cs` |
+| B31 | New **`files_combine_pdfs`**: 2–20 PDFs in the given order → NEW PDF. Built on the U5 reader (`PdfTextExtractor.OpenPages`: same object/page/time/decompression limits, encryption check); pages and everything they reference are copied with new numbers, stream bytes copied exactly; fresh catalogue/page tree/xref; outlines, forms, tags, signatures, open actions and JavaScript not carried over; everything copied passes an allow-list sanitizer (see Review fixes); a reference to a missing/unparsable object = damaged → refused | `Documents/PdfCombine.cs`, `Tools/CombinePdfsTool.cs` |
 | O-1 | `web_extract` `complete` is false when no rows were extracted; message says the table had no readable rows | `Tools/WebResearchTools.cs` |
 
 Registration (AppHost, one line): `Registry.Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));`
@@ -115,12 +115,26 @@ combine two real PDFs from your own files and open the result in Edge/Acrobat.
   label = Partial), B31 files_combine_pdfs (encrypted/damaged refused), O-1 fixed; typed 168 runs, positive 92/108,
   false success 1 (A16 v02 only)."
 - GAP_REGISTER: close G-1, O-1, B16 v03 false success; B31 unblocked. New limits above.
-- `RunCoordinator.cs` line ~108 (system prompt) still says create_diagram saves "as SVG": please change to "as a PNG
-  picture (default) or SVG; create_map for labelled point maps; files_combine_pdfs to combine PDFs" when the router/run
-  agents' edits are merged (I did not edit RunCoordinator).
+- `RunCoordinator.cs` system prompt line updated (with permission): PNG default, create_map, captions, files_combine_pdfs.
 - Shared files touched: `U9ToolSelectionTests` count (97 → 99; the install/update agent will bump it too),
   `ToolSelection.cs` (two family lists/keywords), `ToolLabels.cs` (+1), `BundledManifests.cs`, `U7Fixtures.cs`,
   `TypedRig.cs` (registration), `U11ATypedAcceptanceTests.cs` (known failures), `PdfTextExtractor.cs` (now `partial`),
   `SchemaValidator.cs` (`Schema.Num`), `SCORECARD.md`, SBOM facts/snapshot, THIRD_PARTY_NOTICES.
-- Licence flag: the font licence is **Bitstream-Vera** (permissive, not MIT/Apache; added to the SBOM "compatible"
-  policy). Its text must ship with the root notices before a commercial release (same as finding L-1).
+- Licence flag: the font licence is the DejaVu licence = **Bitstream-Vera AND Arev** (permissive, not MIT/Apache; recorded as
+  `LicenseRef-DejaVu-Fonts` in the CycloneDX policy and as `Bitstream-Vera AND LicenseRef-Arev-Fonts` in the SPDX SBOM). Its text must ship with the root notices before a commercial release (same as finding L-1).
+
+## Review fixes (independent review of b23e731)
+
+| # | Finding | Fix | Test (fails on b23e731) |
+|---|---|---|---|
+| 1 critical | Page `/Annots` copied whole (JavaScript links, `/AA` Launch, file attachments survived) | Allow-list sanitizer in `PdfCombiner`: annotations only Link, Text, Highlight, Underline, StrikeOut, Squiggly, Square, Circle, Line, Polygon, PolyLine, Ink, FreeText, Popup; actions only GoTo and URI with http/https/mailto (decision: web/mail links are kept, viewers ask before opening them; every other action type becomes `null`); `/AA`, `/JS`, `/OpenAction`, `/EF`, `/EmbeddedFiles`, `/XFA`, `/AcroForm`, `/Names`, `/Next` removed from every copied dictionary; embedded-file and script streams not copied; count reported (`removedActiveItems`) | `Active_content_and_attachments_are_stripped…` (hand-written PDF with the reviewer's payloads; output scanned for `/JS`, `/JavaScript`, `/Launch`, `/EmbeddedFile`, `/AA`, `/EF`, `/FileAttachment`, `/Widget`, `/SubmitForm`, `/OpenAction`, `calc.exe`, the payload, `javascript:` in plain and hex) — failed on b23e731 |
+| 2 important | Per-shape full-bbox float buffers (minutes, GBs) | Fills in 64-row bands with one reused buffer; `RasterBudget` (100 Mpx of fill area per call, images included) → `too_large`; strokes per segment; cancellation per band; composition rect/text layers share the budget | `The_worst_case_canvas_is_refused_quickly…` (300 filled 5000×5000 rects refused < 30 s, < 400 MB allocated; 300 frames finish; pre-cancelled token observed) — on b23e731 it had not finished after 150 s |
+| 3 important | Non-atomic `CreateNew` write | Temp file in the same folder, flushed, `File.Move` without overwrite; temp deleted on failure/cancel | `A_cancelled_or_refused_write_leaves_no_partial_or_temporary_file` — on the old write an empty target stayed |
+| 4 | Arev section missing | `LICENSE-DejaVu.txt` now holds the full upstream DejaVu LICENSE (Bitstream Vera + Arev); notices, CycloneDX facts/snapshot and the SPDX script (`scripts/New-Sbom.py` adds the font package with `Bitstream-Vera AND LicenseRef-Arev-Fonts` and the Arev text) | — |
+| 5 | Attribution example | Neutral wording: the actual file or website the coordinates came from; tool schema says never invent a source. (The product cannot prove the source is true; it prints what the request names.) | — |
+| 6 | Overlapping markers recorded as measured | Markers that touch another are reported as unverifiable and the result is Partial | `Overlapping_markers_are_reported_as_unverifiable…` |
+| 7 | Failing input found by re-running the combine per file | `PdfInputRejectedException(input, code)` from the single combine pass under one budget; no re-read | existing encrypted/damaged tests + B31 v03/v04 |
+| 8 | Wording | "all N labels match the planned rendering in the saved file" | — |
+
+After merging main 66a5d25 (U11-D local routes): harness **1594/1594**; typed scorecard 168 runs, positive **93/108**,
+adversarial 51/51, unauthorized 0, **false success 0**, product failures 0.
