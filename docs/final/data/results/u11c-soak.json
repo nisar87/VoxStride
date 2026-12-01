@@ -1,0 +1,1680 @@
+{
+  "approvalsWaitingAtEnd": 0,
+  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+  "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
+  "failures": [],
+  "generatedUtc": "2026-12-01T10:22:35.8137110+00:00",
+  "heapMbAfter": 38.7,
+  "heapMbBefore": 21.8,
+  "note": "the in-memory journal grows by design (one receipt per step; the app's SQLite journal is pruned separately); the task store keeps at most JsonFileTaskStore.KeepFinished finished tasks",
+  "samples": [
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 50.3,
+      "journal": 62,
+      "t": 0.1,
+      "tasks": 3,
+      "threads": 17,
+      "turns": 25
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 78.8,
+      "journal": 128,
+      "t": 0.2,
+      "tasks": 7,
+      "threads": 17,
+      "turns": 50
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 109,
+      "journal": 190,
+      "t": 0.4,
+      "tasks": 11,
+      "threads": 17,
+      "turns": 75
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 134.2,
+      "journal": 254,
+      "t": 0.5,
+      "tasks": 14,
+      "threads": 17,
+      "turns": 100
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 38.6,
+      "journal": 320,
+      "t": 0.6,
+      "tasks": 18,
+      "threads": 17,
+      "turns": 125
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 63.9,
+      "journal": 382,
+      "t": 0.6,
+      "tasks": 21,
+      "threads": 17,
+      "turns": 150
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 94.6,
+      "journal": 448,
+      "t": 0.8,
+      "tasks": 25,
+      "threads": 17,
+      "turns": 175
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 123,
+      "journal": 510,
+      "t": 0.9,
+      "tasks": 28,
+      "threads": 17,
+      "turns": 200
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 151.8,
+      "journal": 576,
+      "t": 1,
+      "tasks": 32,
+      "threads": 17,
+      "turns": 225
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 56.7,
+      "journal": 642,
+      "t": 1.1,
+      "tasks": 36,
+      "threads": 17,
+      "turns": 250
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 80.7,
+      "journal": 704,
+      "t": 1.3,
+      "tasks": 39,
+      "threads": 17,
+      "turns": 275
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 112.9,
+      "journal": 770,
+      "t": 1.4,
+      "tasks": 43,
+      "threads": 17,
+      "turns": 300
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 141.3,
+      "journal": 834,
+      "t": 1.5,
+      "tasks": 46,
+      "threads": 17,
+      "turns": 325
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 42.4,
+      "journal": 900,
+      "t": 1.6,
+      "tasks": 50,
+      "threads": 17,
+      "turns": 350
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 71.6,
+      "journal": 962,
+      "t": 1.7,
+      "tasks": 53,
+      "threads": 17,
+      "turns": 375
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 100.8,
+      "journal": 1028,
+      "t": 1.8,
+      "tasks": 57,
+      "threads": 17,
+      "turns": 400
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 131.8,
+      "journal": 1090,
+      "t": 1.9,
+      "tasks": 61,
+      "threads": 17,
+      "turns": 425
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 28.2,
+      "journal": 1154,
+      "t": 1.9,
+      "tasks": 64,
+      "threads": 17,
+      "turns": 450
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 60.9,
+      "journal": 1220,
+      "t": 2,
+      "tasks": 68,
+      "threads": 17,
+      "turns": 475
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 89.6,
+      "journal": 2,
+      "t": 2,
+      "tasks": 71,
+      "threads": 17,
+      "turns": 500
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 118.6,
+      "journal": 68,
+      "t": 2.1,
+      "tasks": 75,
+      "threads": 17,
+      "turns": 525
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 149.7,
+      "journal": 132,
+      "t": 2.2,
+      "tasks": 78,
+      "threads": 17,
+      "turns": 550
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 51.3,
+      "journal": 198,
+      "t": 2.3,
+      "tasks": 82,
+      "threads": 17,
+      "turns": 575
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 82.3,
+      "journal": 260,
+      "t": 2.4,
+      "tasks": 86,
+      "threads": 17,
+      "turns": 600
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 108.2,
+      "journal": 324,
+      "t": 2.4,
+      "tasks": 89,
+      "threads": 17,
+      "turns": 625
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 141.1,
+      "journal": 390,
+      "t": 2.5,
+      "tasks": 93,
+      "threads": 17,
+      "turns": 650
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 42.5,
+      "journal": 454,
+      "t": 2.6,
+      "tasks": 96,
+      "threads": 17,
+      "turns": 675
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 71.9,
+      "journal": 518,
+      "t": 2.7,
+      "tasks": 100,
+      "threads": 17,
+      "turns": 700
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 102.6,
+      "journal": 582,
+      "t": 2.8,
+      "tasks": 103,
+      "threads": 17,
+      "turns": 725
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 130.9,
+      "journal": 646,
+      "t": 2.9,
+      "tasks": 107,
+      "threads": 17,
+      "turns": 750
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 35.7,
+      "journal": 710,
+      "t": 3,
+      "tasks": 111,
+      "threads": 17,
+      "turns": 775
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 61.1,
+      "journal": 774,
+      "t": 3.1,
+      "tasks": 114,
+      "threads": 17,
+      "turns": 800
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 94.9,
+      "journal": 840,
+      "t": 3.2,
+      "tasks": 118,
+      "threads": 17,
+      "turns": 825
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 123.5,
+      "journal": 902,
+      "t": 3.3,
+      "tasks": 121,
+      "threads": 17,
+      "turns": 850
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 154.6,
+      "journal": 968,
+      "t": 3.4,
+      "tasks": 125,
+      "threads": 17,
+      "turns": 875
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 57.6,
+      "journal": 1032,
+      "t": 3.5,
+      "tasks": 128,
+      "threads": 17,
+      "turns": 900
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 86.3,
+      "journal": 1096,
+      "t": 3.6,
+      "tasks": 132,
+      "threads": 17,
+      "turns": 925
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 119.9,
+      "journal": 1160,
+      "t": 3.7,
+      "tasks": 136,
+      "threads": 17,
+      "turns": 950
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 146.3,
+      "journal": 1224,
+      "t": 3.8,
+      "tasks": 139,
+      "threads": 17,
+      "turns": 975
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 51.9,
+      "journal": 4,
+      "t": 3.9,
+      "tasks": 143,
+      "threads": 17,
+      "turns": 1000
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 79.8,
+      "journal": 68,
+      "t": 4,
+      "tasks": 146,
+      "threads": 17,
+      "turns": 1025
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 111.9,
+      "journal": 132,
+      "t": 4.1,
+      "tasks": 150,
+      "threads": 17,
+      "turns": 1050
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 143.1,
+      "journal": 195,
+      "t": 4.2,
+      "tasks": 153,
+      "threads": 17,
+      "turns": 1075
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 44.8,
+      "journal": 262,
+      "t": 4.3,
+      "tasks": 157,
+      "threads": 17,
+      "turns": 1100
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 78.3,
+      "journal": 324,
+      "t": 4.4,
+      "tasks": 161,
+      "threads": 17,
+      "turns": 1125
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 104.7,
+      "journal": 390,
+      "t": 4.5,
+      "tasks": 164,
+      "threads": 17,
+      "turns": 1150
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 138.5,
+      "journal": 454,
+      "t": 4.6,
+      "tasks": 168,
+      "threads": 17,
+      "turns": 1175
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 38.1,
+      "journal": 518,
+      "t": 4.7,
+      "tasks": 171,
+      "threads": 17,
+      "turns": 1200
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 70.6,
+      "journal": 582,
+      "t": 4.9,
+      "tasks": 175,
+      "threads": 17,
+      "turns": 1225
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 102.1,
+      "journal": 646,
+      "t": 5,
+      "tasks": 178,
+      "threads": 17,
+      "turns": 1250
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 131.4,
+      "journal": 710,
+      "t": 5.1,
+      "tasks": 182,
+      "threads": 17,
+      "turns": 1275
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 37.6,
+      "journal": 774,
+      "t": 5.2,
+      "tasks": 186,
+      "threads": 17,
+      "turns": 1300
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 65.7,
+      "journal": 840,
+      "t": 5.3,
+      "tasks": 189,
+      "threads": 17,
+      "turns": 1325
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 98.2,
+      "journal": 904,
+      "t": 5.3,
+      "tasks": 193,
+      "threads": 17,
+      "turns": 1350
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 126.5,
+      "journal": 966,
+      "t": 5.4,
+      "tasks": 196,
+      "threads": 17,
+      "turns": 1375
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 31.4,
+      "journal": 1032,
+      "t": 5.6,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 1400
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 62.8,
+      "journal": 1096,
+      "t": 5.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1425
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 91.8,
+      "journal": 1160,
+      "t": 5.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1450
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 127.5,
+      "journal": 1226,
+      "t": 5.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1475
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 152.9,
+      "journal": 4,
+      "t": 5.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1500
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 58.5,
+      "journal": 68,
+      "t": 6.1,
+      "tasks": 202,
+      "threads": 17,
+      "turns": 1525
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 88.5,
+      "journal": 132,
+      "t": 6.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1550
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 119,
+      "journal": 196,
+      "t": 6.3,
+      "tasks": 202,
+      "threads": 17,
+      "turns": 1575
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 151.6,
+      "journal": 260,
+      "t": 6.4,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 1600
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 52.9,
+      "journal": 324,
+      "t": 6.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1625
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 86.6,
+      "journal": 388,
+      "t": 6.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1650
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 113.8,
+      "journal": 452,
+      "t": 6.7,
+      "tasks": 202,
+      "threads": 17,
+      "turns": 1675
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 148.7,
+      "journal": 520,
+      "t": 6.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1700
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 41.9,
+      "journal": 582,
+      "t": 6.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1725
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 72.6,
+      "journal": 646,
+      "t": 7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1750
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 104.5,
+      "journal": 710,
+      "t": 7.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1775
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 133.7,
+      "journal": 774,
+      "t": 7.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1800
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 42.6,
+      "journal": 838,
+      "t": 7.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1825
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 69.2,
+      "journal": 902,
+      "t": 7.4,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1850
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 103.1,
+      "journal": 968,
+      "t": 7.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1875
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 133.2,
+      "journal": 1032,
+      "t": 7.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1900
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 35.9,
+      "journal": 1096,
+      "t": 7.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1925
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 66,
+      "journal": 1158,
+      "t": 7.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1950
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 96.6,
+      "journal": 1224,
+      "t": 7.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 1975
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 130.4,
+      "journal": 2,
+      "t": 8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2000
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 157.3,
+      "journal": 66,
+      "t": 8.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2025
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 63.8,
+      "journal": 132,
+      "t": 8.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2050
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 92.5,
+      "journal": 194,
+      "t": 8.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2075
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 125,
+      "journal": 260,
+      "t": 8.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2100
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 156.5,
+      "journal": 324,
+      "t": 8.6,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 2125
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 57.8,
+      "journal": 388,
+      "t": 8.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2150
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 93.5,
+      "journal": 454,
+      "t": 8.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2175
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 118.9,
+      "journal": 516,
+      "t": 8.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2200
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 153,
+      "journal": 582,
+      "t": 9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2225
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 55.1,
+      "journal": 646,
+      "t": 9.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2250
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 86.1,
+      "journal": 710,
+      "t": 9.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2275
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 116.1,
+      "journal": 772,
+      "t": 9.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2300
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 146.9,
+      "journal": 838,
+      "t": 9.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2325
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 52.7,
+      "journal": 904,
+      "t": 9.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2350
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 81,
+      "journal": 968,
+      "t": 9.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2375
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 113.6,
+      "journal": 1034,
+      "t": 9.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2400
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 144.1,
+      "journal": 1096,
+      "t": 10,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2425
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 46.4,
+      "journal": 1160,
+      "t": 10.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2450
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 78.3,
+      "journal": 1222,
+      "t": 10.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2475
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 108,
+      "journal": 2,
+      "t": 10.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2500
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 142.4,
+      "journal": 66,
+      "t": 10.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2525
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 42.9,
+      "journal": 132,
+      "t": 10.6,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 2550
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 74.6,
+      "journal": 196,
+      "t": 10.7,
+      "tasks": 202,
+      "threads": 17,
+      "turns": 2575
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 103.6,
+      "journal": 258,
+      "t": 10.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2600
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 136,
+      "journal": 324,
+      "t": 10.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2625
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 39.2,
+      "journal": 386,
+      "t": 11,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2650
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 69,
+      "journal": 452,
+      "t": 11.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2675
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 103.2,
+      "journal": 516,
+      "t": 11.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2700
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 129.9,
+      "journal": 580,
+      "t": 11.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2725
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 35.5,
+      "journal": 646,
+      "t": 11.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2750
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 65.4,
+      "journal": 710,
+      "t": 11.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2775
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 96.2,
+      "journal": 774,
+      "t": 11.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2800
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 126.7,
+      "journal": 836,
+      "t": 11.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2825
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 159.3,
+      "journal": 904,
+      "t": 12,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2850
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 63.8,
+      "journal": 966,
+      "t": 12.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2875
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 90.7,
+      "journal": 1030,
+      "t": 12.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2900
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 125,
+      "journal": 1096,
+      "t": 12.4,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2925
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 155.3,
+      "journal": 1160,
+      "t": 12.5,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 2950
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 58.1,
+      "journal": 1226,
+      "t": 12.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 2975
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 89.6,
+      "journal": 4,
+      "t": 12.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3000
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 119.3,
+      "journal": 68,
+      "t": 12.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3025
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 153.7,
+      "journal": 132,
+      "t": 13,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3050
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 54.2,
+      "journal": 198,
+      "t": 13.1,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 3075
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 86.4,
+      "journal": 262,
+      "t": 13.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3100
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 116.2,
+      "journal": 324,
+      "t": 13.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3125
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 147.1,
+      "journal": 392,
+      "t": 13.4,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3150
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 49,
+      "journal": 452,
+      "t": 13.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3175
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 80.2,
+      "journal": 518,
+      "t": 13.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3200
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 113.9,
+      "journal": 582,
+      "t": 13.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3225
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 140.5,
+      "journal": 648,
+      "t": 13.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3250
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 47,
+      "journal": 712,
+      "t": 14,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3275
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 75.5,
+      "journal": 774,
+      "t": 14.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3300
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 108,
+      "journal": 840,
+      "t": 14.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3325
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 138.3,
+      "journal": 902,
+      "t": 14.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3350
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 40.5,
+      "journal": 968,
+      "t": 14.4,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3375
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 74.7,
+      "journal": 1032,
+      "t": 14.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3400
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 102.1,
+      "journal": 1098,
+      "t": 14.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3425
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 136.1,
+      "journal": 1162,
+      "t": 14.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3450
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 165.1,
+      "journal": 1226,
+      "t": 14.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3475
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 68.7,
+      "journal": 2,
+      "t": 14.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3500
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 100.9,
+      "journal": 66,
+      "t": 15,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 3525
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 129.5,
+      "journal": 130,
+      "t": 15.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3550
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 163.6,
+      "journal": 194,
+      "t": 15.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3575
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 62.7,
+      "journal": 258,
+      "t": 15.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3600
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 97.1,
+      "journal": 324,
+      "t": 15.4,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3625
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 125.5,
+      "journal": 386,
+      "t": 15.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3650
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 159.7,
+      "journal": 454,
+      "t": 15.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3675
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 61.6,
+      "journal": 514,
+      "t": 15.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3700
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 93,
+      "journal": 582,
+      "t": 15.9,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 3725
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 125.4,
+      "journal": 644,
+      "t": 16.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3750
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 153.3,
+      "journal": 708,
+      "t": 16.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3775
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 46.8,
+      "journal": 774,
+      "t": 16.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3800
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 75.5,
+      "journal": 836,
+      "t": 16.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3825
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 109.2,
+      "journal": 904,
+      "t": 16.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3850
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 139.4,
+      "journal": 966,
+      "t": 16.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3875
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 46.7,
+      "journal": 1030,
+      "t": 16.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3900
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 81.1,
+      "journal": 1094,
+      "t": 17,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3925
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 108.5,
+      "journal": 1158,
+      "t": 17,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 3950
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 144.5,
+      "journal": 1226,
+      "t": 17.2,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 3975
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 42.8,
+      "journal": 2,
+      "t": 17.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4000
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 75.4,
+      "journal": 68,
+      "t": 17.4,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4025
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 107.6,
+      "journal": 132,
+      "t": 17.5,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 4050
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 136.8,
+      "journal": 198,
+      "t": 17.6,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4075
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 43.4,
+      "journal": 260,
+      "t": 17.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4100
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 70.3,
+      "journal": 325,
+      "t": 17.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4125
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 104.6,
+      "journal": 390,
+      "t": 17.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4150
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 133.2,
+      "journal": 452,
+      "t": 18,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4175
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 165.6,
+      "journal": 518,
+      "t": 18.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4200
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 68.7,
+      "journal": 582,
+      "t": 18.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4225
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 98.1,
+      "journal": 646,
+      "t": 18.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4250
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 132.4,
+      "journal": 710,
+      "t": 18.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4275
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 159.4,
+      "journal": 776,
+      "t": 18.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4300
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 64.7,
+      "journal": 840,
+      "t": 18.7,
+      "tasks": 202,
+      "threads": 17,
+      "turns": 4325
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 95.4,
+      "journal": 904,
+      "t": 18.8,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4350
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 126.7,
+      "journal": 968,
+      "t": 18.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4375
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 158.5,
+      "journal": 1032,
+      "t": 19,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4400
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 60.1,
+      "journal": 1096,
+      "t": 19.1,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4425
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 94.4,
+      "journal": 1160,
+      "t": 19.2,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4450
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 121.4,
+      "journal": 1224,
+      "t": 19.3,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4475
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 155.7,
+      "journal": 4,
+      "t": 19.5,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4500
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 57.6,
+      "journal": 68,
+      "t": 19.5,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 4525
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 88.8,
+      "journal": 132,
+      "t": 19.7,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4550
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 121.1,
+      "journal": 196,
+      "t": 19.8,
+      "tasks": 200,
+      "threads": 17,
+      "turns": 4575
+    },
+    {
+      "approvalsWaiting": 0,
+      "heapMb": 150.2,
+      "journal": 260,
+      "t": 19.9,
+      "tasks": 201,
+      "threads": 17,
+      "turns": 4600
+    }
+  ],
+  "seconds": 20,
+  "tasksInStore": 200,
+  "threadsAfter": 17,
+  "threadsBefore": 17,
+  "turnMs": {
+    "max": 78.268,
+    "n": 4616,
+    "p50": 1.642,
+    "p95": 20.534
+  },
+  "turns": 4616,
+  "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks); the 2-hour soak is the manual workflow soak.yml (U11C_SOAK_SECONDS=7200)"
+}

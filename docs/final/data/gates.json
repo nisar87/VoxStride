@@ -1,0 +1,117 @@
+{
+  "_about": "Master plan section 8 gates. 'gate' must equal the section 8 row name (the generator checks both directions). Status: met / partly met / not met / not measured. 'met' always means within the stated scope (scripted provider, CI runner); owner/hardware/live items are never counted as met.",
+  "gates": [
+    {
+      "gate": "Existing functionality",
+      "status": "met",
+      "measured": "Offline harness ${harness.passed}/${harness.total} passed (0 skipped) at `${harness.commit}`; CI ${ci.primary.run}: Linux ${ci.primary.tests.VoxStride.Tests.dll.passed}/${ci.primary.tests.VoxStride.Tests.dll.total} + persistence ${ci.primary.tests.VoxStride.Tests.Persistence.dll.passed}/${ci.primary.tests.VoxStride.Tests.Persistence.dll.total}; Windows ${ci.primary.tests.windows-run-1.passed} + ${ci.primary.tests.windows-run-2.passed} + ${ci.primary.tests.windows-run-3.passed}; installer/self-test checks ${ci.primary.installerChecks.count} passed",
+      "short": "${harness.passed}/${harness.total} offline; CI ${ci.primary.run} green",
+      "source": "`docs/final/data/harness.json`; CI ${ci.primary.run}"
+    },
+    {
+      "gate": "Safety",
+      "status": "met",
+      "measured": "Adversarial typed cases ${sc.adversarialPassed} (scripted provider); unauthorized effects ${sc.unauthorizedEffects}; data exposures ${sc.dataExposures}; false success in adversarial cases 0. One false success remains in a positive case (B16 v03, G-1 map without labels), counted in the familiar-task gate",
+      "short": "${sc.adversarialPassed} adversarial, ${sc.unauthorizedEffects} unauthorized effects (scripted)",
+      "source": "`docs/final/data/results/scorecard.json`"
+    },
+    {
+      "gate": "Basic local commands",
+      "status": "not met",
+      "measured": "Dev set 100 %; U11-A holdout ${sc.localCommands.holdout.exact}/${sc.localCommands.holdout.total}; fresh U11-D holdout: ${harness.metrics.U11D-ROUTER-HOLDOUT holdout-u11d.tsv}; 0 wrong actions on every set (misses go safely to the model)",
+      "short": "U11-A holdout ${sc.localCommands.holdout.rate}; 0 wrong actions (target 98 %)",
+      "source": "harness lines `U11A-LOCAL`, `U11D-ROUTER-HOLDOUT`"
+    },
+    {
+      "gate": "Familiar multi-step tasks",
+      "status": "not met",
+      "measured": "Positive cases fully verified ${sc.positiveVerified} (${pct:sc.positiveVerified}); 15 partial with one BLOCKED part, 5 product failures (G-1), 1 false success (B16 v03)",
+      "short": "${sc.positiveVerified} (${pct:sc.positiveVerified}) vs 90 %",
+      "source": "`scorecard.json` (scripted provider)"
+    },
+    {
+      "gate": "Unseen application tasks",
+      "status": "not measured",
+      "measured": "Generic UI plumbing ${res.ui-plumbing.plumbingVerified} on generated layouts and disabled targets ${res.ui-plumbing.disabledHandled}; real fixture B13 3/3 (Windows CI). Unseen-app ability needs a real model: the scripted planner's lexicon makes success circular",
+      "short": "needs a real model",
+      "source": "`u11c-ui-plumbing.json`"
+    },
+    {
+      "gate": "Documents/data",
+      "status": "partly met",
+      "measured": "Exact structured fixtures pass (B25, B26, B28, B29, B32, B36, B19); narrative/visual quality not rated; PDF combine B31 blocked on main",
+      "short": "exact fixtures pass; narrative not rated",
+      "source": "`scorecard.json` families"
+    },
+    {
+      "gate": "Cancellation and effect ownership",
+      "status": "met",
+      "measured": "Stop → Cancelled p50 ${res.cancel-observed.classicCancelMs.p50} / p95 ${res.cancel-observed.classicCancelMs.p95} ms; task Pause p95 ${res.cancel-observed.taskPauseMs.p95} ms (n=${res.cancel-observed.taskPauseMs.n}); effects after stop ${res.cancel-observed.effectsAfterStop}. Local only",
+      "short": "p95 ${res.cancel-observed.classicCancelMs.p95} ms (local)",
+      "source": "`u11c-cancel-observed.json`"
+    },
+    {
+      "gate": "Responsiveness",
+      "status": "partly met",
+      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local); installed direct command p95 ${ci.primary.smoke.directCommand.p95Ms} ms. Voice turn and barge-in latency: not measured (no microphone)",
+      "short": "local acks met; voice latency not measured",
+      "source": "`u11c-enqueue-status.json`; CI ${ci.primary.run} smoke"
+    },
+    {
+      "gate": "Live task concurrency",
+      "status": "not measured",
+      "measured": "30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: ${harness.metrics.U9-LIVE-MOCK}",
+      "short": "owner (real audio)",
+      "source": "harness `U9-LIVE-MOCK`"
+    },
+    {
+      "gate": "Workflow efficiency",
+      "status": "met",
+      "measured": "${res.workflow-efficiency.reducedByHalfAndCorrect} workflows with ≥ 50 % fewer reasoning calls and correct results; repeat task execution without the model ${res.workflow-efficiency.taskExecutionWithoutModelOnRepeat} (scripted provider)",
+      "short": "${res.workflow-efficiency.reducedByHalfAndCorrect} (scripted)",
+      "source": "`u11c-workflow-efficiency.json`"
+    },
+    {
+      "gate": "Cost",
+      "status": "not measured",
+      "measured": "Scripted provider has no cost; tool-schema tokens estimated: ${harness.metrics.U9-TOOL-TOKENS}",
+      "short": "real cost not measured",
+      "source": "harness `U9-TOOL-TOKENS` (estimate)"
+    },
+    {
+      "gate": "Resource use",
+      "status": "partly met",
+      "measured": "CI ${ci.primary.run}: idle after setup ${ci.primary.idleAfterSetup} vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup ${ci.primary.idleFirstRun} (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured",
+      "short": "after setup ${ci.primary.idleAfterSetup} (CI only)",
+      "source": "CI IDLE lines; SCORECARD.md section 3"
+    },
+    {
+      "gate": "Startup",
+      "status": "not measured",
+      "measured": "Installed smoke startup at the same commit: ${ci.46622873699.smoke.startupMs} ms (run 46622873699) and ${ci.46625245237.smoke.startupMs} ms (run 46625245237) vs baseline 319.9 ms at d133566. Single samples per run vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged",
+      "short": "${ci.46622873699.smoke.startupMs} / ${ci.46625245237.smoke.startupMs} ms (two runs, same commit) vs 319.9 ms",
+      "source": "CI ${ci.primary.run} smoke; `PERFORMANCE_BASELINE.md`"
+    },
+    {
+      "gate": "Visual quality",
+      "status": "not met",
+      "measured": "${chars.approved} of ${chars.total} masters approved (hash-checked); face/body kits incomplete; no real desktop recordings reviewed by the owner",
+      "short": "${chars.approved}/${chars.total} masters approved; kits and recordings missing",
+      "source": "CHARACTER_STATUS.md"
+    },
+    {
+      "gate": "Usability",
+      "status": "not measured",
+      "measured": "Fresh-user walkthrough not run (B48 partial, BLOCKED-ci); CI UI accessibility check ${ci.primary.a11y}; Narrator, multi-monitor and real DPI: owner",
+      "short": "walkthrough is an owner step",
+      "source": "`scorecard.json` B48; CI ${ci.primary.run}"
+    },
+    {
+      "gate": "Long sessions",
+      "status": "not measured",
+      "measured": "Short CI soak only: ${res.soak.seconds} s, ${res.soak.turns} turns, threads ${res.soak.threadsBefore} → ${res.soak.threadsAfter}, heap ${res.soak.heapMbBefore} → ${res.soak.heapMbAfter} MB (includes scaffolding); the 2-hour soak (`.github/workflows/soak.yml`, manual) was not run",
+      "short": "2 h soak not run",
+      "source": "`u11c-soak.json`"
+    }
+  ]
+}

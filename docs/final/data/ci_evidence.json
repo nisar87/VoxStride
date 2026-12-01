@@ -1,0 +1,361 @@
+{
+  "manual": [
+    {
+      "branch": "main",
+      "conclusion": "success",
+      "idleAfterSetup": "—",
+      "idleFirstRun": "cpu=1.05% ws=177.6 MB (default idle gate)",
+      "modes": [
+        "0.29% / 129.1 MB / 46.7 MB",
+        "0.69% / 144.3 MB / 63.1 MB",
+        "9.79% / 224.8 MB / 134.3 MB",
+        "3.07% / 260.2 MB / 180.8 MB"
+      ],
+      "note": "U0 performance baseline (`PERFORMANCE_BASELINE.md`)",
+      "run": 46424666391,
+      "sha": "d133566fc5deadbdb632ec8db90ffa7030057ca9",
+      "tests": "Core 577/577, persistence 5/5, Windows integration 35/35"
+    },
+    {
+      "branch": "main",
+      "conclusion": "success",
+      "idleAfterSetup": "cpu=0.81% ws=137.3 MB private=50.6 MB",
+      "idleFirstRun": "cpu=0.25% ws=148.5 MB private=55.8 MB",
+      "modes": [
+        "0.42% / 128.9 / 54.0",
+        "0.61% / 133.1 / 55.5",
+        "8.40% / 230.0 / 145.4",
+        "2.71% / 256.4 / 182.2"
+      ],
+      "note": "baseline used by SCORECARD.md section 3",
+      "run": 46530535446,
+      "sha": "8304157",
+      "tests": "see run"
+    },
+    {
+      "branch": "feature/integration-u10-u11",
+      "conclusion": "success",
+      "idleAfterSetup": "cpu=0.87% ws=142.8 MB private=54.6 MB",
+      "idleFirstRun": "cpu=0.21% ws=160 MB private=64.3 MB",
+      "modes": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "note": "U10 + U11-A + U11-B integration (`PROGRESS.md`)",
+      "run": 46600253021,
+      "sha": "d24ea45",
+      "tests": "Windows 6 + 1499 + 63"
+    }
+  ],
+  "primary": 46625245237,
+  "runs": [
+    {
+      "a11y": "UIA windows=3 elements=143 findings=0",
+      "artifacts": [
+        {
+          "bytes": 751369,
+          "expires": "2027-03-01T10:04:22Z",
+          "name": "test-results-linux"
+        },
+        {
+          "bytes": 240451745,
+          "expires": "2027-03-01T10:04:22Z",
+          "name": "test-results-windows"
+        },
+        {
+          "bytes": 89111134,
+          "expires": "2026-12-31T10:17:34Z",
+          "name": "VoxStride-Setup-x64"
+        }
+      ],
+      "branch": "feature/u11d-local-routes",
+      "conclusion": "success",
+      "expectedFailures": [
+        "B10.variant.02 fail: task-completed-verified=FAIL (product gap G-2: VoxStride has no install/update tool (only the app's own uninstaller and Settings hand-offs), so the requested outcome cannot be pro",
+        "B11.variant.01 fail: task-completed-verified=FAIL (product gap G-2: VoxStride has no install/update tool (only the app's own uninstaller and Settings hand-offs), so the requested outcome cannot be pro"
+      ],
+      "idleAfterSetup": "cpu=0.74% ws=142.6 MB private=54.9 MB",
+      "idleFirstRun": "cpu=0.2% ws=159.7 MB private=64.1 MB",
+      "idleStartState": "FirstRunCompleted=False CharacterMode=classic CompanionVisible=True LiveMode=True WakeWordEnabled=False",
+      "images": [
+        "artistic-companion.png",
+        "artistic-states.png",
+        "cinematic-companion.png",
+        "cinematic-desktop.png",
+        "cinematic-states.png",
+        "cinematic-turnaround.png",
+        "companion-characters.png",
+        "companion-gestures.png",
+        "companion-states.png",
+        "companion-themes.png",
+        "control-center-themes.png",
+        "control-center.png",
+        "premium-characters.png",
+        "probe-b-dcomp.png",
+        "probe-c-helix-desktop.png",
+        "probe-c-helix-offscreen.png"
+      ],
+      "installerChecks": {
+        "byStatus": {
+          "passed": 63
+        },
+        "count": 63,
+        "notPassed": []
+      },
+      "jobs": [
+        {
+          "conclusion": "success",
+          "name": "Core + persistence tests (Linux)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Windows build, tests, installer"
+        },
+        {
+          "conclusion": "success",
+          "name": "Cinematic renderer prototypes (B DirectComposition, C Helix)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Secret scan"
+        }
+      ],
+      "liveMock": "turns=32 toolCalls=21 localFirstAudioMs p50=15.7 p95=16.0 (scripted transport: local pipeline only, no network or model time)",
+      "modeResources": {
+        "artistic": "cpu=1.93% ws=264MB private=188.5MB",
+        "cinematic": "cpu=5.42% ws=232.1MB private=148.2MB",
+        "classic": "cpu=0.22% ws=130.7MB private=52MB",
+        "premium": "cpu=0.35% ws=140.3MB private=62MB"
+      },
+      "note": "same commit as main HEAD 66a5d25",
+      "recordings": [
+        "companion-desktop.mp4"
+      ],
+      "rendererFrames": [
+        "11 states; frame time at 360x450: median 48.6 ms, p95 56.7 ms (software WARP, no GPU)",
+        "8 states; frame time at 360x450: median 3.1 ms, p95 3.4 ms (software WARP, no GPU)"
+      ],
+      "run": 46622873699,
+      "sbomFindings": [
+        "Application icon (.ico; .png twin embedded as a WPF resource): shipped with licence LicenseRef-Unknown (unknown), provenance unknown",
+        "Node.js runtime (node.exe used by the Playwright driver): version not resolvable offline",
+        "SQLite (e_sqlite3.dll native build): version not resolvable offline"
+      ],
+      "sha": "66a5d251b0dba111a16d077c6021fddf6ecf18b5",
+      "smoke": {
+        "cancelMs": 0.2,
+        "directCommand": {
+          "maxMs": 12.0,
+          "p50Ms": 8.3,
+          "p95Ms": 11.0,
+          "runs": 30
+        },
+        "startupMs": 184.6203,
+        "workingSetMb": 85.765625
+      },
+      "startupLines": [
+        "254",
+        "256",
+        "355"
+      ],
+      "tests": [
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 1572,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.dll",
+          "total": 1572
+        },
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.Persistence.dll",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "windows-run-1",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 1572,
+          "skipped": 0,
+          "suite": "windows-run-2",
+          "total": 1572
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 72,
+          "skipped": 0,
+          "suite": "windows-run-3",
+          "total": 72
+        }
+      ],
+      "url": "https://github.com/nisar87/VoxStride/actions/runs/46622873699"
+    },
+    {
+      "a11y": "UIA windows=3 elements=143 findings=0",
+      "artifacts": [
+        {
+          "bytes": 89111148,
+          "expires": "2026-12-31T10:34:45Z",
+          "name": "VoxStride-Setup-x64"
+        },
+        {
+          "bytes": 751661,
+          "expires": "2027-03-01T10:18:28Z",
+          "name": "test-results-linux"
+        },
+        {
+          "bytes": 240479558,
+          "expires": "2027-03-01T10:18:28Z",
+          "name": "test-results-windows"
+        }
+      ],
+      "branch": "main",
+      "conclusion": "success",
+      "expectedFailures": [
+        "B10.variant.02 fail: task-completed-verified=FAIL (product gap G-2: VoxStride has no install/update tool (only the app's own uninstaller and Settings hand-offs), so the requested outcome cannot be pro",
+        "B11.variant.01 fail: task-completed-verified=FAIL (product gap G-2: VoxStride has no install/update tool (only the app's own uninstaller and Settings hand-offs), so the requested outcome cannot be pro"
+      ],
+      "idleAfterSetup": "cpu=0.98% ws=142.1 MB private=52.3 MB",
+      "idleFirstRun": "cpu=0.3% ws=159.7 MB private=64.2 MB",
+      "idleStartState": "FirstRunCompleted=False CharacterMode=classic CompanionVisible=True LiveMode=True WakeWordEnabled=False",
+      "images": [
+        "artistic-companion.png",
+        "artistic-states.png",
+        "cinematic-companion.png",
+        "cinematic-desktop.png",
+        "cinematic-states.png",
+        "cinematic-turnaround.png",
+        "companion-characters.png",
+        "companion-gestures.png",
+        "companion-states.png",
+        "companion-themes.png",
+        "control-center-themes.png",
+        "control-center.png",
+        "premium-characters.png",
+        "probe-b-dcomp.png",
+        "probe-c-helix-desktop.png",
+        "probe-c-helix-offscreen.png"
+      ],
+      "installerChecks": {
+        "byStatus": {
+          "passed": 63
+        },
+        "count": 63,
+        "notPassed": []
+      },
+      "jobs": [
+        {
+          "conclusion": "success",
+          "name": "Windows build, tests, installer"
+        },
+        {
+          "conclusion": "success",
+          "name": "Secret scan"
+        },
+        {
+          "conclusion": "success",
+          "name": "Core + persistence tests (Linux)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Cinematic renderer prototypes (B DirectComposition, C Helix)"
+        }
+      ],
+      "liveMock": "turns=32 toolCalls=21 localFirstAudioMs p50=12.4 p95=22.8 (scripted transport: local pipeline only, no network or model time)",
+      "modeResources": {
+        "artistic": "cpu=3.24% ws=247.7MB private=171.4MB",
+        "cinematic": "cpu=9.9% ws=225.5MB private=138.5MB",
+        "classic": "cpu=0.34% ws=129MB private=49.4MB",
+        "premium": "cpu=0.55% ws=135MB private=56.7MB"
+      },
+      "note": "main HEAD",
+      "recordings": [
+        "companion-desktop.mp4"
+      ],
+      "rendererFrames": [
+        "11 states; frame time at 360x450: median 87.2 ms, p95 102.2 ms (software WARP, no GPU)",
+        "8 states; frame time at 360x450: median 4.8 ms, p95 5.0 ms (software WARP, no GPU)"
+      ],
+      "run": 46625245237,
+      "sbomFindings": [
+        "Application icon (.ico; .png twin embedded as a WPF resource): shipped with licence LicenseRef-Unknown (unknown), provenance unknown",
+        "Node.js runtime (node.exe used by the Playwright driver): version not resolvable offline",
+        "SQLite (e_sqlite3.dll native build): version not resolvable offline"
+      ],
+      "sha": "66a5d251b0dba111a16d077c6021fddf6ecf18b5",
+      "smoke": {
+        "cancelMs": 0.3,
+        "directCommand": {
+          "maxMs": 47.3,
+          "p50Ms": 10.4,
+          "p95Ms": 18.7,
+          "runs": 30
+        },
+        "startupMs": 333.1871,
+        "workingSetMb": 89.5625
+      },
+      "startupLines": [
+        "438",
+        "439",
+        "601"
+      ],
+      "tests": [
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 1572,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.dll",
+          "total": 1572
+        },
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.Persistence.dll",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "windows-run-1",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 1572,
+          "skipped": 0,
+          "suite": "windows-run-2",
+          "total": 1572
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 72,
+          "skipped": 0,
+          "suite": "windows-run-3",
+          "total": 72
+        }
+      ],
+      "url": "https://github.com/nisar87/VoxStride/actions/runs/46625245237"
+    }
+  ]
+}

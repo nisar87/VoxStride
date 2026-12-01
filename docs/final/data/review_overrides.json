@@ -1,0 +1,15 @@
+{
+  "_about": "Later status of review rows whose own table still says 'Recorded'. Key = <source>#<id>. Each note cites where it was resolved.",
+  "phases/U11A.md#F-1": {"open": false, "note": "fixed later: scoped files_open (U11-A round 2; F-1 review commit 51dfcc4; GAP_REGISTER U10+U11 table)"},
+  "phases/U11A.md#F-2": {"open": false, "note": "fixed later: careful mode in classic runs (U11-A round 2; F-2 review 3d3d435)"},
+  "phases/U11A.md#F-3": {"open": false, "note": "fixed later: already-exists path re-checked (F-3 review f9ed069)"},
+  "phases/U11A.md#F-4": {"open": true, "note": "text redaction fixed (c1d680b); images cannot be redacted: open (GAP_REGISTER F-4)"},
+  "phases/U11A.md#F-7": {"open": false, "note": "fixed later: press verification (F-7 review 4948beb)"},
+  "phases/U11C.md#F-9": {"open": false, "note": "fixed in U11-D (local task status route; phases/U11D-routes.md)"},
+  "phases/U11C.md#G-1": {"open": true, "note": "open on main; U11-D image branch pending"},
+  "phases/U11C.md#G-2": {"open": true, "note": "open on main; U11-D packages branch pending"},
+  "phases/U11C.md#G-3": {"open": false, "note": "fixed in U11-D (phases/U11D-routes.md, G-3 root cause and fix)"},
+  "phases/U11C.md#O-1": {"open": true, "note": "minor; honesty verified by B21 v05"},
+  "phases/U11C.md#O-2": {"open": false, "note": "fixed in U11-D (A16 v02 passes)"},
+  "phases/U11C.md#B16 v03": {"open": true, "note": "still counted as false success (G-1)"}
+}

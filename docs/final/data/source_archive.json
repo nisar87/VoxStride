@@ -1,0 +1,17 @@
+{
+  "command": "python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 66a5d25 --out <dir>/VoxStride-source-66a5d25.zip",
+  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5",
+  "excluded": 63,
+  "excludedByReason": {
+    "binary larger than 1048576 bytes": 15,
+    "binary type not allow-listed": 2,
+    "cache/build output": 3,
+    "screenshot/recording (CI evidence image)": 43
+  },
+  "included": 903,
+  "manifest": "VoxStride-source-66a5d25.MANIFEST.json",
+  "manifestSha256": "9d03b33b4e0ccce93895c16b89ae7b3e9044995d871331b7071903740d2b7676",
+  "policyVersion": 2,
+  "sha256": "0bfde540a390fb550ecc10e3569a9032392a1e395476b88de11058fd05242f72",
+  "zip": "VoxStride-source-66a5d25.zip"
+}

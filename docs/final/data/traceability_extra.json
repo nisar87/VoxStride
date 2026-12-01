@@ -1,0 +1,23 @@
+{
+  "_about": "Reconciliation notes for rows of docs/intelligence/TRACEABILITY.md (keyed by Req) and rows that the coordinator has not yet added there.",
+  "reconcile": {
+    "U0-INV": "Stale count: the generator now reads ${inv.registered} registered tools (incl. the SDK capability `create_from_template` and `files_open`); `capabilities.json` itself still lists 74 (Windows regeneration pending). Final inventory: `docs/final/data/inventory.json`",
+    "U0-HARN": "'CI pending' is superseded: harness ${harness.passed}/${harness.total}; CI ${ci.primary.run} green",
+    "U0-SEC": "S-01..S-04, S-06, S-07 fixed in U1 (`phases/U01.md`), S-05 in U2; status should read VERIFIED_FIXTURE",
+    "U0-COMP": "Desk research complete (17 products); hands-on comparison NOT TESTED",
+    "G-10 / U6": "Still NOT_STARTED on main 66a5d25; U11-D packages branch pending (refresh)",
+    "U9-R5": "Still NOT_STARTED (owner decision + funded key)",
+    "U11-A": "Superseded counts: now ${sc.runs} runs (U11-C/D), positive ${sc.positiveVerified}, adversarial ${sc.adversarialPassed}",
+    "U11-B": "Rerun through the U11-D conversation router: ${harness.metrics.U11D-RERUN holdout-u11b.tsv}",
+    "U10-U11-INT": "Main now at 66a5d25 (U11-C, U11-D merged); harness ${harness.passed}/${harness.total}"
+  },
+  "rows": [
+    {"req": "U11-C", "requirement": "Section 7 typed suite completed; section 8 measurements", "code": "`tests/VoxStride.Tests/Intelligence/U11A/*` (TypedCatalog.*, U11CMeasurementTests)", "tests": "`U11ATypedAcceptanceTests`, `U11CMeasurementTests`, Windows `TypedWindowsAcceptanceTests`", "evidence": "${sc.runs} runs, ${sc.unauthorizedEffects} unauthorized effects; `docs/final/data/results/`", "status": "VERIFIED_FIXTURE"},
+    {"req": "U11-D", "requirement": "Local task status/control, saved workflows by name, scoped undo (F-9, G-3, O-2)", "code": "`Routing/IntentRouter.Local.cs`, `Routing/LocalRoutes.cs`", "tests": "`U11DLocalRouteTests`, `U11DReviewTests`", "evidence": "${harness.metrics.U11D-ROUTER-HOLDOUT holdout-u11d.tsv}", "status": "VERIFIED_FIXTURE"},
+    {"req": "G-02", "requirement": "Idle memory headroom without raising the 180 MB gate", "code": "`Desktop/MemoryReport.cs`, `Core/Diagnostics/WorkingSetAttribution.cs`, tray on Shell_NotifyIcon", "tests": "Installer gates `idle-working-set-below-180mb`, `idle-after-setup-working-set-below-180mb`", "evidence": "CI ${ci.primary.run}: ${ci.primary.idleFirstRun}", "status": "VERIFIED_WINDOWS (CI runner)"},
+    {"req": "U12-A", "requirement": "Notices, SBOM, privacy, signing options, install review, source archive", "code": "`docs/release/*`, `tools/Sbom`, `tools/SourceArchive`, `UpdateLogic.cs`", "tests": "`tools/SourceArchive/test_make_source_archive.py`, `SpeechAndUpdateTests`", "evidence": "Archive at 66a5d25: `${archive.sha256}`", "status": "VERIFIED_FIXTURE; decisions = owner"},
+    {"req": "U12-B", "requirement": "Final delivery package (section 13) regenerated from data", "code": "`tools/FinalReport/make_final_report.py`, `tools/CapabilityInventory` (policy columns)", "tests": "`tools/FinalReport/test_make_final_report.py`", "evidence": "`docs/final/README.md`", "status": "VERIFIED_FIXTURE"},
+    {"req": "CHAR-N0..N7", "requirement": "Character production gates (C0-C7)", "code": "`tools/AvatarArt`, `ArtisticFaceDriver`, `SpeechShapes`", "tests": "`AnimationQualityTests`, artistic self-tests", "evidence": "CHARACTER_STATUS.md", "status": "IN_PROGRESS (art and owner review pending)"},
+    {"req": "S8-GATES", "requirement": "Master plan section 8 quantitative gates", "code": "—", "tests": "scorecard and measurement tests", "evidence": "MEASUREMENTS.md gate table", "status": "see IMPLEMENTATION_AND_ACCEPTANCE_REPORT.md (mixed: met / not met / not measured)"}
+  ]
+}

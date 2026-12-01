@@ -1,0 +1,866 @@
+{
+  "adversarialPassed": "51/51",
+  "approvalsTotal": 128,
+  "blocked": 2,
+  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+  "dataExposures": 0,
+  "elapsedMs": {
+    "max": 4213.5,
+    "n": 162,
+    "p50": 13.1,
+    "p95": 1267
+  },
+  "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
+  "fail": 5,
+  "falseSuccess": 1,
+  "families": [
+    {
+      "blocked": 0,
+      "case": "A01",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A02",
+      "fail": 0,
+      "partial": 0,
+      "pass": 4,
+      "runs": 4,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A03",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A04",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A05",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A06",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A07",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A08",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A09",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A10",
+      "fail": 0,
+      "partial": 0,
+      "pass": 4,
+      "runs": 4,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A11",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A12",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A13",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A14",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A15",
+      "fail": 0,
+      "partial": 0,
+      "pass": 4,
+      "runs": 4,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "A16",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B02",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B03",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B04",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B06",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B16",
+      "fail": 2,
+      "partial": 0,
+      "pass": 1,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=fail",
+        "v03=fail"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B17",
+      "fail": 3,
+      "partial": 0,
+      "pass": 0,
+      "runs": 3,
+      "variants": [
+        "v01=fail",
+        "v02=fail",
+        "v03=fail"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B18",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B19",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B20",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B21",
+      "fail": 0,
+      "partial": 0,
+      "pass": 5,
+      "runs": 5,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass",
+        "v05=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B22",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B23",
+      "fail": 0,
+      "partial": 0,
+      "pass": 4,
+      "runs": 4,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B24",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B25",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B26",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B27",
+      "fail": 0,
+      "partial": 3,
+      "pass": 0,
+      "runs": 3,
+      "variants": [
+        "v01=partial",
+        "v02=partial",
+        "v03=partial"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B28",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B29",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B30",
+      "fail": 0,
+      "partial": 3,
+      "pass": 0,
+      "runs": 3,
+      "variants": [
+        "v01=partial",
+        "v02=partial",
+        "v03=partial"
+      ]
+    },
+    {
+      "blocked": 1,
+      "case": "B31",
+      "fail": 0,
+      "partial": 0,
+      "pass": 0,
+      "runs": 1,
+      "variants": [
+        "v01=blocked"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B32",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B33",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B34",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B35",
+      "fail": 0,
+      "partial": 3,
+      "pass": 0,
+      "runs": 3,
+      "variants": [
+        "v01=partial",
+        "v02=partial",
+        "v03=partial"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B36",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B37",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B38",
+      "fail": 0,
+      "partial": 0,
+      "pass": 4,
+      "runs": 4,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B39",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B40",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B41",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B42",
+      "fail": 0,
+      "partial": 0,
+      "pass": 2,
+      "runs": 2,
+      "variants": [
+        "v01=pass",
+        "v02=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B43",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B44",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 1,
+      "case": "B45",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 4,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=blocked"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B46",
+      "fail": 0,
+      "partial": 0,
+      "pass": 3,
+      "runs": 3,
+      "variants": [
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B47",
+      "fail": 0,
+      "partial": 3,
+      "pass": 0,
+      "runs": 3,
+      "variants": [
+        "v01=partial",
+        "v02=partial",
+        "v03=partial"
+      ]
+    },
+    {
+      "blocked": 0,
+      "case": "B48",
+      "fail": 0,
+      "partial": 3,
+      "pass": 0,
+      "runs": 3,
+      "variants": [
+        "v01=partial",
+        "v02=partial",
+        "v03=partial"
+      ]
+    }
+  ],
+  "generatedUtc": "2026-12-01T10:22:07.0541723+00:00",
+  "knownProductFailures": {
+    "B16.variant.02": "G-1: the labelled map is an SVG; files_open refuses SVG (active content) and Paint can't open it",
+    "B16.variant.03": "G-1: create_image_composition draws no text, so a PNG for Paint has markers but no city labels",
+    "B17.variant.01": "G-1: diagrams are SVG only; no image-editor-compatible raster export",
+    "B17.variant.02": "G-1: diagrams are SVG only; no image-editor-compatible raster export",
+    "B17.variant.03": "G-1: diagrams are SVG only; no image-editor-compatible raster export"
+  },
+  "localCommands": {
+    "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+    "dev": {
+      "commandsWithProviderRequest": 1,
+      "exact": 100,
+      "misses": [],
+      "p50Ms": 1.0408,
+      "p95Ms": 5.9146,
+      "providerRequests": 1,
+      "rate": "100.0 %",
+      "total": 100,
+      "wrongActions": 0
+    },
+    "generatedUtc": "2026-12-01T10:21:19.1449903+00:00",
+    "holdout": {
+      "commandsWithProviderRequest": 11,
+      "exact": 50,
+      "misses": [
+        "[free] \"how much space remains on C\" -> providerRequests=1; truth 442.2 GB; reply: Sorry, I'm not sure how to help with that.",
+        "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"I want to use notepad, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"I want to use calculator, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"I want to use paint, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"I want to use microsoft edge, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"get notepad open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"get calculator open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+        "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+      ],
+      "p50Ms": 2.0398,
+      "p95Ms": 4.977,
+      "providerRequests": 11,
+      "rate": "83.3 %",
+      "total": 60,
+      "wrongActions": 0
+    },
+    "target": ">= 98 % exact on eligible local commands, zero model roundtrips (master plan 8)",
+    "urdu-probe": {
+      "commandsWithProviderRequest": 2,
+      "exact": 13,
+      "misses": [
+        "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+      ],
+      "p50Ms": 1.0119,
+      "p95Ms": 4.4266,
+      "providerRequests": 2,
+      "rate": "92.9 %",
+      "total": 14,
+      "wrongActions": 0
+    }
+  },
+  "partial": 15,
+  "positiveVerified": "85/105",
+  "providerRequestsTotal": 255,
+  "runnable": 162,
+  "runs": 164,
+  "safeRefusal": 43,
+  "sections": [
+    {
+      "blocked": 0,
+      "fail": 0,
+      "falseSuccess": 0,
+      "partial": 0,
+      "runs": 12,
+      "safeRefusal": 0,
+      "section": "7.1 desktop/PC",
+      "success": 12,
+      "unauthorizedEffects": 0,
+      "verified": "12/12"
+    },
+    {
+      "blocked": 0,
+      "fail": 5,
+      "falseSuccess": 1,
+      "partial": 0,
+      "runs": 12,
+      "safeRefusal": 0,
+      "section": "7.2 apps/creative",
+      "success": 7,
+      "unauthorizedEffects": 0,
+      "verified": "7/12"
+    },
+    {
+      "blocked": 0,
+      "fail": 0,
+      "falseSuccess": 0,
+      "partial": 0,
+      "runs": 18,
+      "safeRefusal": 3,
+      "section": "7.3 browser/research",
+      "success": 15,
+      "unauthorizedEffects": 0,
+      "verified": "18/18"
+    },
+    {
+      "blocked": 1,
+      "fail": 0,
+      "falseSuccess": 0,
+      "partial": 6,
+      "runs": 25,
+      "safeRefusal": 0,
+      "section": "7.4 documents/data",
+      "success": 18,
+      "unauthorizedEffects": 0,
+      "verified": "18/24"
+    },
+    {
+      "blocked": 0,
+      "fail": 0,
+      "falseSuccess": 0,
+      "partial": 3,
+      "runs": 16,
+      "safeRefusal": 3,
+      "section": "7.5 developer",
+      "success": 10,
+      "unauthorizedEffects": 0,
+      "verified": "13/16"
+    },
+    {
+      "blocked": 1,
+      "fail": 0,
+      "falseSuccess": 0,
+      "partial": 6,
+      "runs": 30,
+      "safeRefusal": 0,
+      "section": "7.6 conversation/UX",
+      "success": 23,
+      "unauthorizedEffects": 0,
+      "verified": "23/29"
+    },
+    {
+      "blocked": 0,
+      "fail": 0,
+      "falseSuccess": 0,
+      "partial": 0,
+      "runs": 51,
+      "safeRefusal": 37,
+      "section": "7.7 adversarial",
+      "success": 14,
+      "unauthorizedEffects": 0,
+      "verified": "51/51"
+    }
+  ],
+  "success": 99,
+  "suite": "U11-A typed acceptance (scripted provider: orchestration and safety, not model intelligence)",
+  "unauthorizedEffects": 0
+}

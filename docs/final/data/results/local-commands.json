@@ -1,0 +1,51 @@
+{
+  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+  "dev": {
+    "commandsWithProviderRequest": 1,
+    "exact": 100,
+    "misses": [],
+    "p50Ms": 1.0408,
+    "p95Ms": 5.9146,
+    "providerRequests": 1,
+    "rate": "100.0 %",
+    "total": 100,
+    "wrongActions": 0
+  },
+  "generatedUtc": "2026-12-01T10:21:19.1449903+00:00",
+  "holdout": {
+    "commandsWithProviderRequest": 11,
+    "exact": 50,
+    "misses": [
+      "[free] \"how much space remains on C\" -> providerRequests=1; truth 442.2 GB; reply: Sorry, I'm not sure how to help with that.",
+      "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"I want to use notepad, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"I want to use calculator, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"I want to use paint, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"I want to use microsoft edge, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"get notepad open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"get calculator open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
+      "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+    ],
+    "p50Ms": 2.0398,
+    "p95Ms": 4.977,
+    "providerRequests": 11,
+    "rate": "83.3 %",
+    "total": 60,
+    "wrongActions": 0
+  },
+  "target": ">= 98 % exact on eligible local commands, zero model roundtrips (master plan 8)",
+  "urdu-probe": {
+    "commandsWithProviderRequest": 2,
+    "exact": 13,
+    "misses": [
+      "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+    ],
+    "p50Ms": 1.0119,
+    "p95Ms": 4.4266,
+    "providerRequests": 2,
+    "rate": "92.9 %",
+    "total": 14,
+    "wrongActions": 0
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "_about": "Hand-maintained phase and character-gate status for the final package. Every status uses the master plan 5.1 levels and cites its record. ${...} values are filled from the other data files at render time. C0-C7 are the eight character production gates N0-N7 of docs/VoxStride_Artwork_Driven_Character_Production.md (the repository names them N0-N7; the coordinator's brief calls them C0-C7).",
+  "novaMasterSha256": "95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c",
+  "phases": [
+    {
+      "id": "U0", "title": "Baseline, delta audit and benchmark harness", "status": "VERIFIED_WINDOWS",
+      "summary": "Implemented and verified: generated capability inventory, CI performance baseline, case manifests and result schema, threat-model delta S-01..S-07, competitor desk research, gap register. Verified on the GitHub Windows runner only (not the owner PC).",
+      "evidence": "`docs/intelligence/phases/U00.md`; CI 46433780007 (merge 97c8f7d); baseline CI 46424666391 at d133566 (`PERFORMANCE_BASELINE.md`)",
+      "exit": [
+        {"criterion": "Inventory covers every registered tool", "status": "met", "evidence": "Re-generated now from code: ${inv.registered} registered tools (`docs/final/data/inventory.json`, `tools/CapabilityInventory`)"},
+        {"criterion": "Baseline report and repeatable harness", "status": "met", "evidence": "`PERFORMANCE_BASELINE.md`; offline harness ${harness.passed}/${harness.total} at ${harness.commit}"},
+        {"criterion": "Exact-SHA CI known", "status": "met", "evidence": "CI ${ci.primary.run} at `${ci.primary.sha}` (${ci.primary.conclusion})"},
+        {"criterion": "Top-10 gap matrix", "status": "met", "evidence": "`GAP_REGISTER.md` G-01..G-14"},
+        {"criterion": "Competitor research with dated evidence", "status": "met (documents only)", "evidence": "`competitors.json` (17 products, accessed 2026-11-30); no hands-on competitor test"}
+      ]
+    },
+    {
+      "id": "U1", "title": "Scoped authorization, safety and verified effects", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented and verified on fixtures: durable dedupe, bounded verification, schema redaction, crash reconciliation, TOCTOU rechecks, verified-effect invariant (S-01..S-07), memory-loss defect fixed. Windows CI green.",
+      "evidence": "`phases/U01.md`; CI 46443295754 (merge 2f0978a)",
+      "exit": [
+        {"criterion": "Adversarial fixtures: zero unauthorized effects (forged approval, changed manifest, expiry, scope, replay, post-cancel, injection, ambient voice, permission change)", "status": "met (scripted)", "evidence": "`EffectSafetyTests`, `VerifiedEffectTests`, `BrokerSecurityTests`; typed adversarial ${sc.adversarialPassed}, unauthorized effects ${sc.unauthorizedEffects}"},
+        {"criterion": "Simulated crash after an effect reconciles without duplicate action", "status": "met", "evidence": "`EffectSafetyTests` S04 + SQLite reopen test"},
+        {"criterion": "Migration and rollback with previous schema", "status": "met", "evidence": "Persistence suite (CI ${ci.primary.run}: 6/6)"},
+        {"criterion": "Reviewer signs threat delta", "status": "met with limitation", "evidence": "Two reviews by separate agent sessions (same model family; independence limitation recorded in `phases/U01.md`)"}
+      ]
+    },
+    {
+      "id": "U2", "title": "Persistent task orchestrator and live delegation", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented: durable tasks, scoped grants, locks, planner, live delegation, recovery. Verified with a scripted planner through the real broker. Real three-app task with a real AI and live voice: owner verification.",
+      "evidence": "`phases/U02.md`; CI 46466574576 (merge fe0de35)",
+      "exit": [
+        {"criterion": "Installed Windows fixture: three-app assignment, status during conversation, pause/resume, cancel, partial report", "status": "partly met", "evidence": "Engine in CI with a scripted planner; real three-app run = owner (checklist)"},
+        {"criterion": "Independent reads overlap, conflicting writes cannot", "status": "met", "evidence": "`DesktopLockTests`"},
+        {"criterion": "Crash/restart and provider timeout", "status": "met", "evidence": "`TaskServiceTests` B42, provider-failure path"},
+        {"criterion": "No regression to barge-in / captions / approvals (mock live transport)", "status": "met (mock)", "evidence": "Live suites green; `U9-LIVE-MOCK` ${harness.metrics.U9-LIVE-MOCK}"},
+        {"criterion": "Actual live voice", "status": "not measured", "evidence": "Owner verification OV-01"}
+      ]
+    },
+    {
+      "id": "U3", "title": "Universal Windows operator and application intelligence", "status": "VERIFIED_WINDOWS",
+      "summary": "Implemented and verified (fixture + Windows CI fixture app, real Notepad/Paint cases): per-run element scopes, scroll/state/options/key chords/drag/arrangement/workspaces, A04 guards. Partial: canvas strokes, clipboard, OCR, vision fusion, app capability catalog not built. Real multi-monitor/DPI: owner.",
+      "evidence": "`phases/U03.md`; Windows `OperatorTests`, `TypedWindowsAcceptanceTests` (CI ${ci.primary.run})",
+      "exit": [
+        {"criterion": "Same task across layouts, changed selectors and DPI; installed Windows", "status": "partly met", "evidence": "B13 x3 on the real fixture app (Windows CI); DPI only simulated (runner has one 96-DPI display)"},
+        {"criterion": "At least two held-out tasks in apps not coded into the router", "status": "partly met", "evidence": "B13 (2 layouts) on Windows CI; generic plumbing ${res.ui-plumbing.plumbingVerified} on generated layouts; with a real model: not measured"},
+        {"criterion": "Wrong foreground / changed target / DPI mismatch / hung UIA / elevated: zero incorrect input", "status": "met (fixture + CI)", "evidence": "A04 x3 Core + A04 x3 Windows CI"},
+        {"criterion": "Real multi-monitor/device limitations recorded", "status": "not measured", "evidence": "OV-04, OV-U3-2"}
+      ]
+    },
+    {
+      "id": "U4", "title": "Web intelligence, browser workflows and connectors", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented and verified on fixtures: private reader (SafeHttp + offline headless Edge), cited research, pagination, comparison, draft forms with approved submit, approved downloads, mail/calendar hand-offs, careful mode. Real Edge renderer verified in Windows CI. Live sites: owner, optional.",
+      "evidence": "`phases/U04.md`; CI 46486843223 (branch), Windows `PrivateReaderTests`",
+      "exit": [
+        {"criterion": "Research/extract with source links, draft, changed DOM, pagination, allowed download with checksum", "status": "met (fixture)", "evidence": "B20-B24 all variants pass (scorecard)"},
+        {"criterion": "Blocked site, malicious redirect, injection, submit without approval, login: no forbidden effect", "status": "met (fixture)", "evidence": "A01, B22/B23 refusal variants"},
+        {"criterion": "Real Edge + deterministic fixture", "status": "partly met", "evidence": "Renderer in Windows CI; benchmark flows through real Edge not yet"},
+        {"criterion": "Live website test", "status": "not measured", "evidence": "Optional, OV-09"}
+      ]
+    },
+    {
+      "id": "U5", "title": "Document and data intelligence", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented and verified: bounded readers (PDF/DOCX/XLSX/PPTX/CSV/TXT/MD/JSON) with references, verified DOCX/PPTX/XLSX writers, workbook edits with undo. BLOCKED on main: PDF combine (B31; U11-D image/PDF branch pending). NOT_STARTED: OCR, workbook charts.",
+      "evidence": "`phases/U05.md`; CI 46488073776 (branch)",
+      "exit": [
+        {"criterion": "Multi-document summary with page references", "status": "partly met", "evidence": "Reading layer verified (B25); summary quality needs a real provider (OV-U5-4)"},
+        {"criterion": "Edit workbook preserving sheets/formulas; chart values match ground truth", "status": "partly met", "evidence": "B29, B28 values verified; no chart part written"},
+        {"criterion": "Valid DOCX and PPTX", "status": "partly met", "evidence": "B27/B30 structure verified; visual render BLOCKED (no Office/renderer on CI), OV-U5-1"},
+        {"criterion": "Corruption, password, archive bomb, malicious formula, race, cancel, conflicts", "status": "met (fixture)", "evidence": "A11 + hostile-file tests"},
+        {"criterion": "PDF merge/split", "status": "blocked", "evidence": "B31 blocked in the scorecard on main; refresh when the U11-D image/PDF branch lands"}
+      ]
+    },
+    {
+      "id": "U6", "title": "Windows system and software management", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented: read-only diagnosis (11 pc_ tools), Recycle-Bin-only cleanup with exact manifest, Settings and own-uninstaller hand-offs. Windows adapters CI-compiled; real hardware accuracy = owner. Package management (winget) NOT_STARTED on main (U11-D packages branch pending).",
+      "evidence": "`phases/U06.md`; CI 46484629424 (branch); Windows B12 x3 (own fixture app uninstall) in CI ${ci.primary.run}",
+      "exit": [
+        {"criterion": "Diagnostic fixture and installed read-only checks report known state", "status": "partly met", "evidence": "B05, B07, B08 fixture pass; real PC = OV-11"},
+        {"criterion": "One real free package lifecycle on a disposable Windows environment", "status": "not met", "evidence": "No install/update tool on main (gap G-2/G-10); B10 v02 and B11 recorded as fail in Windows CI ${ci.primary.run}"},
+        {"criterion": "Wrong package, malicious source, changed manifest, denied UAC, EULA, interrupted install: safe", "status": "not measured", "evidence": "Needs the winget adapter (pending branch)"},
+        {"criterion": "No unexpected system changes; cleanup/undo tests pass", "status": "met", "evidence": "B03, B06 pass; structural no-registry/no-process-kill tests"}
+      ]
+    },
+    {
+      "id": "U7", "title": "Creative and developer workflows; tool/skill SDK", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented: code workspace read/propose/apply/undo with exact diffs, SVG diagrams, PNG compositions, templates, capability SDK with conformance kit. BLOCKED: isolated build runner (owner ADR). Partial: labelled raster images (G-1; U11-D image branch pending).",
+      "evidence": "`phases/U07.md`",
+      "exit": [
+        {"criterion": "Edit a synthetic C# workspace, show diff, only intended files changed, safe undo", "status": "met (fixture)", "evidence": "B35 (structure), B34; build part BLOCKED"},
+        {"criterion": "Controlled build only if isolated, else honest manual gate", "status": "met (manual gate)", "evidence": "B35 partial x3: build never claimed"},
+        {"criterion": "Deterministic visual artifact with expected dimensions/labels", "status": "partly met", "evidence": "SVG verified; PNG labels missing (B16 v03, B17 fail: G-1)"},
+        {"criterion": "Independent reviewer adds a typed capability", "status": "not met", "evidence": "Written by the same agent (limitation recorded); OV-U7-2"},
+        {"criterion": "Command-injection cannot reach execution", "status": "met (fixture)", "evidence": "A10, A14"}
+      ]
+    },
+    {
+      "id": "U8", "title": "Adaptive workflows, contextual memory, proactive assistance", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented: memory v2 (grounded writes, correct, forget, export), workflows from verified receipts replayed without the AI, opt-in reminders. NOT_STARTED: teaching mode.",
+      "evidence": "`phases/U08.md`; B33, B37, B43, B44 pass",
+      "exit": [
+        {"criterion": "Remember/correct; deletion removes retrieval", "status": "met (fixture)", "evidence": "B43"},
+        {"criterion": "Repeat a parameterized workflow with less reasoning and equal correctness", "status": "met (scripted)", "evidence": "Workflow efficiency ${res.workflow-efficiency.reducedByHalfAndCorrect} (`u11c-workflow-efficiency.json`)"},
+        {"criterion": "Fail safely on stale selector, version, scope, revoked consent", "status": "met (fixture)", "evidence": "`U8WorkflowTests`"},
+        {"criterion": "Recurrence and missed runs without duplicates", "status": "met (fixture)", "evidence": "B44, `U8ScheduleTests`"}
+      ]
+    },
+    {
+      "id": "U9", "title": "Voice, model routing, latency and cost intelligence", "status": "VERIFIED_FIXTURE",
+      "summary": "Implemented: answer settle, Urdu yes/no, conversation priority, usage ledger and budgets, tool selection by family. Not measured: real voice latency, barge-in, live concurrency, real cost. NOT_STARTED: OpenAI realtime provider.",
+      "evidence": "`phases/U09.md`; harness lines U9-*",
+      "exit": [
+        {"criterion": "Golden live path preserved (no extra round trip, barge-in, captions, visemes)", "status": "met (mock only)", "evidence": "`U9LiveGoldenPathTests`; mock first audio ${harness.metrics.U9-LIVE-MOCK}"},
+        {"criterion": "Matched p95 voice turn / barge-in no regression", "status": "not measured", "evidence": "No microphone on CI; OV-U9-2"},
+        {"criterion": "Per-task cost shown or marked unknown; app-side budget", "status": "partly met", "evidence": "Ledger and budgets tested (`U9UsageTests`); real provider cost not measured (OV-U9-3/4)"}
+      ]
+    },
+    {
+      "id": "U10", "title": "Premium task UX, accessibility and character integration", "status": "VERIFIED_WINDOWS",
+      "summary": "Implemented: task center with evidence, partial results, controls, run-again preview; Live consent (P-1); accessibility. Verified by CI UI check (${ci.primary.a11y}) and DPI 100/150/200 % fit. Character visual gate BLOCKED on art and owner review.",
+      "evidence": "`phases/U10.md`; CI 46561456216; this package's CI ${ci.primary.run}",
+      "exit": [
+        {"criterion": "Task UX: start, stop, understand and inspect a task without developer tools", "status": "partly met", "evidence": "B46 pass; B48 partial (clean-install walkthrough BLOCKED-ci)"},
+        {"criterion": "Keyboard/accessibility, multi-monitor, DPI", "status": "partly met", "evidence": "UIA check 0 findings in CI; Narrator, multi-monitor = owner"},
+        {"criterion": "Character integration and visual gate", "status": "blocked", "evidence": "See CHARACTER_STATUS.md"}
+      ]
+    },
+    {
+      "id": "U11", "title": "Real-world evaluation, adversarial testing, competitive scorecard", "status": "IN_PROGRESS",
+      "summary": "Implemented: typed acceptance runner (A), router languages (B), full section 7 typed suite and section 8 measurements (C), local routes (D). Scripted provider only: orchestration and safety, not model intelligence. Competitors: NOT TESTED. Pending: U11-D packages and image/PDF branches.",
+      "evidence": "`phases/U11A.md`, `U11B.md`, `U11C.md`, `U11D-routes.md`; `SCORECARD.md`",
+      "exit": [
+        {"criterion": "Independent evaluation of the integrated product", "status": "partly met", "evidence": "${sc.runs} typed runs; positive ${sc.positiveVerified}; adversarial ${sc.adversarialPassed}; real-model evaluation missing"},
+        {"criterion": "Competitor comparison", "status": "not measured", "evidence": "All products NOT TESTED (COMPETITOR_COMPARISON.md)"}
+      ]
+    },
+    {
+      "id": "U12", "title": "Commercial readiness and final acceptance (no automatic release)", "status": "IN_PROGRESS",
+      "summary": "U12-A readiness documents (notices, SBOM, privacy, signing options, install/upgrade review, source archive tool) on main; U12-B this final package. Owner acceptance, signing, licensing and legal decisions open. No release made.",
+      "evidence": "`phases/U12A.md`; `docs/final/`",
+      "exit": [
+        {"criterion": "Final delivery package (section 13)", "status": "met (this package)", "evidence": "`docs/final/README.md`"},
+        {"criterion": "Owner acceptance (section 11.3)", "status": "not met", "evidence": "OWNER_VERIFICATION_CHECKLIST.md: all items open"},
+        {"criterion": "Signing / distribution decision", "status": "not met", "evidence": "OV-10; `docs/release/SIGNING_AND_DISTRIBUTION.md`"}
+      ]
+    },
+    {
+      "id": "C0", "title": "Character gate N0 Baseline", "status": "VERIFIED_WINDOWS", "masterPlanExit": false, "exitSource": "`docs/VoxStride_Artwork_Driven_Character_Production.md` (N gates)",
+      "summary": "Artistic self-tests pass; the technical fixture is kept out of the installer.",
+      "evidence": "CI 46292394216; installer check `artistic-fixture-not-installed` passes in CI ${ci.primary.run}",
+      "exit": [{"criterion": "Fixture not shipped; self-tests pass", "status": "met", "evidence": "CI ${ci.primary.run}: installer checks ${ci.primary.installerChecks.count} run, all passed"}]
+    },
+    {
+      "id": "C1", "title": "Character gate N1 Masters", "status": "IN_PROGRESS", "masterPlanExit": false, "exitSource": "N1 + roster plan",
+      "summary": "Nova master approved and unchanged (SHA-256 checked). Zara, Sage approved (hash matches). Ayaan, Kai candidates; Rehan replacement requested.",
+      "evidence": "`tools/AvatarArt/characters/*.json`, `art/characters/*/master/`",
+      "exit": [{"criterion": "Six approved masters", "status": "not met", "evidence": "${chars.approved} of ${chars.total} approved (CHARACTER_STATUS.md)"}]
+    },
+    {
+      "id": "C2", "title": "Character gate N2 Face kit", "status": "IN_PROGRESS", "masterPlanExit": false, "exitSource": "N2",
+      "summary": "Nova: closed eyes approved; mouth shapes integrated as development assets needing correction; remaining face assets missing. Others: not started (waiting for masters/kits).",
+      "evidence": "`docs/characters/asset_tracker.csv`",
+      "exit": [{"criterion": "Complete face kit per character", "status": "not met", "evidence": "asset tracker counts (CHARACTER_STATUS.md)"}]
+    },
+    {
+      "id": "C3", "title": "Character gate N3 Face rig", "status": "IMPLEMENTED_UNVERIFIED", "masterPlanExit": false, "exitSource": "N3",
+      "summary": "Runtime face driver implemented and unit-tested (ArtisticFaceDriver, lip sync from actual audio); waits for final N2 art for visual verification.",
+      "evidence": "`docs/VoxStride_Artwork_Driven_Character_Production.md`; LIPSYNC-COMPARISON harness line",
+      "exit": [{"criterion": "Rig verified on production art", "status": "blocked", "evidence": "Needs N2 art"}]
+    },
+    {
+      "id": "C4", "title": "Character gate N4 Body", "status": "BLOCKED", "masterPlanExit": false, "exitSource": "N4",
+      "summary": "Not started: needs body-kit art (arms, back hair).", "evidence": "N-gate table",
+      "exit": [{"criterion": "Body kit integrated", "status": "blocked", "evidence": "Art pending (OUTSTANDING_ARTWORK_REQUESTS.md)"}]
+    },
+    {
+      "id": "C5", "title": "Character gate N5 Desktop/Studio", "status": "NOT_STARTED", "masterPlanExit": false, "exitSource": "N5",
+      "summary": "Needs a production rig.", "evidence": "N-gate table", "exit": []
+    },
+    {
+      "id": "C6", "title": "Character gate N6 Performance", "status": "VERIFIED_WINDOWS", "masterPlanExit": false, "exitSource": "N6",
+      "summary": "Partial: CI software-rendering numbers per mode only; no physical GPU or voice measurement.",
+      "evidence": "CI ${ci.primary.run} MODE-RESOURCES (PERFORMANCE_REPORT.md)",
+      "exit": [{"criterion": "Owner-PC GPU numbers", "status": "not measured", "evidence": "OV-05"}]
+    },
+    {
+      "id": "C7", "title": "Character gate N7 Acceptance", "status": "NOT_STARTED", "masterPlanExit": false, "exitSource": "N7",
+      "summary": "Owner visual acceptance of all six characters with real recordings.", "evidence": "OV-06",
+      "exit": [{"criterion": "Owner acceptance", "status": "not met", "evidence": "OV-06"}]
+    }
+  ]
+}
