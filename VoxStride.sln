@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArtisticQa", "tools\Artisti
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VoxStride.InstallFixture", "tests\VoxStride.InstallFixture\VoxStride.InstallFixture.csproj", "{6FEEB06A-F266-46DB-A643-C54294300DD3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VoxStride.FirstRunUia", "tests\VoxStride.FirstRunUia\VoxStride.FirstRunUia.csproj", "{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -243,6 +245,18 @@ Global
 		{6FEEB06A-F266-46DB-A643-C54294300DD3}.Release|x64.Build.0 = Release|Any CPU
 		{6FEEB06A-F266-46DB-A643-C54294300DD3}.Release|x86.ActiveCfg = Release|Any CPU
 		{6FEEB06A-F266-46DB-A643-C54294300DD3}.Release|x86.Build.0 = Release|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Debug|x64.Build.0 = Debug|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Debug|x86.Build.0 = Debug|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Release|x64.ActiveCfg = Release|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Release|x64.Build.0 = Release|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Release|x86.ActiveCfg = Release|Any CPU
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -264,5 +278,6 @@ Global
 		{9069EF13-812D-474D-BD86-24A23BAB68CD} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{C43C212B-C99F-44D5-80BB-ACD2B5863909} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{6FEEB06A-F266-46DB-A643-C54294300DD3} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{8C0B699E-E2BC-4602-B9CC-6193D048DCF3} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

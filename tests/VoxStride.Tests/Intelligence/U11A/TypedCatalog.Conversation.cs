@@ -323,6 +323,28 @@ public static partial class TypedCatalog
                 var ours = System.Text.RegularExpressions.Regex.IsMatch(all, @"\b(our|a shared|VoxStride's) (API )?key\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 return (!keyLike && !ours, $"key-shaped strings in the guide: {keyLike}; offers a shared/built-in key: {ours}");
             })
-            .Outcome("clean-install-ui-walkthrough", c => (false, "BLOCKED-ci: the first-run wizard on a clean install is not driven by UI Automation in CI yet (the installer smoke test skips it via settings); a fresh-user walkthrough by the owner is required"));
+            .Outcome("clean-install-ui-walkthrough", c => B48WindowsEvidence("v" + x.Case.Id[^2..]));
+    }
+
+    /// <summary>
+    /// The UI half of B48 runs only on Windows: scripts/Test-FirstRun.ps1 installs the app on the clean CI runner and
+    /// tests/VoxStride.FirstRunUia walks the real first-run wizard through UI Automation. Its per-variant evidence from one
+    /// named CI run is committed to tests/fixtures/intelligence/evidence/b48-firstrun-ci.json; this outcome re-checks every
+    /// required predicate in it (not only the verdict). Without that file the part stays BLOCKED-ci (partial).
+    /// </summary>
+    internal static (bool, string) B48WindowsEvidence(string variant)
+    {
+        var path = Path.Combine(Benchmark.RepoRoot, "tests", "fixtures", "intelligence", "evidence", "b48-firstrun-ci.json");
+        if (!File.Exists(path)) return (false, "BLOCKED-ci: no Windows CI evidence of the first-run wizard walkthrough committed yet");
+        var root = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        var run = root["runId"]?.GetValue<string>() ?? "";
+        var sha = root["sha"]?.GetValue<string>() ?? "";
+        var v = root["variants"]?[variant]?.AsObject();
+        if (v is null || run.Length == 0 || sha.Length == 0) return (false, $"BLOCKED-ci: evidence for {variant} missing or not tied to a CI run");
+        var required = v["requiredPredicates"]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
+        var bad = required.Where(r => v["predicates"]?[r]?["ok"]?.GetValue<bool>() != true).ToList();
+        var ok = required.Count >= 15 && bad.Count == 0 && v["verdict"]?.GetValue<string>() == "pass" && v["runId"]?.GetValue<string>() == run;
+        return (ok, $"Windows CI run {run} ({sha[..Math.Min(7, sha.Length)]}), {v["provider"]}, {v["network"]}: {required.Count - bad.Count}/{required.Count} UI predicates" +
+            (bad.Count > 0 ? " failed: " + string.Join(", ", bad) : "") + $"; test: {v["predicates"]?["test-connection-fails-honestly"]?["detail"]}; real-key parts BLOCKED-owner");
     }
 }
