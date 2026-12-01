@@ -2,7 +2,7 @@
 
 # Security report
 
-Scope: the product code at `579dcb8ad697e94917544f514cb85bb46f19e7a3`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
+Scope: the product code at `8e02b8778fbee156a958f73cbdd9342d87ff394d`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
 penetration test, no real-model adversarial run and no owner-PC test have been done.
 
 ## 1. Invariants (CLAUDE.md) and how they are enforced

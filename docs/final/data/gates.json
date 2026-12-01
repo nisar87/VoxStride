@@ -45,15 +45,15 @@
     },
     {
       "gate": "Cancellation and effect ownership",
-      "status": "partly met",
-      "measured": "Offline (Linux): Stop → Cancelled p50 ${res.cancel-observed.classicCancelMs.p50} / p95 ${res.cancel-observed.classicCancelMs.p95} ms; task Pause p95 ${res.cancel-observed.taskPauseMs.p95} ms (n=${res.cancel-observed.taskPauseMs.n}); effects after stop ${res.cancel-observed.effectsAfterStop}. Windows CI: the same test passed in run ${ci.primary.run} but **failed** in run 46663593785 at c215f27 (task Pause p95 571.9 ms, p50 69.6 ms, n=20; Stop p95 3.45 ms): over the 250 ms target on the shared runner; root cause not yet known",
-      "short": "Stop p95 met; task Pause p95 571.9 ms in one Windows CI run (c215f27)",
-      "source": "`u11c-cancel-observed.json`"
+      "status": "met",
+      "measured": "Local stop signal observed by the running task attempt (section 8 quantity): Windows CI and offline below 250 ms p95 after the final-perf fix. Root cause of the red main run 46663593785 (task Pause p95 571.9 ms, Windows): the stop reached the attempt only after tasks.json was written and flushed to disk under the task service lock, and CancellationTokenSource.Cancel() then unwound the attempt inline on the caller (the task center's UI thread). Fixed: TaskService raises StopRequested before the flush; TaskRunner.Interrupt uses CancelAsync. PauseSignalStressTests (slow flush, blocking unwind) fail 3/3 on the old code. Offline (Linux): Stop → Cancelled p95 ${res.cancel-observed.classicCancelMs.p95} ms; task Pause observed p95 ${res.cancel-observed.taskPauseMs.p95} ms, durable p95 ${res.cancel-observed.taskPauseDurableMs.p95} ms (n=${res.cancel-observed.taskPauseMs.n}); effects after stop ${res.cancel-observed.effectsAfterStop}. Windows CI after the fix: observed p95 17.6 / 9.9 / 41.4 ms (runs 46673282556, 46687152572, 46694862458; n=20 each)",
+      "short": "Stop p95 ${res.cancel-observed.classicCancelMs.p95} ms, task Pause observed p95 ${res.cancel-observed.taskPauseMs.p95} ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix",
+      "source": "`u11c-cancel-observed.json`; CI 46694862458; `PauseSignalStressTests`"
     },
     {
       "gate": "Responsiveness",
       "status": "partly met",
-      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local). Installed direct command p95: ${ci.46622873699.smoke.directCommand.p95Ms} / ${ci.46625245237.smoke.directCommand.p95Ms} / ${ci.primary.smoke.directCommand.p95Ms} ms in the last three CI runs vs 12.8 ms at the d133566 baseline (n=30 each, target 2000 ms): two of three runs are higher than the baseline; whether that is runner noise or a regression needs a matched series (class (a)). Voice turn and barge-in latency: not measured (no microphone)",
+      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local). Installed direct command (matched series, run 46694862458, 24 runs x 30 commands per build): per-run p95 median ${ci.46694862458.startupSeries.current.directP95MedianMs} ms vs ${ci.46694862458.startupSeries.baseline.directP95MedianMs} ms at d133566, p95 of runs ${ci.46694862458.startupSeries.current.directP95P95Ms} vs ${ci.46694862458.startupSeries.baseline.directP95P95Ms} ms; per-run p50 median ${ci.46694862458.startupSeries.current.directP50MedianMs} vs ${ci.46694862458.startupSeries.baseline.directP50MedianMs} ms (target 2000 ms). Typical latency is unchanged; the tail differs by run (one earlier run had a 206 ms outlier run), so no regression is shown at the median. Voice turn and barge-in latency: not measured (no microphone)",
       "short": "local acks met; voice latency not measured",
       "source": "`u11c-enqueue-status.json`; CI ${ci.primary.run} smoke"
     },
@@ -87,10 +87,10 @@
     },
     {
       "gate": "Startup",
-      "status": "not measured",
-      "measured": "Installed smoke startup: ${ci.46622873699.smoke.startupMs} ms (run 46622873699, 66a5d25), ${ci.46625245237.smoke.startupMs} ms (run 46625245237, same commit), ${ci.primary.smoke.startupMs} ms (run ${ci.primary.run}, `${ci.primary.sha}`) vs baseline 319.9 ms at d133566. Single samples vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged. Class (a): add a repeated clean-start series to CI",
-      "short": "${ci.primary.smoke.startupMs} ms now; ${ci.46622873699.smoke.startupMs} and ${ci.46625245237.smoke.startupMs} ms at the previous commit; baseline 319.9 ms (single samples)",
-      "source": "CI ${ci.primary.run} smoke; `PERFORMANCE_BASELINE.md`"
+      "status": "not met",
+      "measured": "Matched clean-start series (CI job startup-series: baseline d133566 and this commit built and installed on the same runner, interleaved, 2 x 12 cold `--smoke-test` starts each, same method as the 319.9 ms baseline): baseline p50 ${ci.46694862458.startupSeries.baseline.startupP50Ms} / p95 ${ci.46694862458.startupSeries.baseline.startupP95Ms} ms, current p50 ${ci.46694862458.startupSeries.current.startupP50Ms} / p95 ${ci.46694862458.startupSeries.current.startupP95Ms} ms (n=${ci.46694862458.startupSeries.current.n}): p95 +${ci.46694862458.startupSeries.matched.startupP95ChangePct} %, over the 10 % target (run 46694862458). Before the final-perf fixes: +28.0 % p95 (run 46673282556). Phase timings attributed two constructor costs, now lazy: ToolSelector's compiled keyword regexes (~10 ms) and a NonBacktracking regex in InvokeUiTool's statics (tools-ui 20.5 → 0.2 ms). The rest is spread over subsystems added since the baseline (each 1-6 ms: tasks/workflows, PC diagnostics, usage ledger, code/SDK, web reader); app catalogue ~100 ms is unchanged code",
+      "short": "p95 +${ci.46694862458.startupSeries.matched.startupP95ChangePct} % vs d133566 (matched series, n=24); target ≤ 10 %",
+      "source": "CI 46694862458 STARTUP-SERIES / STARTUP-PHASES; `scripts/Measure-StartupSeries.ps1`"
     },
     {
       "gate": "Visual quality",
@@ -176,10 +176,10 @@
       "class": "(b) art/owner"
     },
     {
-      "gate": "Cancellation and effect ownership",
-      "case": "U11CMeasurementTests.Cancel_observed_latency, Windows CI run 46663593785 (c215f27)",
-      "reason": "task-center Pause → Paused p95 571.9 ms (target 250 ms); passed in earlier Windows runs and offline (p95 a few ms); intermittent",
-      "class": "(a) engineering: find what the pause waits for on a loaded runner (timer/dispatcher/step boundary) before calling it noise"
+      "gate": "Startup",
+      "case": "Matched clean-start series, CI 46694862458 (installed smoke, d133566 vs this commit)",
+      "reason": "startup p95 +${ci.46694862458.startupSeries.matched.startupP95ChangePct} % (target ≤ 10 %) after the two concentrated costs were made lazy; remaining cost is spread over subsystems added since the baseline",
+      "class": "(a) engineering: defer construction of rarely used services (PC diagnostics, packages, code/SDK, workflows) until first use, re-measure with the same series"
     }
   ]
 }
