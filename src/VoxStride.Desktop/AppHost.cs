@@ -221,6 +221,9 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))
             .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
             .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
+        // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
+        var packages = new PackageServices(new WindowsWingetHost(), pc.Apps, time);
+        Registry.Add(new AppsSearchPackagesTool(packages)).Add(new AppsInstallPackageTool(packages)).Add(new AppsUpdatePackageTool(packages)).Add(new AppsCheckPackageTool(packages));
 
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
         // runner (none is available yet: builds are handed to the user), creative files, and the bundled SDK template capability

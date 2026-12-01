@@ -123,7 +123,10 @@ public sealed class TaskRunner : IAsyncDisposable
         || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
         || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page" // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
         || tool is "files_open"       // U11-A: opens a window for the user to look at; only when they asked in the conversation
-        || tool is "code_build_check"; // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
+        || tool is "code_build_check" // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
+        // G-2: installing or updating software opens an installer and may need Windows' permission prompt: the user must be
+        // there, so only from the conversation. Search and check are read-only and may run in tasks (untrusted output).
+        || tool is "apps_install_package" or "apps_update_package";
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still
