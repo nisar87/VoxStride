@@ -1,0 +1,21 @@
+{
+  "shots": [
+    "01-control-center-home.png",
+    "02-tasks.png",
+    "03-needs-your-ok.png",
+    "04-workflows.png",
+    "05-usage.png",
+    "06-settings-voice.png",
+    "07-settings-privacy.png",
+    "08-settings-providers.png",
+    "09-companion-studio.png",
+    "10-approval-organize.png",
+    "11-setup-provider-guide.png",
+    "12-setup-live-consent.png",
+    "13-companion-listening.png",
+    "14-companion-asks.png",
+    "15-companion-unverified.png",
+    "16-live-consent-dialog.png"
+  ],
+  "note": "Real VoxStride windows at 100 % on the CI runner, filled with in-memory sample data only."
+}
