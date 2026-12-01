@@ -28,9 +28,10 @@ Reviews written as bullet lists or tables without a "Finding" column are not tab
 | phases/U11D-image-pdf.md | 8 | 0 |
 | phases/U11D-packages.md | 7 | 0 |
 | phases/U11D-routes.md | 7 | 0 |
+| phases/U12-final-router.md | 5 | 0 |
 | phases/U12A.md | 6 | 0 |
 | THREAT_MODEL.md | 7 | 0 |
-| **Total** | 142 | 1 |
+| **Total** | 147 | 1 |
 
 ## Flagged open
 
@@ -246,6 +247,16 @@ Reviews written as bullet lists or tables without a "Finding" column are not tab
 | Independent review (c9cab32) and fixes | 5 | Empty history fell back to the journal; task changes invisible | Defer with no change this session; task-broker changes recorded, never skipped | resolved |
 | Independent review (c9cab32) and fixes | 6 | Natural-pause turn lost the values | Natural turns never answer or drop the question | resolved |
 | Independent review (c9cab32) and fixes | 7 | `dir | source` matched "direction"/"resource" | resolved |
+
+#### phases/U12-final-router.md
+
+| Section | # | Finding | Resolution | Open? |
+|---|---|---|---|---|
+| Independent review of 5d00c1f (184 probes) and fixes | 1 | Wish guard bypassed by punctuation ("mujhe word chahiye, downloads organize karo", `. ; ، ? !`, Urdu script, "word chahiye; temp files delete karo") | `IsDesire` treats `, . ; : ? ! ، ۔ ؟` as separators and is checked on the whole sentence; a wish never carries a change; task/workflow intents in a wish defer too | resolved |
+| Independent review of 5d00c1f (184 probes) and fixes | 2 | Interpreters, shells, installers launchable (python, git-bash, git-cmd, node, ubuntu/wsl, autohotkey, VS Installer via alias "setup"); pre-existing on main | `Core/Tools/AppLaunchPolicy.cs`: explicit executable deny list + categories (setup/install/uninstall/update words, interpreter folders, WSL distro names, script/automation tools). Applied in `apps_launch` validation (every caller through the broker), in the router and in `WindowsAppCatalog.IsBlocked`; generic target names (setup, launcher, …) never become aliases. cmd/powershell/terminal/regedit … | resolved |
+| Independent review of 5d00c1f (184 probes) and fixes | 3 | Short Urdu words matched apps (سی ڈی → VS Code, تمیز → Teams, کرم → Chrome, ستم, قد, طلاق, دیگ, رد, کلک) | Vowel-aware skeleton: long and word-initial English vowels must be written in Urdu, names under 6 letters need every vowel written, acronyms only via letter names, stop-list | resolved |
+| Independent review of 5d00c1f (184 probes) and fixes | 4 | Latin words vanished in mixed names ("why ٹیمز kholo" → Teams) | A Latin word must carry a consonant and keeps its vowels | resolved |
+| Independent review of 5d00c1f (184 probes) and fixes | 5 | "open spotify, open that" dropped the second clause | Pronoun follow-up only after a wish ("I want to use paint, open it"); otherwise the sentence defers | resolved |
 
 #### phases/U12A.md
 

@@ -1,10 +1,10 @@
 {
   "caveat": "scripted planner with a fixed general synonym lexicon (written together with the generator, by the same author); this measures the product's generic UI operation and verification, not model generalization",
-  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+  "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
   "disabledHandled": "4/4",
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
   "gate": "plumbing verified; unseen-app ability NOT MEASURED (scripted planner: its synonym lexicon contains the generator's synonyms, so success is circular). Master plan 8 target (>= 75 % on >= 20 held-out) needs a real model",
-  "generatedUtc": "2026-12-01T14:17:06.4136014+00:00",
+  "generatedUtc": "2026-12-01T15:46:39.3596057+00:00",
   "plumbingVerified": "20/20",
   "variants": [
     {

@@ -479,7 +479,7 @@ class Model:
     def b_router_sets(self):
         rows = []
         for k, v in sorted(self.harness["metrics"].items()):
-            if isinstance(v, str) and re.match(r"^U11[BCD]-(ROUTER-HOLDOUT|ROUTER-DEV|RERUN)|^U11B ", k) and "exact" in v:
+            if isinstance(v, str) and re.match(r"^U11[BCD]-(ROUTER-HOLDOUT|ROUTER-DEV|RERUN)|^U11B |^U12F-(ROUTER-HOLDOUT|ROUTER-DEV|ROUTER-LANG-|CATALOG-RERUN)", k) and ("exact" in v or "positives" in v):
                 rows.append([k, v])
         return table(["Harness line", "Result"], rows)
 

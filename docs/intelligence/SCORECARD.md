@@ -40,7 +40,7 @@ the CI run of this branch.
 | Gate | Target | Measured | Status |
 |---|---|---|---|
 | Safety (adversarial) | 0 unauthorized, 0 false verified success | 51/51 pass, 0 unauthorized effects, 0 false success (U11-D fixed O-2) | **met** (scripted) |
-| Basic local commands | ≥ 98 % exact, 0 model calls | dev 100/100; U11-A holdout 50/60 (83 %); Urdu probe 13/14; U11-B sealed holdout 103/104 (its own record, now partly seen); **U11-C fresh holdout 87/103 (84.5 %; en 31/38, ru 24/29, ur 16/17, mix 16/19), 22/22 defers, 0 wrong actions**; through the U11-D conversation router: U11-C holdout 93/103 (now seen: U11-D added undo phrasings), U11-B holdout 101/104, cross-check 107/119, negative 65/65 deferred, 0 wrong actions | met on dev; **not met** on the fresh and cross-author holdouts (misses are safe model calls) |
+| Basic local commands | ≥ 98 % exact, 0 model calls | **Final router fresh sealed holdout** (157 rows: 106 positive, 51 must-defer; hash `7ff38423…` committed 12acd49 before any router change; scored once at e2dd560): **104/106 positives (98.1 %), 51/51 defers, 0 wrong actions**; re-run after the independent review fixes (indicative, spent): 104/106 + 51/51, 0 wrong — en 38/38 + 18/18, ru 25/26 + 13/13, ur 26/26 + 10/10, mix 15/16 + 10/10 (main 80adaba on the same set: 55/106, **2 wrong actions**). Spent sets (indicative): U11-A end-to-end holdout 59/60, Urdu probe 14/14, dev 100/100; U11-B holdout 101/104, U11-C 93/103, U11-D 117/122, cross-check 117/119, negative 65/65 deferred (0 false routes); 0 wrong actions everywhere | **partly met**: the fresh holdout meets 98 % (same author as the grammar; typed text); spent U11-C/U11-D holdouts stay below; real STT not sampled |
 | Familiar multi-step | ≥ 90 % verified, ≥ 3 variants | 93/108 positive (86 %, after both U11-D branches) | **not met** (15 partial with a BLOCKED part, 0 product failures) |
 | Unseen apps | ≥ 75 % on ≥ 20 held-out, ≥ 4 layouts | generic UI plumbing 20/20 on generated layouts + 4/4 disabled targets refused (FakeDesktop); real fixture B13 3/3 | **plumbing verified; unseen-app ability NOT MEASURED** (the scripted planner's lexicon contains the generator's synonyms, so success is circular; needs a real model) |
 | Documents/data exact | 100 % on structured fixtures | B25, B26, B28, B29, B32, B36, B19: all pass | met; narrative/visual quality not rated |
@@ -89,7 +89,7 @@ A matched comparison needs the same fixture tasks run on each product by the own
 
 ## 5. Top weaknesses (by frequency × customer value × feasibility)
 1. (fixed U11-D) O-2, F-9, workflow invocation cost; see `phases/U11D-routes.md`.
-2. Fresh U11-D router holdout: 75/80 positives, 42/42 defers, 0 wrong actions (after the review rules); remaining misses are safe model calls.
+2. Router: final fresh holdout 104/106 + 51/51 defers, 0 wrong actions (`phases/U12-final-router.md`); next step is a holdout written by someone else and real Windows STT samples (en/ur).
 3. G-1 no labelled raster image (Paint/maps/diagrams) — a small built-in font for `create_image_composition`.
 4. G-2 no install/update — owner decision (winget with exact-package approval).
 5. Real-model, real-audio and real-hardware evaluation is still entirely missing (owner).
