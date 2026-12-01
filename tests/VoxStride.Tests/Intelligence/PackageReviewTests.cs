@@ -258,4 +258,11 @@ public sealed class PackageReviewTests : IDisposable
         File.WriteAllText(path, "{not json");
         Assert.Empty(store.Load());
     }
+
+    [Fact]
+    public void Package_tools_and_their_claim_have_plain_labels()
+    {
+        Assert.Equal("Installing an app", VoxStride.Core.Ux.ToolLabels.Describe("apps_install_package"));
+        Assert.Equal("app installs (Windows Package Manager)", VoxStride.Core.Ux.ToolLabels.Resource(new VoxStride.Core.Tasks.ResourceClaim(VoxStride.Core.Tasks.DesktopResources.Packages, VoxStride.Core.Tasks.ResourceAccess.Write)));
+    }
 }

@@ -51,7 +51,7 @@ parsers, cost heuristic, version compare), `src/VoxStride.Core/Tools/PackageTool
 
 ## Tests
 
-Offline harness after merging main and the review fixes: **1595 passed, 0 failed** (1581 before the review) (1507 at the branch base; 1579 before the merge). New: `tests/VoxStride.Tests/Intelligence/PackageTests.cs`
+Offline harness after merging main and the review fixes: **1659 passed, 0 failed** after merging main 66a5d25 (1595 on the review commit; 1581 before the review) (1507 at the branch base; 1579 before the merge). New: `tests/VoxStride.Tests/Intelligence/PackageTests.cs`
 (72 cases incl. theories) over `PackageFakes.cs` (fake winget answering in winget's text format; no process exists):
 exact argument vectors for every template; forbidden options never emitted; injection refused for ids (`x; rm`,
 `--override`, `-h`, spaces, quotes, newline, unicode hyphen/em dash, `&`, `|`, paths, URLs, fullwidth, bidi), versions and
@@ -118,7 +118,7 @@ VoxStride can't read reliably); architecture/locale selection is winget's defaul
   `apps_install_package`, `apps_update_package`, `apps_check_package`), family `packages`; regenerate with
   `tools/CapabilityInventory`. Tool count 97 → 101 (`U9ToolSelectionTests`).
 - OWNER_VERIFICATION: add OV-13 above.
-- Shared files touched: `AppHost.cs` (3 lines after the U6 block), `DesktopResources.cs` (`Packages` const, 2 sets, 1 line),
+- Shared files touched: `AppHost.cs` (4 lines after the U6 block), `Ux/ToolLabels.cs` (4 labels + the `apps:packages` resource), `DesktopResources.cs` (`Packages` const, 2 sets, 1 line),
   `TaskRunner.NeverInTasks` (1 clause), `ToolSelection.cs` (new `packages` family), `LiveCompanion.Describe` (4 labels),
   `U9ToolSelectionTests` (catalog + count), `IntegrationU7U9Tests` (decision tables), `TypedWindowsAcceptanceTests.U11C.cs`
   (B10/B11 reason text only), `docs/release/PERMISSIONS.md`, `docs/intelligence/THREAT_MODEL.md`. Not touched:
