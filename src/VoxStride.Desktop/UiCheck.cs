@@ -21,7 +21,7 @@ namespace VoxStride.Desktop;
 
 /// <summary>
 /// U10 accessibility and DPI check (<c>VoxStride.exe --ui-check --out DIR [--hold READY RELEASE]</c>), run by the Windows CI
-/// tests. It opens the real Control Center (every section), the setup wizard (every step), the companion window and a task
+/// tests (with <c>--shots DIR</c> it also saves the README screenshots, see UiScreenshots.cs). It opens the real Control Center (every section), the setup wizard (every step), the companion window and a task
 /// center filled with synthetic tasks (an in-memory store: nothing is written to the user's task list), then:
 /// <list type="bullet">
 /// <item>names: every visible, enabled interactive element has an automation name (WPF automation peers = what UI
@@ -121,6 +121,15 @@ public partial class App
                 }
             }
             main.Width = 1100; main.Height = 760; main.ShowPage(Pages.Tasks);
+
+            // 6) optional README screenshots (sample data in memory; see UiScreenshots.cs), after the audit so they don't change it
+            var shots = args.SkipWhile(a => a != "--shots").Skip(1).FirstOrDefault();
+            if (shots is not null)
+            {
+                var saved = new List<string>();
+                await SaveScreenshotsAsync(shots, main, wizard, companion, saved);
+                File.WriteAllText(Path.Combine(shots, "shots.json"), JsonSerializer.Serialize(new { shots = saved, note = "Real VoxStride windows at 100 % on the CI runner, filled with in-memory sample data only." }, new JsonSerializerOptions { WriteIndented = true }));
+            }
 
             if (hold.Length == 2)
             {

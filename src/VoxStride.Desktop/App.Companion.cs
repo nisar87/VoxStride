@@ -54,6 +54,9 @@ public partial class App
 
     public LiveCompanion? Companion { get; private set; }
 
+    internal const string LiveConsentTitle = "VoxStride — live conversation and your microphone";
+    internal const string LiveConsentQuestion = VoxStride.Core.Ux.LivePrivacy.ConsentText + "\n\nStart live conversation and send microphone audio to Google Gemini while I'm listening?";
+
     /// <summary>U10: asks for the live-audio consent if it isn't current. True = consent given (now or before).</summary>
     private bool EnsureLiveAudioConsent(VoxStride.Core.Ux.LiveTrigger trigger)
     {
@@ -65,8 +68,7 @@ public partial class App
             _companionWindow?.ShowClassic(AgentState.Standby, null);
             return false;
         }
-        var yes = AskTopmost(VoxStride.Core.Ux.LivePrivacy.ConsentText + "\n\nStart live conversation and send microphone audio to Google Gemini while I'm listening?",
-            "VoxStride — live conversation and your microphone");
+        var yes = AskTopmost(LiveConsentQuestion, LiveConsentTitle);
         Settings.LiveAudioConsentAsked = true;
         if (yes) Settings.LiveAudioConsentVersion = VoxStride.Core.Ux.LivePrivacy.ConsentVersion;
         Settings.Save();

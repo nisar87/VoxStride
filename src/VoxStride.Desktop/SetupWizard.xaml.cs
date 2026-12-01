@@ -203,6 +203,13 @@ public partial class SetupWizard : Window
     }
 
     // ---------- Step 2 guide (U10, B48) ----------
+    /// <summary>Screenshot mode only: selects a provider so its key guide is shown (nothing is saved or tested).</summary>
+    internal void ShowProviderGuide(string tag)
+    {
+        foreach (var item in ProviderBox.Items)
+            if (item is ComboBoxItem { Tag: string t } c && t == tag) { ProviderBox.SelectedItem = c; return; }
+    }
+
     private void ProviderBox_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (GuidePanel is null) return;

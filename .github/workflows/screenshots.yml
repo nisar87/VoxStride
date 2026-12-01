@@ -1,0 +1,73 @@
+name: Screenshots
+
+# Manually started. Builds VoxStride, runs the app's --ui-check mode with --shots (real windows at 100 %, filled with
+# in-memory SAMPLE data only: no AI key, no microphone, no user files) and commits the PNGs as a new commit on the
+# branch `screenshots/latest`. It never touches main and never force-pushes. No secrets are used.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  CI: "true"
+
+jobs:
+  screenshots:
+    name: README screenshots (sample data)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # only to push the commit to screenshots/latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Build the app
+        run: dotnet build src/VoxStride.Desktop/VoxStride.Desktop.csproj -c Release
+      - name: Take screenshots (--ui-check --shots)
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $exe = Get-ChildItem src/VoxStride.Desktop/bin/Release -Recurse -Filter VoxStride.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "VoxStride.exe not found"; exit 1 }
+          $out = Join-Path $env:RUNNER_TEMP "ui-check"
+          $shots = Join-Path $env:RUNNER_TEMP "shots"
+          $p = Start-Process $exe.FullName -ArgumentList "--ui-check", "--out", "`"$out`"", "--shots", "`"$shots`"" -PassThru
+          if (-not $p.WaitForExit(480000)) { Stop-Process -Id $p.Id -Force; Write-Error "screenshot mode did not finish in 8 minutes"; exit 1 }
+          Write-Host "ui-check exit code $($p.ExitCode) (accessibility findings do not fail this workflow)"
+          Get-Content (Join-Path $out "ui-check.json") -ErrorAction SilentlyContinue | Select-Object -First 40
+          if (-not (Test-Path (Join-Path $shots "shots.json"))) { Write-Error "no screenshots were written"; exit 1 }
+          Get-Content (Join-Path $shots "shots.json")
+          Get-ChildItem $shots
+      - name: Commit to screenshots/latest (new commit, no force-push)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          dest="$RUNNER_TEMP/shots-branch"
+          if git ls-remote --exit-code --heads origin screenshots/latest >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "+refs/heads/screenshots/latest:refs/remotes/origin/screenshots/latest"
+            git worktree add --detach "$dest" origin/screenshots/latest
+          else
+            git worktree add --detach "$dest" HEAD
+            git -C "$dest" checkout --orphan screenshots-new
+            git -C "$dest" rm -rq --cached .
+            git -C "$dest" clean -fdxq
+          fi
+          rm -rf "$dest/shots"
+          mkdir -p "$dest/shots"
+          cp "$RUNNER_TEMP"/shots/*.png "$RUNNER_TEMP"/shots/shots.json "$dest/shots/"
+          printf 'Screenshots of the real VoxStride windows with in-memory sample data, made by .github/workflows/screenshots.yml.\nSource commit: %s (run %s).\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$dest/README.md"
+          git -C "$dest" add -A
+          if git -C "$dest" diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git -C "$dest" commit -q -m "Screenshots from $GITHUB_SHA (run $GITHUB_RUN_ID)"
+          git -C "$dest" push origin HEAD:refs/heads/screenshots/latest

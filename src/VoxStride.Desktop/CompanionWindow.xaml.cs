@@ -298,7 +298,13 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     internal void UpdateLiveAudio()
     {
         var c = _companion;
-        var i = VoxStride.Core.Ux.LivePrivacy.Indicator(c?.MicOpenForService == true, c?.SendingAudio == true);
+        ShowLiveAudio(VoxStride.Core.Ux.LivePrivacy.Indicator(c?.MicOpenForService == true, c?.SendingAudio == true));
+    }
+
+    /// <summary>Draws the indicator for a state. Normally called only by <see cref="UpdateLiveAudio"/> from the live
+    /// session's real state; the screenshot mode calls it directly to picture the badge.</summary>
+    internal void ShowLiveAudio(VoxStride.Core.Ux.LiveAudioIndicator i)
+    {
         LiveAudioBadge.Visibility = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? Visibility.Collapsed : Visibility.Visible;
         LiveAudioText.Text = VoxStride.Core.Ux.LivePrivacy.IndicatorText(i);
         LiveAudioDot.Fill = i == VoxStride.Core.Ux.LiveAudioIndicator.Sending ? new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)) : new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B));
