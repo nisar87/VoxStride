@@ -200,7 +200,7 @@ public sealed class U11DImagePdfTests : IDisposable
         // 12 points on almost the same spot: most labels have no free place
         var crowd = Enumerable.Range(0, 12).Select(i => ($"Place {i}", 30.0 + i * 0.01, 70.0 + i * 0.01));
         var r = await _c.Call("create_map", Map("crowd", crowd));
-        Assert.True(Status(r) == ExecutionStatus.PartiallyCompleted, r.Message);
+        Assert.Equal(ExecutionStatus.PartiallyCompleted, Status(r));
         Assert.Contains("label", r.Message!, StringComparison.OrdinalIgnoreCase);
         var urdu = await _c.Call("create_map", Map("urdu", [("کراچی", 24.86, 67.01), ("لاہور", 31.55, 74.34)]));
         Assert.Equal(ExecutionStatus.PartiallyCompleted, Status(urdu));

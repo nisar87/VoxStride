@@ -145,7 +145,7 @@ public sealed class U7CreativeTests : IDisposable
             Assert.Equal("schema_invalid", (await _c.Call("create_diagram", canvas)).ErrorCode);
         }
         finally { outsideDir.Dispose(); }
-        Assert.Empty(Directory.EnumerateFiles(_c.Desk).Where(f => Path.GetFileName(f) != "notes.png" && (f.EndsWith(".svg", StringComparison.Ordinal) || f.EndsWith(".png", StringComparison.Ordinal))));   // nothing created (notes.png is the fixture)
+        Assert.DoesNotContain(Directory.EnumerateFiles(_c.Desk), f => Path.GetFileName(f) != "notes.png" && (f.EndsWith(".svg", StringComparison.Ordinal) || f.EndsWith(".png", StringComparison.Ordinal)));   // nothing created (notes.png is the fixture)
     }
 
     [Fact]
