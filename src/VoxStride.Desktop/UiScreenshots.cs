@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -198,6 +199,10 @@ public partial class App
 
     private void Shot(Window w, string dir, string name, List<string> log)
     {
+        // the accessibility audit tabbed through every page and left them scrolled; pictures start at the top
+        w.UpdateLayout();
+        foreach (var sv in Descendants(w).OfType<ScrollViewer>()) if (sv.IsVisible) sv.ScrollToTop();
+        w.UpdateLayout();
         try { Save(Render(w, 1.0), Path.Combine(dir, name)); log.Add(name); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException) { log.Add($"{name}: failed ({ex.GetType().Name}: {ex.Message})"); }
     }
