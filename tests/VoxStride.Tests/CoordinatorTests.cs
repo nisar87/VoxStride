@@ -278,6 +278,56 @@ public sealed class CoordinatorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Typed_command_runs_while_the_microphone_is_muted_and_the_mute_stays()
+    {
+        // B48 CI walkthrough finding: with microphone consent declined in setup, the app is muted and the setup demo
+        // (a typed command) was ignored as "Busy" forever. Mute is about the microphone; typing is an explicit commit.
+        _c.SetMuted(true);
+        await Settle();
+        _sink.Gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _c.SubmitTyped("How much space is left on C?");
+        await Settle();
+        Assert.Single(_sink.Commands);
+        Assert.Equal(InputMode.Typed, _sink.Commands[0].InputMode);
+        Assert.DoesNotContain(_notices, n => n.StartsWith("Busy", StringComparison.Ordinal));
+        _c.ActivateFromHotkey();                       // still muted: nothing starts listening, even mid-run
+        await Settle();
+        Assert.Equal(0, _rec.Starts);
+        _sink.Gate.TrySetResult(true);
+        await Settle();
+        Assert.Equal(AgentState.Muted, _c.State);      // back to Muted, not Standby
+        _c.ActivateFromHotkey();
+        await Settle();
+        Assert.Equal(0, _rec.Starts);
+        _c.SetSessionLocked(true);
+        await Settle();
+        _c.SetSessionLocked(false);
+        await Settle();
+        Assert.Equal(AgentState.Muted, _c.State);
+        _c.SetMuted(false);
+        await Settle();
+        Assert.Equal(AgentState.Standby, _c.State);
+        await Wake();
+        Assert.Equal(1, _rec.Starts);
+    }
+
+    [Fact]
+    public async Task Typed_command_while_muted_still_waits_for_a_running_task()
+    {
+        _c.SetMuted(true);
+        await Settle();
+        _sink.Gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _c.SubmitTyped("check C drive");
+        await Settle();
+        _c.SubmitTyped("organize desktop");
+        await Settle();
+        Assert.Single(_sink.Commands);
+        Assert.Contains(_notices, n => n.StartsWith("Busy", StringComparison.Ordinal));
+        _sink.Gate.TrySetResult(true);
+        await Settle();
+    }
+
+    [Fact]
     public async Task CancelPhraseDiscards()
     {
         await Wake();
