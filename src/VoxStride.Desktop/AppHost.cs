@@ -201,19 +201,27 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PreviewOrganizationTool(FileServices)).Add(new ApplyOrganizationTool(FileServices)).Add(new UndoOrganizationTool(FileServices))
             .Add(new PreviewTempCleanupTool(FileServices)).Add(new ApplyTempCleanupTool(FileServices))
             .Add(new LaunchAppTool(Apps, controller, Permissions)).Add(new ListAppsTool(Apps))
-            .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps))
+            .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps));
+        StartupMark("tools-files-apps");
+        Registry
             .Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
             .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
             // U3 generic operator: scroll, state, options, key chords, drag, window arrangement and workspaces
             .Add(new ScrollUiTool(Ui)).Add(new SetStateUiTool(Ui)).Add(new SelectOptionUiTool(Ui)).Add(new PressKeysUiTool(Ui)).Add(new DragUiTool(Ui))
-            .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
+            .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces));
+        StartupMark("tools-ui");
+        Registry
             .Add(new WebObserveTool(Web)).Add(new WebSearchTool(Web)).Add(new WebClickTool(Web)).Add(new WebFillTool(Web)).Add(new WebBackTool(Web))
-            .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser))
-            .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), UiAutomation, Apps)).Add(new ScreenLookTool(UiAutomation, () => Permissions))
+            .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser));
+        StartupMark("tools-web-browser");
+        Registry
+            .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), UiAutomation, Apps)).Add(new ScreenLookTool(UiAutomation, () => Permissions));
+        StartupMark("tools-documents-screen");
+        Registry
             // U8 memory: changes only from the user's words in a conversation turn (the conversation authority), never from tasks
             .Add(new RememberTool(Memory, Authority)).Add(new ForgetTool(Memory, Authority)).Add(new CorrectMemoryTool(Memory, Authority))
             .Add(new RecallMemoryTool(Memory, Authority)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, Authority, time));
-        StartupMark("tools-core");
+        StartupMark("tools-memory");
         // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
         _safeHttp = new SafeHttp(Permissions);
         _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));
@@ -269,10 +277,12 @@ public sealed class AppHost : IAsyncDisposable
         Broker.Completed += classicCareful.OnStepCompleted;
         Usage = new VoxStride.Core.Usage.UsageLedger(time, () => new VoxStride.Core.Usage.BudgetLimits(settings.DailyTokenBudget, settings.MaxTokensPerRun), null,
             (provider, since) => { var (i, o) = Store.GetUsageSinceAsync(since, provider, CancellationToken.None).GetAwaiter().GetResult(); return i + o; });
+        StartupMark("broker-usage");
         var toolSelection = new ToolSelector();
+        StartupMark("tool-selector");
         Providers = new ProviderSelector(settings, Secrets, Store);
 
-        StartupMark("broker-providers");
+        StartupMark("providers");
         if (enableSpeech)
         {
             try

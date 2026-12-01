@@ -105,24 +105,35 @@ public sealed class ToolSelector
     ];
 
     private readonly IReadOnlyList<ToolFamily> _families;
-    private readonly Dictionary<string, Regex> _latin = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Regex> _script = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _familyOfTool = new(StringComparer.Ordinal);
+    // Final-perf (matched startup series, CI 46673282556): compiling these keyword patterns (RegexOptions.Compiled emits
+    // and JITs code for every family) ran in AppHost's constructor on every start, although only provider runs select
+    // tools. They are built on the first selection instead (thread-safe, once).
+    private readonly Lazy<(Dictionary<string, Regex> Latin, Dictionary<string, Regex> Script)> _patterns;
 
     public ToolSelector(IReadOnlyList<ToolFamily>? families = null)
     {
         _families = families ?? DefaultFamilies;
         foreach (var f in _families)
+            foreach (var t in f.Tools) _familyOfTool.TryAdd(t, f.Name);
+        _patterns = new(BuildPatterns, LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    private (Dictionary<string, Regex> Latin, Dictionary<string, Regex> Script) BuildPatterns()
+    {
+        var latinRx = new Dictionary<string, Regex>(StringComparer.Ordinal);
+        var scriptRx = new Dictionary<string, Regex>(StringComparer.Ordinal);
+        foreach (var f in _families)
         {
             var latin = f.Keywords.Where(k => k.All(c => c < 0x0600)).ToList();
             var script = f.Keywords.Where(k => k.Any(c => c >= 0x0600)).ToArray();
             if (latin.Count > 0)
-                _latin[f.Name] = new Regex(@"(?<![\p{L}\p{N}_])(?:" + string.Join("|", latin) + @")(?![\p{L}\p{N}_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+                latinRx[f.Name] = new Regex(@"(?<![\p{L}\p{N}_])(?:" + string.Join("|", latin) + @")(?![\p{L}\p{N}_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
             // Urdu script: a keyword must start a word (suffixes like فائلیں are fine), so ونڈو never matches inside ڈھونڈو
             if (script.Length > 0)
-                _script[f.Name] = new Regex(@"(?<![\p{L}\p{Mn}])(?:" + string.Join("|", script.Select(Regex.Escape)) + ")", RegexOptions.CultureInvariant | RegexOptions.Compiled);
-            foreach (var t in f.Tools) _familyOfTool.TryAdd(t, f.Name);
+                scriptRx[f.Name] = new Regex(@"(?<![\p{L}\p{Mn}])(?:" + string.Join("|", script.Select(Regex.Escape)) + ")", RegexOptions.CultureInvariant | RegexOptions.Compiled);
         }
+        return (latinRx, scriptRx);
     }
 
     public IReadOnlyList<ToolFamily> Families => _families;
@@ -147,7 +158,7 @@ public sealed class ToolSelector
             if (Matches(f, request) is { } hit) Add(f.Name, "request \"" + hit + "\"");
         foreach (var line in context)
         {
-            foreach (Match m in ToolNameMention.Matches(line))
+            foreach (Match m in Mention.ToolName.Matches(line))
                 if (FamilyOf(m.Value) is { } fam) Add(fam, "context mentions " + m.Value);
             foreach (var f in _families)
                 if (Matches(f, line) is { } hit) Add(f.Name, "context \"" + hit + "\"");
@@ -166,13 +177,19 @@ public sealed class ToolSelector
         return registered.Where(t => want.Contains(t) || FamilyOf(t) is null && !CoreTools.Contains(t)).ToList();
     }
 
-    private static readonly Regex ToolNameMention = new(@"\b[a-z]+(?:_[a-z]+)+\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    /// <summary>Holder class: a static field of ToolSelector itself would be compiled when the constructor first reads
+    /// <see cref="DefaultFamilies"/> (all static initializers of a type run together).</summary>
+    private static class Mention
+    {
+        public static readonly Regex ToolName = new(@"\b[a-z]+(?:_[a-z]+)+\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    }
 
     private string? Matches(ToolFamily f, string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        if (_latin.TryGetValue(f.Name, out var rx) && rx.Match(text) is { Success: true } m) return m.Value;
-        if (_script.TryGetValue(f.Name, out var sx) && sx.Match(text) is { Success: true } u) return u.Value;
+        var (latinRx, scriptRx) = _patterns.Value;
+        if (latinRx.TryGetValue(f.Name, out var rx) && rx.Match(text) is { Success: true } m) return m.Value;
+        if (scriptRx.TryGetValue(f.Name, out var sx) && sx.Match(text) is { Success: true } u) return u.Value;
         return null;
     }
 
