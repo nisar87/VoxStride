@@ -53,6 +53,7 @@ public sealed class TaskRunner : IAsyncDisposable
         if (taskAuthority.Exclusive) throw new ArgumentException("Tasks need their own non-exclusive authority.", nameof(taskAuthority));
         _tasks = tasks; _taskAuthority = taskAuthority; _planner = planner; _time = time;
         _tasks.Changed += _ => _wake.Release();
+        _tasks.StopRequested += Interrupt;                      // pause/cancel reach the attempt before the task file is flushed
     }
 
     /// <summary>The gate for the task broker: a step may run only for a running task whose grant allows this tool and
@@ -164,10 +165,18 @@ public sealed class TaskRunner : IAsyncDisposable
     }
 
     /// <summary>Signals the current attempt of a task to stop (pause, cancel, new instruction). Never waits: the voice
-    /// conversation is not held up, and the task's state has already changed, so no new write can start.</summary>
+    /// conversation is not held up, and the task's state has already changed, so no new write can start. The token is
+    /// cancelled at once (IsCancellationRequested is true when this returns), but the attempt's cancellation callbacks and
+    /// its unwinding run on the thread pool: <c>Cancel()</c> would run them inline on the caller (the task center button's UI
+    /// thread, or under the task service lock), which made a pause wait for the whole attempt to unwind.</summary>
     public void Interrupt(Guid taskId)
     {
-        if (_running.TryGetValue(taskId, out var r)) try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }
+        if (!_running.TryGetValue(taskId, out var r)) return;
+        Task cancelled;
+        try { cancelled = r.Cts.CancelAsync(); } catch (ObjectDisposedException) { return; }
+        if (!cancelled.IsCompleted)
+            _ = cancelled.ContinueWith(t => Log.Warn("tasks", "a task attempt's cancellation callback failed", t.Exception),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     /// <summary>U10: the task a run (task attempt) belongs to, by run id (approvals and events carry run ids), or null.</summary>

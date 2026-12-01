@@ -20,6 +20,16 @@ public sealed class TaskService
     /// <summary>Raised after a change is durable. Progress notices are system messages, never treated as user speech.</summary>
     public event Action<TaskRecord>? Changed;
 
+    /// <summary>
+    /// Raised the moment a task is paused or cancelled in memory, BEFORE the change is written to disk (master plan section 8:
+    /// the local stop signal must reach the scheduler within 250 ms p95; a durable save with a disk flush can take far longer
+    /// on a busy Windows machine, CI run 46663593785). Only a stop signal: it can only reduce work, so it is safe before
+    /// persistence (if the save fails, the task goes back to its previous state and its stopped attempt concludes as
+    /// "stopped before it finished"). Handlers run under the service lock and must not block or call back into this
+    /// service (TaskRunner.Interrupt only requests cancellation; the attempt unwinds on the thread pool).
+    /// </summary>
+    public event Action<Guid>? StopRequested;
+
     public TaskService(ITaskStore store, TaskGrantIssuer grants, TimeProvider time)
     {
         _store = store; _grants = grants; _time = time;
@@ -232,12 +242,23 @@ public sealed class TaskService
             var cur = _tasks.FirstOrDefault(x => x.Id == taskId);
             if (cur is null || !TaskStates.CanMove(cur.State, to)) return null;
             if (TaskStates.IsTerminal(to)) _activeGrants.Remove(taskId, out dropped);   // a finished task can never write again
-            return Move(cur, to, note);
+            var moved = Move(cur, to, note);
+            if (to is TaskState.Paused or TaskState.Cancelled) SignalStop(taskId);       // before the disk flush, not after it
+            return moved;
         });
         if (t is null) return false;
         if (dropped is not null) _grants.Revoke(dropped.GrantId);                       // before anyone hears about it
         Raise(t);
         return true;
+    }
+
+    private void SignalStop(Guid taskId)
+    {
+        foreach (var h in StopRequested?.GetInvocationList() ?? [])
+        {
+            try { ((Action<Guid>)h)(taskId); }
+            catch (Exception ex) { Log.Warn("tasks", "a stop listener failed", ex); }
+        }
     }
 
     private TaskRecord Move(TaskRecord t, TaskState to, string note)
