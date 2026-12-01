@@ -62,7 +62,7 @@ public partial class App
         SeedWorkflows(workflows, time);
         var model = new TaskCenterModel(tasks, steps, new TaskCommands(tasks, _ => { }, _ => { }), approvals, usage, workflows,
             () => new BudgetLimits(Settings.DailyTokenBudget, Settings.MaxTokensPerRun),
-            tool => Host!.Registry.TryGet(tool, out var t) && t!.Definition.Mutates);
+            Host!.Registry.Mutates);
         var center = new TaskCenterView(model, _ => { }, _ => false);
         main.UseTaskCenter(center);
 

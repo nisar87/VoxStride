@@ -30,9 +30,28 @@ public sealed class StartupCostTests
     [InlineData(@"C:\Tools\notes.txt.vbs", true)]
     [InlineData(@"C:\Program Files\Paint\paint.exe", false)]
     [InlineData(@"C:\Program Files\Viewer\viewer.combo", false)]
+    [InlineData(@"C:\Tools\run.bat.", true)]                  // Windows ignores trailing dots and spaces
+    [InlineData(@"C:\Tools\run.bat ", true)]
+    [InlineData(@"C:\Tools\run.bat. .", true)]
+    [InlineData(@"C:\Program Files\Paint\paint.exe.", false)]
     public void Script_and_installer_extensions_are_still_denied_without_the_regex(string target, bool denied)
     {
         // final-perf replaced a case-insensitive Regex with a set lookup in AppLaunchPolicy; same decisions
         Assert.Equal(denied, VoxStride.Core.Tools.AppLaunchPolicy.IsDenied("Some app", target, [], out _));
+    }
+
+    [Fact]
+    public void Denial_does_not_depend_on_the_current_culture()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");   // dotted/dotless i
+            Assert.True(VoxStride.Core.Tools.AppLaunchPolicy.IsDenied("Tool", @"C:\Apps\TOOL\UNINSTALL.EXE", [], out _));
+            Assert.True(VoxStride.Core.Tools.AppLaunchPolicy.IsDenied("Tool", @"C:\Apps\TOOL\FIX.BAT", [], out _));
+            Assert.True(VoxStride.Core.Tools.AppLaunchPolicy.IsDenied("WINDOWS POWERSHELL ISE", @"C:\Apps\ise.exe", [], out _));
+            Assert.False(VoxStride.Core.Tools.AppLaunchPolicy.IsDenied("Paint", @"C:\Apps\PAINT.EXE", [], out _));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
     }
 }

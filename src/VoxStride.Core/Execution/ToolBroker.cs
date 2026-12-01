@@ -101,7 +101,7 @@ public sealed class ToolBroker(
         var result = await DispatchCoreAsync(request, auth, ct);
         if (Completed is { } done)
         {
-            var mutates = registry.TryGet(request.ToolName, out var t) && t.Definition.Mutates;
+            var mutates = registry.Mutates(request.ToolName);
             try { done(auth, request, result, mutates); }
             catch (Exception ex) { Log.Warn("tool", "a step listener failed", ex); }
         }
@@ -114,7 +114,10 @@ public sealed class ToolBroker(
         var status = authority.Check(auth);
         if (status != AuthorizationStatus.Valid) return await BlockAsync(request, auth, "auth_" + status.ToString().ToLowerInvariant(), "Run is not authorized: " + status, ct);
 
-        if (!registry.TryGet(request.ToolName, out var tool)) return await BlockAsync(request, auth, "unknown_tool", "Unsupported tool.", ct);
+        if (!registry.TryGet(request.ToolName, out var tool))
+            return registry.UnavailableReason(request.ToolName) is { } why
+                ? await BlockAsync(request, auth, "tool_unavailable", why, ct)     // registered, but its group failed to set up
+                : await BlockAsync(request, auth, "unknown_tool", "Unsupported tool.", ct);
         if (request.SchemaVersion != 1) return await BlockAsync(request, auth, "schema_version", "Unsupported schema version.", ct);
 
         var schemaErrors = SchemaValidator.Validate(request.Arguments, tool.Definition.ParametersSchema);

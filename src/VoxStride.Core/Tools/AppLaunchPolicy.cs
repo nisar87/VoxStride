@@ -52,11 +52,12 @@ public static partial class AppLaunchPolicy
         names.AddRange(aliases);
         if (!string.IsNullOrEmpty(target))
         {
-            var file = FileName(target);
+            // Windows ignores trailing dots and spaces in a file name ("run.bat." and "run.bat " start run.bat)
+            var file = FileName(target).TrimEnd('.', ' ');
             names.Add(file);
             if (DeniedExecutables.Contains(StripExe(file))) return true;
             if (InstallerWord().IsMatch(StripExe(file))) return true;                       // OneDriveSetup.exe, unins000.exe
-            if (DeniedExtensions.Contains(Path.GetExtension(file))) return true;
+            if (DeniedExtensions.Contains(Path.GetExtension(file))) return true;              // ordinal, case-insensitive (invariant)
             if (InterpreterFolder().IsMatch(target.Replace('/', '\\'))) return true;
         }
         foreach (var n0 in names)
@@ -78,12 +79,12 @@ public static partial class AppLaunchPolicy
 
     private static string StripExe(string s) => s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? s[..^4] : s;
 
-    [GeneratedRegex(@"(?:^|[^a-z])(?:setup|install|installer|installshield|uninstall|uninstaller|uninst\d*|updater|update|updates)(?:[^a-z]|$)|setup$|^setup|installer$|^unins\d+$|update$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:^|[^a-z])(?:setup|install|installer|installshield|uninstall|uninstaller|uninst\d*|updater|update|updates)(?:[^a-z]|$)|setup$|^setup|installer$|^unins\d+$|update$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex InstallerWord();
 
-    [GeneratedRegex(@"\b(?:command prompt|powershell|terminal|bash|shell|wsl|ubuntu|debian|kali|opensuse|suse linux|alpine|fedora remix|oracle linux|arch linux|python \d|interpreter|repl|console host|autohotkey|autoit|macro recorder|power automate|registry)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:command prompt|powershell|terminal|bash|shell|wsl|ubuntu|debian|kali|opensuse|suse linux|alpine|fedora remix|oracle linux|arch linux|python \d|interpreter|repl|console host|autohotkey|autoit|macro recorder|power automate|registry)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DeniedPhrase();
 
-    [GeneratedRegex(@"\\(?:python\d*|python\\python\d+|pythonsoftwarefoundation[^\\]*|nodejs|git\\(?:bin|usr|cmd|mingw\d*)|msys\d*|cygwin\d*|ruby\d*|perl|strawberry|php|autohotkey|autoit3|canonicalgroup[^\\]*|thedebianproject[^\\]*|kalilinux[^\\]*|java\\[^\\]+\\bin|jdk[^\\]*\\bin|jre[^\\]*\\bin)\\", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\\(?:python\d*|python\\python\d+|pythonsoftwarefoundation[^\\]*|nodejs|git\\(?:bin|usr|cmd|mingw\d*)|msys\d*|cygwin\d*|ruby\d*|perl|strawberry|php|autohotkey|autoit3|canonicalgroup[^\\]*|thedebianproject[^\\]*|kalilinux[^\\]*|java\\[^\\]+\\bin|jdk[^\\]*\\bin|jre[^\\]*\\bin)\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex InterpreterFolder();
 }

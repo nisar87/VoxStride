@@ -8,15 +8,17 @@ namespace VoxStride.Core.Tools;
 /// Final-perf (startup): tool families that are not needed before the first window or tray icon, registered with
 /// <see cref="ToolRegistry.AddDeferred"/> so their services and tools are built on first use. The matched startup series
 /// (baseline d133566 vs this build, same runner) attributed ~5-9 ms of AppHost's constructor to them (phases pc,
-/// packages, code-sdk). Names are declared here next to the factories; DeferredToolGroupsTests builds every group with
-/// fakes and checks that the declared names are exactly the tools' own, in order.
+/// packages, code-sdk). Names and whether each tool changes anything are declared here next to the factories, so the UI
+/// and journals can ask without building; DeferredToolGroupsTests builds every group with fakes and checks the declaration
+/// is exactly the tools' own, in order.
 /// </summary>
 public static class DeferredToolGroups
 {
-    public static readonly IReadOnlyList<string> PcNames =
+    public static readonly IReadOnlyList<DeferredTool> PcTools =
     [
-        "pc_check_performance", "pc_folder_sizes", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status",
-        "pc_cleanup_preview", "pc_cleanup_apply", "pc_open_settings_page", "pc_uninstall_app", "pc_check_uninstall",
+        new("pc_check_performance", false), new("pc_folder_sizes", false), new("pc_list_startup_apps", false), new("pc_list_installed_apps", false),
+        new("pc_check_network", false), new("pc_power_status", false), new("pc_cleanup_preview", false), new("pc_cleanup_apply", true),
+        new("pc_open_settings_page", true), new("pc_uninstall_app", true), new("pc_check_uninstall", false),
     ];
 
     /// <summary>PC diagnosis, Recycle-Bin-only cleanup and hand-offs (U6). <paramref name="pc"/> is called once, when the group is built.</summary>
@@ -32,7 +34,10 @@ public static class DeferredToolGroups
         ];
     }
 
-    public static readonly IReadOnlyList<string> PackageNames = ["apps_search_packages", "apps_install_package", "apps_update_package", "apps_check_package"];
+    public static readonly IReadOnlyList<DeferredTool> PackageTools =
+    [
+        new("apps_search_packages", false), new("apps_install_package", true), new("apps_update_package", true), new("apps_check_package", false),
+    ];
 
     /// <summary>winget search/install/update/check (G-2).</summary>
     public static IReadOnlyList<ITool> Packages(Func<PackageServices> packages)
@@ -41,10 +46,11 @@ public static class DeferredToolGroups
         return [new AppsSearchPackagesTool(s), new AppsInstallPackageTool(s), new AppsUpdatePackageTool(s), new AppsCheckPackageTool(s)];
     }
 
-    public static readonly IReadOnlyList<string> CodeNames =
+    public static readonly IReadOnlyList<DeferredTool> CodeTools =
     [
-        "code_list_files", "code_read_file", "code_search", "code_find_build_errors", "code_propose_patch", "code_apply_patch", "code_undo_patch",
-        "code_build_plan", "code_build_check", "create_diagram", "create_image_composition", "create_map", "files_combine_pdfs",
+        new("code_list_files", false), new("code_read_file", false), new("code_search", false), new("code_find_build_errors", false),
+        new("code_propose_patch", false), new("code_apply_patch", true), new("code_undo_patch", true), new("code_build_plan", false), new("code_build_check", true),
+        new("create_diagram", true), new("create_image_composition", true), new("create_map", true), new("files_combine_pdfs", true),
     ];
 
     /// <summary>Code workspaces (U7), creative files, labelled maps (B16) and PDF combine (B31).</summary>

@@ -76,7 +76,7 @@ public partial class MainWindow : Window
         var commands = new VoxStride.Core.Ux.TaskCommands(h.Tasks, h.TaskRunner.Interrupt, h.Conversation.SubmitTyped);
         var model = new VoxStride.Core.Ux.TaskCenterModel(h.Tasks, h.ActiveSteps, commands, h.PendingApprovals, h.Usage, h.Workflows,
             () => new VoxStride.Core.Usage.BudgetLimits(_app.Settings.DailyTokenBudget, _app.Settings.MaxTokensPerRun),
-            tool => h.Registry.TryGet(tool, out var t) && t!.Definition.Mutates, h.TaskRunner.TaskOfRun);
+            h.Registry.Mutates, h.TaskRunner.TaskOfRun);   // declared metadata: never builds a deferred tool group on the UI thread
         _taskCenter = new TaskCenterView(model, h.Conversation.SubmitTyped,
             question => MessageBox.Show(this, question, "VoxStride", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
         TasksPage.Content = _taskCenter;
@@ -162,7 +162,7 @@ public partial class MainWindow : Window
             string.Join("   ", h.Steps.Select(s => $"{ExecutionStatuses.Mark(ExecutionStatuses.Classify(s.Outcome, s.Verified, null, Mutates(s.Tool)))} {s.Tool} ({s.DurationMs:0} ms)")))).ToList();
     }
 
-    private bool Mutates(string tool) => _app.Host?.Registry.TryGet(tool, out var t) == true && t!.Definition.Mutates;
+    private bool Mutates(string tool) => _app.Host?.Registry.Mutates(tool) == true;   // never builds a deferred group
 
     private void RefreshHistory_Click(object sender, RoutedEventArgs e) => _ = RefreshHistoryAsync();
 

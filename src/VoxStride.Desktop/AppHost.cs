@@ -248,17 +248,17 @@ public sealed class AppHost : IAsyncDisposable
                 new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time)
             { Uninstall = WindowsUninstallEnvironment.Create(), MsiProductName = WindowsUninstallEnvironment.MsiProductName };
         }, LazyThreadSafetyMode.ExecutionAndPublication);
-        Registry.AddDeferred(DeferredToolGroups.PcNames, () => DeferredToolGroups.Pc(() => pc.Value, Scope, new WindowsKnownFolders(), new WindowsFileRemover(), time));
+        Registry.AddDeferred(DeferredToolGroups.PcTools, () => DeferredToolGroups.Pc(() => pc.Value, Scope, new WindowsKnownFolders(), new WindowsFileRemover(), time));
         StartupMark("pc");
         // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
-        Registry.AddDeferred(DeferredToolGroups.PackageNames, () => DeferredToolGroups.Packages(() => new PackageServices(new WindowsWingetHost(), pc.Value.Apps, time)
+        Registry.AddDeferred(DeferredToolGroups.PackageTools, () => DeferredToolGroups.Packages(() => new PackageServices(new WindowsWingetHost(), pc.Value.Apps, time)
         { Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) }));
 
         StartupMark("packages");
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
         // runner (none is available yet: builds are handed to the user), creative files, labelled maps (B16), PDF combine (B31)
         var vxData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride");
-        Registry.AddDeferred(DeferredToolGroups.CodeNames, () => DeferredToolGroups.Code(() => new CodeServices(Scope, new VoxStride.Core.Developer.PatchProposals(time),
+        Registry.AddDeferred(DeferredToolGroups.CodeTools, () => DeferredToolGroups.Code(() => new CodeServices(Scope, new VoxStride.Core.Developer.PatchProposals(time),
             new VoxStride.Core.Developer.PatchBackups(Path.Combine(vxData, "patch-backups"), time), new VoxStride.Core.Developer.UnavailableBuildRunner(), time, Path.Combine(vxData, "build-sandbox")), Scope));
         // the bundled SDK template capability (registered by the capability host, eager)
         new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
@@ -564,7 +564,7 @@ public sealed class AppHost : IAsyncDisposable
         // every other interrupted effect (any tool): reported once, recorded as reconciled, never replayed (U1, S-04)
         try
         {
-            var reconciled = await Reconciliation.ReconcileAfterRestartAsync(Store, TimeProvider.System, n => Registry.TryGet(n, out var t) && t.Definition.Mutates, ct);
+            var reconciled = await Reconciliation.ReconcileAfterRestartAsync(Store, TimeProvider.System, Registry.Mutates, ct);
             if (reconciled.Count > 0)
             {
                 Log.Warn("recovery", $"reconciled {reconciled.Count} interrupted effect(s): {string.Join(",", reconciled.Tools)}");
