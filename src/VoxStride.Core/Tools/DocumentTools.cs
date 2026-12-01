@@ -33,7 +33,7 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         "Create a NEW document and (by default) open it: an Excel spreadsheet (xlsx) or CSV from rows (or several xlsx 'sheets'), a Word document (docx) or text/Markdown/HTML file from text, " +
         "or a PowerPoint deck (pptx) from 'slides'. Use this for requests like 'put the weather for France in an Excel sheet'. First row of 'rows' is the header. " +
         "For docx, text lines starting with '# ', '## ', '### ' are headings, '- ' bullets, '| a | b |' table rows (a '|---|' line ends the header row), **bold** works inside lines. " +
-        "For xlsx, set formulas=true to make cells starting with '=' plain calculation formulas (SUM, AVERAGE, MIN, MAX, ROUND, IF…). Never overwrites existing files.",
+        "For xlsx, add a native Excel chart (column, bar, line or pie) with 'chart' (or per sheet), naming the label column and the number columns by their header text. For xlsx, set formulas=true to make cells starting with '=' plain calculation formulas (SUM, AVERAGE, MIN, MAX, ROUND, IF…). Never overwrites existing files.",
         Schema.Object(
             ("folder", Schema.Str("Where to save it, e.g. 'Desktop' or 'Documents\\\\Reports' (default Documents)", null, 400), false),
             ("name", Schema.Str("File name without extension, e.g. 'France weather'", @"^[^\\/:*?""<>|]{1,100}$", 100), true),
@@ -42,7 +42,9 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
             ("sheetName", Schema.Str("Worksheet name for xlsx", @"^[^\\/:*?\[\]]{1,31}$", 31), false),
             ("sheets", Schema.Array("xlsx with several sheets (instead of rows)", Schema.Object(
                 ("name", Schema.Str("Sheet name", @"^[^\\/:*?\[\]]{1,31}$", 31), true),
-                ("rows", Schema.Array("Rows; the first is the header", Schema.Array("Cells", Schema.Str("Cell value", null, 2000), 50), 2000), true)), 20), false),
+                ("rows", Schema.Array("Rows; the first is the header", Schema.Array("Cells", Schema.Str("Cell value", null, 2000), 50), 2000), true),
+                ("chart", ChartSchema(), false)), 20), false),
+            ("chart", ChartSchema(), false),
             ("formulas", Schema.Bool("xlsx: cells starting with '=' are formulas (default false: they stay text)"), false),
             ("title", Schema.Str("docx: document title shown at the top", null, 200), false),
             ("slides", Schema.Array("pptx slides", Schema.Object(
@@ -52,6 +54,12 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
             ("text", Schema.Str("Content for docx/txt/md/html", null, 200_000), false),
             ("open", Schema.Bool("Open it after creating (default true)"), false)),
         RiskTier.LowReversible, true);
+
+    private static JsonObject ChartSchema() => Schema.Object(
+        ("type", Schema.Str("xlsx chart: column, bar, line or pie", null, 8, ChartSpec.Types), true),
+        ("title", Schema.Str("Chart title", null, 120), false),
+        ("category", Schema.Str("Header of the column with the labels (x axis / pie slices)", null, 200), true),
+        ("values", Schema.Array("Headers of the number columns to chart (pie: exactly one)", Schema.Str("Header", null, 200), 6), true));
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
@@ -65,6 +73,16 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         var sheets = Sheets(args, rows);
         if (format == "xlsx" && (sheets.Count == 0 || sheets.All(s => s.Rows.Count == 0))) return Invalid("no_rows", "A spreadsheet needs at least one row.");
         if (format == "xlsx" && sheets.Select(s => s.Name.ToUpperInvariant()).Distinct().Count() != sheets.Count) return Invalid("duplicate_sheet", "Two sheets have the same name.");
+        if (format == "xlsx")
+            for (var i = 0; i < sheets.Count; i++)
+            {
+                var co = args["sheets"] is JsonArray sa && sa.Count > 0 ? sa[i]?["chart"] as JsonObject : args["chart"] as JsonObject;
+                if (co is null) continue;
+                if (!TryChart(sheets[i], co, out var chart, out var why)) return Invalid("chart_invalid", why);
+                sheets[i] = sheets[i] with { Chart = chart };
+            }
+        else if (args["chart"] is not null || args["sheets"] is JsonArray { Count: > 0 } cs && cs.Any(x => x?["chart"] is not null))
+            return Invalid("chart_invalid", "Charts can only be added to xlsx workbooks.");
         if (format == "csv" && rows.Count == 0) return Invalid("no_rows", "A spreadsheet needs at least one row.");
         if (format is "txt" or "md" or "html" or "docx" && string.IsNullOrWhiteSpace(args["text"]?.GetValue<string>())) return Invalid("no_text", "No text was given for the document.");
         if (format == "pptx" && Slides(args).Count == 0) return Invalid("no_slides", "A presentation needs at least one slide.");
@@ -153,7 +171,10 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                 if (format is "docx" or "pptx")
                     problems.AddRange(CheckBlocks(DocumentReader.Read(target, null, ct), (List<ExpectedBlock>)ctx.Items["expected"], format));
                 else if (format == "xlsx")
+                {
                     problems.AddRange(CheckCells(DocumentReader.Read(target, null, ct), (List<SheetSpec>)ctx.Items["sheets"], Bool(args, "formulas", false)));
+                    problems.AddRange(CheckCharts(target, (List<SheetSpec>)ctx.Items["sheets"]));
+                }
                 else if (format == "csv")
                 {
                     // every cell reads back as written (with the formula-injection guard applied)
@@ -220,6 +241,91 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
 
     private static string Cut(string s) => s.Length > 40 ? s[..40] + "…" : s;
 
+    /// <summary>Independent read-back of every chart: the sheet links a drawing that links the chart part, the chart has the
+    /// requested type and one series per value column, each series points at the right ranges, and its cached categories
+    /// and numbers equal the sheet's cells.</summary>
+    internal static List<string> CheckCharts(string path, IReadOnlyList<SheetSpec> sheets)
+    {
+        var problems = new List<string>();
+        if (sheets.All(s => s.Chart is null)) return problems;
+        using var zip = ZipFile.OpenRead(path);
+        string? Part(string name)
+        {
+            var e = zip.GetEntry(name);
+            if (e is null || e.Length > 8 * 1024 * 1024) return null;
+            using var r = new StreamReader(e.Open());
+            return r.ReadToEnd();
+        }
+        System.Xml.Linq.XNamespace c = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+        for (var i = 0; i < sheets.Count; i++)
+        {
+            if (sheets[i].Chart is not { } want) continue;
+            var n = i + 1;
+            var sheetXml = Part($"xl/worksheets/sheet{n}.xml");
+            var sheetRels = Part($"xl/worksheets/_rels/sheet{n}.xml.rels");
+            var drawRels = Part($"xl/drawings/_rels/drawing{n}.xml.rels");
+            var chartXml = Part($"xl/charts/chart{n}.xml");
+            if (sheetXml is null || !sheetXml.Contains("<drawing r:id=\"rId1\"/>", StringComparison.Ordinal) || sheetRels is null || !sheetRels.Contains($"../drawings/drawing{n}.xml", StringComparison.Ordinal)
+                || drawRels is null || !drawRels.Contains($"../charts/chart{n}.xml", StringComparison.Ordinal) || chartXml is null)
+            { problems.Add($"the chart on '{sheets[i].Name}' isn't linked into the workbook"); continue; }
+            var doc = System.Xml.Linq.XDocument.Parse(chartXml);
+            var kind = want.Type switch { "pie" => "pieChart", "line" => "lineChart", _ => "barChart" };
+            var plot = doc.Descendants(c + kind).FirstOrDefault();
+            if (plot is null) { problems.Add($"the chart on '{sheets[i].Name}' isn't a {want.Type} chart"); continue; }
+            if (kind == "barChart" && plot.Element(c + "barDir")?.Attribute("val")?.Value != (want.Type == "bar" ? "bar" : "col")) problems.Add($"the chart on '{sheets[i].Name}' has the wrong bar direction");
+            var sers = plot.Elements(c + "ser").ToList();
+            if (sers.Count != want.ValueColumns.Count) { problems.Add($"the chart on '{sheets[i].Name}' has {sers.Count} series instead of {want.ValueColumns.Count}"); continue; }
+            var data = sheets[i].Rows.Skip(1).ToList();
+            string Cell(IReadOnlyList<string> r, int col) => col < r.Count ? r[col] : "";
+            for (var s = 0; s < sers.Count; s++)
+            {
+                var vc = want.ValueColumns[s];
+                var valF = sers[s].Element(c + "val")?.Descendants(c + "f").FirstOrDefault()?.Value;
+                var catF = sers[s].Element(c + "cat")?.Descendants(c + "f").FirstOrDefault()?.Value;
+                if (valF != Xlsx.Range(sheets[i].Name, vc, 2, data.Count + 1) || catF != Xlsx.Range(sheets[i].Name, want.CategoryColumn, 2, data.Count + 1))
+                { problems.Add($"series {s + 1} on '{sheets[i].Name}' points at the wrong cells"); continue; }
+                var nums = sers[s].Element(c + "val")!.Descendants(c + "pt").ToDictionary(p => (int)p.Attribute("idx")!, p => p.Element(c + "v")?.Value);
+                var cats = sers[s].Element(c + "cat")!.Descendants(c + "pt").ToDictionary(p => (int)p.Attribute("idx")!, p => p.Element(c + "v")?.Value);
+                for (var r = 0; r < data.Count; r++)
+                {
+                    Xlsx.IsNumber(Cell(data[r], vc), out var d);
+                    if (!nums.TryGetValue(r, out var got) || !double.TryParse(got, NumberStyles.Float, CultureInfo.InvariantCulture, out var g) || g != d)
+                    { problems.Add($"series {s + 1} on '{sheets[i].Name}' shows a different number in row {r + 2}"); break; }
+                    if (!cats.TryGetValue(r, out var cv) || cv != Xlsx.XmlSafe(Cell(data[r], want.CategoryColumn)))
+                    { problems.Add($"the chart on '{sheets[i].Name}' shows a different label in row {r + 2}"); break; }
+                }
+            }
+        }
+        return problems;
+    }
+
+    /// <summary>Resolves chart headers to columns of the sheet. Every data row's value cells must be plain numbers (formula
+    /// results aren't known until Excel recalculates, so they can't be charted honestly here).</summary>
+    internal static bool TryChart(SheetSpec sheet, JsonObject o, out ChartSpec? chart, out string why)
+    {
+        chart = null; why = "";
+        if (sheet.Rows.Count < 2) { why = $"Sheet '{sheet.Name}' needs a header row and at least one data row for a chart."; return false; }
+        var header = sheet.Rows[0].Select(h => h.Trim()).ToList();
+        int Col(string h) => header.FindIndex(x => string.Equals(x, h.Trim(), StringComparison.OrdinalIgnoreCase));
+        var type = o["type"]?.GetValue<string>() ?? "";
+        var cat = Col(o["category"]?.GetValue<string>() ?? "");
+        if (cat < 0) { why = $"No column called '{o["category"]}' in sheet '{sheet.Name}'."; return false; }
+        var names = (o["values"] as JsonArray)?.Select(v => v?.GetValue<string>() ?? "").ToList() ?? [];
+        if (names.Count == 0 || type == "pie" && names.Count != 1) { why = type == "pie" ? "A pie chart needs exactly one value column." : "Name at least one number column to chart."; return false; }
+        var cols = new List<int>();
+        foreach (var n in names)
+        {
+            var c = Col(n);
+            if (c < 0) { why = $"No column called '{n}' in sheet '{sheet.Name}'."; return false; }
+            if (c == cat || cols.Contains(c)) { why = $"Column '{n}' is used twice in the chart."; return false; }
+            for (var r = 1; r < sheet.Rows.Count; r++)
+                if (!Xlsx.IsNumber(c < sheet.Rows[r].Count ? sheet.Rows[r][c] : "", out _)) { why = $"Row {r + 1} of '{n}' isn't a plain number, so it can't be charted."; return false; }
+            cols.Add(c);
+        }
+        chart = new ChartSpec(type, o["title"]?.GetValue<string>(), cat, cols);
+        return true;
+    }
+
     private static List<SheetSpec> Sheets(JsonObject a, List<List<string>> rows)
     {
         if (a["sheets"] is JsonArray arr && arr.Count > 0)
@@ -259,7 +365,14 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
 }
 
 /// <summary>One worksheet for <see cref="Xlsx.BuildBook"/>: the first row is the (bold) header.</summary>
-public sealed record SheetSpec(string Name, IReadOnlyList<IReadOnlyList<string>> Rows);
+public sealed record SheetSpec(string Name, IReadOnlyList<IReadOnlyList<string>> Rows, ChartSpec? Chart = null);
+
+/// <summary>A native Excel chart on a sheet: "column", "bar", "line" or "pie", categories from one column and one
+/// series per value column (0-based column indexes; row 1 is the header, every data row is charted).</summary>
+public sealed record ChartSpec(string Type, string? Title, int CategoryColumn, IReadOnlyList<int> ValueColumns)
+{
+    public static readonly string[] Types = ["column", "bar", "line", "pie"];
+}
 
 /// <summary>
 /// Minimal, dependency-free .xlsx (Office Open XML) writer: one or more sheets, inline strings and numbers, bold header,
@@ -284,6 +397,8 @@ public static class Xlsx
             for (var i = 1; i <= sheets.Count; i++)
             {
                 ct.Append(CultureInfo.InvariantCulture, $"""<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""");
+                if (sheets[i - 1].Chart is not null)
+                    ct.Append(CultureInfo.InvariantCulture, $"""<Override PartName="/xl/drawings/drawing{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>""");
                 rels.Append(CultureInfo.InvariantCulture, $"""<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>""");
                 list.Append(CultureInfo.InvariantCulture, $"""<sheet name="{Esc(sheets[i - 1].Name)}" sheetId="{i}" r:id="rId{i}"/>""");
             }
@@ -295,9 +410,80 @@ public static class Xlsx
             Add(zip, "xl/workbook.xml", $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{list}</sheets>{(anyFormula ? "<calcPr fullCalcOnLoad=\"1\"/>" : "")}</workbook>""");
             Add(zip, "xl/_rels/workbook.xml.rels", rels.ToString());
             Add(zip, "xl/styles.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>""");
-            for (var i = 0; i < sheets.Count; i++) Add(zip, $"xl/worksheets/sheet{i + 1}.xml", sheetXml[i]);
+            for (var i = 0; i < sheets.Count; i++)
+            {
+                var xml = sheetXml[i];
+                if (sheets[i].Chart is { } chart)
+                {
+                    var n = i + 1;
+                    xml = xml.Replace("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">",
+                              "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">", StringComparison.Ordinal)
+                             .Replace("</sheetData></worksheet>", "</sheetData><drawing r:id=\"rId1\"/></worksheet>", StringComparison.Ordinal);
+                    Add(zip, $"xl/worksheets/_rels/sheet{n}.xml.rels", Rels($"""<Relationship Id="rId1" Type="{RelBase}/drawing" Target="../drawings/drawing{n}.xml"/>"""));
+                    Add(zip, $"xl/drawings/drawing{n}.xml", Drawing(sheets[i].Rows.Max(r => r.Count) + 1));
+                    Add(zip, $"xl/drawings/_rels/drawing{n}.xml.rels", Rels($"""<Relationship Id="rId1" Type="{RelBase}/chart" Target="../charts/chart{n}.xml"/>"""));
+                    Add(zip, $"xl/charts/chart{n}.xml", ChartXml(sheets[i], chart));
+                }
+                Add(zip, $"xl/worksheets/sheet{i + 1}.xml", xml);
+            }
         }
         return ms.ToArray();
+    }
+
+    private const string RelBase = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private const string ChartNs = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+    private const string DrawNs = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
+    private static string Rels(string body) =>
+        $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{body}</Relationships>""";
+
+    /// <summary>Anchors the chart to the right of the data (columns after the last used one, rows 2–17).</summary>
+    private static string Drawing(int firstCol) =>
+        $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="{DrawNs}"><xdr:twoCellAnchor><xdr:from><xdr:col>{firstCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>{firstCol + 8}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>17</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="{ChartNs}"><c:chart xmlns:c="{ChartNs}" xmlns:r="{RelBase}" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>""";
+
+    /// <summary>Sheet-qualified absolute range, e.g. 'Sales 2026'!$B$2:$B$13.</summary>
+    internal static string Range(string sheet, int col, int r1, int r2) =>
+        string.Create(CultureInfo.InvariantCulture, $"'{sheet.Replace("'", "''", StringComparison.Ordinal)}'!${Column(col)}${r1}") + (r2 > r1 ? string.Create(CultureInfo.InvariantCulture, $":${Column(col)}${r2}") : "");
+
+    private static string StrCache(IEnumerable<string> values)
+    {
+        var list = values.ToList();
+        var sb = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"<c:strCache><c:ptCount val=\"{list.Count}\"/>"));
+        for (var i = 0; i < list.Count; i++) sb.Append(CultureInfo.InvariantCulture, $"<c:pt idx=\"{i}\"><c:v>{Esc(list[i])}</c:v></c:pt>");
+        return sb.Append("</c:strCache>").ToString();
+    }
+
+    /// <summary>The chart part, with cached categories and numbers so the chart shows before Excel recalculates.</summary>
+    internal static string ChartXml(SheetSpec sheet, ChartSpec chart)
+    {
+        var data = sheet.Rows.Skip(1).ToList();
+        var last = data.Count + 1;
+        string Cell(IReadOnlyList<string> r, int c) => c < r.Count ? r[c] : "";
+        var series = new StringBuilder();
+        for (var s = 0; s < chart.ValueColumns.Count; s++)
+        {
+            var vc = chart.ValueColumns[s];
+            var nums = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"{data.Count}\"/>"));
+            for (var i = 0; i < data.Count; i++)
+                if (IsNumber(Cell(data[i], vc), out var d)) nums.Append(CultureInfo.InvariantCulture, $"<c:pt idx=\"{i}\"><c:v>{d.ToString("R", CultureInfo.InvariantCulture)}</c:v></c:pt>");
+            nums.Append("</c:numCache>");
+            series.Append(CultureInfo.InvariantCulture, $"<c:ser><c:idx val=\"{s}\"/><c:order val=\"{s}\"/>")
+                  .Append("<c:tx><c:strRef><c:f>").Append(Esc(Range(sheet.Name, vc, 1, 1))).Append("</c:f>").Append(StrCache([Cell(sheet.Rows[0], vc)])).Append("</c:strRef></c:tx>")
+                  .Append(chart.Type == "line" ? "<c:marker><c:symbol val=\"circle\"/></c:marker>" : "")
+                  .Append("<c:cat><c:strRef><c:f>").Append(Esc(Range(sheet.Name, chart.CategoryColumn, 2, last))).Append("</c:f>").Append(StrCache(data.Select(r => Cell(r, chart.CategoryColumn)))).Append("</c:strRef></c:cat>")
+                  .Append("<c:val><c:numRef><c:f>").Append(Esc(Range(sheet.Name, vc, 2, last))).Append("</c:f>").Append(nums).Append("</c:numRef></c:val>")
+                  .Append(chart.Type == "line" ? "<c:smooth val=\"0\"/>" : "").Append("</c:ser>");
+        }
+        const string Axes = "<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx><c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:majorGridlines/><c:numFmt formatCode=\"General\" sourceLinked=\"1\"/><c:crossAx val=\"1\"/></c:valAx>";
+        var plot = chart.Type switch
+        {
+            "pie" => $"<c:pieChart><c:varyColors val=\"1\"/>{series}<c:firstSliceAng val=\"0\"/></c:pieChart>",
+            "line" => $"<c:lineChart><c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>{series}<c:marker val=\"1\"/><c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart>{Axes}",
+            _ => $"<c:barChart><c:barDir val=\"{(chart.Type == "bar" ? "bar" : "col")}\"/><c:grouping val=\"clustered\"/><c:varyColors val=\"0\"/>{series}<c:gapWidth val=\"150\"/><c:axId val=\"1\"/><c:axId val=\"2\"/></c:barChart>{Axes}",
+        };
+        var title = string.IsNullOrWhiteSpace(chart.Title) ? "<c:autoTitleDeleted val=\"1\"/>"
+            : $"<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>{Esc(chart.Title!.Trim())}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>";
+        return $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="{ChartNs}" xmlns:a="{DrawNs}" xmlns:r="{RelBase}"><c:chart>{title}<c:plotArea><c:layout/>{plot}</c:plotArea><c:legend><c:legendPos val="{(chart.Type == "pie" ? "r" : "b")}"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/></c:chart></c:chartSpace>""";
     }
 
     private static string Sheet(IReadOnlyList<IReadOnlyList<string>> rows, bool formulas, BookEvaluator eval, int sheetIndex, ref bool anyFormula)
