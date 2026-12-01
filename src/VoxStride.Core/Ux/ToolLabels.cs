@@ -27,6 +27,7 @@ public static class ToolLabels
         ["files_create_document"] = "Creating a document",
         ["files_open"] = "Opening a file",
         ["files_combine_pdfs"] = "Combining PDFs",
+        ["files_split_pdf"] = "Splitting a PDF",
         ["files_list"] = "Listing files",
         ["files_search"] = "Searching files",
         ["files_move"] = "Moving files",

@@ -183,6 +183,23 @@ public static class PdfCombiner
     public static Result Combine(IReadOnlyList<byte[]> inputs, DocumentLimits limits, CancellationToken ct)
     {
         if (inputs.Count is < 2 or > MaxFiles) throw new DocumentRejectedException("invalid", $"Give 2 to {MaxFiles} PDFs to combine.");
+        return Build(inputs.Select(b => (b, (IReadOnlyList<int>?)null)).ToList(), limits, ct);
+    }
+
+    /// <summary>
+    /// A NEW PDF with only the given 1-based pages of one PDF, in the given order (PDF split, handoff item 4). Same safe
+    /// copying as <see cref="Combine"/>. References to pages that are left out (e.g. a link to page 9 from page 2) are
+    /// written as null, so no left-out page or its content is carried into the new file.
+    /// </summary>
+    public static Result Extract(byte[] input, IReadOnlyList<int> pages, DocumentLimits limits, CancellationToken ct)
+    {
+        if (pages.Count == 0) throw new DocumentRejectedException("invalid", "Say which pages to keep.");
+        try { return Build([(input, pages)], limits, ct); }
+        catch (PdfInputRejectedException ex) { throw new DocumentRejectedException(ex.Code, ex.Message); }
+    }
+
+    private static Result Build(IReadOnlyList<(byte[] Bytes, IReadOnlyList<int>? Pages)> inputs, DocumentLimits limits, CancellationToken ct)
+    {
         var budget = new ReadBudget(limits with { TimeBudget = limits.TimeBudget * 2 }, ct);
         var objects = new List<byte[]>();              // new object n = index + 1 (1-based); slots 1 and 2 are the catalog and page tree
         objects.Add([]); objects.Add([]);
@@ -195,13 +212,24 @@ public static class PdfCombiner
         {
           try
           {
-            var (pdf, pages) = PdfTextExtractor.OpenPages(inputs[fi], budget);
+            var (pdf, allPages) = PdfTextExtractor.OpenPages(inputs[fi].Bytes, budget);
+            var pages = allPages;
+            if (inputs[fi].Pages is { } wanted)
+            {
+                var bad = wanted.FirstOrDefault(p => p < 1 || p > allPages.Count);
+                if (bad != 0 || wanted.Contains(0)) throw new DocumentRejectedException("invalid", $"The PDF has {allPages.Count} page(s); page {(bad != 0 ? bad : 0)} isn't one of them.");
+                pages = wanted.Select(p => allPages[p - 1]).ToList();
+            }
+            // source page objects that are not copied: references to them become null (nothing of theirs is carried over)
+            var leftOut = new HashSet<int>(allPages.Where(p => p.Num >= 0).Select(p => p.Num));
+            leftOut.ExceptWith(pages.Where(p => p.Num >= 0).Select(p => p.Num));
             if (pageNums.Count + pages.Count > limits.MaxPdfPages) throw new DocumentRejectedException("too_large", $"Together the PDFs have more than {limits.MaxPdfPages} pages.");
             var map = new Dictionary<int, int>();
             var queue = new Queue<int>();
             int Map(int src)
             {
                 if (map.TryGetValue(src, out var n)) return n;
+                if (leftOut.Contains(src)) return 0;
                 if (!pdf.Exists(src)) throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (a page refers to a part that is missing).");
                 objects.Add([]);
                 n = objects.Count;
@@ -213,6 +241,8 @@ public static class PdfCombiner
             var slots = new List<int>();
             foreach (var (_, num) in pages)
             {
+                // the same page asked for twice gets its own copy each time (a page object is in the tree once)
+                if (num >= 0 && map.ContainsKey(num)) { objects.Add([]); slots.Add(objects.Count); continue; }
                 objects.Add([]);
                 slots.Add(objects.Count);
                 if (num >= 0) map.TryAdd(num, objects.Count);
@@ -334,7 +364,11 @@ public static class PdfCombiner
                     else sb.Append(ch);
                 }
                 break;
-            case PdfTextExtractor.PdfRef r: sb.Append(map(r.Num).ToString(Inv)).Append(" 0 R"); break;
+            case PdfTextExtractor.PdfRef r:
+                var to = map(r.Num);
+                if (to == 0) sb.Append("null");          // a page that was left out (split)
+                else sb.Append(to.ToString(Inv)).Append(" 0 R");
+                break;
             case List<object?> list:
                 sb.Append('[');
                 for (var i = 0; i < list.Count; i++) { if (i > 0) sb.Append(' '); Write(sb, list[i], map, removed, resolve, depth + 1); }

@@ -54,7 +54,7 @@ public static class DeferredToolGroups
     [
         new("code_list_files", false), new("code_read_file", false), new("code_search", false), new("code_find_build_errors", false),
         new("code_propose_patch", false), new("code_apply_patch", true), new("code_undo_patch", true), new("code_build_plan", false), new("code_build_check", true),
-        new("create_diagram", true), new("create_image_composition", true), new("create_map", true), new("files_combine_pdfs", true),
+        new("create_diagram", true), new("create_image_composition", true), new("create_map", true), new("files_combine_pdfs", true), new("files_split_pdf", true),
     ];
 
     /// <summary>Code workspaces (U7), creative files, labelled maps (B16) and PDF combine (B31).</summary>
@@ -65,7 +65,7 @@ public static class DeferredToolGroups
         [
             new CodeListFilesTool(s), new CodeReadFileTool(s), new CodeSearchTool(s), new CodeFindBuildErrorsTool(s), new CodeProposePatchTool(s),
             new CodeApplyPatchTool(s), new CodeUndoPatchTool(s), new CodeBuildPlanTool(s), new CodeBuildCheckTool(s),
-            new CreateDiagramTool(scope), new CreateImageCompositionTool(scope), new CreateMapTool(scope), new CombinePdfsTool(scope),
+            new CreateDiagramTool(scope), new CreateImageCompositionTool(scope), new CreateMapTool(scope), new CombinePdfsTool(scope), new SplitPdfTool(scope),
         ];
     }
     public static readonly IReadOnlyList<DeferredTool> TaskTools =

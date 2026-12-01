@@ -50,7 +50,7 @@ public static class U9Catalog
             // U7 code, creative and the bundled SDK capability (registered by CapabilityHost)
             new CodeListFilesTool(code), new CodeReadFileTool(code), new CodeSearchTool(code), new CodeFindBuildErrorsTool(code), new CodeProposePatchTool(code),
             new CodeApplyPatchTool(code), new CodeUndoPatchTool(code), new CodeBuildPlanTool(code), new CodeBuildCheckTool(code),
-            new CreateDiagramTool(scope), new CreateImageCompositionTool(scope), new CreateMapTool(scope), new CombinePdfsTool(scope),
+            new CreateDiagramTool(scope), new CreateImageCompositionTool(scope), new CreateMapTool(scope), new CombinePdfsTool(scope), new SplitPdfTool(scope),
             Capability(new TemplateCapability()),
         ];
     }
@@ -131,7 +131,7 @@ public sealed class U9ToolSelectionTests
         var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(103, All.Count);                    // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs
+        Assert.Equal(104, All.Count);                    // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf
     }
 
     [Fact]

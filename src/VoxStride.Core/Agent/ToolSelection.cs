@@ -41,7 +41,7 @@ public sealed class ToolSelector
              "faail", "failen", @"hata\w*", @"mita\w*", "delete karo", "naam badlo", "naam badal", "copy karo", "move karo", "rakh do", "saaf", "tarteeb", @"dhoo?n?d\w*", @"dhund\w*", @"talash\w*",
              "فائل", "فولڈر", "ڈیسک ٹاپ", "ہٹاؤ", "ہٹا دو", "مٹاؤ", "ڈیلیٹ", "نام بدل", "ترتیب", "ڈھونڈ", "تلاش"]),
         new("documents", "Read, compare and create documents (PDF, Word, Excel, PowerPoint, CSV, text); edit workbook cells; write into an editor",
-            ["files_read_document", "files_compare_documents", "files_create_document", "files_edit_workbook", "files_undo_document_edit", "editor_write_new_document", "files_combine_pdfs"],
+            ["files_read_document", "files_compare_documents", "files_create_document", "files_edit_workbook", "files_undo_document_edit", "editor_write_new_document", "files_combine_pdfs", "files_split_pdf"],
             ["document", "documents", "doc", "docx", "pdf", "word", "excel", "xlsx", "xls", "spreadsheet", "sheet", "workbook", "cell", "cells", "powerpoint", "pptx", "slides?", "presentation", "csv", "report", "letter", "essay", "notepad", "editor", "write", "summari[sz]e", "compare", "table", "combine", "merge", "join",
              @"likh\w*", @"parh\w*", @"padh\w*", "khat", "darkhwast", "dastavez", "report bana", "sheet bana",
              "دستاویز", "لکھو", "لکھ دو", "پڑھو", "خط", "درخواست", "ایکسل", "رپورٹ"]),

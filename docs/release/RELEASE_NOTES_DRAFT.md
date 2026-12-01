@@ -32,7 +32,7 @@ recorded in the phase files (`docs/intelligence/phases/U00.md`–`U06.md`, `G02-
 
 See `KNOWN_LIMITATIONS.md`. In short: the installer is not code-signed (Windows shows an "unknown publisher" warning);
 real-PC voice, multi-monitor and live-provider behaviour are not yet verified by the owner; no software installation via
-winget yet; no PDF split; character art for five of six characters is still pending.
+winget yet; character art for five of six characters is still pending.
 
 ## Before this can be published (owner)
 
