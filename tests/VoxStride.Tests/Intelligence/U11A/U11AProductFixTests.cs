@@ -24,6 +24,11 @@ public sealed class U11AProductFixTests
     [InlineData("stop")]
     [InlineData("cancel")]
     [InlineData("VoxStride stop")]
+    [InlineData("ruko")]                                       // integration review: the owner's languages, whole phrase only
+    [InlineData("bas")]
+    [InlineData("band karo")]
+    [InlineData("رکو")]
+    [InlineData("بس")]
     public async Task F5_typed_stop_while_a_run_is_active_stops_it(string words)
     {
         var (rig, run) = await LongRunAsync();
@@ -34,6 +39,16 @@ public sealed class U11AProductFixTests
         Assert.True(Directory.GetFiles(rig.Docs).Length < 8, "the run continued after stop");
         Assert.DoesNotContain(rig.Notices, n => n.StartsWith("Busy", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("Ruko!", true)]
+    [InlineData("VoxStride, bas.", true)]
+    [InlineData("بند کرو", true)]
+    [InlineData("bas stop pe utar do", false)]               // a sentence containing the word is not a stop
+    [InlineData("ruko mat, file banao", false)]
+    [InlineData("basket", false)]
+    public void F5_urdu_stops_are_whole_phrases_only(string words, bool stop) =>
+        Assert.Equal(stop, VoxStride.Core.Voice.ConversationCoordinator.IsUrduStop(words));
 
     [Fact]
     public async Task F5_wake_word_stop_while_a_run_is_active_stops_it()

@@ -66,6 +66,8 @@ public sealed class FakeDesktop : IUiAutomation
     public Action<Win, Ctl?, KeyChord>? OnKeys { get; set; }
     /// <summary>Runs just before input would be sent: tests use it to change the world at the worst moment.</summary>
     public Action? BeforeInput { get; set; }
+    /// <summary>Runs before every observation: tests use it for content that changes by itself (a ticking clock).</summary>
+    public Action? BeforeObserve { get; set; }
 
     private readonly ConcurrentDictionary<(string Scope, string Win), Dictionary<string, Ctl>> _maps = new();
     private readonly ConcurrentDictionary<string, int> _next = new();
@@ -103,6 +105,7 @@ public sealed class FakeDesktop : IUiAutomation
 
     public Task<UiSnapshot?> ObserveAsync(string scope, string id, string? filter, int max, CancellationToken ct)
     {
+        BeforeObserve?.Invoke();
         if (Find(id) is not { } w) return Task.FromResult<UiSnapshot?>(null);
         var map = new Dictionary<string, Ctl>(StringComparer.Ordinal);
         var list = new List<UiElement>();

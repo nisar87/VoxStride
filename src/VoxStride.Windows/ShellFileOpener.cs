@@ -33,11 +33,13 @@ public sealed class ShellFileOpener(FileScope scope) : IFileOpener, IFileLaunche
         }
     }
 
-    /// <summary>files_open (U11-A): the file's default app, or an installed app given by the catalog (an .exe only; the
-    /// catalog never lists shells). The tool has already checked scope and type; both are re-checked here.</summary>
+    /// <summary>files_open (U11-A): the file's default app, or an installed viewer/editor given by the catalog (an .exe on
+    /// <see cref="OpenFileTool.ViewerApps"/>: never an interpreter or script host). The tool has already checked scope, type
+    /// and app; all are re-checked here.</summary>
     public Task<bool> OpenAsync(string fullPath, AppEntry? app, CancellationToken ct)
     {
-        if (!scope.TryResolve(fullPath, out var full, out _) || !OpenFileTool.AllowedTypes.Contains(Path.GetExtension(full)) || !File.Exists(full)) return Task.FromResult(false);
+        if (!scope.TryResolve(fullPath, out var full, out _) || full.IndexOf(':', 2) >= 0 || !OpenFileTool.AllowedTypes.Contains(Path.GetExtension(full)) || !File.Exists(full)) return Task.FromResult(false);
+        if (app is not null && !OpenFileTool.ViewerApps.Contains(WorkspaceRules.ExeName(app.LaunchTarget))) { Log.Warn("files", $"refused to open a file with {app.DisplayName}: not a viewer/editor"); return Task.FromResult(false); }
         try
         {
             ProcessStartInfo psi;

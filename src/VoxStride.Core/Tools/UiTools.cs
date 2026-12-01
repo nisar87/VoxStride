@@ -370,9 +370,12 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
         if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         var windowId = Str(args, "windowId");
         var action = Str(args, "action", "invoke");
-        // U11-A F-7: a plain press has no state of its own to read back; record what the app shows now, so a visible change
-        // afterwards (a control's text or value, a control or window appearing or disappearing) can verify it
-        var before = action == "invoke" ? await PressSignatureAsync(ctx, windowId, ct) : null;
+        // U11-A F-7 (review): a plain press has no state of its own to read back. Record what the window shows now, twice,
+        // so elements that change by themselves (clocks, timers, progress) are known, then accept only a change in the
+        // pressed control itself, a new window of the same app, the window closing, or a settled change of a non-ticking
+        // text/value element of that window (the press's visible result). Anything else stays Unverified.
+        ctx.Items.TryGetValue("el:" + Str(args, "elementId"), out var pressedObj);
+        var before = action == "invoke" ? await PressBaselineAsync(ctx, windowId, pressedObj as UiElement, ct) : null;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.InvokeAsync(Scope(ctx), windowId, Str(args, "elementId"), action, ct);
         if (!r.Ok) return ToolResult.Fail(r.Error ?? "invoke_failed", r.Message ?? "That didn't work.");
@@ -383,50 +386,111 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
             verified = true;
             message = message.TrimEnd('.') + ". " + change;
         }
-        return new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue }, null, message, verified, false, [], null, TimeSpan.Zero);
+        // text quoted from the app's window is the app's content: data, never instructions
+        return new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue, ["untrusted"] = true }, null, message, verified, false, [], null, TimeSpan.Zero);
     }
 
-    private static readonly TimeSpan PressSettle = TimeSpan.FromMilliseconds(1500);
+    /// <summary>Time between the two baseline observations (elements that change in it are "ticking"), and how long the
+    /// tool waits for a press to show a result. Internal so tests can shorten them.</summary>
+    internal static TimeSpan TickProbe = TimeSpan.FromMilliseconds(250);
+    internal static TimeSpan PressSettle = TimeSpan.FromMilliseconds(1500);
 
     private string VerifyScope(ToolContext ctx) => "verify-press:" + ctx.Auth.RunId.ToString("N");
 
-    /// <summary>What the window shows (role/name/value of its controls) and how many windows its process has.</summary>
-    private async Task<(HashSet<string> Items, int Windows, int ProcessId)?> PressSignatureAsync(ToolContext ctx, string windowId, CancellationToken ct)
+    internal sealed record PressBaseline(UiElement? Pressed, IReadOnlyList<UiElement> Elements, HashSet<int> Ticking, HashSet<string> WindowIds, int ProcessId);
+
+    private async Task<UiSnapshot?> SnapAsync(ToolContext ctx, string windowId, CancellationToken ct)
+    {
+        var snap = await Session.Ui.ObserveAsync(VerifyScope(ctx), windowId, null, 300, ct);
+        Session.Ui.ReleaseScope(VerifyScope(ctx));
+        return snap;
+    }
+
+    private async Task<PressBaseline?> PressBaselineAsync(ToolContext ctx, string windowId, UiElement? pressed, CancellationToken ct)
     {
         try
         {
             var w = await Session.Ui.GetWindowAsync(windowId, ct);
-            var snap = await Session.Ui.ObserveAsync(VerifyScope(ctx), windowId, null, 300, ct);
-            Session.Ui.ReleaseScope(VerifyScope(ctx));
-            if (w is null || snap is null) return null;
-            var windows = (await Session.Ui.ListWindowsAsync(ct)).Count(x => x.ProcessId == w.ProcessId);
-            return (snap.Elements.Select(e => $"{e.Role}|{e.Name}|{e.Value}").ToHashSet(StringComparer.Ordinal), windows, w.ProcessId);
+            var a = await SnapAsync(ctx, windowId, ct);
+            if (w is null || a is null) return null;
+            await Task.Delay(TickProbe, ct);
+            var b = await SnapAsync(ctx, windowId, ct);
+            if (b is null) return null;
+            var ticking = new HashSet<int>();
+            if (a.Elements.Count == b.Elements.Count)
+            {
+                for (var i = 0; i < a.Elements.Count; i++) if (Key(a.Elements[i]) != Key(b.Elements[i])) ticking.Add(i);
+            }
+            else for (var i = 0; i < b.Elements.Count; i++) ticking.Add(i);   // the window is restructuring itself: no slot is trusted
+            var windows = (await Session.Ui.ListWindowsAsync(ct)).Where(x => x.ProcessId == w.ProcessId).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+            return new PressBaseline(pressed, b.Elements, ticking, windows, w.ProcessId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
     }
 
-    /// <summary>Re-observes for a short while; returns a description of the first visible change, or null if nothing changed.</summary>
-    private async Task<string?> ChangeAfterPressAsync(ToolContext ctx, string windowId, (HashSet<string> Items, int Windows, int ProcessId) before, CancellationToken ct)
+    private static string Key(UiElement e) => $"{e.Role}|{e.Name}|{e.Value}|{e.Enabled}";
+
+    /// <summary>Roles and texts that change on their own (progress, clocks, timers, counters) never verify a press.</summary>
+    internal static bool SelfChanging(UiElement e) =>
+        e.Role.Contains("progress", StringComparison.OrdinalIgnoreCase) || e.Role.Contains("timer", StringComparison.OrdinalIgnoreCase)
+        || e.Role.Contains("clock", StringComparison.OrdinalIgnoreCase) || e.Role.Contains("spinner", StringComparison.OrdinalIgnoreCase)
+        || ClockLike.IsMatch(e.Name) || e.Value is { } v && ClockLike.IsMatch(v);
+
+    private static readonly System.Text.RegularExpressions.Regex ClockLike = new(
+        @"^\s*(\d{1,2}:\d{2}(:\d{2})?(\s?[AaPp][Mm])?|\d{1,3}(\.\d+)?\s?%|\d+(\.\d+)?\s?(s|sec|secs|seconds|ms|min|mins)( left| remaining| elapsed)?)\s*$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(50));
+
+    private static bool TextLike(UiElement e) =>
+        e.Role is "text" or "edit" or "document" or "label" or "statusbar" or "status" or "heading" or "static" or "group" || e.Role.Contains("text", StringComparison.OrdinalIgnoreCase);
+
+    private static UiElement? FindPressed(IReadOnlyList<UiElement> now, UiElement pressed) =>
+        pressed.AutomationId is { Length: > 0 } aid
+            ? now.FirstOrDefault(e => e.Role == pressed.Role && e.AutomationId == aid)
+            : now.FirstOrDefault(e => e.Role == pressed.Role && e.Name == pressed.Name);
+
+    /// <summary>Re-observes for a short while; returns a description of the first press-related change, or null.</summary>
+    private async Task<string?> ChangeAfterPressAsync(ToolContext ctx, string windowId, PressBaseline before, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow + PressSettle;
+        int? candidate = null; string? candidateKey = null;
         while (true)
         {
             try
             {
-                var windows = (await Session.Ui.ListWindowsAsync(ct)).Count(x => x.ProcessId == before.ProcessId);
-                if (windows != before.Windows) return windows > before.Windows ? "A new window opened." : "A window closed.";
-                var snap = await Session.Ui.ObserveAsync(VerifyScope(ctx), windowId, null, 300, ct);
-                Session.Ui.ReleaseScope(VerifyScope(ctx));
+                var newWindow = (await Session.Ui.ListWindowsAsync(ct)).FirstOrDefault(x => x.ProcessId == before.ProcessId && !before.WindowIds.Contains(x.Id));
+                if (newWindow is not null) return "A new window of the same app opened.";
+                var snap = await SnapAsync(ctx, windowId, ct);
                 if (snap is null) return "The window closed.";
-                var now = snap.Elements.Select(e => $"{e.Role}|{e.Name}|{e.Value}").ToHashSet(StringComparer.Ordinal);
-                if (!now.SetEquals(before.Items))
+                var now = snap.Elements;
+                if (before.Pressed is { } p)
                 {
-                    var shown = now.Except(before.Items).Select(x => x.Split('|')).FirstOrDefault(p => p.Length == 3 && (p[1].Length > 0 || p[2].Length > 0));
-                    return shown is null ? "The window changed." : $"The window now shows \"{Cut(shown[2].Length > 0 ? shown[2] : shown[1])}\".";
+                    var after = FindPressed(now, p);
+                    if (after is null && !snap.Truncated) return "The pressed control changed.";
+                    if (after is not null && (after.Value != p.Value || after.Enabled != p.Enabled))
+                        return after.Enabled != p.Enabled ? (after.Enabled ? "The pressed control is enabled now." : "The pressed control is disabled now.") : "The pressed control changed its value.";
+                }
+                if (now.Count == before.Elements.Count)
+                {
+                    // the press's visible result: a non-ticking text/value element changed, and stayed changed for one more look
+                    int? found = null;
+                    for (var i = 0; i < now.Count; i++)
+                    {
+                        if (before.Ticking.Contains(i) || Key(now[i]) == Key(before.Elements[i])) continue;
+                        if (now[i].Role != before.Elements[i].Role || !TextLike(now[i]) || SelfChanging(now[i]) || SelfChanging(before.Elements[i])) continue;
+                        found = i; break;
+                    }
+                    if (found is { } f)
+                    {
+                        if (candidate == f && candidateKey == Key(now[f]))
+                            return $"The window now shows \"{Cut(now[f].Value is { Length: > 0 } v ? v : now[f].Name)}\" (text from the app).";
+                        candidate = f; candidateKey = Key(now[f]);
+                    }
+                    else { candidate = null; candidateKey = null; }
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
-            if (DateTime.UtcNow >= deadline) return null;
+            if (DateTime.UtcNow >= deadline && candidate is null) return null;
+            if (DateTime.UtcNow >= deadline + PressSettle) return null;          // hard stop even while something keeps changing
             await Task.Delay(150, ct);
         }
     }

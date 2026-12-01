@@ -1,0 +1,111 @@
+# U11-B SEALED HOLDOUT (written 2026-12-01 before any router change; never used for development).
+# Columns: lang <TAB> expected <TAB> text. lang: en | ru (Roman Urdu) | ur (Urdu script) | mix (code-mixed).
+# expected: free:<L> | drives | launch:<DisplayName> | organize:<folder>[:Cat+Cat] | undo | temp ; several joined by ';' in order.
+# App catalog the set is defined against (tests/VoxStride.Tests/Intelligence/U11B/RouterEvalCatalog.cs, same resolution rules as
+# the Windows AppCatalog: exact alias, else unique alias prefix): Notepad, Notepad++, Calculator, Paint, Microsoft Edge (edge),
+# Google Chrome (chrome), Word, Excel, Visual Studio Code (vs code, code), Visual Studio 2026 (visual studio), Spotify,
+# Snipping Tool, WhatsApp.
+en	free:C	how much space have I got left on C
+en	free:D	is there much room left on the D drive
+en	free:C	c drive free space
+en	free:E	how full is my E drive
+en	free:C	tell me how much storage is free on C:
+en	free:D	what's the remaining space on drive D
+en	drives	which drives do I have
+en	drives	show me all my hard drives
+en	drives	list my disks with free space
+en	launch:Calculator	could you open the calculator please
+en	launch:Notepad	launch notepad for me
+en	launch:Google Chrome	open chrome
+en	launch:Paint	pull up paint
+en	launch:Microsoft Edge	can you start edge
+en	launch:Word	I'd like to open word
+en	launch:Spotify	open spotify real quick
+en	launch:Visual Studio Code	please launch vs code
+en	launch:Excel	start excel for me please
+en	launch:Snipping Tool	open up the snipping tool
+en	organize:downloads	clean up my downloads folder
+en	organize:desktop	my desktop is a mess, organize it
+en	organize:documents	sort out the documents folder by file type
+en	organize:desktop:PDFs	tidy the desktop but leave the pdfs where they are
+en	organize:downloads:Installers	organize downloads except the installers
+en	organize:desktop:Images+Videos	arrange my desktop, don't touch photos or videos
+en	organize:downloads:Archives	sort my downloads by type and keep the zip files as they are
+en	undo	undo the last thing you did
+en	undo	revert the changes
+en	undo	can you undo that please
+en	temp	clear out the temp files
+en	temp	please delete temporary files
+en	temp	wipe my temp folder
+en	free:C;launch:Notepad	check the space on C then open notepad
+en	launch:Calculator;free:D	open calculator and then tell me the free space on D
+en	drives	what disks are on this pc
+en	free:C	how much disk space is available on c
+ru	free:C	C drive mein kitni jagah hai
+ru	free:D	D drive me kitni space bachi hai
+ru	free:C	c drive ki jagah check karo
+ru	free:E	E drive mein kitna space khali hai
+ru	free:C	zara batao C mein kitni jaga reh gayi hai
+ru	free:D	d drive kitni bhari hui hai
+ru	drives	meri saari drives dikhao
+ru	drives	computer mein kaun kaun si drives hain
+ru	launch:Notepad	notepad kholo
+ru	launch:Calculator	calculator khol do
+ru	launch:Google Chrome	chrome chala do
+ru	launch:Paint	zara paint kholna
+ru	launch:Word	word khol dein
+ru	launch:Microsoft Edge	edge browser chalao
+ru	launch:Excel	mujhe excel kholna hai
+ru	launch:WhatsApp	whatsapp kholiye
+ru	organize:desktop	mera desktop tarteeb se laga do
+ru	organize:downloads	downloads folder ko organize kar do
+ru	organize:documents	documents wala folder saaf kar do
+ru	organize:desktop:PDFs	desktop organize karo lekin pdf files ko mat chhedna
+ru	organize:downloads:Images	tasveeron ko chhor kar downloads organize kardo
+ru	organize:desktop:Archives+Installers	desktop arrange karo, zip files aur installers ko chhod do
+ru	undo	jo abhi kiya hai wo wapas karo
+ru	undo	undo kar do
+ru	undo	pehle jaisa kar do
+ru	temp	temp files saaf kar do
+ru	temp	temporary files delete kar dijiye
+ru	free:C;launch:Notepad	c drive ki space batao phir notepad kholo
+ur	free:C	سی ڈرائیو میں کتنی جگہ ہے؟
+ur	free:D	ڈی ڈرائیو میں کتنی جگہ خالی ہے
+ur	free:C	C ڈرائیو کی خالی جگہ بتائیں
+ur	drives	میری ساری ڈرائیوز دکھاؤ
+ur	launch:Notepad	نوٹ پیڈ کھولو
+ur	launch:Calculator	کیلکولیٹر کھول دیں
+ur	launch:Google Chrome	کروم چلاؤ
+ur	launch:Paint	پینٹ کھول دو
+ur	launch:Word	ورڈ کھولیں
+ur	organize:desktop	ڈیسک ٹاپ کو ترتیب دو
+ur	organize:downloads	ڈاؤن لوڈز فولڈر کو ترتیب سے رکھو
+ur	organize:documents	ڈاکیومنٹس صاف کر دو
+ur	organize:desktop:Images	تصویروں کے علاوہ ڈیسک ٹاپ ترتیب دو
+ur	undo	واپس کر دو
+ur	undo	پہلے جیسا کر دیں
+ur	temp	عارضی فائلیں صاف کرو
+ur	temp	ٹیمپ فائلیں ڈیلیٹ کر دو
+ur	free:E	ای ڈرائیو میں کتنی جگہ بچی ہے
+ur	launch:Microsoft Edge	ایج کھولو
+ur	drives	کمپیوٹر میں کون کون سی ڈرائیوز ہیں
+mix	free:C	please C drive ka free space check karo
+mix	free:D	D drive pe kitna storage left hai
+mix	free:C	yaar check karo C mein space kitni hai
+mix	drives	show karo meri drives
+mix	launch:Notepad	please notepad open kar do
+mix	launch:Calculator	bhai calculator launch karo
+mix	launch:Google Chrome	chrome start kar do please
+mix	launch:Visual Studio Code	vs code open karo jaldi
+mix	launch:Paint	zara open paint
+mix	organize:desktop	mera desktop organize kar do please
+mix	organize:downloads:PDFs	downloads organize karo but pdfs ko leave karo
+mix	organize:documents	documents folder sort kar do by type
+mix	undo	ye undo kar do please
+mix	undo	last change revert karo
+mix	temp	temp files clean kar do
+mix	temp	please temporary files remove karo
+mix	free:C	C ڈرائیو میں کتنی space ہے
+mix	launch:Notepad	notepad کھولو
+mix	organize:desktop	desktop کو organize کرو
+mix	free:C;launch:Calculator	pehle C drive ki free space batao, phir calculator kholo

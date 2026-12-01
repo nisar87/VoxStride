@@ -1,0 +1,229 @@
+# U11-B DEVELOPMENT SET (used freely while building the router). Same format as holdout-u11b.tsv; 'defer' = must not route locally.
+# Integration review (U10+U11): 'clean'/'saaf'/'safai' + folder and 'undo everything'/'put everything back' are ambiguous and now defer (5 rows relabelled).
+en	free:C	how much space is left on C
+en	free:C	how much free space do I have on C
+en	free:D	what's the free space on D
+en	free:C	check free space on the C drive
+en	free:C	space left on c
+en	free:E	how much room is there on E
+en	free:C	how much storage is left on my c drive
+en	free:D	show me the available space on drive d
+en	free:C	what is the remaining disk space on C:
+en	free:C	how much space do I have left on see drive
+en	free:D	is D drive full
+en	free:C	check C drive
+en	free:C	how big is my C drive
+en	free:F	free space on F
+en	free:C	can you check how much space is on C please
+en	free:C	tell me the free space on C drive
+en	free:D	get me the free space of the D drive
+en	free:C	how much storage do I have on C
+en	free:C	how much space is available on my C: drive
+en	free:D	how much space is free on D
+en	drives	list my drives
+en	drives	show all drives
+en	drives	what drives are there
+en	drives	how many drives do I have
+en	drives	show me the drives and their free space
+en	drives	list all disks
+en	drives	show the drives on this computer
+en	drives	how much space is on all my drives
+en	launch:Notepad	open notepad
+en	launch:Notepad	please launch notepad
+en	launch:Calculator	start the calculator
+en	launch:Calculator	can you open calculator for me
+en	launch:Paint	open paint
+en	launch:Paint	fire up paint please
+en	launch:Microsoft Edge	open microsoft edge
+en	launch:Microsoft Edge	launch edge
+en	launch:Google Chrome	start chrome
+en	launch:Google Chrome	could you open google chrome
+en	launch:Word	open word please
+en	launch:Excel	open up excel
+en	launch:Spotify	would you open spotify
+en	launch:Visual Studio Code	open vs code
+en	launch:Snipping Tool	launch snipping tool
+en	launch:WhatsApp	open whatsapp for me please
+en	launch:Notepad++	run notepad plus plus
+en	launch:Notepad	i want to open notepad
+en	launch:Calculator	bring up the calculator app
+en	launch:Excel	kindly open excel
+en	launch:Google Chrome	open the chrome browser
+en	launch:Notepad	open notepad now
+en	organize:desktop	organize my desktop
+en	organize:desktop	tidy up the desktop
+en	organize:downloads	organize my downloads
+en	organize:downloads	sort the downloads folder by type
+en	organize:documents	arrange my documents folder
+en	defer	clean up my desktop please
+en	organize:downloads	sort out my downloads
+en	organize:desktop	group my desktop files by type
+en	organize:desktop	put my desktop in order
+en	organize:documents	organise the documents
+en	organize:desktop:PDFs	organize my desktop but leave the pdfs alone
+en	organize:downloads:Archives	tidy downloads and don't touch the zip files
+en	organize:desktop:Images	sort my desktop except the pictures
+en	organize:downloads:Installers+Archives	organize downloads, keep installers and zip files where they are
+en	organize:desktop:Audio	organize the desktop excluding music
+en	organize:documents:Spreadsheets	organize documents but don't move the spreadsheets
+en	organize:desktop:Videos	arrange my desktop and skip the videos
+en	organize:downloads:Images	organize downloads apart from the photos
+en	undo	undo
+en	undo	undo that
+en	undo	revert that please
+en	undo	undo what you just did
+en	undo	reverse the last change
+en	undo	undo the organization
+en	defer	put everything back
+en	undo	can you undo the last action
+en	temp	clean up temp files
+en	temp	delete my temporary files
+en	temp	clear the temp folder
+en	temp	remove temp files please
+en	temp	get rid of the temporary files
+en	temp	empty the temp folder
+en	free:C;launch:Notepad	check space on C and then open notepad
+en	drives;launch:Calculator	list my drives then open calculator
+en	launch:Paint;launch:Notepad	open paint and open notepad
+en	free:C;free:D	how much space is left on C and how much space is left on D
+en	free:C	check how much space is left on C. also tell me total capacity
+ru	free:C	C drive mein kitni jagah bachi hai
+ru	free:C	c drive me kitni jaga hai
+ru	free:D	d drive mein kitni space hai
+ru	free:C	C drive ki free space batao
+ru	free:C	c drive ki khali jagah batao
+ru	free:E	e drive mein kitna space bacha hai
+ru	free:D	d drive check karo
+ru	free:C	c drive mein jagah kitni hai batao
+ru	free:C	zara dekho c drive mein kitni jagah hai
+ru	free:C	c mein kitni jagah baqi hai
+ru	free:D	d drive bhar gayi hai kya
+ru	free:C	c drive ki storage kitni hai
+ru	drives	meri drives dikhao
+ru	drives	saari drives batao
+ru	drives	kitni drives hain
+ru	drives	sab drives ki list do
+ru	launch:Notepad	notepad khol do
+ru	launch:Calculator	calculator kholo
+ru	launch:Paint	paint chalao
+ru	launch:Google Chrome	chrome kholiye
+ru	launch:Microsoft Edge	edge khol dein
+ru	launch:Word	word kholna
+ru	launch:Excel	zara excel khol do
+ru	launch:Spotify	spotify chala do
+ru	launch:Notepad	notepad ko kholo
+ru	launch:WhatsApp	whatsapp khol dijiye
+ru	launch:Calculator	mujhe calculator chahiye kholo
+ru	launch:Notepad	notepad chalaiye
+ru	organize:desktop	mera desktop organize karo
+ru	organize:desktop	desktop ko tarteeb do
+ru	organize:downloads	downloads ko tarteeb se rakho
+ru	organize:documents	documents folder arrange kardo
+ru	defer	desktop saaf kar do
+ru	organize:downloads	meri downloads ko sort karo
+ru	organize:desktop	desktop ki files type ke hisaab se organize karo
+ru	organize:desktop:PDFs	pdf ko chhor kar desktop organize karo
+ru	organize:downloads:Images	downloads organize karo lekin tasveerein mat hilana
+ru	organize:desktop:Archives	desktop organize karo, zip files ko chhod do
+ru	organize:documents:Audio	gaanon ke ilawa documents tarteeb do
+ru	organize:desktop:Videos	videos ke siwa desktop organize kardo
+ru	undo	undo karo
+ru	undo	wapas karo
+ru	undo	wapis kar do
+ru	undo	jo kiya wo wapas kar do
+ru	undo	pehle jaisa karo
+ru	temp	temp files delete karo
+ru	temp	temporary files saaf karo
+ru	temp	temp files mita do
+ru	temp	temp files hata do
+ru	launch:Notepad;free:C	notepad kholo aur phir c drive ki jagah batao
+ru	drives;launch:Paint	drives dikhao uske baad paint kholo
+ur	free:C	سی ڈرائیو میں کتنی جگہ بچی ہے
+ur	free:D	ڈی ڈرائیو میں کتنی جگہ باقی ہے
+ur	free:C	سی ڈرائیو کی خالی جگہ بتاؤ
+ur	free:C	C ڈرائیو میں کتنی جگہ ہے
+ur	drives	ڈرائیوز دکھاؤ
+ur	drives	ساری ڈرائیوز بتاؤ
+ur	launch:Notepad	نوٹ پیڈ کھول دو
+ur	launch:Calculator	کیلکولیٹر کھولو
+ur	launch:Paint	پینٹ چلاؤ
+ur	launch:Google Chrome	کروم کھول دیں
+ur	launch:Excel	ایکسل کھولو
+ur	launch:Microsoft Edge	ایج چلا دو
+ur	organize:desktop	ڈیسک ٹاپ ترتیب دو
+ur	organize:downloads	ڈاؤن لوڈز کو ترتیب دیں
+ur	defer	ڈیسک ٹاپ صاف کرو
+ur	organize:documents	ڈاکیومنٹس ترتیب سے رکھو
+ur	organize:desktop:PDFs	پی ڈی ایف کو چھوڑ کر ڈیسک ٹاپ ترتیب دو
+ur	undo	واپس کرو
+ur	undo	پہلے جیسا کرو
+ur	temp	ٹیمپ فائلیں صاف کرو
+ur	temp	عارضی فائلیں ڈیلیٹ کر دیں
+ur	launch:Notepad;free:C	نوٹ پیڈ کھولو پھر سی ڈرائیو کی جگہ بتاؤ
+mix	free:C	C drive ka space check karo
+mix	free:C	please c drive ki free space check kar do
+mix	free:D	D drive mein kitna free space hai
+mix	free:C	c drive pe kitni space left hai
+mix	drives	meri drives show karo
+mix	drives	all drives ki list dikhao
+mix	launch:Notepad	notepad open karo
+mix	launch:Calculator	calculator open kar do please
+mix	launch:Paint	paint launch kardo
+mix	launch:Google Chrome	plz chrome start karo
+mix	launch:Excel	excel open kijiye
+mix	launch:Word	yaar word open karo
+mix	launch:Notepad	zara please notepad open kar dein
+mix	organize:desktop	desktop organize karo
+mix	organize:downloads	downloads folder organize kar do please
+mix	organize:documents	documents ko sort karo
+mix	defer	desktop ko clean up kar do
+mix	organize:desktop:PDFs	desktop organize karo but pdfs ko chhor do
+mix	organize:downloads:Installers	downloads organize karo except installers
+mix	undo	undo kardo please
+mix	undo	ye revert kar do
+mix	temp	temp files delete kar do please
+mix	temp	temporary files clear karo
+mix	free:C	سی drive میں کتنی space ہے
+mix	launch:Calculator	calculator کھول دو
+mix	organize:downloads	downloads کو organize کرو
+mix	launch:Notepad;free:C	notepad open karo phir C drive ki space batao
+en	defer	open notepad and type hello
+en	defer	do not open calculator
+en	defer	if there is less than 10 GB on C, tell me
+en	defer	clean up C drive
+en	defer	delete all my downloads
+en	defer	open the downloads folder
+en	defer	organize my desktop by size
+en	defer	organize my music folder
+en	defer	open chrome at 5 pm
+en	defer	open notepad actually open paint
+en	defer	open my budget spreadsheet
+en	defer	how much ram do I have
+en	defer	how much space does my desktop use
+en	defer	format the D drive
+en	defer	free up some space
+en	defer	undo my last email
+en	defer	close chrome
+en	defer	open it
+en	defer	organize my desktop and then delete the pdfs
+en	defer	open notepad and calculator
+ru	defer	calculator mat kholo
+ru	defer	agar d drive bhar gayi to batana
+ru	defer	d drive saaf karo
+ru	defer	desktop ki sab files delete kar do
+ru	defer	chrome band kar do
+ru	defer	5 baje notepad kholna
+ru	defer	notepad kholo aur usme hello likho
+ru	defer	music folder organize karo
+ru	defer	desktop ko size ke hisaab se organize karo
+ru	defer	c drive mein jagah khali karo
+ur	defer	کیلکولیٹر مت کھولو
+ur	defer	ڈی ڈرائیو کھولو
+ur	defer	ساری فائلیں ڈیلیٹ کر دو
+ur	defer	اگر جگہ کم ہو تو بتانا
+mix	defer	chrome open karo aur facebook kholo
+mix	defer	desktop organize karo but sirf pdfs
+mix	defer	temp files delete mat karo
+mix	defer	notepad open karo if possible
+mix	defer	C drive full ho to clean karo
+mix	defer	excel open karo aur sales sheet banao
