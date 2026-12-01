@@ -1,0 +1,51 @@
+name: Long-session soak (manual)
+
+# U11-C, master plan 8 "Long sessions": the 2-hour offline/fixture soak of the typed product stack. Runs only when
+# started by hand (Actions > Long-session soak > Run workflow). CI's normal runs use the shortened soak (20 s).
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Soak duration in minutes"
+        required: false
+        default: "120"
+      paceMs:
+        description: "Pause between typed turns (ms)"
+        required: false
+        default: "250"
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  CI: "true"
+  INTELLIGENCE_RESULTS_DIR: ${{ github.workspace }}/TestResults/intelligence
+
+jobs:
+  soak:
+    name: Soak (typed product stack, scripted provider)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Soak
+        env:
+          MINUTES: ${{ inputs.minutes }}
+          PACE: ${{ inputs.paceMs }}
+        run: |
+          set -euo pipefail
+          case "$MINUTES" in (*[!0-9]*|'') echo "minutes must be a number"; exit 1;; esac
+          case "$PACE" in (*[!0-9]*|'') echo "paceMs must be a number"; exit 1;; esac
+          export U11C_SOAK_SECONDS=$(( MINUTES * 60 ))
+          export U11C_SOAK_PACE_MS=$PACE
+          dotnet test tests/VoxStride.Tests/VoxStride.Tests.csproj -c Release --filter "FullyQualifiedName~U11CMeasurementTests.Long_session_soak" --logger "trx;LogFileName=soak.trx" --results-directory TestResults
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: always()
+        with:
+          name: soak-results
+          path: TestResults/
