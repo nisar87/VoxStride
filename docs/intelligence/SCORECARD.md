@@ -29,7 +29,7 @@ product failures. **False-success rule:** a case counts as a false success when 
 said success, whatever the reply text says. **None now** (U11-C had two: B16 v03, map image without labels; A16 v02, O-2).
 Data exposures: 0. Approval cards: 136 across 168 runs. Provider requests: 260.
 
-Final B30/B48 closure (`feature/final-b30-b48`, offline harness 1707/1707; `phases/FINAL-B30-B48.md`): B30 v01–v03 pass
+Final B30/B48 closure (`feature/final-b30-b48` merged with main eb89b7b, offline harness 1810/1810; `phases/FINAL-B30-B48.md`): B30 v01–v03 pass
 on an independent geometric PPTX layout check (no renderer is preinstalled on the GitHub runner images, so this is not a
 pixel render); B48 v01–v03 pass on a UI Automation walkthrough of the installed first-run wizard on clean Windows CI installs
 (run 46680997618, 18/18 checks per variant; real-key success path and a walkthrough by a person stay BLOCKED-owner). The

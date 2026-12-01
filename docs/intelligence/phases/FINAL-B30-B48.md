@@ -1,6 +1,6 @@
 # Final: closing B30 (slide deck) and B48 (first-run setup)
 
-Branch `feature/final-b30-b48` from main 80adaba. Offline harness **1707/1707** (Linux, Release). Windows CI run
+Branch `feature/final-b30-b48` from main 80adaba. Offline harness **1810/1810** (Linux, Release, after merging main eb89b7b). Windows CI run
 46680997618 (409ca45) green, all four jobs. Typed acceptance: positive cases fully verified **99/108 (91.7 %)**, up from
 93/108; 9 partial remain (B27 human visual review, B35 isolated build runner, B47 appearance), 0 product failures, 0 false
 success, 0 unauthorized effects.
