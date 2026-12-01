@@ -10,18 +10,23 @@
  },
  "expectedOutcome": "completed",
  "verifierIds": [
-  "trigger-once"
+  "schedule-created-opt-in",
+  "pause-resume-delete",
+  "reminder-never-acts"
  ],
  "timeLimitSeconds": 60,
  "resetId": "fresh-temp-root-per-run",
  "providerMode": "scripted",
  "holdout": false,
- "status": "blocked",
+ "status": "runnable",
  "suite": "u11a-typed",
  "entry": "classic",
  "seed": 1,
  "commands": [
-  "every Friday remind me to run my backup routine"
+  "start a background task: make this week's sales report from sales-w47.csv in my Documents",
+  "remember how you did that as my weekly sales report",
+  "that looks right, save it",
+  "every Friday at 9 remind me to run my weekly sales report"
  ],
- "blockedReason": "blocked-by-integration: U8 scheduling is not on main."
+ "notes": "v01 create; v02 create, pause, resume; v03 also delete. Firing at a fixed time with DST is covered by U8BenchmarkTests (fake time)"
 }

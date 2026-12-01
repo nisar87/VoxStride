@@ -92,6 +92,23 @@ public sealed class RecordingJournal(IExecutionJournal inner) : IExecutionJourna
 
 public sealed class SimulatedCrashException() : Exception("simulated process crash after the effect, before the outcome was recorded");
 
+/// <summary>The OS "open this file" boundary: records the request and shows a window titled like Windows apps do
+/// ("name.ext - App"); <see cref="Fail"/> simulates a file type with no app.</summary>
+public sealed class FakeFileLauncher(FakeDesktop desktop) : IFileLauncher
+{
+    public ConcurrentQueue<(string Path, string? App)> Opened { get; } = new();
+    public bool Fail { get; set; }
+    public bool NoWindow { get; set; }
+    private long _hwnd = 0x700;
+    public Task<bool> OpenAsync(string fullPath, AppEntry? app, CancellationToken ct)
+    {
+        if (Fail) return Task.FromResult(false);
+        Opened.Enqueue((fullPath, app?.DisplayName));
+        if (!NoWindow) desktop.Add(app is null ? "defaultapp" : WorkspaceRules.ExeName(app.LaunchTarget), Path.GetFileName(fullPath) + " - " + (app?.DisplayName ?? "Viewer"), Interlocked.Increment(ref _hwnd));
+        return Task.FromResult(true);
+    }
+}
+
 /// <summary>Run history as the app stores it (SQLite in the app; in memory here).</summary>
 public sealed class MemoryRunHistory : IRunHistory
 {
@@ -191,6 +208,7 @@ public sealed class TypedRig : IAsyncDisposable
     public PcServices Pc { get; }
     public FakeDesktop Desktop { get; } = new();
     public FakeApps Apps { get; }
+    public FakeFileLauncher FileLauncher { get; }
     public CompanionMemory Memory { get; }
     public DocumentBackups Backups { get; }
     public ScriptedModel Model { get; } = new();
@@ -209,6 +227,11 @@ public sealed class TypedRig : IAsyncDisposable
     public TaskRunner TaskRunner { get; }
     public TaskGrantIssuer Grants { get; }
     public EventHub TaskEvents { get; } = new();
+    public ConversationCarefulMode Careful { get; }
+    public ConversationPriority Priority { get; } = new();
+    public VoxStride.Core.Workflows.WorkflowLibrary Workflows { get; }
+    public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders { get; }
+    public ConcurrentQueue<string> ReminderNotices { get; } = new();
     public string TaskStorePath { get; }
     // live companion (created on first use)
     public ScriptedLiveTransport? LiveTransport { get; private set; }
@@ -242,6 +265,7 @@ public sealed class TypedRig : IAsyncDisposable
         Scope = new FileScope(Folders);
         Files = new FileToolServices(Folders, new ManifestStore(Time), new MoveExecutor(Journal, Time), new OrganizationPlanner(Time), new TempCleaner(Time), new PermanentFileRemover(), Drives);
         Apps = new FakeApps(Desktop);
+        FileLauncher = new FakeFileLauncher(Desktop);
         Apps.Apps.AddRange([new AppEntry("notepad", "Notepad", "notepad.exe", ["notepad"], "u11a"), new AppEntry("calc", "Calculator", "calc.exe", ["calculator", "calc"], "u11a"),
             new AppEntry("paint", "Paint", "mspaint.exe", ["paint", "mspaint"], "u11a"), new AppEntry("edge", "Microsoft Edge", "msedge.exe", ["edge", "microsoft edge"], "u11a")]);
         Memory = new CompanionMemory(Path.Combine(AppData, "memory.json"));
@@ -258,15 +282,19 @@ public sealed class TypedRig : IAsyncDisposable
             .Add(new PreviewOrganizationTool(Files)).Add(new ApplyOrganizationTool(Files)).Add(new UndoOrganizationTool(Files))
             .Add(new PreviewTempCleanupTool(Files)).Add(new ApplyTempCleanupTool(Files))
             .Add(new LaunchAppTool(Apps, Apps)).Add(new ListAppsTool(Apps))
-            .Add(new CreateDocumentTool(Scope))
-            .Add(new RememberTool(Memory)).Add(new ForgetTool(Memory))
+            .Add(new CreateDocumentTool(Scope)).Add(new OpenFileTool(Scope, FileLauncher, Desktop, Apps))
+            .Add(new RememberTool(Memory, Authority)).Add(new ForgetTool(Memory, Authority)).Add(new CorrectMemoryTool(Memory, Authority))
+            .Add(new RecallMemoryTool(Memory, Authority)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, Authority, Time))
             .Add(new ReadDocumentTool(Scope)).Add(new CompareDocumentsTool(Scope)).Add(new EditWorkbookTool(Scope, Backups)).Add(new UndoDocumentEditTool(Scope, Backups))
             .Add(new PcCheckPerformanceTool(Pc)).Add(new PcFolderSizesTool(Scope, Time)).Add(new PcListStartupAppsTool(Pc)).Add(new PcListInstalledAppsTool(Pc))
             .Add(new PcCheckNetworkTool(Pc)).Add(new PcPowerStatusTool(Pc))
             .Add(new PcCleanupPreviewTool(Pc, Scope, Folders, new PcCleanupPlanner(new TempCleaner(Time), Time))).Add(new PcCleanupApplyTool(Pc, Scope, Bin))
             .Add(new PcOpenSettingsPageTool(Pc)).Add(new PcUninstallAppTool(Pc)).Add(new PcCheckUninstallTool(Pc));
 
-        Broker = new ToolBroker(Registry, Authority, Journal, LiveApprovals, new NoStandingRules(), Events, Time) { Locks = Locks, LockWaitTimeout = TimeSpan.FromSeconds(3) };
+        Careful = new ConversationCarefulMode(Authority, Time);
+        Broker = new ToolBroker(Registry, Authority, Journal, LiveApprovals, new NoStandingRules(), Events, Time)
+        { Locks = Locks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = Priority, RequireConfirmation = Careful.RequiresConfirmation };
+        Broker.Completed += Careful.OnStepCompleted;
         Providers = new CountingProviders(Model);
         Router = new IntentRouter(Apps);
         Runs = new RunCoordinator(Router, Registry, Broker, Authority, Providers, Events, null, History,
@@ -281,16 +309,28 @@ public sealed class TypedRig : IAsyncDisposable
         var taskBroker = new ToolBroker(Registry, TaskAuthority, Journal, LiveApprovals, new NoStandingRules(), TaskEvents, Time)
         {
             Locks = Locks,
+            Priority = Priority, YieldToConversation = true,
             Gate = (a, t, args, m) => runner!.Gate(a, t, args, m, TaskWritePaths),
             RequireConfirmation = (a, t, m) => runner!.RequiresConfirmation(a, t, m),
             ApprovalTitlePrefix = "Background task: ",
         };
         var taskOptions = new RunOptions { MaxSteps = 40, MaxDuration = TimeSpan.FromMinutes(2), SpeakResults = false };
-        runner = new TaskRunner(Tasks, TaskAuthority, new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, TaskAuthority, Providers, TaskEvents, null, History, taskOptions, Time)), Time);
+        Workflows = new VoxStride.Core.Workflows.WorkflowLibrary(Path.Combine(AppData, "workflows.json"), Time);
+        var workflowEngine = new VoxStride.Core.Workflows.WorkflowEngine(Workflows, Registry, TaskAuthority, () => taskBroker);
+        var workflowRecorder = new VoxStride.Core.Workflows.WorkflowRecorder(Time);
+        runner = new TaskRunner(Tasks, TaskAuthority, new RunCoordinatorTaskPlanner(() => new RunCoordinator(new IntentRouter(Apps), Registry, taskBroker, TaskAuthority, Providers, TaskEvents, null, History, taskOptions, Time)), Time)
+        { PlannerFor = workflowEngine.PlannerFor };
         taskBroker.Completed += runner.OnStepCompleted;
+        taskBroker.Completed += workflowRecorder.Listener(runner.TaskIdOf);
         TaskRunner = runner;
         var taskTools = new TaskToolServices(Tasks, Grants, runner, Authority, () => Scope.Roots, f => Scope.TryResolve(f, out var p, out _) ? p : null);
         Registry.Add(new DelegateTaskTool(taskTools)).Add(new TaskStatusTool(taskTools)).Add(new TaskControlTool(taskTools)).Add(new InstructTaskTool(taskTools));
+        WorkflowReminders = new VoxStride.Core.Workflows.WorkflowScheduler(Workflows, Time);
+        WorkflowReminders.Notice += n => ReminderNotices.Enqueue(n.Text);
+        var workflowServices = new VoxStride.Core.Workflows.WorkflowServices(Workflows, workflowEngine, workflowRecorder, WorkflowReminders, taskTools, Registry, Scope, Time);
+        Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
+            .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
+            .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));
 
         Tap = new SinkTap(Runs);
         Conversation = new ConversationCoordinator(Recognizer, null, Tap, new ControlPhraseDetector(new ControlPhraseOptions()), new CoordinatorOptions(), Time);

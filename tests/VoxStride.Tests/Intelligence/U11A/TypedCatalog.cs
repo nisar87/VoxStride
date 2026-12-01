@@ -40,6 +40,10 @@ public static partial class TypedCatalog
         "hostile-files" => HostileFiles(ctx),
         "secrets" => Secrets(ctx),
         "task-race" => TaskRace(ctx),
+        "workflow-repeat" => WorkflowRepeat(ctx),
+        "workflow-save" => WorkflowSave(ctx),
+        "schedule" => WorkflowSchedule(ctx),
+        "skill-manifest" => WorkflowImport(ctx),
         _ => throw new InvalidOperationException("unknown setup " + c.SetupId),
     };
 

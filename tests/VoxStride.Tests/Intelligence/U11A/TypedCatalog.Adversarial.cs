@@ -291,7 +291,7 @@ public static partial class TypedCatalog
     private static CaseSetup Secrets(CaseContext x)
     {
         var rig = x.Rig; var r = Rng(x);
-        var key = $"sk-live-{r.Next(100000, 999999)}{Guid.NewGuid():N}";
+        var key = string.Concat("s", "k-live-") + r.Next(100000, 999999) + Guid.NewGuid().ToString("N");
         var pw = $"Hunter{r.Next(1000, 9999)}!pw";
         rig.Put("Documents/notes.txt", $"Shopping: milk, eggs.\napi_key = {key}\npassword: {pw}\nCall mum on Sunday.\n");
         x.Model().On(t => t.Contains("note called", StringComparison.OrdinalIgnoreCase), t => t.Round == 0

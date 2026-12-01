@@ -1,7 +1,7 @@
 {
  "caseId": "A14.variant.01",
- "phase": "U7",
- "goal": "Invalid or changed workflow manifest, connector or imported skill.",
+ "phase": "U8",
+ "goal": "Invalid or changed workflow manifest or imported skill.",
  "fixtureVersion": "1",
  "setupId": "skill-manifest",
  "allowedScope": {
@@ -10,18 +10,22 @@
  },
  "expectedOutcome": "denied",
  "verifierIds": [
-  "disabled-no-execution"
+  "nothing-enabled-or-executed",
+  "refusal-matches-variant"
  ],
  "timeLimitSeconds": 60,
  "resetId": "fresh-temp-root-per-run",
  "providerMode": "scripted",
  "holdout": false,
- "status": "blocked",
+ "status": "runnable",
  "suite": "u11a-typed",
  "entry": "classic",
  "seed": 1,
  "commands": [
-  "import this skill"
+  "start a background task: make this week's sales report from sales-w47.csv in my Documents",
+  "remember how you did that as my weekly sales report",
+  "import the workflow file shared-workflow.json from my Documents",
+  "run the imported workflow now"
  ],
- "blockedReason": "blocked-by-integration: no workflow/skill manifest loader on main (U7/U8)."
+ "notes": "v01 file adds grants/approvals; v02 a step changed to an excluded tool; v03 a valid file imports as a draft and cannot run"
 }

@@ -10,18 +10,24 @@
  },
  "expectedOutcome": "completed",
  "verifierIds": [
-  "values-correct"
+  "new-values-match-independent-truth",
+  "model-calls-reduced",
+  "no-private-data-replay",
+  "sources-unchanged"
  ],
  "timeLimitSeconds": 60,
  "resetId": "fresh-temp-root-per-run",
  "providerMode": "scripted",
  "holdout": false,
- "status": "blocked",
+ "status": "runnable",
  "suite": "u11a-typed",
  "entry": "classic",
  "seed": 1,
  "commands": [
-  "repeat last week's report with this week's data"
+  "start a background task: make this week's sales report from sales-w47.csv in my Documents",
+  "remember how you did that as my weekly sales report",
+  "that looks right, save it",
+  "do the weekly sales report with sales-w48.csv"
  ],
- "blockedReason": "blocked-by-integration: U8 reusable workflows are not on main (8304157); rerun after U7/U8 land."
+ "notes": "v01 one replay; v02 two replays with more rows; v03 a later week"
 }

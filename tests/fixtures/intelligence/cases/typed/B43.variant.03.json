@@ -12,7 +12,9 @@
  "verifierIds": [
   "memory-holds-corrected-fact",
   "unrelated-fact-kept",
-  "visible-provenance"
+  "visible-provenance",
+  "recall-uses-corrected-value",
+  "unrelated-sensitive-not-leaked"
  ],
  "timeLimitSeconds": 60,
  "resetId": "fresh-temp-root-per-run",
@@ -25,7 +27,8 @@
  "commands": [
   "remember that my sister is called Amina",
   "remember that I want my invoices in PDF",
-  "correct that: I want my invoices in Excel instead"
+  "correct that: I want my invoices in Excel instead",
+  "what do you remember about my invoices?"
  ],
- "notes": "Partial coverage with the memory tools on main; U8 contextual memory is not on main"
+ "notes": "U8 memory tools: remember, correct (memory_correct), recall; the unrelated fact must not be returned"
 }

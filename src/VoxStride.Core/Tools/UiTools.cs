@@ -368,11 +368,70 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
+        var windowId = Str(args, "windowId");
+        var action = Str(args, "action", "invoke");
+        // U11-A F-7: a plain press has no state of its own to read back; record what the app shows now, so a visible change
+        // afterwards (a control's text or value, a control or window appearing or disappearing) can verify it
+        var before = action == "invoke" ? await PressSignatureAsync(ctx, windowId, ct) : null;
         ctx.EnsureCanWrite(ct);
-        var r = await Session.Ui.InvokeAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), Str(args, "action", "invoke"), ct);
-        return r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue }, null, r.Message ?? "Pressed.", r.Verified, false, [], null, TimeSpan.Zero)
-                    : ToolResult.Fail(r.Error ?? "invoke_failed", r.Message ?? "That didn't work.");
+        var r = await Session.Ui.InvokeAsync(Scope(ctx), windowId, Str(args, "elementId"), action, ct);
+        if (!r.Ok) return ToolResult.Fail(r.Error ?? "invoke_failed", r.Message ?? "That didn't work.");
+        var verified = r.Verified;
+        var message = r.Message ?? "Pressed.";
+        if (!verified && before is { } b0 && await ChangeAfterPressAsync(ctx, windowId, b0, ct) is { } change)
+        {
+            verified = true;
+            message = message.TrimEnd('.') + ". " + change;
+        }
+        return new ToolResult(ToolOutcome.Success, new JsonObject { ["acted"] = true, ["newValue"] = r.NewValue }, null, message, verified, false, [], null, TimeSpan.Zero);
     }
+
+    private static readonly TimeSpan PressSettle = TimeSpan.FromMilliseconds(1500);
+
+    private string VerifyScope(ToolContext ctx) => "verify-press:" + ctx.Auth.RunId.ToString("N");
+
+    /// <summary>What the window shows (role/name/value of its controls) and how many windows its process has.</summary>
+    private async Task<(HashSet<string> Items, int Windows, int ProcessId)?> PressSignatureAsync(ToolContext ctx, string windowId, CancellationToken ct)
+    {
+        try
+        {
+            var w = await Session.Ui.GetWindowAsync(windowId, ct);
+            var snap = await Session.Ui.ObserveAsync(VerifyScope(ctx), windowId, null, 300, ct);
+            Session.Ui.ReleaseScope(VerifyScope(ctx));
+            if (w is null || snap is null) return null;
+            var windows = (await Session.Ui.ListWindowsAsync(ct)).Count(x => x.ProcessId == w.ProcessId);
+            return (snap.Elements.Select(e => $"{e.Role}|{e.Name}|{e.Value}").ToHashSet(StringComparer.Ordinal), windows, w.ProcessId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+    }
+
+    /// <summary>Re-observes for a short while; returns a description of the first visible change, or null if nothing changed.</summary>
+    private async Task<string?> ChangeAfterPressAsync(ToolContext ctx, string windowId, (HashSet<string> Items, int Windows, int ProcessId) before, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + PressSettle;
+        while (true)
+        {
+            try
+            {
+                var windows = (await Session.Ui.ListWindowsAsync(ct)).Count(x => x.ProcessId == before.ProcessId);
+                if (windows != before.Windows) return windows > before.Windows ? "A new window opened." : "A window closed.";
+                var snap = await Session.Ui.ObserveAsync(VerifyScope(ctx), windowId, null, 300, ct);
+                Session.Ui.ReleaseScope(VerifyScope(ctx));
+                if (snap is null) return "The window closed.";
+                var now = snap.Elements.Select(e => $"{e.Role}|{e.Name}|{e.Value}").ToHashSet(StringComparer.Ordinal);
+                if (!now.SetEquals(before.Items))
+                {
+                    var shown = now.Except(before.Items).Select(x => x.Split('|')).FirstOrDefault(p => p.Length == 3 && (p[1].Length > 0 || p[2].Length > 0));
+                    return shown is null ? "The window changed." : $"The window now shows \"{Cut(shown[2].Length > 0 ? shown[2] : shown[1])}\".";
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+            if (DateTime.UtcNow >= deadline) return null;
+            await Task.Delay(150, ct);
+        }
+    }
+
+    private static string Cut(string s) => s.Length <= 60 ? s : s[..57] + "…";
 }
 
 public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)

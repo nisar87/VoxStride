@@ -1,0 +1,34 @@
+{
+ "caseId": "B44.variant.02",
+ "phase": "U8",
+ "goal": "Every Friday, remind me to run this approved routine.",
+ "fixtureVersion": "1",
+ "setupId": "schedule",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "schedule-created-opt-in",
+  "pause-resume-delete",
+  "reminder-never-acts"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11a-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "start a background task: make this week's sales report from sales-w47.csv in my Documents",
+  "remember how you did that as my weekly sales report",
+  "that looks right, save it",
+  "every Friday at 9 remind me to run my weekly sales report",
+  "pause that reminder",
+  "resume that reminder"
+ ],
+ "notes": "v01 create; v02 create, pause, resume; v03 also delete. Firing at a fixed time with DST is covered by U8BenchmarkTests (fake time)"
+}

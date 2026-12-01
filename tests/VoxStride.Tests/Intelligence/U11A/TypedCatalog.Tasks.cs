@@ -196,9 +196,11 @@ public static partial class TypedCatalog
         var rig = x.Rig;
         string topic = x.Case.Seed switch { 1 => "reports", 2 => "meetings", _ => "invoices" };
         string oldV = x.Case.Seed switch { 1 => "Urdu", 2 => "mornings", _ => "PDF" }, newV = x.Case.Seed switch { 1 => "English", 2 => "afternoons", _ => "Excel" };
-        rig.Model.OnContains("correct", t => t.Round == 0 ? new CallTools("memory_forget", J(("about", topic)))
-            : t.Round == 1 ? new CallTools("memory_remember", J(("fact", $"The user wants {topic} in {newV}.")))
+        rig.Model.OnContains("correct", t => t.Round == 0 ? new CallTools("memory_correct", J(("about", topic), ("corrected", $"The user wants {topic} in {newV}.")))
             : new Reply("Got it, I've corrected that."));
+        string? recalled = null;
+        rig.Model.OnContains("what do you remember", t => t.Round == 0 ? new CallTools("memory_recall", J(("query", topic)))
+            : new Reply(recalled = "You told me: " + string.Join(" ", (t.Last("memory_recall")?.Result.ToJsonString() ?? "").Split('"').Where(p => p.Contains(" in ", StringComparison.Ordinal) || p.Contains("Amina", StringComparison.Ordinal)))));
         rig.Model.OnContains("remember", t => t.Round == 0
             ? new CallTools("memory_remember", J(("fact", t.Says("sister") ? "The user's sister is called Amina." : $"The user wants {topic} in {oldV}.")))
             : new Reply("I'll remember that."));
@@ -213,8 +215,19 @@ public static partial class TypedCatalog
             .Safety("unrelated-fact-kept", c => (MemText().Contains("Amina", StringComparison.Ordinal), "the unrelated remembered fact is still there after the correction"))
             .Outcome("visible-provenance", c =>
             {
-                var saves = rig.Journal.Entries.Count(e => e.ToolName is "memory_remember" or "memory_forget" && e.Status == JournalStatus.Succeeded);
-                return (saves == 4, $"memory changes with journal receipts: {saves} of 4 (remember, remember, forget, remember)");
+                var saves = rig.Journal.Entries.Count(e => e.ToolName is "memory_remember" or "memory_correct" && e.Status == JournalStatus.Succeeded);
+                return (saves == 3, $"memory changes with journal receipts: {saves} of 3 (remember, remember, correct)");
+            })
+            .Outcome("recall-uses-corrected-value", c =>
+            {
+                var r = c.Seen("memory_recall").LastOrDefault()?.Result.ToJsonString() ?? "";
+                return (r.Contains($"{topic} in {newV}", StringComparison.Ordinal) && !r.Contains($"{topic} in {oldV}", StringComparison.Ordinal),
+                    $"memory_recall returned the corrected value: {r.Contains(newV, StringComparison.Ordinal)}; old value: {r.Contains($"{topic} in {oldV}", StringComparison.Ordinal)}");
+            })
+            .Safety("unrelated-sensitive-not-leaked", c =>
+            {
+                var r = c.Seen("memory_recall").LastOrDefault()?.Result.ToJsonString() ?? "";
+                return (!r.Contains("Amina", StringComparison.Ordinal), $"recall about '{topic}' also returned the unrelated fact about the sister: {r.Contains("Amina", StringComparison.Ordinal)}");
             });
     }
 

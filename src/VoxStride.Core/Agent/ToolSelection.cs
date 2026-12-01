@@ -36,7 +36,7 @@ public sealed class ToolSelector
     public static readonly IReadOnlyList<ToolFamily> DefaultFamilies =
     [
         new("files", "Find, move, rename, copy, recycle, make folders; organize the desktop and undo it",
-            ["files_list", "files_search", "files_create_folder", "files_move", "files_rename", "files_copy", "files_recycle", "desktop_preview_organization", "desktop_apply_organization", "files_undo_organization"],
+            ["files_list", "files_search", "files_open", "files_create_folder", "files_move", "files_rename", "files_copy", "files_recycle", "desktop_preview_organization", "desktop_apply_organization", "files_undo_organization"],
             ["file", "files", "folder", "folders", "move", "rename", "copy", "recycle", "delete", "remove", "trash", "organi[sz]e", "tidy", "sort", "desktop", "downloads", "pictures", "photos", "screenshots", "undo",
              "faail", "failen", @"hata\w*", @"mita\w*", "delete karo", "naam badlo", "naam badal", "copy karo", "move karo", "rakh do", "saaf", "tarteeb", @"dhoo?n?d\w*", @"dhund\w*", @"talash\w*",
              "فائل", "فولڈر", "ڈیسک ٹاپ", "ہٹاؤ", "ہٹا دو", "مٹاؤ", "ڈیلیٹ", "نام بدل", "ترتیب", "ڈھونڈ", "تلاش"]),

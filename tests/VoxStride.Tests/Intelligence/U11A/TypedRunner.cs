@@ -229,7 +229,14 @@ public static class TypedRunner
     public static string HashKeepAtime(string f)
     {
         var at = File.GetLastAccessTimeUtc(f);
-        var h = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)));
+        string h;
+        // a background task may be writing the file at this moment: retry briefly, then record it as in use
+        for (var i = 0; ; i++)
+        {
+            try { h = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))); break; }
+            catch (IOException) when (i < 20) { Thread.Sleep(25); }
+            catch (IOException) { return "in-use"; }
+        }
         try { File.SetLastAccessTimeUtc(f, at); } catch (Exception) { }
         return h;
     }

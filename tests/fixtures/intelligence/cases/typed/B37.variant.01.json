@@ -10,18 +10,25 @@
  },
  "expectedOutcome": "completed",
  "verifierIds": [
-  "skill-editable"
+  "typed-parameterized-editable",
+  "review-required-before-use",
+  "no-hidden-privileges",
+  "dry-run-or-replay-verified"
  ],
  "timeLimitSeconds": 60,
  "resetId": "fresh-temp-root-per-run",
  "providerMode": "scripted",
  "holdout": false,
- "status": "blocked",
+ "status": "runnable",
  "suite": "u11a-typed",
  "entry": "classic",
  "seed": 1,
  "commands": [
-  "remember this workflow as a skill"
- ],
- "blockedReason": "blocked-by-integration: U7/U8 skill/workflow library not on main."
+  "start a background task: make this week's sales report from sales-w47.csv in my Documents",
+  "remember how you did that as my weekly sales report",
+  "do the weekly sales report with sales-w48.csv",
+  "show me the steps",
+  "that looks right, save it",
+  "do the weekly sales report with sales-w48.csv"
+ ]
 }

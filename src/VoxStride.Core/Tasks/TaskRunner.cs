@@ -122,6 +122,7 @@ public sealed class TaskRunner : IAsyncDisposable
         // web_compare) and web_download_check use the private reader, change nothing and may run in tasks.
         || tool is "browser_fill_form" or "browser_submit_form" or "web_download" or "mail_draft_open" or "calendar_create_event"
         || tool is "pc_cleanup_apply" or "pc_uninstall_app" or "pc_open_settings_page" // U6: manifest cleanup, uninstallers and Settings windows only in the conversation
+        || tool is "files_open"       // U11-A: opens a window for the user to look at; only when they asked in the conversation
         || tool is "code_build_check"; // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run

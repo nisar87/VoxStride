@@ -50,6 +50,8 @@ public sealed class FakeDesktop : IUiAutomation
     }
 
     public List<Win> Windows { get; } = [];
+    /// <summary>False: a press reports no read-back of its own, like a real button through UI Automation (U11-A F-7).</summary>
+    public bool InvokeVerifies { get; set; } = true;
     public List<UiMonitor> Monitors { get; } = [new("DISPLAY1", new UiRect(0, 0, 1920, 1080), new UiRect(0, 0, 1920, 1040), 96, true)];
     public ConcurrentQueue<string> Inputs { get; } = new();
     /// <summary>The window every input went to (same order as <see cref="Inputs"/>).</summary>
@@ -133,7 +135,7 @@ public sealed class FakeDesktop : IUiAutomation
         BeforeInput?.Invoke();
         Input(w, $"invoke {c.Name}");
         OnInvoke?.Invoke(Find(w)!, c);
-        return Task.FromResult(new UiActionResult(true, Verified: true));
+        return Task.FromResult(new UiActionResult(true, Verified: InvokeVerifies));
     }
 
     public Task<UiActionResult> SetValueAsync(string scope, string w, string e, string text, CancellationToken ct)

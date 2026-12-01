@@ -61,7 +61,7 @@ public sealed class IntegrationU7U9Tests
     {
         "desktop_apply_organization", "files_undo_organization", "cleanup_apply_temp",
         "browser_fill_form", "browser_submit_form", "web_download", "mail_draft_open", "calendar_create_event",
-        "pc_cleanup_apply", "pc_open_settings_page", "pc_uninstall_app",
+        "pc_cleanup_apply", "pc_open_settings_page", "pc_uninstall_app", "files_open",
         "task_delegate", "task_status", "task_control", "task_instruct",
         "memory_remember", "memory_forget", "memory_correct", "memory_recall", "memory_settings", "memory_export",           // U8: the user's own words only
         "workflow_save", "workflow_review", "workflow_run", "workflow_list", "workflow_manage", "workflow_schedule",       // U8: replays run as tasks, the library doesn't

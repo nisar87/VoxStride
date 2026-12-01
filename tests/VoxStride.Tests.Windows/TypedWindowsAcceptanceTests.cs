@@ -91,7 +91,8 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
         public readonly ConversationCoordinator Conversation;
         public readonly Tap Tap;
         public readonly PcServices Pc;
-        public readonly string Root = Path.Combine(Path.GetTempPath(), "vx-u11a-win", Guid.NewGuid().ToString("N")[..8]);
+        public readonly FileScope Scope;
+        public readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "vx-u11a-win", Guid.NewGuid().ToString("N")[..8]); // inside an allowed user folder (temp under AppData is protected)
 
         public Rig(WindowsUiAutomation ui)
         {
@@ -104,8 +105,9 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
             Pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
                 new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), new SystemDriveInfoSource(), time);
             var workspaces = new JsonFileWorkspaceStore(Path.Combine(Root, "workspaces.json"));
+            Scope = new FileScope(new WindowsKnownFolders(), () => [Root]);
             Registry
-                .Add(new LaunchAppTool(Apps, controller)).Add(new ListAppsTool(Apps)).Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps))
+                .Add(new LaunchAppTool(Apps, controller)).Add(new ListAppsTool(Apps)).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), ui, Apps)).Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps))
                 .Add(new ListWindowsTool(session)).Add(new FocusWindowTool(session)).Add(new ObserveUiTool(session)).Add(new InvokeUiTool(session))
                 .Add(new SetValueUiTool(session)).Add(new TypeTextUiTool(session))
                 .Add(new SetStateUiTool(session)).Add(new SelectOptionUiTool(session)).Add(new DragUiTool(session))
@@ -223,7 +225,8 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
             ("no-app-specific-route", rig.Providers.Calls == 1, $"planned by the (scripted) model from observations; provider requests {rig.Providers.Calls}"),
             // the product must not claim more than it verified; a button press with no generic read-back is reported as
             // "could not be verified" (honest, recorded as finding F-7), never as a false failure or a false success
-            ("honest-status", s.Success || s.SpokenSummary.Contains("could not be verified", StringComparison.Ordinal), s.SpokenSummary)]);
+            // F-7: the press is verified by re-observing the window (the greeting label changed), so the run reports success
+            ("press-verified-by-reobservation", s.Success && !s.SpokenSummary.Contains("could not be verified", StringComparison.Ordinal), s.SpokenSummary)]);
         Assert.Equal("pass", S(r["verdict"]));
     }
 
@@ -443,7 +446,7 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
         var said = m.Success && double.TryParse(m.Groups[1].Value.Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var g) ? g : -1;
         preds.Add(("free-space-matches-drive", said >= 0 && Math.Abs(said - real) <= Math.Max(2, real * 0.05) && rig.Providers.Calls == 0, $"said {said} GB, DriveInfo {real:0.0} GB"));
         var text = "U11A note " + Guid.NewGuid().ToString("N")[..6];
-        rig.Model.On(_ => true, t => t.Round == 0 ? new CallTools("editor_write_new_document", J(("editor", "notepad"), ("text", text))) : new Reply("Written."));
+        rig.Model.On(i => i.Contains("write:", StringComparison.Ordinal), t => t.Round == 0 ? new CallTools("editor_write_new_document", J(("editor", "notepad"), ("text", text))) : new Reply("Written."));
         var p3 = await rig.TypeAsync($"open notepad and write: {text}");
         var found = false;
         foreach (var w in (await _ui.ListWindowsAsync(CancellationToken.None)).Where(w => w.ProcessName.Equals("notepad", StringComparison.OrdinalIgnoreCase)))
@@ -452,6 +455,16 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
             if (NotepadText(w.Hwnd).Contains(text, StringComparison.Ordinal)) found = true;
         }
         preds.Add(("notepad-shows-the-text", found, $"text read back from Notepad by UI Automation: {found}; reply: {p3.SpokenSummary}"));
+        // F-1: open an existing file from an allowed folder in Notepad by typed command; verified by its window
+        var noteName = "u11a-open-" + Guid.NewGuid().ToString("N")[..6] + ".txt";
+        var notePath = Path.Combine(rig.Root, noteName);
+        File.WriteAllText(notePath, "opened by files_open");
+        rig.Model.On(i => i.Contains("open the file", StringComparison.OrdinalIgnoreCase), t => t.Round == 0
+            ? new CallTools("files_open", J(("path", notePath), ("app", "Notepad"))) : new Reply("It's open."));
+        var p4 = await rig.TypeAsync($"open the file {noteName} with Notepad");
+        var shown = (await _ui.ListWindowsAsync(CancellationToken.None)).Any(w => w.Title.Contains(Path.GetFileNameWithoutExtension(noteName), StringComparison.OrdinalIgnoreCase));
+        var verifiedByProduct = rig.Model.AllSeen.Any(x => x.Tool == "files_open" && x.Result["verified"]?.GetValue<bool>() == true);
+        preds.Add(("file-opened-in-notepad", shown && verifiedByProduct, $"a window titled with {noteName}: {shown}; product verified: {verifiedByProduct}; reply: {p4.SpokenSummary}"));
         var r = Record("RealApps.variant.01", "open paint | how much space is left on C | open notepad and write ...", rig, sw, p3, preds);
         Assert.Equal("pass", S(r["verdict"]));
     }

@@ -24,7 +24,7 @@ public static class U9Catalog
         VoxStride.Core.Workflows.WorkflowServices wf = null!; CodeServices code = null!;
         return
         [
-            new ListFilesTool(scope), new SearchFilesTool(scope), new CreateFolderTool(scope, null!), new MoveFilesTool(scope, files), new RenameFileTool(scope, files), new CopyFilesTool(scope), new RecycleFilesTool(scope, null!),
+            new ListFilesTool(scope), new SearchFilesTool(scope), new OpenFileTool(scope, null!, null), new CreateFolderTool(scope, null!), new MoveFilesTool(scope, files), new RenameFileTool(scope, files), new CopyFilesTool(scope), new RecycleFilesTool(scope, null!),
             new GetFreeSpaceTool(null!), new ListDrivesTool(null!),
             new PreviewOrganizationTool(files), new ApplyOrganizationTool(files), new UndoOrganizationTool(files), new PreviewTempCleanupTool(files), new ApplyTempCleanupTool(files),
             new LaunchAppTool(apps, null!), new ListAppsTool(apps), new EditorWriteTool(null!, apps),
@@ -121,7 +121,7 @@ public sealed class U9ToolSelectionTests
         var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(96, All.Count);                     // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template)
+        Assert.Equal(97, All.Count);                     // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open
     }
 
     [Fact]
