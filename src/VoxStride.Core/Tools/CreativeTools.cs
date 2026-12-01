@@ -44,11 +44,33 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
         return new ImageAsset(Path.GetFileName(path), mime, bytes, Developer.CodeWorkspace.Sha256(bytes));
     }
 
-    protected static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct)
+    /// <summary>
+    /// Writes a NEW file atomically (U11-D review): the bytes go to a temporary file in the same folder, which is flushed to
+    /// disk and then moved to the target name without overwriting (an existing file makes the move fail; nothing is
+    /// replaced). On any failure or cancellation the temporary file is deleted, so a partial file never appears under the
+    /// target name.
+    /// </summary>
+    internal static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct)
     {
-        await using var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await fs.WriteAsync(bytes, ct);
-        await fs.FlushAsync(ct);
+        var dir = Path.GetDirectoryName(target)!;
+        var temp = Path.Combine(dir, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.vxtmp");
+        try
+        {
+            await using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                await fs.WriteAsync(bytes, ct);
+                await fs.FlushAsync(ct);
+                fs.Flush(flushToDisk: true);
+            }
+            ct.ThrowIfCancellationRequested();
+            File.Move(temp, target, overwrite: false);
+        }
+        finally
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); }
+            catch (IOException) { /* best effort; the temp name is hidden-style and never the target */ }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>
@@ -70,7 +92,7 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
         if (missing.Count > 0)
             return new ToolVerification(true, ToolOutcome.Partial, $"I saved the {what} as {Path.GetFileName(target)}, but {missing.Count} label(s) aren't legible in it, so it isn't finished: " +
                 string.Join("; ", missing.Take(4)) + (missing.Count > 4 ? $"; and {missing.Count - 4} more" : "") + ".");
-        return new ToolVerification(true, ToolOutcome.Success, $"I saved the {what} as {Path.GetFileName(target)} ({plan.Width}×{plan.Height}); all {plan.Labels.Count} labels checked on the saved picture.");
+        return new ToolVerification(true, ToolOutcome.Success, $"I saved the {what} as {Path.GetFileName(target)} ({plan.Width}×{plan.Height}); all {plan.Labels.Count} labels match the planned rendering in the saved file.");
     }
 
     protected static byte[]? ReadBack(string target, int max)
@@ -521,7 +543,7 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
             ("north", Schema.Num("Map area: north latitude", -85, 85), false),
             ("width", Schema.Int("Picture width in pixels (default 800)", MapRenderer.MinWidth, MapRenderer.MaxWidth), false),
             ("format", Schema.Str("png (default) or svg", null, 3, "png", "svg"), false),
-            ("attribution", Schema.Str("Where the coordinates come from and their licence, printed on the map", null, 300), true)),
+            ("attribution", Schema.Str("The actual source of these coordinates (the user's file or the website they came from) and its licence if known; printed on the map. Never invent a source.", null, 300), true)),
         RiskTier.LowReversible, true);
 
     internal static MapSpec Spec(JsonObject a)
@@ -588,18 +610,26 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
         if (problem is not null) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved map didn't check out: " + problem));
         // every marker found on the saved file, inverted back to degrees, must match its source coordinates
         var tol = 0.75 / l.Scale;
-        var off = l.Points.Where(p => !where.TryGetValue(p.Point.Name, out var ll) || Math.Abs(ll.Lat - p.Point.Lat) > tol || Math.Abs(ll.Lon - p.Point.Lon) > tol).Select(p => p.Point.Name).ToList();
+        var unverifiable = l.Points.Where(p => Crowded(l, p)).Select(p => p.Point.Name).ToList();
+        var off = l.Points.Where(p => !Crowded(l, p) && (!where.TryGetValue(p.Point.Name, out var ll) || Math.Abs(ll.Lat - p.Point.Lat) > tol || Math.Abs(ll.Lon - p.Point.Lon) > tol)).Select(p => p.Point.Name).ToList();
         if (off.Count > 0) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved map has markers away from their coordinates: " + string.Join(", ", off.Take(5))));
         // each placed label must sit next to its own marker
         var far = l.Points.Where(p => p.Label is { } lb && Distance(lb, p.X, p.Y) > MapRenderer.LabelGap + 4).Select(p => p.Point.Name).ToList();
         if (far.Count > 0) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "Labels aren't next to their markers: " + string.Join(", ", far.Take(5))));
-        if (ctx.Items.TryGetValue("plan", out var pl)) return ValueTask.FromResult(VerifyPicture(target, bytes, (RasterPlan)pl, "map", ct));
+        ToolVerification Unverifiable(ToolVerification v) => unverifiable.Count == 0 || !v.Verified ? v
+            : new ToolVerification(true, ToolOutcome.Partial, (v.Outcome == ToolOutcome.Partial ? v.Message + " Also, " : $"I saved the map as {Path.GetFileName(target)}, but ") +
+                $"{unverifiable.Count} marker(s) overlap others, so their positions couldn't be checked on the saved file: {string.Join(", ", unverifiable.Take(6))}" + (unverifiable.Count > 6 ? "…" : "") + ".");
+        if (ctx.Items.TryGetValue("plan", out var pl)) return ValueTask.FromResult(Unverifiable(VerifyPicture(target, bytes, (RasterPlan)pl, "map", ct)));
         var problems = CreateDiagramTool.Check(target, bytes, (DiagramScene)ctx.Items["scene"]);
         if (problems.Count > 0) return ValueTask.FromResult(new ToolVerification(false, ToolOutcome.Unknown, "The saved map didn't check out: " + string.Join("; ", problems.Take(3))));
         var unplaced = l.Points.Where(p => p.Label is not { Drawn: true }).Select(p => p.Point.Name).ToList();
-        return ValueTask.FromResult(unplaced.Count == 0 ? new ToolVerification(true, ToolOutcome.Success, $"I saved the map as {Path.GetFileName(target)}; every point and label checked on the saved file.")
-            : new ToolVerification(true, ToolOutcome.Partial, $"I saved the map as {Path.GetFileName(target)}, but {unplaced.Count} label(s) couldn't be drawn, so it isn't finished: " + string.Join(", ", unplaced.Take(6)) + "."));
+        return ValueTask.FromResult(Unverifiable(unplaced.Count == 0 ? new ToolVerification(true, ToolOutcome.Success, $"I saved the map as {Path.GetFileName(target)}; every point and label matches the planned rendering in the saved file.")
+            : new ToolVerification(true, ToolOutcome.Partial, $"I saved the map as {Path.GetFileName(target)}, but {unplaced.Count} label(s) couldn't be drawn, so it isn't finished: " + string.Join(", ", unplaced.Take(6)) + ".")));
     }
+
+    /// <summary>A marker that touches another one: its own centre can't be measured on the saved picture.</summary>
+    internal static bool Crowded(MapRenderer.Layout l, PlacedPoint p) =>
+        l.Points.Any(o => !ReferenceEquals(o, p) && Math.Abs(o.X - p.X) < 2 * MapRenderer.MarkerRadius + 8 && Math.Abs(o.Y - p.Y) < 2 * MapRenderer.MarkerRadius + 8);
 
     private static double Distance(TextLine b, double x, double y)
     {
@@ -624,11 +654,7 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
             {
                 // a marker that overlaps another one has no centroid of its own: its colour at its pixel is checked by
                 // the picture's marks instead (VerifyPicture); every separate marker is located and inverted here
-                if (l.Points.Any(o => !ReferenceEquals(o, p) && Math.Abs(o.X - p.X) < 2 * MapRenderer.MarkerRadius + 8 && Math.Abs(o.Y - p.Y) < 2 * MapRenderer.MarkerRadius + 8))
-                {
-                    res[p.Point.Name] = (p.Point.Lat, p.Point.Lon);
-                    continue;
-                }
+                if (Crowded(l, p)) continue;     // no position of its own can be measured: reported as unverifiable, never assumed
                 double sx = 0, sy = 0, n = 0;
                 for (var y = (int)p.Y - 8; y <= (int)p.Y + 8; y++)
                     for (var x = (int)p.X - 8; x <= (int)p.X + 8; x++)

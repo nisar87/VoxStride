@@ -279,6 +279,7 @@ public static class ImageComposer
     {
         if (width is < 1 or > RasterLimits.MaxSide || height is < 1 or > RasterLimits.MaxSide) throw new CreativeRejectedException("invalid_size", $"Width and height must be between 1 and {RasterLimits.MaxSide}.");
         var img = new RgbaImage(width, height);
+        var budget = new RasterBudget();          // U11-D review: rect/image/text layers share one bounded work budget
         for (var i = 0; i < img.Pixels.Length; i += 4) { img.Pixels[i] = background.R; img.Pixels[i + 1] = background.G; img.Pixels[i + 2] = background.B; img.Pixels[i + 3] = background.A; }
         foreach (var l in layers)
         {
@@ -286,6 +287,7 @@ public static class ImageComposer
             if (l.Type != "text" && (l.W <= 0 || l.H <= 0)) throw new CreativeRejectedException("invalid_layer", "Every layer needs a positive width and height.");
             if (l.Type == "rect")
             {
+                budget.Charge((long)Math.Max(0, Math.Min(width, (long)l.X + l.W) - Math.Max(0, l.X)) * Math.Max(0, Math.Min(height, (long)l.Y + l.H) - Math.Max(0, l.Y)));
                 int rx0 = Math.Max(0, l.X), rx1 = (int)Math.Min(width, (long)l.X + l.W), ry0 = Math.Max(0, l.Y), ry1 = (int)Math.Min(height, (long)l.Y + l.H);
                 if (l.Fill is { } f)
                     for (var y = ry0; y < ry1; y++) { if ((y & 255) == 0) ct.ThrowIfCancellationRequested(); for (var x = rx0; x < rx1; x++) Blend(img, x, y, f, l.Opacity); }
@@ -320,7 +322,7 @@ public static class ImageComposer
             {
                 // U11-D (G-1): labels drawn with the bundled font; the top of the text box is at (X, Y)
                 var color = l.Fill ?? (0, 0, 0, 255);
-                var canvas = new RasterCanvas(img);
+                var canvas = new RasterCanvas(img, budget, ct);
                 var size = l.FontSize > 0 ? l.FontSize : 16;
                 if (l.Stroke is { } plate)
                 {

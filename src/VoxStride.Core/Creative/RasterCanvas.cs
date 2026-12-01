@@ -8,39 +8,83 @@ using Color = (byte R, byte G, byte B, byte A);
 /// and text in the bundled font. Anti-aliased by exact signed-area accumulation (non-zero fill, clamped), deterministic
 /// (same scene, same pixels). No native code, nothing loaded until a picture is drawn.
 /// </summary>
-public sealed class RasterCanvas(RgbaImage img)
+public sealed class RasterCanvas(RgbaImage img, RasterBudget? budget = null, CancellationToken ct = default)
 {
     public RgbaImage Image { get; } = img;
+    /// <summary>The work budget of this drawing (U11-D review): every fill charges its clipped bounding-box area.</summary>
+    public RasterBudget Budget { get; } = budget ?? new RasterBudget();
+    public CancellationToken Token => ct;
+    /// <summary>Rows rasterized at a time: the accumulation buffer is (width + 3) × Band floats, reused across fills.</summary>
+    public const int Band = 64;
+    private float[] _acc = [];
 
-    /// <summary>Fills closed polygons (non-zero winding; holes by opposite orientation, as in fonts).</summary>
+    /// <summary>Fills closed polygons (non-zero winding; holes by opposite orientation, as in fonts). Works in bands of
+    /// <see cref="Band"/> rows with one reused buffer, charges the area to the budget and checks cancellation per band.</summary>
     public void Fill(IReadOnlyList<IReadOnlyList<(double X, double Y)>> polys, Color c, double opacity = 1)
     {
-        var mask = Coverage(polys, Image.Width, Image.Height, out var ox, out var oy, out var w, out var h);
-        if (mask is null) return;
-        for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
+        if (!Bounds(polys, Image.Width, Image.Height, out var ox, out var oy, out var w, out var h)) return;
+        Budget.Charge((long)w * h);
+        var stride = w + 3;
+        if (_acc.Length < stride * Band) _acc = new float[stride * Band];
+        var acc = _acc;
+        var solid = c.A == 255 && opacity >= 1;
+        for (var by = 0; by < h; by += Band)
+        {
+            ct.ThrowIfCancellationRequested();
+            var bh = Math.Min(Band, h - by);
+            Array.Clear(acc, 0, stride * bh);
+            foreach (var p in polys)
             {
-                var a = mask[y * w + x];
-                if (a > 0.002f) ImageComposer.Blend(Image, ox + x, oy + y, c, opacity * a);
+                if (p.Count < 2) continue;
+                for (var i = 0; i < p.Count; i++)
+                {
+                    var a = p[i]; var b = p[(i + 1) % p.Count];
+                    Line(acc, stride, bh, Math.Clamp(a.X - ox, 0, w + 1), a.Y - oy - by, Math.Clamp(b.X - ox, 0, w + 1), b.Y - oy - by);
+                }
             }
+            for (var y = 0; y < bh; y++)
+            {
+                float s = 0;
+                var row = (oy + by + y) * Image.Width;
+                for (var x = 0; x < w; x++)
+                {
+                    s += acc[y * stride + x];
+                    var a = Math.Min(1f, Math.Abs(s));
+                    if (a <= 0.002f) continue;
+                    if (solid && a >= 0.998f)
+                    {
+                        var i = (row + ox + x) * 4;
+                        Image.Pixels[i] = c.R; Image.Pixels[i + 1] = c.G; Image.Pixels[i + 2] = c.B; Image.Pixels[i + 3] = 255;
+                    }
+                    else ImageComposer.Blend(Image, ox + x, oy + by + y, c, opacity * a);
+                }
+            }
+        }
     }
 
-    /// <summary>Coverage (0..1) of the polygons over their pixel bounding box clipped to the canvas; null when empty.</summary>
-    public static float[]? Coverage(IReadOnlyList<IReadOnlyList<(double X, double Y)>> polys, int canvasW, int canvasH, out int ox, out int oy, out int w, out int h)
+    private static bool Bounds(IReadOnlyList<IReadOnlyList<(double X, double Y)>> polys, int canvasW, int canvasH, out int ox, out int oy, out int w, out int h)
     {
         ox = oy = w = h = 0;
         double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
         foreach (var p in polys)
             foreach (var (x, y) in p)
             {
-                if (double.IsNaN(x) || double.IsNaN(y) || double.IsInfinity(x) || double.IsInfinity(y)) return null;
+                if (double.IsNaN(x) || double.IsNaN(y) || double.IsInfinity(x) || double.IsInfinity(y)) return false;
                 minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y);
             }
-        if (minX > maxX) return null;
+        if (minX > maxX) return false;
         ox = (int)Math.Max(0, Math.Floor(minX)); oy = (int)Math.Max(0, Math.Floor(minY));
         var ex = (int)Math.Min(canvasW, Math.Ceiling(maxX)); var ey = (int)Math.Min(canvasH, Math.Ceiling(maxY));
         w = ex - ox; h = ey - oy;
-        if (w <= 0 || h <= 0) return null;
+        return w > 0 && h > 0;
+    }
+
+    /// <summary>Coverage (0..1) of the polygons over their pixel bounding box clipped to the canvas; null when empty.</summary>
+    /// <summary>Coverage (0..1) of the polygons over their pixel bounding box clipped to the canvas; null when empty. Used
+    /// for single label lines in read-back checks (their area was already charged when they were drawn).</summary>
+    public static float[]? Coverage(IReadOnlyList<IReadOnlyList<(double X, double Y)>> polys, int canvasW, int canvasH, out int ox, out int oy, out int w, out int h)
+    {
+        if (!Bounds(polys, canvasW, canvasH, out ox, out oy, out w, out h)) return null;
         var stride = w + 3;
         var acc = new float[stride * h];
         foreach (var p in polys)
@@ -142,7 +186,8 @@ public sealed class RasterCanvas(RgbaImage img)
     /// coverage pass (overlaps add up and clamp, so joins don't double-darken).</summary>
     public void Stroke(IReadOnlyList<(double X, double Y)> pts, double width, Color c, bool closed = false, double opacity = 1)
     {
-        var polys = new List<IReadOnlyList<(double, double)>>();
+        // one fill per segment (its own small bounding box), never one box around the whole outline: a frame around a
+        // large picture costs its perimeter, not its area (U11-D review)
         var hw = width / 2;
         var n = closed ? pts.Count : pts.Count - 1;
         for (var i = 0; i < n; i++)
@@ -151,11 +196,10 @@ public sealed class RasterCanvas(RgbaImage img)
             var dx = b.X - a.X; var dy = b.Y - a.Y; var len = Math.Sqrt(dx * dx + dy * dy);
             if (len < 1e-9) continue;
             var nx = -dy / len * hw; var ny = dx / len * hw;
-            polys.Add(Oriented([(a.X + nx, a.Y + ny), (b.X + nx, b.Y + ny), (b.X - nx, b.Y - ny), (a.X - nx, a.Y - ny)]));
+            var seg = new List<IReadOnlyList<(double, double)>> { Oriented([(a.X + nx, a.Y + ny), (b.X + nx, b.Y + ny), (b.X - nx, b.Y - ny), (a.X - nx, a.Y - ny)]) };
+            if (width >= 2) seg.Add(Oriented(EllipsePath(b.X, b.Y, hw, hw)));     // round join at the segment's end
+            Fill(seg, c, opacity);
         }
-        if (width >= 2)
-            foreach (var p in pts) polys.Add(Oriented(EllipsePath(p.X, p.Y, hw, hw)));
-        Fill(polys, c, opacity);
     }
 
     private static List<(double, double)> Oriented(List<(double X, double Y)> p)
@@ -194,6 +238,23 @@ public sealed class RasterCanvas(RgbaImage img)
         var drawable = lines.Where(l => l.Drawn).ToList();
         if (drawable.Count > 0) Fill(drawable.SelectMany(l => TextRaster.Outline(l.Text, l.X, l.Baseline, size)).ToList(), c, opacity);
         return lines;
+    }
+}
+
+/// <summary>
+/// Work budget of one rendering call (U11-D review): the summed clipped bounding-box area of every fill and placed image.
+/// A scene that would rasterize more is refused ("too_large") instead of running for minutes inside validation.
+/// </summary>
+public sealed class RasterBudget(long maxPixels = RasterBudget.DefaultMaxPixels)
+{
+    /// <summary>About 4 full 25-megapixel canvases of fills; ordinary diagrams and maps use well under 1 %.</summary>
+    public const long DefaultMaxPixels = 100_000_000;
+    public long Used { get; private set; }
+    public long Max { get; } = maxPixels;
+    public void Charge(long pixels)
+    {
+        Used += Math.Max(0, pixels);
+        if (Used > Max) throw new CreativeRejectedException("too_large", "That picture has too much to draw (many large filled shapes); simplify it or make it smaller.");
     }
 }
 

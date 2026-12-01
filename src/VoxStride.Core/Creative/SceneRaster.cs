@@ -51,7 +51,7 @@ public static class SceneRaster
         if (width > DiagramRenderer.MaxSide || height > DiagramRenderer.MaxSide) throw new CreativeRejectedException("too_large", "The drawing would be too large; split it into smaller diagrams.");
         var img = new RgbaImage((int)Math.Ceiling(width), (int)Math.Ceiling(height));
         Array.Fill(img.Pixels, (byte)255);
-        var c = new RasterCanvas(img);
+        var c = new RasterCanvas(img, new RasterBudget(), ct);
         var labels = new List<ExpectedLabel>();
         var marks = new List<ExpectedMark>();
         void Text(string owner, string text, double x, double y, double size, Color col, string anchor)
@@ -158,6 +158,7 @@ public static class SceneRaster
                         int bx = (int)Math.Round(sh.X), by = (int)Math.Round(sh.Y), bw = (int)Math.Round(sh.W), bh = (int)Math.Round(sh.H);
                         int cx0 = Math.Max(0, bx), cy0 = Math.Max(0, by), cx1 = Math.Min(img.Width, bx + bw), cy1 = Math.Min(img.Height, by + bh);
                         if (cx1 <= cx0 || cy1 <= cy0) break;
+                        c.Budget.Charge((long)(cx1 - cx0) * (cy1 - cy0));
                         // composed in its own (clipped) box only, never a full-canvas temporary per image
                         var tmp = ImageComposer.Compose(cx1 - cx0, cy1 - cy0, (0, 0, 0, 0), [new CompositionLayer("image", bx - cx0, by - cy0, bw, bh, src)], ct);
                         for (var i = 0; i < tmp.Pixels.Length; i += 4)

@@ -41,7 +41,7 @@ public static class MapRenderer
         if (box.Any(v => double.IsNaN(v) || double.IsInfinity(v)) || m.West < -180 || m.East > 180 || m.South < -85 || m.North > 85 || m.East - m.West < 0.01 || m.North - m.South < 0.01)
             throw new CreativeRejectedException("invalid_map", "The map area must be west < east (−180…180) and south < north (−85…85).");
         if (m.Width is < MinWidth or > MaxWidth) throw new CreativeRejectedException("invalid_size", $"The width must be {MinWidth}–{MaxWidth} pixels.");
-        if (m.Attribution.Trim().Length < 3) throw new CreativeRejectedException("invalid_map", "Say where the coordinates come from (attribution), e.g. 'Natural Earth (public domain)'.");
+        if (m.Attribution.Trim().Length < 3) throw new CreativeRejectedException("invalid_map", "Say where the coordinates come from (attribution): the actual file or website they were taken from, and its licence if known.");
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var p in m.Points)
         {
@@ -118,7 +118,7 @@ public static class MapRenderer
     {
         var img = new RgbaImage(l.Width, l.Height);
         Array.Fill(img.Pixels, (byte)255);
-        var c = new RasterCanvas(img);
+        var c = new RasterCanvas(img, new RasterBudget(), ct);
         var labels = new List<ExpectedLabel>(); var marks = new List<ExpectedMark>();
         var m = l.Spec;
         // light graticule every 1, 2, 5 or 10 degrees (orientation only; not a boundary)
