@@ -28,6 +28,9 @@ public sealed record DocumentLimits
     public long MaxOutputChars { get; init; } = 8_000_000;
     public int MaxPdfObjects { get; init; } = 200_000;
     public int MaxPdfPages { get; init; } = 2_000;
+    /// <summary>Test-only observation point: called at every budget check of a read (never set by the app). Lets a test
+    /// act at a known point while a read is in progress instead of guessing with wall-clock delays.</summary>
+    internal Action? OnBudgetCheck { get; init; }
 
     public static DocumentLimits Default { get; } = new();
 }
@@ -49,6 +52,7 @@ public sealed class ReadBudget(DocumentLimits limits, CancellationToken ct)
 
     public void Check()
     {
+        Limits.OnBudgetCheck?.Invoke();
         Token.ThrowIfCancellationRequested();
         if (_sw.Elapsed > Limits.TimeBudget)
             throw new DocumentRejectedException("too_slow", $"Reading this document took longer than {Limits.TimeBudget.TotalSeconds:0} seconds, so I stopped.");

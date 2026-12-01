@@ -241,14 +241,15 @@ public sealed class ToolBroker(
         ToolResult result;
         var execSw = Stopwatch.StartNew();
         double verifyMs = 0;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(DefaultToolTimeout);
+        // the timeout runs on the broker's clock (TimeProvider.System in the app), so tests can make it land at a known point
+        using var timeoutClock = new CancellationTokenSource(DefaultToolTimeout, time);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutClock.Token);
         try
         {
             if (tool.Definition.Mutates) ctx.EnsureCanWrite(timeout.Token);
             result = await tool.ExecuteAsync(request.Arguments, ctx, timeout.Token);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeout.IsCancellationRequested)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeoutClock.IsCancellationRequested)
         {
             Log.Warn("tool", $"{request.StepId} {request.ToolName} timed out after {DefaultToolTimeout.TotalSeconds:0}s");
             result = new ToolResult(tool.Definition.Mutates ? ToolOutcome.Unknown : ToolOutcome.Failure, null, "timeout", "The operation timed out; its effect will be reconciled, not retried.", false, !tool.Definition.Mutates, [], null, sw.Elapsed);

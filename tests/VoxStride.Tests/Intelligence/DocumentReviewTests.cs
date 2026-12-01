@@ -116,17 +116,62 @@ public sealed class DocumentReviewTests
     [Fact]
     public async Task F2_the_broker_timeout_interrupts_a_read_in_progress()
     {
+        // Deterministic (CI 46565756074 attempt 1, Windows): with a real 20 ms timer the callback could be delayed on a
+        // busy runner until the whole parse had finished, so the read returned normally. Now the broker's timeout runs on
+        // a test clock, and it is fired only once the parse is demonstrably mid-way (budget check 10) and held there, so
+        // the timeout always lands while the read is in progress, and the worker never gets past its next check.
         using var h = new Harness();
         var scope = new FileScope(new FixedFolders(h.Desktop.Path));
-        h.Registry.Add(new ReadDocumentTool(scope));
-        // 250k lines stay under MaxOutputChars (8M), so the read can only end by the broker timeout, never by the
-        // output cap returning Partial first (on a fast runner 400k lines hit the cap inside 100 ms: CI run 46522900622).
-        // The read takes hundreds of ms, so a 20 ms timeout always lands while it is in progress.
+        var clock = new ControlledTimeouts(TimeSpan.FromSeconds(30));
+        using var midway = new ManualResetEventSlim();
+        using var fired = new ManualResetEventSlim();
+        var checks = 0; var checksAfterFire = 0;
+        var limits = new DocumentLimits
+        {
+            OnBudgetCheck = () =>
+            {
+                if (fired.IsSet) { Interlocked.Increment(ref checksAfterFire); return; }
+                if (Interlocked.Increment(ref checks) == 10) { midway.Set(); fired.Wait(TimeSpan.FromSeconds(60)); }
+            },
+        };
+        h.Registry.Add(new ReadDocumentTool(scope, limits));
         File.WriteAllBytes(Path.Combine(h.Desktop.Path, "long.pdf"), LongPage(250_000));
-        var broker = new ToolBroker(h.Registry, h.Authority, h.Journal, h.Approvals, h.Rules, h.Events, h.Time) { DefaultToolTimeout = TimeSpan.FromMilliseconds(20) };
+        var broker = new ToolBroker(h.Registry, h.Authority, h.Journal, h.Approvals, h.Rules, h.Events, clock) { DefaultToolTimeout = TimeSpan.FromSeconds(30) };
         var auth = h.Mint();
-        var r = await broker.DispatchAsync(new ToolRequest(Guid.Empty, "s1", "k1", 1, "files_read_document", new JsonObject { ["path"] = "Desktop/long.pdf" }), auth, CancellationToken.None);
+        var pending = broker.DispatchAsync(new ToolRequest(Guid.Empty, "s1", "k1", 1, "files_read_document", new JsonObject { ["path"] = "Desktop/long.pdf" }), auth, CancellationToken.None);
+        Assert.True(midway.Wait(TimeSpan.FromSeconds(60)), "the read never reached its 10th budget check");
+        Assert.False(pending.IsCompleted);                                    // the read is in progress, held at check 10
+        clock.FireTimeouts();                                                 // the broker's timeout expires now
+        fired.Set();                                                          // the worker resumes and meets the cancelled token
+        var r = await pending.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Equal("timeout", r.ErrorCode);
+        Assert.Equal(1, clock.Fired);
+        Assert.True(checksAfterFire <= 1, $"the parse kept going after the timeout ({checksAfterFire} checks)");
+    }
+
+    /// <summary>System time, except that timers with the broker's tool-timeout due time are fired by the test.</summary>
+    private sealed class ControlledTimeouts(TimeSpan due) : TimeProvider
+    {
+        private readonly List<(TimerCallback Cb, object? State)> _timers = [];
+        public int Fired { get; private set; }
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime != due) return base.CreateTimer(callback, state, dueTime, period);
+            lock (_timers) _timers.Add((callback, state));
+            return new HeldTimer();
+        }
+        public void FireTimeouts()
+        {
+            List<(TimerCallback Cb, object? State)> all;
+            lock (_timers) { all = [.. _timers]; _timers.Clear(); }
+            foreach (var (cb, st) in all) { cb(st); Fired++; }
+        }
+        private sealed class HeldTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 
     // ---------------------------------------------------------------- finding 3: form fan-out
