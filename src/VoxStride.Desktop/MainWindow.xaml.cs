@@ -83,6 +83,13 @@ public partial class MainWindow : Window
         return _taskCenter;
     }
 
+    /// <summary>Screenshot mode only: shows a task center built on in-memory sample data instead of the real one.</summary>
+    internal void UseTaskCenter(TaskCenterView view)
+    {
+        _taskCenter = view;
+        TasksPage.Content = view;
+    }
+
     /// <summary>Re-reads settings into every page (after the setup wizard).</summary>
     public void ReloadSettings() => LoadSettingsIntoUi();
 

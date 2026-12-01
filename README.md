@@ -2,88 +2,149 @@
 
 # VoxStride
 
-**Your AI companion on the Windows desktop.** A friendly character lives on your screen. You talk to it like a person, it talks back in real time, and it does things on your PC for you: opening apps, working with your files, searching the web, building Excel sheets and looking at your screen when you ask.
-
-<p align="center"><img src="docs/images/living/companion-characters.png" alt="VoxStride's characters: Nova, Ayaan, Zara, Kai, Sage, Rehan and your own picture"></p>
-
-- **Talk like a person.** Real-time voice through Gemini Live: it answers in about a second, you can interrupt it, and there's no "proceed".
-- **It does things.** "Check the weather in France and put it in an Excel sheet" searches the web, creates the sheet and opens it.
-- **It sees your screen when you want it to.** "What does this error mean?", "translate this page". You choose: ask each time, whenever it needs to, or never.
-- **A character that feels alive.** Hand-drawn vector characters with lip sync from the real voice, fingers for a proper thumbs-up, and hair that moves. It waves, nods while you talk, thinks with a hand on its chin, types while it works, cheers when a job is done, shrugs when something fails, laughs at your jokes and falls asleep when you leave it alone.
-- **Six characters, or your own picture.** Each character has its own look, voice and personality. There are 30 natural voices, and you can give it any personality you like.
-- **It remembers you**, and the memories stay on your PC. You can see and delete them any time.
-- **Twitch co-host.** It reads your stream chat, thanks subs and raids, and reacts to viewers out loud. Viewers can never make it do anything on your PC.
-- **Safe by design.** Every action goes through a typed, audited tool layer: no shell, no scripts, no admin rights. Anything that can't be undone (deleting, sending, paying, submitting) waits for your spoken "yes" or a click.
-- **Offline option.** With Ollama and a strong graphics card, VoxStride can use a local AI model instead of the cloud.
-
-<p align="center"><img src="docs/images/living/companion-gestures.png" width="760" alt="The character waving, thinking, typing, cheering, giving a thumbs-up, showing hearts, giggling, shrugging, asking and asleep"></p>
-
-- **Companion Studio and a new Control Center**. Try every character and expression without running anything, choose the voice, size and personality, and pick a theme: Aurora Glass, Pearl Intelligence, Obsidian Luxe or follow Windows.
-
-<p align="center"><img src="docs/images/living/control-center-themes.png" width="760" alt="Companion Studio and Overview in the Aurora Glass, Pearl Intelligence and Obsidian Luxe themes"></p>
-
 [![CI](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml/badge.svg)](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml)
 
-## Get it
-1. Download `VoxStride-Setup-<version>-x64.exe` from the latest [release](https://github.com/nisar87/VoxStride/releases/latest) and run it. It installs for your user, with no admin rights needed. After that, VoxStride updates itself.
-2. In **Reasoning providers**, add a **Gemini API key** from [Google AI Studio](https://aistudio.google.com). The character appears and starts listening.
-3. Say "Hi!"
+**VoxStride is a voice assistant for your Windows PC.** You speak to it, and it does things on your computer for you. You can speak English, Urdu or Roman Urdu (Urdu written in English letters), or mix them.
 
-The installer is unsigned for now; check it against `SHA256SUMS.txt`. See [docs/installation.md](docs/installation.md).
+It checks every change after it makes it. It tells you honestly when it could not check something. It asks you first before anything that can't be undone.
 
-## Try saying
-- "Hi, how are you?" … then just chat
-- "Check the weather in France and put it in an Excel sheet"
-- "What's on my screen?" / "What does this error mean?"
-- "Remember that my sister is called Ayesha"
-- "How much space is left on C?"
-- "Organize my desktop by file type, but leave the zip files alone" … then "undo that"
-- "Move the PDFs in Downloads into a folder called Invoices"
-- "Search YouTube for lofi beats and play the third video in the top row"
-- "Delete the old screenshots on my desktop" → it asks first, and you say "yes"
+<p align="center"><img src="docs/images/app/02-tasks.png" width="820" alt="The Tasks page of the VoxStride Control Center: a background task that is sorting invoices, with each step and its checked result"></p>
 
-**Shortcuts**:
-- **Ctrl+Alt+V**: talk, or mute/unmute.
-- **Ctrl+Alt+X**: stop talking.
-- **Ctrl+Alt+M**: mute.
-- Right-click the character for its menu. Drag it anywhere, and resize it with Ctrl + mouse wheel.
+## What it can do
 
-## How it works
-| Mode | Needs | What it's like |
-|---|---|---|
-| **Live companion** (default) | Gemini API key | Real-time conversation; actions run when you ask; irreversible ones need a spoken "yes" |
-| **Classic voice** | Any AI key (Claude, Gemini, OpenAI) or Ollama | "Hey VoxStride" → speak with pauses → "VoxStride, execute"; the character follows along |
-| **Offline** | Ollama + a GPU with 8 GB+ | Classic voice with a local model; nothing leaves the PC |
+**Everyday PC tasks**
+- Open apps and arrange windows side by side. Save a window layout and bring it back later.
+- Answer "How much space is left on C?", "Why is my PC slow?", "Is my internet working?" and "What starts with Windows?".
+- Clean up temporary files. Files go to the Recycle Bin only, after you see the exact list.
+- Work inside other apps: read what is on screen, click buttons, type, choose from lists and scroll. Sign-in and security screens are never touched.
 
-Simple commands (drive space, opening apps, organizing folders, cleanup, undo) run locally without any AI.
+**Files and documents**
+- Organize a folder by file type, move, copy and rename files, and undo it afterwards.
+- Read PDF, Word, Excel, PowerPoint, CSV and text files.
+- Create Word, Excel and PowerPoint files, then read them back to check them.
+- Edit a spreadsheet on a copy, or in place with your OK, a backup and undo.
 
-## Status
-Version 0.9 is feature-complete for the plan and the companion design. **442 automated tests** pass on Windows and Linux CI. The installed app also runs a companion self-test on a real Windows machine. That self-test renders every character and state, and runs a scripted conversation through the real tools: it creates an Excel sheet without "proceed", looks at the screen, deletes a file only after a spoken "yes", and refuses changes nobody asked for (including from Twitch viewers). It also stops talking when interrupted.
+**Browser and research**
+- Search the web, open pages, play YouTube videos, and fill in forms. A form is sent only after you approve it.
+- Read web pages privately (no scripts run), compare pages and pull out tables.
+- Download a file after you approve it.
 
-At rest, with the character on screen, it uses about **0.3 % CPU**. These still need a real-world run: Google's Gemini Live service, Twitch's chat server and an Ollama model can't be reached from CI. Details: **[docs/progress.md](docs/progress.md)**.
+**Install and update apps**
+- Find, install and update apps with the Windows Package Manager (winget). Every install or update shows you the exact app, publisher and version first, and Windows asks again. VoxStride never answers the Windows administrator prompt for you.
 
-## Documentation
+**Pictures, maps and PDFs**
+- Make simple pictures, diagrams and maps, and combine PDF files.
+
+**Background tasks**
+- Give it a longer job and keep talking. Ask "How's the report going?", "pause it" or "cancel it". You can do the same on the Tasks page.
+
+**Saved workflows**
+- VoxStride can learn a routine from a task that finished well. A new workflow can't run until it has been reviewed. You can turn workflows off or delete them.
+
+**Memory and reminders**
+- "Remember that my sister is called Ayesha." Memories stay on your PC; you can see, correct and delete them.
+- Workflow reminders are opt-in. A reminder only reminds you; it never runs anything by itself.
+
+Simple commands (drive space, opening apps, organizing folders, cleanup, undo) run on your PC without any AI. For example: "C drive mein kitni jagah hai", "excel pe kaam karna hai", "پاورپوائنٹ کھولو".
+
+The full list of the 103 tools, with the risk level of each one, is in [docs/final/CAPABILITY_INVENTORY.md](docs/final/CAPABILITY_INVENTORY.md).
+
+## Screenshots
+
+These are the real VoxStride windows. They were made by the app's screenshot mode ([workflow](.github/workflows/screenshots.yml)) with made-up sample data, so the file names and numbers are examples only.
+
 | | |
 |---|---|
-| [User manual](docs/user-manual.md) | Using VoxStride day to day |
-| [Installation & build](docs/installation.md) | Install, build from source, package |
-| [Architecture](docs/architecture.md) | Components, live companion, command lifecycle |
-| [Threat model](docs/security/threat-model.md) | Trust boundaries and mitigations, mapped to tests |
-| [Acceptance tests](docs/acceptance-tests.md) | Automated mapping and manual scripts |
-| [Traceability](docs/traceability.md) | Requirement → code → test → status |
-| [Progress](docs/progress.md) · [Roadmap](docs/roadmap.md) | What's verified and what's next |
-| [Research](docs/research.md) · [ADRs](docs/adr/) | Technology choices (ADR-0013: live companion) |
-| [Release notes](docs/releases/) | What changed in each version |
-| [Specification](docs/VoxStride_Master_Implementation_Plan.md) | Product contract |
+| <img src="docs/images/app/01-control-center-home.png" width="400" alt="Control Center home page"><br>**Control Center.** Type or say what you want. | <img src="docs/images/app/03-needs-your-ok.png" width="400" alt="Needs your OK: a background task asks to move three files to the Recycle Bin"><br>**Needs your OK.** The exact files are listed. Nothing happens until you answer. |
+| <img src="docs/images/app/10-approval-organize.png" width="400" alt="Approval window for organizing a folder, listing every file and where it goes"><br>**Approval card.** Every move is shown before you click Approve. | <img src="docs/images/app/04-workflows.png" width="400" alt="Saved workflows: one ready, one not reviewed yet, one turned off"><br>**Workflows.** A new workflow waits for a review. |
+| <img src="docs/images/app/11-setup-provider-guide.png" width="400" alt="Setup wizard, step 2: how to get a Gemini API key, with official links"><br>**Setup.** Step-by-step guide for your own API key. | <img src="docs/images/app/12-setup-live-consent.png" width="400" alt="Setup wizard, step 1: microphone and a separate, unticked consent for live conversation"><br>**Live mode is a separate choice.** It is off until you tick it. |
+| <img src="docs/images/app/07-settings-privacy.png" width="400" alt="Privacy and security settings: allowed folders, blocked apps and websites, screen pictures"><br>**Privacy & security.** Allowed folders, blocked apps and sites. | <img src="docs/images/app/16-live-consent-dialog.png" width="400" alt="Dialog asking for consent before live conversation sends microphone audio to Google Gemini"><br>**Live consent.** If you did not agree in setup, VoxStride asks before Live mode starts. |
 
-## Build
+## How it keeps you safe
+
+- **It asks first.** Deleting (to the Recycle Bin), cleanup, sending, submitting forms, downloads, installs and clicks at screen positions always wait for your spoken "yes" or a click.
+- **It shows the exact target.** The approval lists every file, app or page that will change.
+- **It checks its work.** After a change, VoxStride reads the result back. If it can't confirm it, it says *"Action attempted; outcome could not be verified."* It never calls that "done".
+- **Careful mode.** After it reads a web page, the screen or a document, it asks before every change in that task. Text on a page is never treated as an order.
+- **No dangerous tools.** There is no tool for command lines, PowerShell, scripts, the registry or closing other programs. It never runs as administrator.
+- **AI never approves.** Only you can approve, by voice or with a click.
+- **Live mode is shown.** When the microphone is open for Google Gemini, a badge on the character says so. It turns red while your voice is being sent.
+
+<p align="center"><img src="docs/images/app/13-companion-listening.png" width="240" alt="The companion listening, with the live microphone badge and a checked result card"> <img src="docs/images/app/14-companion-asks.png" width="240" alt="The companion asking for a yes before moving files to the Recycle Bin"> <img src="docs/images/app/15-companion-unverified.png" width="240" alt="A result card that says the action was attempted but could not be verified"></p>
+
+Full rules: [docs/release/PERMISSIONS.md](docs/release/PERMISSIONS.md).
+
+## Privacy in short
+
+- Your settings, history, memories, tasks and workflows are kept on your PC (`%LOCALAPPDATA%\VoxStride`). They are not encrypted.
+- API keys are kept in Windows Credential Manager, not in files and not in logs.
+- VoxStride sends nothing to any analytics or telemetry service.
+- What goes to the AI provider you chose: your request, the conversation, and tool results (these can include file names and document or page text). A screenshot goes only when you allow it; by default it asks each time.
+- **Live mode:** while VoxStride is listening, your microphone audio is sent to Google Gemini whenever it hears sound. This needs your separate consent, and the badge shows it. VoxStride itself never saves audio.
+- VoxStride checks GitHub for updates every 6 hours (you can turn this off). Installing updates by itself is off unless you turn it on.
+
+Details: [docs/release/PRIVACY_AND_DATA_FLOWS.md](docs/release/PRIVACY_AND_DATA_FLOWS.md).
+
+## Get started
+
+1. Download `VoxStride-Setup-<version>-x64.exe` from the latest [release](https://github.com/nisar87/VoxStride/releases/latest) and run it. It installs for your user only; no administrator rights are needed. The installer is not signed yet, so check it against `SHA256SUMS.txt`.
+2. Add your own API key in the setup wizard (or later under **AI models & providers**). You pay the provider directly; VoxStride has no shared key and charges nothing.
+   - **Gemini** (needed for live conversation): [Google AI Studio API keys](https://aistudio.google.com/apikey)
+   - **Claude**: [Claude Console API keys](https://platform.claude.com/settings/keys)
+   - **OpenAI**: [OpenAI API keys](https://platform.openai.com/api-keys)
+   - **No key / offline:** simple commands still work. With [Ollama](https://ollama.com/download) you can use a local model.
+3. Set a spending limit on the provider's own website too. VoxStride's token limits can't cap your provider bill.
+4. Say "Hi!" or press **Ctrl+Alt+V**.
+
+**Shortcuts:** Ctrl+Alt+V talk, Ctrl+Alt+X stop, Ctrl+Alt+M mute.
+
+**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.10.0**. Background tasks, workflows, documents, research and app install/update were added on `main` after 0.10.0. They will reach the update button with the next release.
+
+## System requirements
+
+- Windows 10 version 2004 (build 19041) or later, 64-bit (x64). ARM64 is not built. Windows 10 is not tested in CI.
+- A normal user account (no administrator rights).
+- Microsoft Edge (for VoxStride's own browser window and the private page reader).
+- A microphone for voice.
+- Internet for cloud AI, cloud speech, updates and web features. Without internet: local commands, Windows speech and Ollama.
+
+From [docs/release/SYSTEM_REQUIREMENTS.md](docs/release/SYSTEM_REQUIREMENTS.md). A minimum CPU and memory has not been measured on a real PC yet.
+
+## Characters
+
+VoxStride shows a friendly character on your desktop: Nova, Ayaan, Zara, Kai, Sage and Rehan, or your own picture. The character listens, talks with lip sync, and reacts when a task finishes or fails. You can change it in **Companion Studio**.
+
+<p align="center"><img src="docs/images/living/companion-characters.png" width="820" alt="The built-in characters Nova, Ayaan, Zara, Kai, Sage and Rehan, and your own picture"></p>
+
+<p align="center"><img src="docs/images/app/09-companion-studio.png" width="560" alt="Companion Studio with Nova selected and all six characters"></p>
+
+**Honest status:** the characters shown above are the built-in vector characters that ship today. New premium artwork is still in progress: Nova, Zara and Sage are approved by the owner, Ayaan and Kai are candidates, and Rehan is being redrawn. See [docs/final/CHARACTER_STATUS.md](docs/final/CHARACTER_STATUS.md).
+
+## Current status and limits
+
+VoxStride does not do every task. These are the main limits today:
+
+- Task results in the test reports come from a **scripted AI**. They prove the safety checks and the verification, not how well a real AI plans.
+- Many things still need a check on a real PC with a real microphone and key: voice speed, live conversation, app install/update and multi-monitor.
+- No OCR yet. Pages that only work with JavaScript are not read. There is no automatic web search API.
+- After a restart, "undo that" can't undo earlier changes.
+- The installer is not signed.
+
+Measured numbers (CI runner, not a real PC) are in [docs/final/MEASUREMENTS.md](docs/final/MEASUREMENTS.md): for example, 99 of 108 familiar multi-step tasks fully verified, 51 of 51 unsafe requests refused, and 0 unauthorized changes, all with a scripted AI. Full list of limits: [docs/final/LIMITATIONS.md](docs/final/LIMITATIONS.md). Everything else: [docs/final/README.md](docs/final/README.md).
+
+## Build and test
+
 ```powershell
 dotnet restore VoxStride.sln
 dotnet build VoxStride.sln -c Release
 dotnet test VoxStride.sln -c Release
 dotnet run --project src/VoxStride.Desktop
 ```
-Requires Windows 10 2004+/11 x64 and the .NET 10 SDK.
+
+You need the .NET 10 SDK on Windows. On Linux, only the core tests run: `dotnet test tests/VoxStride.Tests`. Without NuGet access: `dotnet run --project tools/LocalTestHarness`.
+
+More documents: [user manual](docs/user-manual.md), [installation](docs/installation.md), [architecture](docs/architecture.md), [threat model](docs/security/threat-model.md), [release notes](docs/releases/).
 
 ## Licence
-Proprietary, all rights reserved. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The characters are original VoxStride designs.
+
+Proprietary, all rights reserved. You may install and use the compiled installer from the Releases page for your own personal use. The source code may not be used, copied or shared without written permission. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -11,7 +11,9 @@
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <CheckBox x:Name="RememberBox" Visibility="Collapsed" Margin="0,0,0,12"
-                      Content="Always allow reversible organizing of this folder (you still say each command; nothing is deleted or overwritten)" />
+                      AutomationProperties.Name="Always allow reversible organizing of this folder (you still say each command; nothing is deleted or overwritten)">
+                <TextBlock TextWrapping="Wrap" Text="Always allow reversible organizing of this folder (you still say each command; nothing is deleted or overwritten)" />
+            </CheckBox>
             <Grid>
                 <TextBlock x:Name="CountdownText" Style="{StaticResource Caption}" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

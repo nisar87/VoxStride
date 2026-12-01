@@ -83,7 +83,8 @@ public sealed class U10TaskUxTests : IDisposable
         Assert.Equal("Renaming a file", h[0].Step);                                     // newest first, plain words
         Assert.Equal(ExecutionStatus.Failed, h[0].Status);
         Assert.Equal(ExecutionStatus.Unverified, h[1].Status);
-        Assert.StartsWith(ExecutionStatuses.UnverifiedText, h[1].Summary);              // the shared wording, never "done"
+        Assert.StartsWith(TaskCenterModel.UnconfirmedPrefix, h[1].Summary);             // never reads as "done"
+        Assert.DoesNotContain(ExecutionStatuses.UnverifiedText, h[1].Summary);         // not repeated under the label
         Assert.Equal(ExecutionStatuses.UnverifiedText, h[1].StatusLabel);
         Assert.False(h[1].CanUndo);
         Assert.Equal("Done and verified", h[2].StatusLabel);
