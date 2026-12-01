@@ -106,7 +106,8 @@ public sealed partial class IntentRouter
             var nearDrive = i + 1 < t.Count && t[i + 1] == "drive" || i > 0 && t[i - 1] == "drive";
             string? l = null;
             if (Regex.IsMatch(w, "^[a-z]:$")) l = w[..1].ToUpperInvariant();
-            else if (w.Length == 1 && char.IsAsciiLetterLower(w[0]) && (nearDrive || w is not ("a" or "i"))) l = w.ToUpperInvariant();
+            // "a" and "i" are words ("space on a drive"); as drive letters they must be written "a:" / "i:"
+            else if (w.Length == 1 && char.IsAsciiLetterLower(w[0]) && w is not ("a" or "i")) l = w.ToUpperInvariant();
             else if (nearDrive && w is "see" or "sea" or "cee" or "dee" or "ee" or "ef" or "gee") l = DriveLetter(w);
             if (l is not null) { letters.Add(l); continue; }
             if (w is "drive" or "disk" && (i + 1 < t.Count && t[i + 1].Length <= 2 || i > 0 && t[i - 1].Length <= 2)) continue;
@@ -139,7 +140,7 @@ public sealed partial class IntentRouter
     private static readonly HashSet<string> UndoVocab = new(StringComparer.Ordinal)
     {
         "that", "it", "this", "ye", "yeh", "wo", "woh", "the", "last", "change", "changes", "action", "thing", "organization", "organisation",
-        "move", "moves", "what", "you", "just", "did", "done", "have", "jo", "kiya", "kya", "hai", "everything", "sab", "back", "put", "my",
+        "move", "moves", "what", "you", "just", "did", "done", "have", "jo", "kiya", "kya", "hai", "back", "put", "my",   // no "everything"/"sab": one undo step only
         "command", "step", "can", "was", "how", "tha", "it's",
     };
     private static readonly HashSet<string> TempCue = new(StringComparer.Ordinal) { "temp", "temporary", "tmp" };
@@ -148,7 +149,7 @@ public sealed partial class IntentRouter
     private static readonly HashSet<string> TempVocab = new(StringComparer.Ordinal)
     { "files", "file", "folder", "folders", "data", "stuff", "my", "the", "all", "up", "out", "get", "of", "sab", "saari", "ko", "wali", "ki" };
     private static readonly HashSet<string> OrganizeVerb = new(StringComparer.Ordinal)
-    { "organize", "tidy", "sort", "arrange", "clean", "group", "tarteeb", "order" };
+    { "organize", "tidy", "sort", "arrange", "group", "tarteeb", "order" };   // not "clean"/"saaf"/"safai": could mean delete (review)
     private static readonly HashSet<string> OrganizeVocab = new(StringComparer.Ordinal)
     {
         "my", "the", "folder", "files", "file", "up", "out", "it", "all", "put", "in", "by", "type", "types", "kind", "extension", "according",
@@ -222,6 +223,7 @@ public sealed partial class IntentRouter
         foreach (var w in t)
             if (!FolderWords.ContainsKey(w) && !OrganizeVerb.Contains(w) && !OrganizeVocab.Contains(w)) return null;
         // "by"/"according to" must name the type: "by date"/"by project" already failed the vocabulary above.
+        if (ExcludesItsOwnFolder(folders[0], excluded)) return null;
         return new OrganizeRecipe(folders[0], excluded.Distinct().ToList(), []);
     }
 
@@ -244,6 +246,7 @@ public sealed partial class IntentRouter
         }
         if (gaps > 0 || name.Count == 0) return null;
         if (name.Count > 1 && name[^1] == "browser") name.RemoveAt(name.Count - 1);
+        if (name.Count > 1 && name[^1] == "plus") return null;                  // "notepad plus": Notepad or Notepad++? defer
         var n = string.Join(' ', name);
         if (DriveLetter(n) is not null || name.Any(w => w is "drive" or "folder" or "file" or "files" or "drives" || FolderWords.ContainsKey(w))) return null;
         if (name.Any(w => Regex.IsMatch(w, @"[^a-z0-9+#.\-]"))) return null; // untransliterated script or symbols
@@ -252,6 +255,10 @@ public sealed partial class IntentRouter
         if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
         return null;
     }
+
+    /// <summary>"organize documents except documents": the folder and the excluded category are the same word (defer).</summary>
+    internal static bool ExcludesItsOwnFolder(string folder, IReadOnlyCollection<string> excluded) =>
+        folder == "documents" && excluded.Contains("Documents");
 
     // ---------- organize exclusions
     private static readonly string[][] PrefixMarkers =

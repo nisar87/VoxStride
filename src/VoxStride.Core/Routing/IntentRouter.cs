@@ -77,9 +77,9 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         if (TotalCapacity().IsMatch(c) && previous.OfType<FreeSpaceRecipe>().Any()) return new NoopRecipe();
 
         var m = FreeSpace().Match(c);
-        if (m.Success && DriveLetter(m.Groups["d"].Value) is { } letter) return new FreeSpaceRecipe(letter);
+        if (m.Success && !Article(m, c) && DriveLetter(m.Groups["d"].Value) is { } letter) return new FreeSpaceRecipe(letter);
         m = CheckDrive().Match(c);
-        if (m.Success && DriveLetter(m.Groups["d"].Value) is { } l2) return new FreeSpaceRecipe(l2);
+        if (m.Success && !Article(m, c) && DriveLetter(m.Groups["d"].Value) is { } l2) return new FreeSpaceRecipe(l2);
         if (ListDrives().IsMatch(c)) return new ListDrivesRecipe();
         if (Undo().IsMatch(c)) return new UndoRecipe();
         if (TempCleanup().IsMatch(c)) return new TempCleanupRecipe();
@@ -105,6 +105,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
                     exclude.Add(cat);
                 }
             }
+            if (ExcludesItsOwnFolder(folder, exclude)) return null;
             return new OrganizeRecipe(folder, exclude, include);
         }
 
@@ -113,6 +114,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         if (m.Success && apps is not null)
         {
             var name = m.Groups["app"].Value.Trim();
+            if (name.EndsWith(" plus", StringComparison.Ordinal)) return null;     // "notepad plus": Notepad or Notepad++? defer
             if (DriveLetter(name) is not null || name.Contains("drive", StringComparison.Ordinal) || name.Contains("folder", StringComparison.Ordinal) || name.Contains("file", StringComparison.Ordinal)) return null;
             var res = apps.Resolve(name);
             if (res.App is not null) return new LaunchAppRecipe(res.App);
@@ -121,6 +123,10 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         }
         return null;
     }
+
+    /// <summary>"space on a drive": the letter slot holds the English article "a" (or "i"), not a drive written "a:".</summary>
+    private static bool Article(Match m, string c) =>
+        m.Groups["d"].Value is "a" or "i" && !c.Contains(m.Groups["d"].Value + ":", StringComparison.Ordinal);
 
     internal static string NormalizeText(string t)
     {

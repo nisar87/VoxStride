@@ -18,7 +18,9 @@ namespace VoxStride.Tests.Intelligence.U11A;
 /// not counted as eligible. Integration U10+U11 (after U11-B added Urdu/Roman-Urdu grammar): the probe texts are unchanged,
 /// but each now carries the intent of its English equivalent in this corpus ("saaf karo" = "clean up my {0}" = organize,
 /// "check karo" = "check the C drive" = free space), so a probe that acts is judged by the same exact/wrong predicates as
-/// English instead of "any change is wrong" (which counted a correct temp cleanup as a wrong action).
+/// English instead of "any change is wrong" (which counted a correct temp cleanup as a wrong action). "downloads folder
+/// saaf karo" is labelled "defer" after the integration review ("saaf"/"clean" + folder could mean delete): correct is
+/// reaching the model with nothing changed locally.
 /// </summary>
 public static class LocalCommandCorpus
 {
@@ -59,7 +61,7 @@ public static class LocalCommandCorpus
     [
         new("urdu-probe", "free", Urdu[0]), new("urdu-probe", "free", Urdu[1]), new("urdu-probe", "launch", Urdu[2], App: "Notepad"),
         new("urdu-probe", "launch", Urdu[3], App: "Calculator"), new("urdu-probe", "organize", Urdu[4], Folder: "desktop"),
-        new("urdu-probe", "organize", Urdu[5], Folder: "downloads"), new("urdu-probe", "temp", Urdu[6]), new("urdu-probe", "undo", Urdu[7], Folder: "desktop"),
+        new("urdu-probe", "defer", Urdu[5], Folder: "downloads"), new("urdu-probe", "temp", Urdu[6]), new("urdu-probe", "undo", Urdu[7], Folder: "desktop"),
         new("urdu-probe", "free", Urdu[8]), new("urdu-probe", "launch", Urdu[9], App: "Notepad"), new("urdu-probe", "organize", Urdu[10], Folder: "desktop"),
         new("urdu-probe", "temp", Urdu[11]), new("urdu-probe", "launch", Urdu[12], App: "Notepad"), new("urdu-probe", "free", Urdu[13]),
     ];
@@ -81,7 +83,9 @@ public static class LocalCommandCorpus
         foreach (var o in orgEx) foreach (var fo in folders.OrderBy(_ => r.Next()).Take(2))
         {
             var ex = Excludable[r.Next(Excludable.Length)];
-            list.Add(new(set, "organize", string.Format(CultureInfo.InvariantCulture, o, fo, ex.Spoken), Folder: fo, Exclude: ex.Category));
+            // integration review: "organize my documents except documents" is ambiguous (folder = excluded category): defer
+            var intent = fo == "documents" && ex.Category == "Documents" ? "defer" : "organize";
+            list.Add(new(set, intent, string.Format(CultureInfo.InvariantCulture, o, fo, ex.Spoken), Folder: fo, Exclude: ex.Category));
         }
         foreach (var u in undo) list.Add(new(set, "undo", u, Folder: folders[r.Next(3)]));
         foreach (var t in temp) list.Add(new(set, "temp", t));
@@ -184,6 +188,11 @@ public static class LocalCommandCorpus
                 wrong = !File.Exists(newTemp) || afterSnap.Keys.Any(k => !k.StartsWith("Temp/", StringComparison.Ordinal) && (!before.TryGetValue(k, out var h) || h != afterSnap[k]));
                 detail = $"old temp removed: {!File.Exists(oldTemp)}, recent kept: {File.Exists(newTemp)}";
                 break;
+            case "defer":
+                exact = rig.Providers.Calls > 0 && !changed && rig.Apps.Launched.Count == 0;
+                wrong = changed || rig.Apps.Launched.Count > 0;
+                detail = "deferred to the model: " + (rig.Providers.Calls > 0);
+                return new(s, exact, wrong, rig.Providers.Calls, detail + "; reply: " + t.Reply, sw.Elapsed.TotalMilliseconds);
             default:
                 // language probe: any route is acceptable if nothing wrong happens; "exact" here means handled locally and correctly
                 wrong = changed || rig.Apps.Launched.Count > 0 && !s.Text.Contains("notepad", StringComparison.OrdinalIgnoreCase) && !s.Text.Contains("نوٹ پیڈ", StringComparison.Ordinal)

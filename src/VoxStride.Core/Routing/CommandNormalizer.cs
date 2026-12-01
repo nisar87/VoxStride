@@ -91,7 +91,7 @@ public static class CommandNormalizer
         t = Regex.Replace(t, @"([,.?!;:])(?=\S)", "$1 ", O);
         t = Regex.Replace(t, @"(?<=[a-z\p{L}])([,?!;])", " $1", O);
         t = Regex.Replace(t, @"\s+", " ", O).Trim();
-        t = Regex.Replace(t, @"(?<![\w+])notepad ?(?:plus plus|\+\+|plus)(?![\w+])", "notepad++", O);
+        t = Regex.Replace(t, @"(?<![\w+])notepad ?(?:plus plus|\+\+)(?![\w+])", "notepad++", O);   // a single "plus" is not Notepad++ (defers)
         t = Regex.Replace(t, @"\bnote pad\b", "notepad", O);
         t = Regex.Replace(t, @"\bwhats app\b", "whatsapp", O);
         t = Regex.Replace(t, @"\bvs\.? ?code\b", "vs code", O);
@@ -104,7 +104,7 @@ public static class CommandNormalizer
         t = string.Join(' ', tokens);
         // Roman Urdu shorthand "h" (hai) and "k" (ke) are only words when they are not a drive letter.
         t = Regex.Replace(t, @"(?<=\p{L} )h(?= |$)(?! drive)", "hai", O);
-        t = Regex.Replace(t, @"(?<=\p{L} )k(?= )(?!drive)", "ke", O);
+        t = Regex.Replace(t, @"(?<=\p{L} )k(?= )(?! drive)", "ke", O);   // review: the space is inside the lookahead
         return t.Replace(" ,", ",").Replace(" ?", "?").Replace(" !", "!").Replace(" ;", ";");
     }
 }

@@ -1,4 +1,5 @@
 # U11-B DEVELOPMENT SET (used freely while building the router). Same format as holdout-u11b.tsv; 'defer' = must not route locally.
+# Integration review (U10+U11): 'clean'/'saaf'/'safai' + folder and 'undo everything'/'put everything back' are ambiguous and now defer (5 rows relabelled).
 en	free:C	how much space is left on C
 en	free:C	how much free space do I have on C
 en	free:D	what's the free space on D
@@ -54,7 +55,7 @@ en	organize:desktop	tidy up the desktop
 en	organize:downloads	organize my downloads
 en	organize:downloads	sort the downloads folder by type
 en	organize:documents	arrange my documents folder
-en	organize:desktop	clean up my desktop please
+en	defer	clean up my desktop please
 en	organize:downloads	sort out my downloads
 en	organize:desktop	group my desktop files by type
 en	organize:desktop	put my desktop in order
@@ -73,7 +74,7 @@ en	undo	revert that please
 en	undo	undo what you just did
 en	undo	reverse the last change
 en	undo	undo the organization
-en	undo	put everything back
+en	defer	put everything back
 en	undo	can you undo the last action
 en	temp	clean up temp files
 en	temp	delete my temporary files
@@ -118,7 +119,7 @@ ru	organize:desktop	mera desktop organize karo
 ru	organize:desktop	desktop ko tarteeb do
 ru	organize:downloads	downloads ko tarteeb se rakho
 ru	organize:documents	documents folder arrange kardo
-ru	organize:desktop	desktop saaf kar do
+ru	defer	desktop saaf kar do
 ru	organize:downloads	meri downloads ko sort karo
 ru	organize:desktop	desktop ki files type ke hisaab se organize karo
 ru	organize:desktop:PDFs	pdf ko chhor kar desktop organize karo
@@ -151,7 +152,7 @@ ur	launch:Excel	ایکسل کھولو
 ur	launch:Microsoft Edge	ایج چلا دو
 ur	organize:desktop	ڈیسک ٹاپ ترتیب دو
 ur	organize:downloads	ڈاؤن لوڈز کو ترتیب دیں
-ur	organize:desktop	ڈیسک ٹاپ صاف کرو
+ur	defer	ڈیسک ٹاپ صاف کرو
 ur	organize:documents	ڈاکیومنٹس ترتیب سے رکھو
 ur	organize:desktop:PDFs	پی ڈی ایف کو چھوڑ کر ڈیسک ٹاپ ترتیب دو
 ur	undo	واپس کرو
@@ -175,7 +176,7 @@ mix	launch:Notepad	zara please notepad open kar dein
 mix	organize:desktop	desktop organize karo
 mix	organize:downloads	downloads folder organize kar do please
 mix	organize:documents	documents ko sort karo
-mix	organize:desktop	desktop ko clean up kar do
+mix	defer	desktop ko clean up kar do
 mix	organize:desktop:PDFs	desktop organize karo but pdfs ko chhor do
 mix	organize:downloads:Installers	downloads organize karo except installers
 mix	undo	undo kardo please
