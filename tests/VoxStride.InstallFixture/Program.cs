@@ -66,8 +66,8 @@ public static class Program
         try { Process.GetProcessById(parentPid).WaitForExit(15000); } catch (ArgumentException) { }
         var dir = InstallDir(id);
         var keep = File.Exists(Path.Combine(dir, "keepdata.flag"));
-        Registry.CurrentUser.DeleteSubKeyTree(UninstallRoot + KeyName(id), false);
-        for (var i = 0; i < 20; i++)
+        // files first, registration last: when the app is gone from the installed list, the uninstaller has finished
+        for (var i = 0; i < 40; i++)
         {
             try
             {
@@ -79,6 +79,7 @@ public static class Program
             catch (IOException) { Thread.Sleep(250); }
             catch (UnauthorizedAccessException) { Thread.Sleep(250); }
         }
+        Registry.CurrentUser.DeleteSubKeyTree(UninstallRoot + KeyName(id), false);
         return 0;
     }
 }
