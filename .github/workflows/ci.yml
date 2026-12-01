@@ -123,6 +123,49 @@ jobs:
           path: artifacts/installer/*.exe
           retention-days: 30
 
+  startup-series:
+    name: Matched clean-start series (baseline d133566 vs this commit)
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # the baseline of docs/intelligence/PERFORMANCE_BASELINE.md (startup 319.9 ms, direct p95 12.8 ms), rebuilt with the
+      # same SDK and installer steps on this runner so both builds are measured on the same machine
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: d133566fc5deadbdb632ec8db90ffa7030057ca9
+          path: baseline
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Publish and package the baseline
+        shell: pwsh
+        working-directory: baseline
+        run: |
+          dotnet publish src/VoxStride.Desktop/VoxStride.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o artifacts/publish/win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup --no-progress -y | Out-Null; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc /DAppVersion=0.1.0 "/DSourceDir=$PWD\artifacts\publish\win-x64" installer\VoxStride.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: VoxStride-Setup-x64
+          path: current-installer
+      - name: Interleaved series (2 rounds x 12 cold starts per build)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force TestResults | Out-Null
+          $base = (Get-ChildItem baseline/artifacts/installer/*.exe | Select-Object -First 1).FullName
+          $cur = (Get-ChildItem current-installer/*.exe | Select-Object -First 1).FullName
+          scripts/Measure-StartupSeries.ps1 -Builds @{ baseline = $base; current = $cur } -Order baseline, current -Runs 12 -Rounds 2 -Out TestResults/startup-series.json
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: always()
+        with:
+          name: startup-series
+          path: TestResults/startup-series.json
+
   renderer-probes:
     name: Cinematic renderer prototypes (B DirectComposition, C Helix)
     runs-on: windows-latest
