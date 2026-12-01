@@ -29,17 +29,39 @@ var selfTest = Read("src/VoxStride.Desktop/CompanionSelfTest.cs") + Read("script
 static object? Dummy(Type t) => t.IsValueType ? Activator.CreateInstance(t) : null;
 
 var tools = new List<JsonObject>();
+var Selector = new VoxStride.Core.Agent.ToolSelector();
 var asm = typeof(ITool).Assembly;
 foreach (var type in asm.GetTypes().Where(t => typeof(ITool).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface).OrderBy(t => t.FullName))
 {
-    ToolDefinition? def = null; string? error = null;
-    foreach (var ctor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).OrderBy(c => c.GetParameters().Length))
+    if (type == typeof(VoxStride.Core.Sdk.CapabilityTool)) continue; // SDK capabilities: added below, one per bundled adapter
+    AddTool(type, type, null);
+}
+
+// SDK capabilities (U7): every bundled ICapabilityAdapter, registered through the real CapabilityHost the way AppHost does.
+foreach (var adapterType in asm.GetTypes().Where(t => typeof(VoxStride.Core.Sdk.ICapabilityAdapter).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface).OrderBy(t => t.FullName))
+{
+    ITool? built = null;
+    try
+    {
+        var reg = new ToolRegistry();
+        var adapter = (VoxStride.Core.Sdk.ICapabilityAdapter)Activator.CreateInstance(adapterType)!;
+        var r = new VoxStride.Core.Sdk.CapabilityHost(reg, new FileScope(new InventoryFolders())).Register(adapter);
+        if (r.Enabled && reg.TryGet(r.ToolName, out var t)) built = t;
+    }
+    catch (Exception) { built = null; }
+    AddTool(typeof(VoxStride.Core.Sdk.CapabilityTool), adapterType, built);
+}
+
+void AddTool(Type type, Type sourceType, ITool? prebuilt)
+{
+    ToolDefinition? def = prebuilt?.Definition; string? error = null;
+    foreach (var ctor in prebuilt is not null ? Enumerable.Empty<ConstructorInfo>() : type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).OrderBy(c => c.GetParameters().Length))
     {
         try { def = ((ITool)ctor.Invoke(ctor.GetParameters().Select(p => Dummy(p.ParameterType)).ToArray())).Definition; break; }
         catch (Exception ex) { error = (ex.InnerException ?? ex).GetType().Name; }
     }
     var name = def?.Name ?? "?";
-    var tests = testFiles.Where(kv => kv.Value.Contains($"\"{name}\"") || Regex.IsMatch(kv.Value, $@"\b{type.Name}\b"))
+    var tests = testFiles.Where(kv => kv.Value.Contains($"\"{name}\"") || Regex.IsMatch(kv.Value, $@"\b{sourceType.Name}\b"))
                          .Select(kv => kv.Key).OrderBy(x => x).ToList();
     var windowsTests = tests.Where(t => t.StartsWith("tests/VoxStride.Tests.Windows/")).ToList();
     bool overridesVerify = type.GetMethod("VerifyAsync", BindingFlags.Public | BindingFlags.Instance)?.DeclaringType is { } dv && dv != typeof(ToolBase) && dv.IsAssignableTo(typeof(ToolBase)); // inherited overrides count (e.g. ManifestMoveToolBase)
@@ -50,20 +72,44 @@ foreach (var type in asm.GetTypes().Where(t => typeof(ITool).IsAssignableFrom(t)
     tools.Add(new JsonObject
     {
         ["name"] = name,
-        ["type"] = type.FullName,
-        ["source"] = FindSource(type.Name),
+        ["type"] = sourceType.FullName,
+        ["source"] = FindSource(sourceType.Name),
         ["family"] = Family(name),
         ["risk"] = def?.Risk.ToString(),
         ["mutates"] = def?.Mutates,
         ["parameters"] = props is null ? new JsonArray() : new JsonArray(props.Select(p => (JsonNode)JsonValue.Create(p.Key)!).ToArray()),
         ["ownValidation"] = overridesValidate,
         ["separateVerifyStep"] = overridesVerify,
-        ["registeredInApp"] = Regex.IsMatch(appHost, $@"new {type.Name}\("),
+        ["registeredInApp"] = Regex.IsMatch(appHost, $@"new (\w+\.)*{sourceType.Name}\("),
         ["tests"] = new JsonArray(tests.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray()),
         ["status"] = def is null ? "unknown" : status,
+        // U12-B final package: execution policy facts read from the product's own policy code (not from prose)
+        ["selectionFamily"] = Selector.FamilyOf(name),
+        ["neverInTasks"] = VoxStride.Core.Tasks.TaskRunner.NeverInTasks(name),
+        ["usesElementIds"] = VoxStride.Core.Tasks.TaskRunner.UsesElementIds(name),
+        ["desktopClaims"] = def is null ? new JsonArray() : new JsonArray(VoxStride.Core.Tasks.DesktopResources.ClaimsFor(name, new JsonObject(), def.Mutates).Select(c => (JsonNode)JsonValue.Create($"{c.Key}:{c.Access}")!).ToArray()),
+        ["requestsApprovalInSource"] = RequestsApproval(sourceType),
+        ["liveAutoApprovedMove"] = typeof(ManifestMoveToolBase).IsAssignableFrom(type) && VoxStride.Core.Live.LiveApproval.AutoInLive.Contains(ManifestMoveToolBase.Operation),
         ["description"] = def?.Description,
         ["inspectionError"] = error is not null && def is null ? error : null,
     });
+}
+
+// Does the tool's own class (or a base class in Core) ask the broker for an approval (NeedsApproval)?
+bool RequestsApproval(Type t)
+{
+    for (var x = t; x is not null && x != typeof(object); x = x.BaseType)
+    {
+        var src = FindSource(x.Name);
+        if (src == "?") continue;
+        var text = Read(src);
+        var m = Regex.Match(text, $@"class {Regex.Escape(x.Name)}\b");
+        if (!m.Success) continue;
+        var next = Regex.Match(text[(m.Index + m.Length)..], @"\n(public |internal |sealed |file )?(sealed |abstract )?(partial )?class \w+");
+        var body = next.Success ? text.Substring(m.Index, m.Length + next.Index) : text[m.Index..];
+        if (body.Contains("NeedsApproval(")) return true;
+    }
+    return false;
 }
 
 string FindSource(string typeName)
@@ -91,3 +137,9 @@ Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
 File.WriteAllText(outPath, doc.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n");
 Console.WriteLine($"{tools.Count} tools ({doc["registeredInApp"]} registered in the app) -> {outPath}");
 foreach (var t in tools) Console.WriteLine($"  {t["name"],-28} {t["risk"],-14} mut={t["mutates"],-5} verify={t["separateVerifyStep"],-5} tests={((JsonArray)t["tests"]!).Count,2} {t["status"]}{(t["inspectionError"] is null ? "" : " ERR " + t["inspectionError"])}");
+
+/// <summary>Known folders for building SDK capabilities offline (only their definitions are read).</summary>
+sealed class InventoryFolders : VoxStride.Core.Files.IKnownFolders
+{
+    public string? Resolve(VoxStride.Core.Files.KnownFolder folder) => folder == VoxStride.Core.Files.KnownFolder.Desktop ? Path.GetTempPath() : null;
+}
