@@ -133,22 +133,49 @@ public static class PdfCombiner
     /// <summary>Counts what the sanitizer removed (reported to the user).</summary>
     public sealed class Removed { public int Items; }
 
-    /// <summary>True for a dictionary that must not be copied: a non-allow-listed annotation, an action other than GoTo
-    /// or a web/mail URI, or an embedded-file / JavaScript object.</summary>
-    internal static bool Unsafe(PdfTextExtractor.PdfDict d)
+    /// <summary>Keys whose value decides the allow-list: always judged (and written) by their RESOLVED value, so an
+    /// indirect reference can't hide a Launch action or a Widget (U11-D re-verification, critical).</summary>
+    internal static readonly IReadOnlySet<string> DecidingKeys = new HashSet<string>(StringComparer.Ordinal) { "Type", "Subtype", "S", "FT", "URI" };
+
+    /// <summary>
+    /// True for a dictionary that must not be copied: a form field, a non-allow-listed annotation, an action other than
+    /// GoTo or a web/mail URI, or an embedded-file / JavaScript object. Every deciding value is resolved first (bounded by
+    /// the reader's reference depth); a deciding key whose value doesn't resolve to the expected kind (a name; a string
+    /// for /URI) makes the dictionary unsafe, never safe.
+    /// </summary>
+    internal static bool Unsafe(PdfTextExtractor.PdfDict d, Func<object?, object?> resolve)
     {
-        var type = (d.GetValueOrDefault("Type") as PdfTextExtractor.PdfName)?.Value;
-        var sub = (d.GetValueOrDefault("Subtype") as PdfTextExtractor.PdfName)?.Value;
+        bool NameOf(string key, out string? name)
+        {
+            name = null;
+            if (!d.TryGetValue(key, out var raw)) return true;                    // absent: fine
+            if (resolve(raw) is PdfTextExtractor.PdfName n) { name = n.Value; return true; }
+            return false;                                                         // present but not a name: unsafe
+        }
+        if (!NameOf("Type", out var type) || !NameOf("Subtype", out var sub) || !NameOf("S", out var s)) return true;
+        if (d.ContainsKey("FT")) return true;                                     // form fields are not carried over
+        if (type == "Action" && s is null) return true;                          // an action of no stated type
         if (type is "EmbeddedFile" or "Filespec" || sub is "JavaScript") return true;
-        if ((type == "Annot" || d.ContainsKey("Rect")) && sub is not null && !SafeAnnotations.Contains(sub)) return true;
-        if (d.GetValueOrDefault("S") is PdfTextExtractor.PdfName { Value: var s } && (type == "Action" || ActionTypes.Contains(s)))
+        if (type == "Annot" || d.ContainsKey("Rect") && d.ContainsKey("Subtype"))
+            if (sub is null || !SafeAnnotations.Contains(sub)) return true;
+        if (s is not null && (type == "Action" || ActionTypes.Contains(s)))
         {
             if (s == "GoTo") return false;
-            if (s != "URI" || d.GetValueOrDefault("URI") is not byte[] uri) return true;
-            var u = Encoding.Latin1.GetString(uri).Trim();
-            return !(u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
+            if (s != "URI") return true;
+            return resolve(d.GetValueOrDefault("URI")) is not byte[] uri || !SafeUri(uri);
         }
+        if (d.ContainsKey("URI")) return resolve(d["URI"]) is not byte[] u2 || !SafeUri(u2);
         return false;
+    }
+
+    /// <summary>http, https or mailto only; no control characters anywhere (so "https://\njavascript:" is refused), no
+    /// UTF-16 text strings.</summary>
+    internal static bool SafeUri(byte[] uri)
+    {
+        if (uri.Length is 0 or > 4096 || uri.Length >= 2 && (uri[0] == 0xFE && uri[1] == 0xFF || uri[0] == 0xFF && uri[1] == 0xFE)) return false;
+        if (uri.Any(b => b < 0x20 || b == 0x7F || b > 0x7E)) return false;
+        var u = Encoding.ASCII.GetString(uri).Trim(' ');
+        return u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
     }
 
     public sealed record Result(byte[] Bytes, int Pages, IReadOnlyList<int> PagesPerFile, bool DroppedExtras, int RemovedActiveItems = 0);
@@ -201,13 +228,17 @@ public static class PdfCombiner
                 // annotations: only allow-listed ones are referenced from the copy at all (the others are never copied)
                 if (pdf.Resolve(copy.GetValueOrDefault("Annots")) is List<object?> annots)
                 {
-                    var keep = annots.Where(a => pdf.Resolve(a) is PdfTextExtractor.PdfDict ad && !Unsafe(ad)).ToList();
+                    var keep = annots.Where(a => pdf.Resolve(a) is PdfTextExtractor.PdfDict ad && !Unsafe(ad, pdf.Resolve)).ToList();
                     removed.Items += annots.Count - keep.Count;
                     if (keep.Count > 0) copy["Annots"] = keep; else copy.Remove("Annots");
                 }
-                copy["Parent"] = new PdfTextExtractor.PdfRef(2, 0);
                 var sb = new StringBuilder();
-                Write(sb, copy, Map, removed);
+                Write(sb, copy, Map, removed, pdf.Resolve);
+                // the parent is the NEW page tree (object 2), written as is: a reference written through Map would point
+                // at a copy of the source's own page-tree node (review of the re-verification)
+                if (sb.Length < 3 || sb[^1] != '>' || sb[^2] != '>') throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (a page couldn't be copied).");
+                sb.Length -= 2;
+                sb.Append("/Parent 2 0 R >>");
                 objects[slots[pi] - 1] = Encoding.Latin1.GetBytes(sb.ToString());
                 pageNums.Add(slots[pi]);
                 // drain the objects this page needs before the next page (keeps object order close to page order)
@@ -220,7 +251,7 @@ public static class PdfCombiner
                     byte[]? stream = null;
                     switch (obj)
                     {
-                        case PdfTextExtractor.PdfStream s when Unsafe(s.Dict):
+                        case PdfTextExtractor.PdfStream s when Unsafe(s.Dict, pdf.Resolve):
                             removed.Items++;
                             body.Append("null");      // an embedded file or script stream: its bytes are not copied
                             break;
@@ -229,7 +260,7 @@ public static class PdfCombiner
                             var d = new PdfTextExtractor.PdfDict();
                             foreach (var (k, v) in s.Dict) if (k != "Length") d[k] = v;
                             d["Length"] = (double)stream.Length;
-                            Write(body, d, Map, removed);
+                            Write(body, d, Map, removed, pdf.Resolve);
                             break;
                         case null when !pdf.Exists(src):
                             throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (a part is missing).");
@@ -237,7 +268,7 @@ public static class PdfCombiner
                             // a present object that doesn't parse: damaged, unless it really is the null object
                             throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (a part couldn't be read).");
                         default:
-                            Write(body, obj, Map, removed);
+                            Write(body, obj, Map, removed, pdf.Resolve);
                             break;
                     }
                     var head = Encoding.Latin1.GetBytes(body.ToString());
@@ -274,7 +305,7 @@ public static class PdfCombiner
     }
 
     /// <summary>Serializes a parsed value; references are renumbered through <paramref name="map"/>.</summary>
-    private static void Write(StringBuilder sb, object? v, Func<int, int> map, Removed removed, int depth = 0)
+    private static void Write(StringBuilder sb, object? v, Func<int, int> map, Removed removed, Func<object?, object?> resolve, int depth = 0)
     {
         if (depth > 64) throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (nested too deeply).");
         switch (v)
@@ -301,16 +332,17 @@ public static class PdfCombiner
             case PdfTextExtractor.PdfRef r: sb.Append(map(r.Num).ToString(Inv)).Append(" 0 R"); break;
             case List<object?> list:
                 sb.Append('[');
-                for (var i = 0; i < list.Count; i++) { if (i > 0) sb.Append(' '); Write(sb, list[i], map, removed, depth + 1); }
+                for (var i = 0; i < list.Count; i++) { if (i > 0) sb.Append(' '); Write(sb, list[i], map, removed, resolve, depth + 1); }
                 sb.Append(']');
                 break;
             case PdfTextExtractor.PdfDict dict:
-                if (Unsafe(dict)) { removed.Items++; sb.Append("null"); break; }
+                if (Unsafe(dict, resolve)) { removed.Items++; sb.Append("null"); break; }
                 sb.Append("<<");
                 foreach (var (k, val) in dict)
                 {
                     if (DroppedKeys.Contains(k)) { removed.Items++; continue; }
-                    sb.Append(' '); Write(sb, new PdfTextExtractor.PdfName(k), map, removed, depth + 1); sb.Append(' '); Write(sb, val, map, removed, depth + 1);
+                    // deciding values are written resolved (inline), exactly as they were judged
+                    sb.Append(' '); Write(sb, new PdfTextExtractor.PdfName(k), map, removed, resolve, depth + 1); sb.Append(' '); Write(sb, DecidingKeys.Contains(k) ? resolve(val) : val, map, removed, resolve, depth + 1);
                 }
                 sb.Append(" >>");
                 break;

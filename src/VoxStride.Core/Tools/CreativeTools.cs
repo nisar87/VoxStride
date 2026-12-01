@@ -53,16 +53,20 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
     internal static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct)
     {
         var dir = Path.GetDirectoryName(target)!;
+        CleanStaleTemps(dir);
         var temp = Path.Combine(dir, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.vxtmp");
         try
         {
             await using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
+                // hidden while it is being written (Windows), so the user never sees the half-written copy
+                if (OperatingSystem.IsWindows()) File.SetAttributes(temp, File.GetAttributes(temp) | FileAttributes.Hidden);
                 await fs.WriteAsync(bytes, ct);
                 await fs.FlushAsync(ct);
                 fs.Flush(flushToDisk: true);
             }
             ct.ThrowIfCancellationRequested();
+            if (OperatingSystem.IsWindows()) File.SetAttributes(temp, File.GetAttributes(temp) & ~FileAttributes.Hidden);   // the new file itself is visible
             File.Move(temp, target, overwrite: false);
         }
         finally
@@ -71,6 +75,21 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
             catch (IOException) { /* best effort; the temp name is hidden-style and never the target */ }
             catch (UnauthorizedAccessException) { }
         }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex OwnTemp = new(@"^\..+\.[0-9a-f]{32}\.vxtmp$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    /// <summary>Temp files of OUR pattern left by a crash (older than 10 minutes, so a write in progress is never touched).</summary>
+    internal static void CleanStaleTemps(string dir, DateTime? nowUtc = null)
+    {
+        try
+        {
+            var limit = (nowUtc ?? DateTime.UtcNow) - TimeSpan.FromMinutes(10);
+            foreach (var f in Directory.EnumerateFiles(dir, "*.vxtmp").Take(200))
+                if (OwnTemp.IsMatch(Path.GetFileName(f)) && File.GetLastWriteTimeUtc(f) < limit)
+                    try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>

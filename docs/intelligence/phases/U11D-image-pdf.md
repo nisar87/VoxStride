@@ -138,3 +138,19 @@ combine two real PDFs from your own files and open the result in Edge/Acrobat.
 
 After merging main 66a5d25 (U11-D local routes): harness **1594/1594**; typed scorecard 168 runs, positive **93/108**,
 adversarial 51/51, unauthorized 0, **false success 0**, product failures 0.
+
+## Re-verification fixes (of 333be53)
+
+- **Critical:** `PdfCombiner.Unsafe` now judges `/Type`, `/Subtype`, `/S`, `/FT` and `/URI` by their **resolved** values
+  (reader's bounded resolution); a deciding key that doesn't resolve to a name (a string for `/URI`) makes the dictionary
+  unsafe; those values are written inline as judged; any dictionary with `/FT` (form field) is dropped. URIs: http,
+  https, mailto only, no control characters or non-ASCII anywhere (so `https://\njavascript:` is refused), no UTF-16.
+  Tests: `Indirect_names_and_smuggled_uris_cannot_bypass_the_allow_list` (p5 Launch via `/S 92 0 R`, p8 FileAttachment
+  and Widget via indirect `/Subtype`, p10 `/URI` javascript: via indirect `/S`, newline-smuggled URI; byte scan for
+  `/Launch`, `/Widget`, `/FileAttachment`, `/Filespec`, `/JS`, `/JavaScript`, `/AA`, `calc.exe`, `cmd.exe`; an indirect
+  GoTo survives) — fails on 333be53; URI theory (6 cases).
+- Found while testing: each copied page's `/Parent` was written through the reference map and pointed at a copy of the
+  source's own page-tree node. Pages now point at the new tree (object 2); the test asserts one `/Type /Pages` and every
+  page `/Parent 2 0 R`.
+- Minor: the `.vxtmp` temp file is Hidden while written (Windows; cleared before the move), and stale temp files of our
+  own pattern older than 10 minutes are removed on the next write in that folder (test).

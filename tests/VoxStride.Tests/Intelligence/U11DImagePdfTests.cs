@@ -204,6 +204,18 @@ public sealed class U11DImagePdfTests : IDisposable
         await CreativeToolBase.WriteNewAsync(ok, bytes, default);
         Assert.True(File.ReadAllBytes(ok).AsSpan().SequenceEqual(bytes));
         Assert.Empty(Directory.EnumerateFiles(_c.Desk, "*.vxtmp"));
+        Assert.False(File.GetAttributes(ok).HasFlag(FileAttributes.Hidden));
+        // a stale temp file of our own pattern (left by a crash) is cleaned up on the next write; a fresh one and a
+        // user's file that merely ends in .vxtmp are left alone
+        var stale = Path.Combine(_c.Desk, ".old.png." + new string('a', 32) + ".vxtmp");
+        var fresh = Path.Combine(_c.Desk, ".new.png." + new string('b', 32) + ".vxtmp");
+        var users = Path.Combine(_c.Desk, "notes.vxtmp");
+        foreach (var f in new[] { stale, fresh, users }) File.WriteAllText(f, "x");
+        File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddHours(-2));
+        await CreativeToolBase.WriteNewAsync(Path.Combine(_c.Desk, "atomic3.png"), bytes, default);
+        Assert.False(File.Exists(stale));
+        Assert.True(File.Exists(fresh));
+        Assert.True(File.Exists(users));
     }
 
     // ------------------------------------------------------------------ image composition text
@@ -442,6 +454,65 @@ public sealed class U11DImagePdfTests : IDisposable
         Assert.Equal(2, PdfTextExtractor.PageFingerprints(File.ReadAllBytes(Path.Combine(_c.Desk, "Clean.pdf")), new ReadBudget(DocumentLimits.Default, default)).Count);
         Assert.Contains("(Hostile page) Tj", text);
     }
+
+    /// <summary>The re-verification payloads: deciding values hidden behind indirect references (p5 Launch via /S 92 0 R,
+    /// p8 FileAttachment and Widget via indirect /Subtype, p10 javascript: URI via indirect /S and a newline-smuggled
+    /// URI), plus one indirect-but-safe GoTo link that must survive.</summary>
+    private static byte[] IndirectPdf()
+    {
+        var objs = new Dictionary<int, string>
+        {
+            [1] = "<< /Type /Catalog /Pages 2 0 R >>",
+            [2] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            [3] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R /Annots [5 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R] >>",
+            [4] = "<< /Length 31 >>\nstream\nBT 10 10 Td (Indirect page) Tj ET\nendstream",
+            [5] = "<< /Type /Annot /Subtype /Link /Rect [0 0 10 10] /A << /S 92 0 R /F (calc.exe) /Win << /F (cmd.exe) >> >> >>",
+            [8] = "<< /Type /Annot /Subtype 93 0 R /Rect [20 20 30 30] /FS << /Type /Filespec /F (x.exe) >> >>",
+            [9] = "<< /Type /Annot /Subtype 94 0 R /Rect [40 40 50 50] /A << /S 92 0 R /F (calc.exe) >> >>",
+            [10] = "<< /Type /Annot /Subtype /Link /Rect [60 60 70 70] /A << /Type /Action /S 96 0 R /URI (javascript:alert\\(1\\)) >> >>",
+            [11] = "<< /Type /Annot /Subtype /Link /Rect [80 80 90 90] /A << /S /URI /URI <68747470733A2F2F0A6A6176617363726970743A616C657274283129> >> >>",
+            [12] = "<< /Type /Annot /Subtype /Link /Rect [100 100 110 110] /A << /S 97 0 R /D [3 0 R /Fit] >> >>",
+            [92] = "/Launch", [93] = "/FileAttachment", [94] = "/Widget", [96] = "/URI", [97] = "/GoTo",
+        };
+        var sb = new StringBuilder("%PDF-1.7\n");
+        foreach (var (n, body) in objs) sb.Append(n).Append(" 0 obj\n").Append(body).Append("\nendobj\n");
+        sb.Append("trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        return Encoding.Latin1.GetBytes(sb.ToString());
+    }
+
+    [Fact]
+    public async Task Indirect_names_and_smuggled_uris_cannot_bypass_the_allow_list()
+    {
+        _c.PutBytes("indirect.pdf", IndirectPdf());
+        _c.PutBytes("plain.pdf", Pdf("Plain page"));
+        var r = await _c.Call("files_combine_pdfs", Combine("Indirect", "indirect.pdf", "plain.pdf"));
+        Assert.Equal(ExecutionStatus.Verified, Status(r));
+        Assert.True(r.ObservedState!["removedActiveItems"]!.GetValue<int>() >= 4);
+        var text = Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(_c.Desk, "Indirect.pdf")));
+        foreach (var bad in new[] { "/Launch", "/Widget", "/FileAttachment", "/Filespec", "/JS", "/JavaScript", "/Win <<", "/AA" })
+            Assert.DoesNotContain(bad, text);
+        // every page points at the new page tree, and no copy of a source page-tree node exists
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(text, @"/Type /Pages").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(text, @"/Parent 2 0 R").Count);
+        foreach (var bad in new[] { "calc.exe", "cmd.exe", "x.exe", "javascript:" })
+        {
+            Assert.DoesNotContain(bad, text);
+            Assert.DoesNotContain(Hex(bad), text);
+        }
+        Assert.DoesNotContain("0A6A617661", text);                        // the newline-smuggled "https://\njavascript:"
+        // the safe GoTo link (its /S was indirect) survives, written with its resolved name inline
+        Assert.Contains("/S /GoTo", text);
+    }
+
+    [Theory]
+    [InlineData("https://example.com/a", true)]
+    [InlineData("mailto:someone@example.com", true)]
+    [InlineData("https://\njavascript:alert(1)", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("file:///C:/Windows/System32/calc.exe", false)]
+    [InlineData(" http://x.example/\t", false)]
+    public void Uri_check_accepts_only_web_and_mail_addresses_without_control_characters(string uri, bool ok) =>
+        Assert.Equal(ok, PdfCombiner.SafeUri(Encoding.Latin1.GetBytes(uri.Replace("\\n", "\n").Replace("\\t", "\t"))));
 
     [Fact]
     public async Task A_combined_file_changed_after_writing_is_not_verified()
