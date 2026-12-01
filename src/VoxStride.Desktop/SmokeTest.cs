@@ -32,9 +32,17 @@ public static class SmokeTest
         Log.Info("app", "smoke test starting");
         try
         {
+            var beforeHost = sw.Elapsed.TotalMilliseconds;
             await using var host = new AppHost(settings, new DenyApprovals(), enableSpeech: false);
+            var hostBuilt = sw.Elapsed.TotalMilliseconds;
             await host.Apps.BuildAsync();
             var startupMs = sw.Elapsed.TotalMilliseconds;
+            // where startupMs goes: logger start, AppHost (its own phases; the rest is field initializers and type loading
+            // before its stopwatch), and the app catalogue
+            var phases = new System.Collections.Generic.Dictionary<string, double> { ["logger"] = Math.Round(beforeHost, 2) };
+            foreach (var (phase, ms) in host.StartupPhases) phases["host:" + phase] = ms;
+            phases["host:unattributed"] = Math.Round(hostBuilt - beforeHost - host.StartupPhases.Sum(x => x.Ms), 2);
+            phases["app-catalog"] = Math.Round(startupMs - hostBuilt, 2);
             foreach (var (text, expectSuccess) in new[] { ("how much space is left on C", true), ("list my drives", true), ("write a poem about rain", false) })
             {
                 var t = Stopwatch.StartNew();
@@ -94,6 +102,7 @@ public static class SmokeTest
                 os = Environment.OSVersion.ToString(),
                 dotnet = Environment.Version.ToString(),
                 startupMs,
+                startupPhases = phases,
                 workingSetMb = proc.WorkingSet64 / 1048576.0,
                 apps = host.Apps.Snapshot().Count,
                 hasNotepad = host.Apps.Resolve("notepad").App is not null,

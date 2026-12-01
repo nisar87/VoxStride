@@ -237,6 +237,20 @@ def ingest_ci(log_path, run, sha, branch, conclusion, jobs_path, artifacts_path,
     if lat:
         sm["directCommand"] = {"runs": int(lat.group(1)), "p50Ms": float(lat.group(2)), "p95Ms": float(lat.group(3)), "maxMs": float(lat.group(4))}
     e["smoke"] = sm
+    # scripts/Measure-StartupSeries.ps1 (CI job startup-series): repeated cold installed starts per build, interleaved
+    series = {}
+    for m in re.finditer(r"STARTUP-SERIES (\w+) n=(\d+) failed=(\d+) p50=([\d.]+) ms p95=([\d.]+) ms min=([\d.]+) max=([\d.]+)", text):
+        series.setdefault(m.group(1), {}).update({"n": int(m.group(2)), "failed": int(m.group(3)), "startupP50Ms": float(m.group(4)),
+                                                  "startupP95Ms": float(m.group(5)), "startupMinMs": float(m.group(6)), "startupMaxMs": float(m.group(7))})
+    for m in re.finditer(r"DIRECT-COMMAND-SERIES (\w+) n=(\d+) per-run p95: median=([\d.]+) ms p95=([\d.]+) ms; per-run p50 median=([\d.]+) ms", text):
+        series.setdefault(m.group(1), {}).update({"directRuns": int(m.group(2)), "directP95MedianMs": float(m.group(3)),
+                                                  "directP95P95Ms": float(m.group(4)), "directP50MedianMs": float(m.group(5))})
+    mm = re.search(r"STARTUP-MATCHED (\w+) vs (\w+): startup p95 ([+-][\d.]+) %, p50 ([+-][\d.]+) %; direct per-run p95 \(p95 of runs\) ([+-][\d.]+) %", text)
+    if mm:
+        series["matched"] = {"current": mm.group(1), "baseline": mm.group(2), "startupP95ChangePct": float(mm.group(3)),
+                             "startupP50ChangePct": float(mm.group(4)), "directP95ChangePct": float(mm.group(5))}
+    if series:
+        e["startupSeries"] = series
     names = []
     for i, ln in enumerate(lines):
         m = re.search(r'Z\s+"name": "([^"]+)",\s*$', ln)

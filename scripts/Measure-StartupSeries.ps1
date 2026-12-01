@@ -42,7 +42,7 @@ function Uninstall-App {
 }
 
 $samples = [ordered]@{}
-foreach ($k in $Order) { $samples[$k] = [ordered]@{ startupMs = New-Object System.Collections.Generic.List[double]; directP95Ms = New-Object System.Collections.Generic.List[double]; directP50Ms = New-Object System.Collections.Generic.List[double]; failed = 0 } }
+foreach ($k in $Order) { $samples[$k] = [ordered]@{ startupMs = New-Object System.Collections.Generic.List[double]; directP95Ms = New-Object System.Collections.Generic.List[double]; directP50Ms = New-Object System.Collections.Generic.List[double]; failed = 0; phases = [ordered]@{} } }
 
 Uninstall-App
 for ($round = 1; $round -le $Rounds; $round++) {
@@ -60,6 +60,7 @@ for ($round = 1; $round -le $Rounds; $round++) {
       $samples[$k].startupMs.Add([math]::Round([double]$j.startupMs, 1))
       $samples[$k].directP95Ms.Add([double]$j.latency.p95Ms)
       $samples[$k].directP50Ms.Add([double]$j.latency.p50Ms)
+      if ($j.startupPhases) { foreach ($ph in $j.startupPhases.PSObject.Properties) { if (-not $samples[$k].phases.Contains($ph.Name)) { $samples[$k].phases[$ph.Name] = New-Object System.Collections.Generic.List[double] }; $samples[$k].phases[$ph.Name].Add([double]$ph.Value) } }
       Write-Host "STARTUP-SAMPLE $k round=$round run=$i startupMs=$([math]::Round([double]$j.startupMs, 1)) directP50Ms=$($j.latency.p50Ms) directP95Ms=$($j.latency.p95Ms)"
       Remove-Item $outFile -ErrorAction SilentlyContinue
     }
@@ -82,6 +83,11 @@ foreach ($k in $Order) {
     startupMs = $st; directP95Ms = $dp
   }
   Write-Host ("STARTUP-SERIES {0} n={1} failed={2} p50={3} ms p95={4} ms min={5} max={6} (installed smoke startup, cold process each)" -f $k, $st.Count, $s.failed, (Pct $st 0.50), (Pct $st 0.95), $summary.series[$k].startupMinMs, $summary.series[$k].startupMaxMs)
+  if ($s.phases.Count -gt 0) {
+    $summary.series[$k].phaseMedianMs = [ordered]@{}
+    foreach ($ph in $s.phases.Keys) { $summary.series[$k].phaseMedianMs[$ph] = Pct ([double[]]$s.phases[$ph]) 0.50 }
+    Write-Host ("STARTUP-PHASES {0} median ms: {1}" -f $k, (($summary.series[$k].phaseMedianMs.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
+  }
   Write-Host ("DIRECT-COMMAND-SERIES {0} n={1} per-run p95: median={2} ms p95={3} ms; per-run p50 median={4} ms (30 commands per run)" -f $k, $dp.Count, (Pct $dp 0.50), (Pct $dp 0.95), (Pct $d5 0.50))
 }
 if ($Order.Count -ge 2) {

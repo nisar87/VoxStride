@@ -66,6 +66,30 @@ class GeneratorTests(unittest.TestCase):
         self.assertFalse(g.is_open("**Fixed.** now verified"))
         self.assertFalse(g.is_open("Scope resolution failed open is now closed by `unscoped`"))
 
+    def test_startup_series_lines_are_parsed_from_a_ci_log(self):
+        import tempfile
+        log = ("startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-SERIES baseline n=24 failed=0 p50=301.2 ms p95=355.9 ms min=280.1 max=360.2 (installed smoke startup, cold process each)\n"
+               "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z DIRECT-COMMAND-SERIES baseline n=24 per-run p95: median=12.1 ms p95=19.5 ms; per-run p50 median=9.1 ms (30 commands per run)\n"
+               "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-SERIES current n=23 failed=1 p50=310 ms p95=370.5 ms min=290 max=371 (installed smoke startup, cold process each)\n"
+               "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z DIRECT-COMMAND-SERIES current n=23 per-run p95: median=12.5 ms p95=20.1 ms; per-run p50 median=9.3 ms (30 commands per run)\n"
+               "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-MATCHED current vs baseline: startup p95 +4.1 %, p50 +2.9 %; direct per-run p95 (p95 of runs) +3.1 % (section 8 target: <= +10 % p95)\n")
+        with tempfile.TemporaryDirectory() as d:
+            lp = os.path.join(d, "ci.log")
+            with open(lp, "w", encoding="utf-8") as f:
+                f.write(log)
+            old = g.DATA
+            g.DATA = d
+            try:
+                g.ingest_ci(lp, 1, "abc", "b", "success", None, None, False, "")
+                e = g.load_json(os.path.join(d, "ci_evidence.json"))["runs"][0]["startupSeries"]
+            finally:
+                g.DATA = old
+        self.assertEqual(e["baseline"]["n"], 24)
+        self.assertEqual(e["current"]["startupP95Ms"], 370.5)
+        self.assertEqual(e["current"]["failed"], 1)
+        self.assertEqual(e["baseline"]["directP95P95Ms"], 19.5)
+        self.assertEqual(e["matched"], {"current": "current", "baseline": "baseline", "startupP95ChangePct": 4.1, "startupP50ChangePct": 2.9, "directP95ChangePct": 3.1})
+
 
 if __name__ == "__main__":
     unittest.main()

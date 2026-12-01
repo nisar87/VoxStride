@@ -156,12 +156,27 @@ public sealed class AppHost : IAsyncDisposable
     public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders { get; }
     public CompanionMemory Memory { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "memory.json"));
 
+    /// <summary>Where the constructor's time goes (ms per phase, in order), for the smoke test's startup evidence. Measured
+    /// from the first field initializer; a handful of Stopwatch reads, no allocation beyond this list.</summary>
+    public IReadOnlyList<(string Phase, double Ms)> StartupPhases => _startupPhases;
+    private readonly List<(string Phase, double Ms)> _startupPhases = new(16);
+    private readonly System.Diagnostics.Stopwatch _startupWatch = System.Diagnostics.Stopwatch.StartNew();
+    private double _startupLast;
+    private void StartupMark(string phase)
+    {
+        var now = _startupWatch.Elapsed.TotalMilliseconds;
+        _startupPhases.Add((phase, Math.Round(now - _startupLast, 2)));
+        _startupLast = now;
+    }
+
     public AppHost(AppSettings settings, IUserApproval approvals, bool enableSpeech)
     {
+        StartupMark("fields");
         Settings = settings;
         Approvals = approvals;
         Store = new SqliteStore(SqliteStore.DefaultPath()) { RetainTranscripts = settings.RetainTranscripts };
         Rules = new StoredStandingRules(Store);
+        StartupMark("store");
         var time = TimeProvider.System;
         var drives = new SystemDriveInfoSource();
         FileServices = new FileToolServices(new WindowsKnownFolders(), new ManifestStore(time), new MoveExecutor(Store, time), new OrganizationPlanner(time), new TempCleaner(time), new WindowsFileRemover(), drives);
@@ -176,6 +191,7 @@ public sealed class AppHost : IAsyncDisposable
         UiAutomation = new WindowsUiAutomation();
         Ui = new UiSession(UiAutomation, Permissions) { Scopes = elementScopes };
         var workspaces = new JsonFileWorkspaceStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workspaces.json"));
+        StartupMark("services");
         Scope = new FileScope(new WindowsKnownFolders(), () => settings.AllowedFolders,
             () => settings.DisabledKnownFolders.Select(n => Enum.TryParse<KnownFolder>(n, true, out var k) ? (KnownFolder?)k : null).OfType<KnownFolder>().ToList());
         Registry
@@ -197,6 +213,7 @@ public sealed class AppHost : IAsyncDisposable
             // U8 memory: changes only from the user's words in a conversation turn (the conversation authority), never from tasks
             .Add(new RememberTool(Memory, Authority)).Add(new ForgetTool(Memory, Authority)).Add(new CorrectMemoryTool(Memory, Authority))
             .Add(new RecallMemoryTool(Memory, Authority)).Add(new MemorySettingsTool(Memory, Authority)).Add(new ExportMemoryTool(Memory, Scope, Authority, time));
+        StartupMark("tools-core");
         // U4: private reader for research (isolated headless Edge), draft forms, approved downloads, mail/calendar hand-off
         _safeHttp = new SafeHttp(Permissions);
         _reader = new PlaywrightWebReader(new HttpWebReader(_safeHttp));
@@ -208,9 +225,11 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new WebFillFormTool(Web)).Add(new WebSubmitFormTool(Web))
             .Add(new WebDownloadCheckTool(_downloader, downloadPlans, Permissions)).Add(new WebDownloadTool(_downloader, downloadPlans, Scope))
             .Add(new MailDraftTool(handoff)).Add(new CalendarEventTool(Scope, handoff, time));
+        StartupMark("web");
         // U5 documents: read/compare (bounded, untrusted content), workbook edits with an app-owned backup folder for undo
         var documentBackups = new VoxStride.Core.Documents.DocumentBackups(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "document-backups"), time);
         Registry.Add(new ReadDocumentTool(Scope)).Add(new CompareDocumentsTool(Scope)).Add(new EditWorkbookTool(Scope, documentBackups)).Add(new UndoDocumentEditTool(Scope, documentBackups));
+        StartupMark("documents");
         // U6: PC diagnosis (read-only, runs only when asked), Recycle-Bin-only cleanup and user hand-offs (Settings, uninstallers)
         var pcRegistry = new ReadOnlyRegistry();
         var pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
@@ -221,11 +240,13 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))
             .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
             .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
+        StartupMark("pc");
         // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
         var packages = new PackageServices(new WindowsWingetHost(), pc.Apps, time)
         { Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) };
         Registry.Add(new AppsSearchPackagesTool(packages)).Add(new AppsInstallPackageTool(packages)).Add(new AppsUpdatePackageTool(packages)).Add(new AppsCheckPackageTool(packages));
 
+        StartupMark("packages");
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
         // runner (none is available yet: builds are handed to the user), creative files, and the bundled SDK template capability
         var vxData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride");
@@ -237,6 +258,7 @@ public sealed class AppHost : IAsyncDisposable
         Registry.Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));   // U11-D: labelled maps (B16), PDF combine (B31)
         new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
 
+        StartupMark("code-sdk");
         PendingApprovals = new VoxStride.Core.Ux.PendingApprovals(approvals, time);   // U10: records what waits (never answers)
         LiveApprovals = new LiveApproval(PendingApprovals, time);
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
@@ -250,6 +272,7 @@ public sealed class AppHost : IAsyncDisposable
         var toolSelection = new ToolSelector();
         Providers = new ProviderSelector(settings, Secrets, Store);
 
+        StartupMark("broker-providers");
         if (enableSpeech)
         {
             try
@@ -264,6 +287,7 @@ public sealed class AppHost : IAsyncDisposable
             new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults,
                 ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic", OpenTask = () => Tasks?.All().Any(t => t.State is TaskState.Running or TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention) == true }, time);
 
+        StartupMark("runs");
         // Background tasks (U2): their own non-exclusive authority (a new conversation turn never revokes a task), a broker
         // gated by each task's grant, the same registry, journal, approvals and desktop locks, and a planner per attempt
         // that never speaks (the voice stays with the conversation).
@@ -309,6 +333,7 @@ public sealed class AppHost : IAsyncDisposable
         Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));
+        StartupMark("tasks-workflows");
         // U11-D: the conversation's local routes (task status/control, saved workflows by name, scoped undo); no new tool
         var undoLedger = new VoxStride.Core.Routing.UndoLedger(time);
         Broker.Completed += undoLedger.OnStepCompleted;
@@ -316,6 +341,7 @@ public sealed class AppHost : IAsyncDisposable
         taskBroker.Completed += undoLedger.OnTaskStepCompleted;      // a newer task change is never skipped over by "undo that"
         Broker.Completed += Runs.Local.OnStepCompleted;               // the task list read out = the order "the second task" counts in
 
+        StartupMark("local-routes");
         var control = new ControlPhraseDetector(new ControlPhraseOptions { AllowPlainProceed = settings.AllowPlainProceed });
         Microphone = new AudioHub(() => OpenMicrophone(Settings.MicrophoneName), m => Log.Info("mic", m));
         var label = "off";
@@ -334,6 +360,7 @@ public sealed class AppHost : IAsyncDisposable
             SelectedProvider = () => settings.ActiveProvider?.ToString(),
             NaturalTurnPause = settings.NaturalMode ? TimeSpan.FromSeconds(Math.Clamp(settings.NaturalPauseSeconds, 0.8, 5)) : null,
         }, time);
+        StartupMark("speech-conversation");
     }
 
     /// <summary>Opens the chosen microphone, falling back to the Windows default if it's no longer connected.</summary>
