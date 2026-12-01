@@ -124,7 +124,7 @@ public sealed class FinalRouterTests
     {
         var cat = new ListCatalog(
             new("a", "Teams", "a.exe", ["teams"], "test"),
-            new("b", "Times", "b.exe", ["times"], "test"));
+            new("b", "Teems", "b.exe", ["teems"], "test"));
         Assert.Null(AppNameTransliteration.Resolve(cat, ["ٹیمز"]));
         Assert.True(new IntentRouter(cat).Route("ٹیمز کھولو").Kind != RouteKind.Direct);
     }

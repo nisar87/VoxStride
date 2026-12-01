@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using VoxStride.Core.Tools;
 
 namespace VoxStride.Core.Routing;
 
@@ -13,7 +14,12 @@ namespace VoxStride.Core.Routing;
 public sealed partial class IntentRouter
 {
     /// <summary>The clause expresses the speaker's own want/need (not a direct request to the assistant).</summary>
-    internal static bool IsDesire(string clause) => DesireMarker().IsMatch(" " + clause + " ");
+    /// Punctuation (, . ; : ? ! and Urdu ، ۔ ؟) is a clause separator, so every clause of a sentence is checked (review 1:
+    /// "mujhe word chahiye, downloads organize karo" must not hide the wish behind the comma).
+    internal static bool IsDesire(string clause) => DesireMarker().IsMatch(" " + PunctuationAsSpace().Replace(clause, " ") + " ");
+
+    [GeneratedRegex(@"[,.;:?!،۔؟]+")]
+    private static partial Regex PunctuationAsSpace();
 
     // Words a desire-to-launch may contain besides the app name (after fillers such as "please", "mujhe", "i want to"
     // and "i need to" are removed). "ko", "mere", "kya", "tha", "us" etc. are deliberately absent.
@@ -60,10 +66,10 @@ public sealed partial class IntentRouter
         var n = string.Join(' ', name);
         if (DriveLetter(n) is not null || name.Any(w => w is "drive" or "folder" or "file" or "files" or "drives" || FolderWords.ContainsKey(w))) return null;
         if (name.Any(AppNameTransliteration.IsUrdu))
-            return AppNameTransliteration.Resolve(apps, name) is { } u ? new LaunchAppRecipe(u) : null;
+            return AppNameTransliteration.Resolve(apps, name) is { } u && !AppLaunchPolicy.IsDenied(u, out _) ? new LaunchAppRecipe(u) : null;
         if (name.Any(w => Regex.IsMatch(w, @"[^a-z0-9+#.\-]"))) return null; // other scripts or symbols
         var res = apps.Resolve(n);
-        if (res.App is not null) return new LaunchAppRecipe(res.App);
+        if (res.App is not null) return AppLaunchPolicy.IsDenied(res.App, out _) ? null : new LaunchAppRecipe(res.App);
         if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
         return null;
     }
