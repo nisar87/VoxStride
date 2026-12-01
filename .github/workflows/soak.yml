@@ -43,7 +43,16 @@ jobs:
           case "$PACE" in (*[!0-9]*|'') echo "paceMs must be a number"; exit 1;; esac
           export U11C_SOAK_SECONDS=$(( MINUTES * 60 ))
           export U11C_SOAK_PACE_MS=$PACE
-          dotnet test tests/VoxStride.Tests/VoxStride.Tests.csproj -c Release --filter "FullyQualifiedName~U11CMeasurementTests.Long_session_soak" --logger "trx;LogFileName=soak.trx" --results-directory TestResults
+          dotnet test tests/VoxStride.Tests/VoxStride.Tests.csproj -c Release --filter "FullyQualifiedName~U11CSoakTests.Long_session_soak" --logger "trx;LogFileName=soak.trx" --results-directory TestResults
+          # a filter that matches nothing passes silently (run 46670943923 ran 0 tests in 39 s): require exactly one executed, passed test
+          python3 - <<'PY'
+          import re, sys
+          t = open("TestResults/soak.trx", encoding="utf-8").read()
+          m = re.search(r'<Counters\b[^>]*\btotal="(\d+)"[^>]*\bexecuted="(\d+)"[^>]*\bpassed="(\d+)"', t)
+          if not m or m.group(1) != "1" or m.group(2) != "1" or m.group(3) != "1":
+              print("Soak did not execute exactly one passing test:", m.groups() if m else "no counters"); sys.exit(1)
+          print("Soak executed and passed:", m.groups())
+          PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: always()
         with:
