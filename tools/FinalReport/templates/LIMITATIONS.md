@@ -21,7 +21,8 @@ it predates U8–U11, e.g. it still says "no workflows", "no install/update" and
 | App install/update not verified end to end on a real PC | `apps_install_package`/`apps_update_package` tested with a fake winget and real read-only winget only; non-English Windows display languages make them refuse; Store source off | `phases/U11D-packages.md`, OV-13 |
 | Isolated build runner | code can be changed and undone but never built | owner ADR (OV-U7-4) |
 | Local commands outside known phrasings | go to the AI (cost, needs a key); never a wrong action | fresh holdouts below 98 % |
-| OCR, workbook charts, canvas strokes, clipboard/selected text, vision fusion, app capability catalog | not built | U3/U5 records |
+| Canvas strokes, clipboard/selected text, on-screen OCR, vision fusion, app capability catalog | not built | U3 record |
+| OCR of pictures and scanned PDF pages | Windows' built-in OCR, offline; 20 scanned pages per read; may contain errors (labelled); no Urdu in Windows OCR | handoff item 1 |
 | Teaching mode, OpenAI realtime voice | not started | U8/U9 records |
 | JavaScript-only pages; automated web search | not read / no search API | U4 record |
 | Background tasks cannot fill/submit forms, download, hand off mail/calendar, clean up, uninstall, open Settings, change memory/workflows, open files | these stay in the conversation (by design) | `CAPABILITY_INVENTORY.md` |

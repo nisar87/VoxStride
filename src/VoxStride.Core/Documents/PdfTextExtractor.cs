@@ -138,7 +138,7 @@ public sealed partial class PdfTextExtractor
             {
                 var images = st.ImageCount > 0;
                 if (images) x.Flags.Add("scanned-pages");
-                status = new PageStatus(n, "no_text", problems.Count > 0 ? string.Join("; ", problems) : images ? "no text layer: probably a scanned or image-only page (no OCR was done)" : "no text on this page");
+                status = new PageStatus(n, "no_text", problems.Count > 0 ? string.Join("; ", problems) : images ? "no text layer: probably a scanned or image-only page (no OCR was done)" : "no text on this page", images);
             }
             else status = problems.Count > 0 ? new PageStatus(n, "partial", string.Join("; ", problems)) : new PageStatus(n, "complete");
             x.Pages.Add(status);

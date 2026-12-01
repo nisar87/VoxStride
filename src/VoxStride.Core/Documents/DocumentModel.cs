@@ -72,8 +72,10 @@ public sealed record DocBlock(string Ref, string Kind, string Text, int Level = 
 /// <summary>One spreadsheet cell as stored: its cached value and, for formulas, the formula text (never evaluated).</summary>
 public sealed record SheetCell(string Sheet, string Ref, string Type, string? Value, string? Formula, string? Display = null);
 
-/// <summary>Per-page PDF extraction status: complete, partial (some text could not be decoded) or no_text (scanned or image-only).</summary>
-public sealed record PageStatus(int Page, string Status, string? Reason = null);
+/// <summary>Per-page PDF extraction status: complete, partial (some text could not be decoded), no_text (scanned or
+/// image-only) or ocr (text read from a picture of the page, may contain errors). <see cref="HasImages"/>: the page draws
+/// pictures, so a page with no text layer is probably scanned.</summary>
+public sealed record PageStatus(int Page, string Status, string? Reason = null, bool HasImages = false);
 
 /// <summary>
 /// Everything a reader found. <see cref="Complete"/> is true only when the reader is confident every text-bearing part
@@ -114,6 +116,20 @@ public sealed class DocumentExtract
         _chars += b.Text.Length;
         Blocks.Add(b);
     }
+
+    /// <summary>Adds a page block in page order (after the blocks of earlier pages), within the same output limits.</summary>
+    public void Insert(DocBlock b, ReadBudget budget)
+    {
+        var page = PageOf(b.Ref);
+        var at = page is null ? Blocks.Count : Blocks.FindIndex(o => PageOf(o.Ref) is { } p && p > page);
+        if (at < 0) at = Blocks.Count;
+        var before = Blocks.Count;
+        Add(b, budget);
+        if (Blocks.Count > before && at < before) { var added = Blocks[^1]; Blocks.RemoveAt(Blocks.Count - 1); Blocks.Insert(at, added); }
+    }
+
+    private static int? PageOf(string r) =>
+        r.StartsWith("page ", StringComparison.Ordinal) && int.TryParse(r.AsSpan(5), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
 
     public void Warn(string w) { if (!Warnings.Contains(w)) Warnings.Add(w); }
 }

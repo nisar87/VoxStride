@@ -236,7 +236,7 @@ public sealed class AppHost : IAsyncDisposable
         StartupMark("web");
         // U5 documents: read/compare (bounded, untrusted content), workbook edits with an app-owned backup folder for undo
         var documentBackups = new VoxStride.Core.Documents.DocumentBackups(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "document-backups"), time);
-        Registry.Add(new ReadDocumentTool(Scope)).Add(new CompareDocumentsTool(Scope)).Add(new EditWorkbookTool(Scope, documentBackups)).Add(new UndoDocumentEditTool(Scope, documentBackups));
+        Registry.Add(new ReadDocumentTool(Scope, ocr: new VoxStride.Windows.WindowsOcrEngine())).Add(new CompareDocumentsTool(Scope)).Add(new EditWorkbookTool(Scope, documentBackups)).Add(new UndoDocumentEditTool(Scope, documentBackups));
         StartupMark("documents");
         // U6: PC diagnosis (read-only, runs only when asked), Recycle-Bin-only cleanup and user hand-offs (Settings, uninstallers)
         // Final-perf: the PC, package and code/creative families are built on first use (deferred groups, same names and

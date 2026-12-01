@@ -38,6 +38,9 @@ are sent in memory and not saved (`ScreenTools.cs:38`).
 | `www.msftconnecttest.com` | "Is my internet working?" diagnosis | DNS lookup + one HTTP GET | User request | `Network.cs:25-26`, `PcDiagnostics.cs:463-478` |
 | Browser extension | Only via native messaging to the local app | Page structure of the current tab, on sites the user granted (`optional_host_permissions`) | Per-site permission in the browser | `extension/manifest.json`, `extension/background.js:36-53` |
 
+Text in pictures and scanned PDF pages is read on the PC by Windows' built-in OCR (`WindowsOcr.cs`); nothing is sent anywhere for
+OCR. Like any document text, what OCR reads becomes a tool result, which goes to the reasoning provider when the AI handles the request.
+
 No telemetry or analytics endpoint exists in the code (searched all `HttpClient`, `ClientWebSocket` and Playwright
 navigations in `src/`).
 

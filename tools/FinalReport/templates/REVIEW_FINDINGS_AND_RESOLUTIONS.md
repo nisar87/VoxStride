@@ -26,7 +26,7 @@ Reviews written as bullet lists or tables without a "Finding" column are not tab
 | Isolated build runner | blocked: owner ADR (OV-U7-4) | `phases/U07.md` |
 | "clean up my <folder>" legacy routing | owner decision | `GAP_REGISTER.md` U10+U11 table |
 | Fresh router holdout below 98 % | open (misses are safe model calls) | `SCORECARD.md` §2 |
-| Teaching mode (U8), OpenAI realtime (U9), OCR/charts (U5), canvas/clipboard/OCR (U3) | not started | phase records |
+| Teaching mode (U8), OpenAI realtime (U9), canvas/clipboard/on-screen OCR (U3) | not started (document OCR and workbook charts were built 2026-12-02) | phase records |
 | L-1..L-6 licensing findings (notices, AI art, icon, product licence, provider terms, SBOM scope) | owner decisions | `docs/release/THIRD_PARTY_NOTICES.md` |
 | Signing (OV-10) | owner decision | `docs/release/SIGNING_AND_DISTRIBUTION.md` |
 

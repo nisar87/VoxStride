@@ -22,9 +22,9 @@ OV-U5-*, OV-11, OV-12).
 | Upgrades | No rollback to the previous version (reinstall an older installer manually); upgrade from earlier releases is not tested automatically | `INSTALL_UPGRADE_REVIEW.md` #6, #9 |
 | Privacy text | In-app privacy text does not describe live-mode audio streaming to Gemini Live | `PRIVACY_AND_DATA_FLOWS.md` P-1 |
 | AI | Needs the user's own key (or local Ollama); provider prices and terms apply and vary; live conversation needs a Gemini key | BYOK direction, master plan §10 |
-| Apps | No canvas drawing strokes, raw mouse moves, clipboard/selected text, OCR or vision-to-UI fusion; app capability catalog not built | U3 known limits |
+| Apps | No canvas drawing strokes, raw mouse moves, clipboard/selected text, on-screen OCR or vision-to-UI fusion; app capability catalog not built | U3 known limits |
 | Web | JavaScript-only pages are not read by the private reader; no automated web search API; form submission refused when the page helper has no change detector (older extension) | U4 known limits |
-| Documents | No PDF writing (merge/split), OCR, workbook charts or invoice extraction; PDF reading is conservative | U5 known limits, B31/B32 |
+| Documents | No PDF split or invoice extraction; PDF reading is conservative. Text in pictures and scanned PDF pages is read with Windows' built-in OCR (offline): at most 20 scanned pages per read, the text may contain errors and is labelled as OCR text, and Windows OCR has no Urdu (it uses the Windows display languages that have OCR installed) | U5 known limits, B32, handoff item 1 |
 | Software | No install/update of apps (winget adapter not started); MSIX/Store apps cannot be uninstalled through it; startup impact not rated | U6, G-10 |
 | Tasks | Form fill/submit, downloads, mail/calendar hand-offs, file organisation/clean-up and memory stay conversation-only (not in background tasks); a conversation command waits at most 3 s for a busy desktop | U2/U4 known limits |
 | Workflows | No learned/repeatable workflows or schedules yet | G-08 (U8) |

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <!-- Only the companion self-test uses Windows Forms' System.Drawing (PNG output); the app itself no longer loads
          Windows Forms (G-02: the tray icon is TrayIcon.cs on Shell_NotifyIcon). -->
