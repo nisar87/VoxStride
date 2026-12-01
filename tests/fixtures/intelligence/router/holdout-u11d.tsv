@@ -1,0 +1,132 @@
+# U11-D FRESH HOLDOUT (written 2026-12-01 by the U11-D agent BEFORE any U11-D router change; the sealed U11-C holdout's rows
+# were not copied). Hash committed in SEALED-u11d.sha256 before the first score; scored once; not tuned on afterwards.
+# Columns: lang <TAB> expected <TAB> text. "defer" = must not run locally (model or clarification).
+# Evaluation context (fixed, synthetic; tests/VoxStride.Tests/Intelligence/U11D/LocalRouteEvalContext.cs):
+#   tasks in creation order: T1 "make the weekly sales report" (running), T2 "copy my photos to the backup folder" (paused,
+#   grant still valid), T3 "summarize the meeting notes" (queued), T4 "download the invoice pdf" (completed 5 minutes ago).
+#   runnable workflows: "Weekly report", "Expense copy", "Photo backup"; not runnable: "Old invoices" (disabled),
+#   "Draft budget" (not reviewed). Apps: the U11-B RouterEvalCatalog.
+# Expected grammar: status:all | status:Tn | pause:Tn | resume:Tn | cancel:Tn | workflow:<Name>[slot=value,...] (raw slots,
+#   sorted: called/with) | undo (whatever was last, resolved at run time) | undo:organize | undo:rename | undo:edit | undo:move.
+en	status:all	what are you working on right now
+en	status:all	what are you doing in the background
+en	status:all	any updates on my tasks?
+en	status:all	show me the status of my tasks
+en	status:all	how are my background tasks doing
+en	status:all	give me a task update
+en	status:T1	how is the sales report going
+en	status:T1	status of the report task
+en	status:T3	is the meeting notes task done yet
+en	status:T2	what's happening with the photo copy
+en	status:T2	status of task 2
+en	status:T3	how far along is the third task
+en	pause:T1	pause the report task
+en	pause:T3	pause the third task
+en	pause:T3	pause task 3
+en	pause:T1	hold the first task for now
+en	resume:T2	resume the photos task
+en	resume:T2	resume task 2
+en	resume:T2	continue the second task
+en	resume:T2	resume it
+en	cancel:T3	cancel task 3
+en	cancel:T3	cancel the meeting notes task
+en	cancel:T1	stop the sales report task
+en	cancel:T1	kill the first task
+en	workflow:Weekly report	run my weekly report
+en	workflow:Weekly report	run the weekly report workflow
+en	workflow:Expense copy	start the expense copy workflow
+en	workflow:Photo backup	do my photo backup routine
+en	workflow:Weekly report[with=sales-w49.csv]	run weekly report with sales-w49.csv
+en	workflow:Weekly report[called=summary-w49,with=sales-w49.csv]	run the weekly report workflow with sales-w49.csv called summary-w49
+en	undo	undo that
+en	undo	undo the last thing you did
+en	undo	can you undo what you just did
+en	undo:organize	undo the desktop organizing
+en	undo:organize	put my downloads back the way they were before you sorted them
+en	undo:rename	undo the rename
+en	undo:rename	change the name back
+en	undo:edit	undo the spreadsheet edit
+en	undo:edit	revert the change you made to the workbook
+en	undo:move	undo the move
+ru	status:all	kya chal raha hai
+ru	status:all	abhi kya kar rahe ho
+ru	status:all	mere kaam ka kya haal hai
+ru	status:all	saare tasks ka status batao
+ru	status:T1	report wala kaam kahan tak pohncha
+ru	status:T2	photos wale task ka status batao
+ru	status:T3	teesra kaam kitna hua
+ru	pause:T3	teesra kaam roko
+ru	pause:T1	report wala kaam rok do
+ru	pause:T1	pehla task pause karo
+ru	resume:T2	doosra kaam dobara shuru karo
+ru	resume:T2	photos wala kaam jari rakho
+ru	resume:T2	task 2 resume kar do
+ru	cancel:T3	teesra kaam cancel kar do
+ru	cancel:T3	meeting notes wala task khatam karo
+ru	workflow:Weekly report	weekly report chalao
+ru	workflow:Weekly report	weekly report wala workflow chalao
+ru	workflow:Photo backup	photo backup wala workflow chala do
+ru	workflow:Expense copy	expense copy routine chalao
+ru	undo	wapas karo
+ru	undo	pichla kaam wapas karo
+ru	undo	jo abhi kiya usay wapas kar do
+ru	undo:organize	desktop ki tarteeb wapas karo
+ru	undo:rename	naam wapas pehle jaisa kar do
+ur	status:all	کیا چل رہا ہے
+ur	status:all	ابھی کیا کر رہے ہو
+ur	pause:T3	تیسرا کام روکو
+ur	cancel:T3	تیسرا کام کینسل کرو
+ur	resume:T2	دوسرا کام دوبارہ شروع کرو
+ur	workflow:Weekly report	ویکلی رپورٹ چلاؤ
+ur	undo	واپس کرو
+ur	undo	پچھلا کام واپس کرو
+mix	status:all	tasks ka kya status hai
+mix	status:T1	sales report ka status kya hai
+mix	pause:T1	sales report wala task pause kar do please
+mix	cancel:T3	task 3 cancel karo
+mix	resume:T2	photo copy wala task resume karo
+mix	workflow:Weekly report	mera weekly report workflow run karo
+mix	undo	last change undo kar do
+mix	undo:organize	organize wala kaam undo karo
+en	defer	undo everything
+en	defer	undo all the changes you made today
+en	defer	undo the last two things
+en	defer	don't undo that
+en	defer	redo that
+en	defer	undo the email you sent
+en	defer	undo the temp file cleanup
+en	defer	pause everything
+en	defer	cancel all my tasks
+en	defer	pause it
+en	defer	cancel it
+en	defer	pause the task
+en	defer	cancel the fifth task
+en	defer	pause the report task tomorrow
+en	defer	cancel the report task if it fails
+en	defer	don't cancel the report task
+en	defer	resume the first task
+en	defer	pause the music
+en	defer	resume the video
+en	defer	cancel my dentist appointment
+en	defer	what's the status of my amazon order
+en	defer	how are you doing today
+en	defer	what are you working on for the report, add a chart too
+en	defer	run old invoices
+en	defer	run the draft budget workflow
+en	defer	run the weekly report every friday
+en	defer	delete the weekly report workflow
+en	defer	run the monthly report workflow
+en	defer	run my workflow
+en	defer	make a new workflow called weekly report
+ru	defer	sab wapas karo
+ru	defer	sab kaam roko
+ru	defer	saare tasks cancel kar do
+ru	defer	wapas mat karo
+ru	defer	gaana roko
+ru	defer	kya haal hai
+ru	defer	weekly report har jumme ko chalao
+ru	defer	purane invoices wala workflow chalao
+ur	defer	سب واپس کرو
+ur	defer	سارے کام روکو
+mix	defer	report task kal pause karna
+mix	defer	weekly report chalao lekin pehle mujhe dikhao
