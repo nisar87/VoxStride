@@ -49,6 +49,11 @@ public static class ToolLabels
         ["workspace_save"] = "Saving a window layout",
         ["workspace_restore"] = "Restoring a window layout",
         ["code_build_check"] = "Checking a build",
+        // G-2 package tools
+        ["apps_search_packages"] = "Looking for apps to install",
+        ["apps_install_package"] = "Installing an app",
+        ["apps_update_package"] = "Updating an app",
+        ["apps_check_package"] = "Checking an app install",
     };
 
     private static readonly (string Prefix, string Label)[] Families =
@@ -89,6 +94,7 @@ public static class ToolLabels
         if (k == DesktopResources.Workflows) return "the workflow library";
         if (k == DesktopResources.WebReader) return "VoxStride's private web reader";
         if (k == DesktopResources.BuildSandbox) return "the build sandbox";
+        if (k == DesktopResources.Packages) return "app installs (Windows Package Manager)";
         if (k.StartsWith("window:", StringComparison.Ordinal)) return "an app window";
         if (k.StartsWith("file:", StringComparison.Ordinal)) return "the folder " + LastSegment(k[5..]);
         if (k.StartsWith("app:", StringComparison.Ordinal)) return "the app " + Clean(k[4..]);

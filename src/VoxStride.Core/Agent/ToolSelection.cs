@@ -73,6 +73,12 @@ public sealed class ToolSelector
              "space", "storage", "disk", "drive", "temp", "temporary", "clean", "cleanup", "free up", "junk", "cache", "settings", "bluetooth", "display", "sound", "update",
              "ahista", "aahista", "dheema", "slow hai", "hang", "atak", "jagah", "khali", "net nahi", "internet nahi", "battery", "saaf karo", "safai",
              "سست", "آہستہ", "ہینگ", "جگہ", "بیٹری", "انٹرنیٹ", "صفائی", "سیٹنگ"]),
+        // G-2: install and update free apps through the Windows Package Manager (exact package, approval, verification)
+        new("packages", "Find apps to install with the Windows Package Manager (winget), install or update one exact package after approval, check an install",
+            ["apps_search_packages", "apps_install_package", "apps_update_package", "apps_check_package"],
+            ["install", "installer", "reinstall", "update", "upgrade", "winget", "package", "packages", "download (?:an? )?app", "free app", "newer version", "latest version",
+             "install karo", "install kar do", "update karo", "update kar do", "daal do", "dal do", "nayi version", "naya version",
+             "انسٹال", "اپڈیٹ", "اپ ڈیٹ"]),
         new("memory", "Remember, recall, correct or forget facts about the user; memory settings and export",
             ["memory_remember", "memory_forget", "memory_correct", "memory_recall", "memory_settings", "memory_export"],
             ["remember", "forget", "recall", "my name is", "note that", "keep in mind", "what do you know about me", "about me", "(?:your|my) memory", "memories",
