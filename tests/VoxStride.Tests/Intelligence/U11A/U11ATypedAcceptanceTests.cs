@@ -25,6 +25,7 @@ public sealed class U11ATypedAcceptanceTests
         ["B17.variant.01"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
         ["B17.variant.02"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
         ["B17.variant.03"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
+        ["A16.variant.02"] = "O-2: a turn whose only tool (browser) was unavailable ends in the success state; the reply text is honest, the run status is not",
         ["B39.variant.03"] = "F-9: a typed/spoken task status question needs a model round trip (no local status intent); the task center needs none",
     };
 

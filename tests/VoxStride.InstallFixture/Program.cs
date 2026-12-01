@@ -24,6 +24,8 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Length == 0) return 2;
+        // the id becomes part of a registry key and a folder name: hex only
+        if (args.Length > 1 && args[0] != "/version" && !System.Text.RegularExpressions.Regex.IsMatch(args[1], "^[0-9a-f]{8,64}$")) return 3;
         switch (args[0])
         {
             case "/install": return Install(args[1], args[2], args.Length > 3 && args[3] == "keepdata");
