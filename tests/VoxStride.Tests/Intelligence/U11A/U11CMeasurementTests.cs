@@ -476,6 +476,6 @@ public sealed class U11CMeasurementTests
         Assert.True(turns >= 20, "too few turns: " + turns);
         Assert.True(heap1 - heap0 < 64L * 1024 * 1024, $"managed heap grew {(heap1 - heap0) / 1048576.0:0.0} MB");
         Assert.True(threads1 - threads0 <= 16, $"threads grew from {threads0} to {threads1}");
-        Assert.Equal(0, rig.PendingApprovals.All().Count);
+        Assert.Empty(rig.PendingApprovals.All());
     }
 }
