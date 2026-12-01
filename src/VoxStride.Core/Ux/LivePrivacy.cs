@@ -1,5 +1,11 @@
 namespace VoxStride.Core.Ux;
 
+/// <summary>What asked for Live mode to start.</summary>
+public enum LiveTrigger { Explicit, Automatic, WakeWord }
+
+/// <summary>Start now, ask for consent first, stay off quietly, or let the classic pipeline handle the words.</summary>
+public enum LiveStart { Start, Ask, Skip, UseClassic }
+
 /// <summary>What the live-audio indicator shows.</summary>
 public enum LiveAudioIndicator { Off, MicOpen, Sending }
 
@@ -31,6 +37,24 @@ public static class LivePrivacy
         "Files, screenshots and page contents are sent only when a task you approved needs them.";
 
     public static bool MayStream(int acceptedVersion) => acceptedVersion >= ConsentVersion;
+
+    /// <summary>
+    /// What may start Live mode and whether to ask (review fix 1). With consent: start. Without it:
+    /// <list type="bullet">
+    /// <item>an explicit request (mic click, "turn on live", Voice settings) asks — even after an earlier "no";</item>
+    /// <item>the automatic start at sign-in or after unlocking asks once (the upgrade path) and never again after a "no";</item>
+    /// <item>a wake word never opens a dialog: it returns <see cref="LiveStart.UseClassic"/> so the classic pipeline handles
+    /// the spoken command and nothing is lost.</item>
+    /// </list>
+    /// </summary>
+    public static LiveStart Decide(LiveTrigger trigger, int acceptedVersion, bool askedBefore) =>
+        MayStream(acceptedVersion) ? LiveStart.Start
+        : trigger switch
+        {
+            LiveTrigger.Explicit => LiveStart.Ask,
+            LiveTrigger.Automatic => askedBefore ? LiveStart.Skip : LiveStart.Ask,
+            _ => LiveStart.UseClassic,
+        };
 
     /// <summary>Must the user be asked before Live mode starts? (Live on, a Gemini key, and no current consent.)</summary>
     public static bool MustAsk(bool liveMode, bool hasGeminiKey, int acceptedVersion) => liveMode && hasGeminiKey && !MayStream(acceptedVersion);

@@ -333,9 +333,11 @@ public sealed class U10TaskUxTests : IDisposable
         var since = _time.GetUtcNow();
         Assert.Equal(BackgroundCueKind.None, CompanionCues.Background(_steps.All(), [], _tasks.All(), since).Kind);   // running, nothing executing
         var p = PendingApprovals.Describe(new ApprovalRequest(Guid.NewGuid(), "files_recycle", "op", "d", "Background task: Recycle?", ["a"], RiskTier.High), _time.GetUtcNow());
-        var waiting = CompanionCues.Background([], [p], _tasks.All(), since, _ => t.Id);
+        var waiting = CompanionCues.Background([], [p], _tasks.All(), since, _ => t.Id, showTitles: true);
         Assert.Equal(BackgroundCueKind.AwaitingApproval, waiting.Kind);
         Assert.Contains("prepare the invoice", waiting.Text);
+        var neutral = CompanionCues.Background([], [p], _tasks.All(), since, _ => t.Id);   // default: no titles on the always-on-top window
+        Assert.Equal("A background task needs your OK", neutral.Text);
         _time.Advance(TimeSpan.FromSeconds(1));
         _tasks.Checkpoint(t.Id, R("files_create_document", ToolOutcome.Success, true, true, "made"));
         _tasks.NeedAttention(t.Id, "stuck");
@@ -401,6 +403,64 @@ public sealed class U10TaskUxTests : IDisposable
         Assert.False(CharacterSwitchPolicy.Plan(false, true, true).RestartVoiceNow);
         presenter.Dispose();
         Assert.Equal(baseline, (Listeners(_tasks, "Changed"), _steps.ListenerCount, approvals.ListenerCount));
+    }
+
+    [Fact]
+    public void Review_fix_4_dismiss_clears_a_stopped_task_cue_until_something_new_happens()
+    {
+        var views = new FakeView();
+        using var presenter = new CompanionPresenter(_tasks, _steps, null, _time, a => a());
+        presenter.Attach(views);
+        var t = Running("job one", R("files_create_document", ToolOutcome.Success, true, true, "made"));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        _tasks.NeedAttention(t.Id, "stuck");
+        Assert.Equal(BackgroundCueKind.Partial, presenter.Current.Kind);
+        Assert.Equal("A background task needs you (part done)", presenter.Current.Text);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        presenter.Dismiss();
+        Assert.Equal(BackgroundCueKind.None, presenter.Current.Kind);
+        Assert.Equal(BackgroundCueKind.None, views.Shown[^1].Kind);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        var u = Running("job two");
+        _tasks.Fail(u.Id, "broken");
+        Assert.Equal(BackgroundCueKind.Error, presenter.Current.Kind);                  // new news shows again
+    }
+
+    [Fact]
+    public async Task Review_fix_7_presenter_updates_from_many_threads_end_on_the_latest_cue()
+    {
+        var view = new FakeView();
+        var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        using var presenter = new CompanionPresenter(_tasks, _steps, null, _time, posted.Enqueue);
+        presenter.Attach(view);
+        var t = Running("parallel job");
+        foreach (var a in posted) a();
+        posted.Clear();
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(() =>
+        {
+            for (var k = 0; k < 200; k++) { _steps.Begin(t.Id, $"s{i}-{k}", "files_list", []); _steps.End(t.Id, $"s{i}-{k}", "files_list"); }
+        })));
+        foreach (var a in posted.Reverse()) a();                                       // the UI runs posts out of order (oldest last)
+        Assert.Equal(BackgroundCueKind.None, presenter.Current.Kind);
+        Assert.Equal(presenter.Current, view.Shown[^1]);                               // only the newest cue was applied last
+    }
+
+    [Fact]
+    public void Review_fix_5_6_notes_hide_model_text_and_run_again_words_are_previewed_exactly()
+    {
+        var t = Running("summarise the salary sheet");
+        _tasks.NeedAttention(t.Id, "The workflow stopped: cell B2 said 'Ahmed 900000'.");
+        using var center = Center();
+        var row = center.Task(t.Id)!;
+        Assert.DoesNotContain("900000", row.Note);
+        Assert.Contains("needs you", row.Note);
+        var fixedNote = Running("other");
+        _tasks.NeedAttention(fixedNote.Id, "I couldn't finish this attempt; what's done so far is kept.");
+        Assert.Equal("I couldn't finish this attempt; what's done so far is kept.", center.Task(fixedNote.Id)!.Note);
+        _tasks.Cancel(t.Id);
+        Assert.Equal("Start this again as a background task: summarise the salary sheet", center.WordsFor(t.Id, TaskAction.RunAgain));
+        var view = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Desktop", "TaskCenterView.xaml.cs"));
+        Assert.Contains("_model.WordsFor(id, a)", view);                                  // shown in the confirmation before sending
     }
 
     // ---------------- usage and workflows ----------------

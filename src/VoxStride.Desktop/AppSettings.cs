@@ -121,6 +121,9 @@ public sealed class AppSettings
     public int LiveAudioConsentVersion { get; set; }
     /// <summary>U10: the user was asked (and may have declined); automatic starts then don't ask again, a click does.</summary>
     public bool LiveAudioConsentAsked { get; set; }
+    /// <summary>U10: show task titles (the user's own words) on the always-on-top companion. Off by default: the companion
+    /// can be visible in screen shares and streams, so it says "A background task" unless the user opts in.</summary>
+    public bool CompanionShowsTaskTitles { get; set; }
     /// <summary>U10: reduced motion in effect: the user's choice, or Windows' "Show animations" turned off (read only;
     /// VoxStride never changes the Windows setting).</summary>
     [System.Text.Json.Serialization.JsonIgnore]

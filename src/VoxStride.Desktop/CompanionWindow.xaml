@@ -200,7 +200,7 @@
                 <TextBlock x:Name="StatusText" Text="Starting…" Foreground="{DynamicResource Vx.Text}" FontSize="11.5" FontFamily="{StaticResource UiFont}"/>
             </StackPanel>
             <!-- U10: background work, from real task step / approval events only (no animation, never spoken) -->
-            <TextBlock x:Name="BackgroundText" Visibility="Collapsed" HorizontalAlignment="Center" Foreground="{DynamicResource Vx.SubtleText}" FontSize="11"
+            <TextBlock x:Name="BackgroundText" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="BackgroundText_Click" ToolTip="Open Tasks" HorizontalAlignment="Center" Foreground="{DynamicResource Vx.SubtleText}" FontSize="11"
                        FontFamily="{StaticResource UiFont}" TextTrimming="CharacterEllipsis" MaxWidth="300" AutomationProperties.LiveSetting="Polite"/>
             <!-- U10 privacy: shown whenever the live session has the microphone open for Google Gemini; red while audio is being sent -->
             <StackPanel x:Name="LiveAudioBadge" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,2,0,0"

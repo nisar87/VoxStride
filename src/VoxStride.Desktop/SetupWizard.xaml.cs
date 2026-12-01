@@ -108,6 +108,11 @@ public partial class SetupWizard : Window
         if (liveConsent != LivePrivacy.MayStream(s.LiveAudioConsentVersion)) Log.Info("live", $"live-audio consent {(liveConsent ? "given" : "not given")} in setup");
         s.LiveAudioConsentVersion = liveConsent ? LivePrivacy.ConsentVersion : 0;
         s.LiveAudioConsentAsked = true;   // the setup screen showed the choice
+        if (!liveConsent && _app.Companion is { IsOn: true } live)                // withdrawn here: stop sending at once, like the Voice page
+        {
+            live.ConsentChanged();
+            _ = _app.StopCompanionAsync("live-audio consent withdrawn in setup");
+        }
         s.MicrophoneName = SelectedMic;
         s.DisabledKnownFolders = _folders.Where(p => p.Value.IsChecked != true).Select(p => p.Key.ToString()).ToList();
         s.WakeWordEnabled = WakeBox.IsChecked == true;

@@ -124,7 +124,16 @@ public sealed class LiveCompanion : IAsyncDisposable
     public bool IsOn => State is not (CompanionState.Off or CompanionState.Error);
     public bool MicMuted { get; private set; }
     /// <summary>U10: the microphone is open for this live session (unmuted): speech above the noise floor goes to the service.</summary>
-    public bool MicOpenForService => _lease is not null && !MicMuted && IsOn;
+    public bool MicOpenForService => _lease is not null && !MicMuted && IsOn && Consented;
+    private bool Consented => _options.MayStreamAudio?.Invoke() ?? true;
+    private bool _consentSeen = true;
+
+    /// <summary>Call after the consent setting changed: the indicator updates even while the microphone is silent.</summary>
+    public void ConsentChanged()
+    {
+        if (!Consented && _speechActive) { _speechActive = false; _outbox.Writer.TryWrite(null); }
+        RaiseAudioPath();
+    }
     /// <summary>U10: an utterance is being sent to the live service right now (real send state, not an animation).</summary>
     public bool SendingAudio => _speechActive && MicOpenForService;
     /// <summary>U10: raised whenever <see cref="MicOpenForService"/> or <see cref="SendingAudio"/> may have changed.</summary>
@@ -405,7 +414,9 @@ public sealed class LiveCompanion : IAsyncDisposable
         var rms = UtteranceSegmenter.Rms(pcm);
         InputLevel = Math.Min(1, rms / 6000);
         if (MicMuted || _transport is not { IsOpen: true }) return;
-        if (_options.MayStreamAudio is { } may && !may())                      // consent withdrawn: nothing more is sent
+        var consented = Consented;
+        if (consented != _consentSeen) { _consentSeen = consented; RaiseAudioPath(); }
+        if (!consented)                                                         // consent withdrawn: nothing more is sent
         {
             if (_speechActive) { _speechActive = false; _outbox.Writer.TryWrite(null); RaiseAudioPath(); }
             return;
@@ -466,6 +477,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             {
                 var t = _transport;
                 if (t is not { IsOpen: true }) continue;
+                if (chunk is not null && !Consented) continue;                  // frames queued before consent was withdrawn are dropped
                 try
                 {
                     if (chunk is null) await t.SendAudioStreamEndAsync(ct).ConfigureAwait(false);

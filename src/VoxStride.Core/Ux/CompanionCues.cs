@@ -22,20 +22,22 @@ public static class CompanionCues
 {
     public static readonly TimeSpan ThinkingLimit = TimeSpan.FromSeconds(15);
 
-    public static BackgroundCue Background(IReadOnlyList<ActiveStep> running, IReadOnlyList<PendingApproval> pending, IReadOnlyList<TaskRecord> tasks, DateTimeOffset since, Func<Guid, Guid?>? taskOfRun = null)
+    /// <summary>The cue text. The companion is always on top and may be visible in screen shares or a stream, so task
+    /// titles (the user's own words) are shown only when <paramref name="showTitles"/> is on; otherwise neutral words.</summary>
+    public static BackgroundCue Background(IReadOnlyList<ActiveStep> running, IReadOnlyList<PendingApproval> pending, IReadOnlyList<TaskRecord> tasks, DateTimeOffset since, Func<Guid, Guid?>? taskOfRun = null, bool showTitles = false)
     {
-        string TitleOf(Guid id) => tasks.FirstOrDefault(t => t.Id == id) is { } t ? TaskCenterModel.Clean(t.Goal, 50) : "a background task";
+        string TitleOf(Guid id) => !showTitles ? "A background task" : tasks.FirstOrDefault(t => t.Id == id) is { } t ? $"\"{TaskCenterModel.Clean(t.Goal, 50)}\"" : "A background task";
         if (pending.Count > 0)
         {
             var p = pending[0];
             var tid = taskOfRun?.Invoke(p.RunId);
-            return new BackgroundCue(BackgroundCueKind.AwaitingApproval, tid is { } id ? $"\"{TitleOf(id)}\" needs your OK" : "Waiting for your OK", tid);
+            return new BackgroundCue(BackgroundCueKind.AwaitingApproval, tid is { } id ? $"{TitleOf(id)} needs your OK" : "Waiting for your OK", tid);
         }
         if (running.Count > 0)
         {
             var s = running[0];
             var more = running.Count > 1 ? $" (+{running.Count - 1} more)" : "";
-            return new BackgroundCue(BackgroundCueKind.Working, $"Background: {s.Label}{more}", s.TaskId);
+            return new BackgroundCue(BackgroundCueKind.Working, showTitles ? $"Background: {s.Label}{more}" : $"Background task working{more}", s.TaskId);
         }
         // the newest task that stopped since the cue was last cleared
         var stopped = tasks.Where(t => t.UpdatedAt > since && t.State is TaskState.NeedsAttention or TaskState.Failed).OrderByDescending(t => t.UpdatedAt).FirstOrDefault();
@@ -43,8 +45,8 @@ public static class CompanionCues
         {
             var outcome = TaskCenterModel.Outcome(stopped);
             var kind = stopped.State == TaskState.Failed && outcome is not Contracts.ExecutionStatus.PartiallyCompleted ? BackgroundCueKind.Error : BackgroundCueKind.Partial;
-            var text = outcome == Contracts.ExecutionStatus.Unverified ? $"\"{TitleOf(stopped.Id)}\": {Contracts.ExecutionStatuses.UnverifiedText}"
-                : kind == BackgroundCueKind.Error ? $"\"{TitleOf(stopped.Id)}\" stopped" : $"\"{TitleOf(stopped.Id)}\" needs you (part done)";
+            var text = outcome == Contracts.ExecutionStatus.Unverified ? $"{TitleOf(stopped.Id)}: {Contracts.ExecutionStatuses.UnverifiedText}"
+                : kind == BackgroundCueKind.Error ? $"{TitleOf(stopped.Id)} stopped" : $"{TitleOf(stopped.Id)} needs you (part done)";
             return new BackgroundCue(kind, text, stopped.Id);
         }
         return BackgroundCue.None;
@@ -97,6 +99,9 @@ public sealed class CompanionPresenter : IDisposable
     private readonly TimeProvider _time;
     private readonly Action<Action> _post;
     private readonly Func<Guid, Guid?>? _taskOfRun;
+    private readonly Func<bool> _showTitles;
+    private readonly Lock _gate = new();
+    private long _seq;
     private readonly Action<TaskRecord> _onTask;
     private readonly Action _onChange;
     private ICompanionCueView? _view;
@@ -105,9 +110,9 @@ public sealed class CompanionPresenter : IDisposable
 
     public BackgroundCue Current { get; private set; } = BackgroundCue.None;
 
-    public CompanionPresenter(TaskService tasks, ActiveSteps steps, PendingApprovals? approvals, TimeProvider time, Action<Action> post, Func<Guid, Guid?>? taskOfRun = null)
+    public CompanionPresenter(TaskService tasks, ActiveSteps steps, PendingApprovals? approvals, TimeProvider time, Action<Action> post, Func<Guid, Guid?>? taskOfRun = null, Func<bool>? showTitles = null)
     {
-        _tasks = tasks; _steps = steps; _approvals = approvals; _time = time; _post = post; _taskOfRun = taskOfRun;
+        _tasks = tasks; _steps = steps; _approvals = approvals; _time = time; _post = post; _taskOfRun = taskOfRun; _showTitles = showTitles ?? (() => false);
         _since = time.GetUtcNow();
         _onTask = _ => Update();
         _onChange = Update;
@@ -124,19 +129,30 @@ public sealed class CompanionPresenter : IDisposable
         if (view is not null) _post(() => { if (_view == view) view.ShowBackground(Current); });
     }
 
-    /// <summary>The user has seen a partial/error cue: clear it until something new happens.</summary>
-    public void Dismiss() { _since = _time.GetUtcNow(); Update(); }
+    /// <summary>The user has seen a partial/error cue (opened Tasks, clicked the cue, or spoke to VoxStride again):
+    /// clear it until something new happens. Running work and pending approvals are still shown.</summary>
+    public void Dismiss() { lock (_gate) _since = _time.GetUtcNow(); Update(); }
+
+    /// <summary>Re-evaluates (for example after the "show task titles" setting changed).</summary>
+    public void Refresh() => Update();
 
     public bool BackgroundWorkActive => _steps.AnyRunning || _tasks.All().Any(t => t.State == TaskState.Running) || (_approvals?.All().Count ?? 0) > 0;
 
+    /// <summary>Thread-safe: events arrive from task threads. The cue is computed and numbered under a lock, and the UI
+    /// applies only the newest one, so a slower older update can never overwrite a newer cue.</summary>
     private void Update()
     {
         if (_disposed) return;
-        var cue = CompanionCues.Background(_steps.All(), _approvals?.All() ?? [], _tasks.All(), _since, _taskOfRun);
-        if (cue == Current) return;
-        Current = cue;
+        BackgroundCue cue; long seq;
+        lock (_gate)
+        {
+            cue = CompanionCues.Background(_steps.All(), _approvals?.All() ?? [], _tasks.All(), _since, _taskOfRun, _showTitles());
+            if (cue == Current) return;
+            Current = cue;
+            seq = ++_seq;
+        }
         var view = _view;
-        if (view is not null) _post(() => { if (!_disposed && _view == view) view.ShowBackground(cue); });
+        if (view is not null) _post(() => { if (!_disposed && _view == view && seq == Interlocked.Read(ref _seq)) view.ShowBackground(cue); });
     }
 
     public void Dispose()

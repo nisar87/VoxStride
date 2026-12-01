@@ -116,6 +116,8 @@ public partial class TaskCenterView : UserControl, IDisposable
     {
         if (_selected is not { } id || sender is not Button { Tag: TaskAction a }) return;
         if (a == TaskAction.Cancel && !_confirm("Cancel this task? Steps already done stay done; nothing else will run.")) return;
+        if (a == TaskAction.RunAgain && _model.WordsFor(id, a) is { } words
+            && !_confirm("VoxStride will be asked, exactly as if you said it:\n\n\"" + words + "\"\n\nSend this?")) return;
         var r = _model.Do(id, a);
         ActionResult.Text = (r.Ok ? "" : "✖ ") + r.Message;
         Log.Info("ui", $"task center {a} task={id.ToString("N")[..8]} ok={r.Ok} code={r.Code ?? "-"}");

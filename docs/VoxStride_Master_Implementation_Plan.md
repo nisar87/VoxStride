@@ -148,6 +148,8 @@ Wake-word candidates: Porcupine (.NET SDK; verify key/commercial terms) [14], op
 ### Credentials, cost and reliability
 Provider settings: API key, selected model, enabled capabilities, connectivity check, request timeout, usage limit and approved fallback. Store secrets locally, never in prompts, logs, browser extension or Git. API usage may incur separate charges from consumer subscriptions. Track actual provider-reported input/output/audio tokens and request counts; estimates must be labeled. Use budget caps and max calls per run. Never send idle audio to cloud. On provider outage, pause or ask to switch; only approved fallback may receive data, and do not retry a side-effecting action without reconciliation. Expose data retention/privacy links by provider.
 
+> **Owner decisions on live audio (dated notes; the rule "Never send idle audio to cloud" above is kept as written).** 2026-11-28: live companion mode ("no proceed, talk like a person", ADR-0013) — in Live mode microphone audio above the noise floor streams to Google Gemini Live while VoxStride is listening, without a wake word. 2026-12-01 (U12 privacy audit P-1): keep that streaming, but only with a separate, explicit live-audio consent (asked in setup, in Voice settings, or once before Live first starts; upgraded installs are asked, never streamed silently; a wake word never opens the dialog), corrected wording everywhere, and an always-visible indicator driven by the real stream state. Implemented in U10 (`LivePrivacy`, `LiveOptions.MayStreamAudio`, `docs/intelligence/phases/U10.md`). Classic mode still sends no standby audio.
+
 ---
 # 6. Execution engine: native, browser and visual
 ### Prefer semantic and deterministic operations

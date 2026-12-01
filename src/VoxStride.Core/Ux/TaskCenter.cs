@@ -124,9 +124,35 @@ public sealed class TaskCenterModel : IDisposable
         var waiting = t.State == TaskState.Running && _approvals?.All().Any(a => _taskOfRun(a.RunId) == t.Id) == true;
         var outcome = Outcome(t);
         return new TaskRow(t.Id, TaskToolServices.ShortId(t), Title(t.Goal), t.State,
-            waiting ? "Waiting for your OK" : StateLabel(t.State), t.Priority, Clean(t.StatusNote ?? "", 200), Progress(t),
+            waiting ? "Waiting for your OK" : StateLabel(t.State), t.Priority, SafeNote(t), Progress(t),
             outcome, outcome is { } o ? ExecutionStatuses.Label(o) : null,
             step?.Label, step?.ActingOn, TaskCommands.ActionsFor(t), t.UpdatedAt, t.Workflow is not null, t.Receipts.Any(r => r.RollbackRef is not null));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FixedNotes = new(
+        @"^(Waiting to start\.|Working on it\.|You said to continue\.|Resumed\.|Needs your OK to continue\.|Paused\.|Paused at your request\.|Cancelled\.|Cancelled at your request\.|" +
+        @"Taking your new instruction into account\.|Stopped before it finished\.|Finished: \d+ change\(s\) verified\.|Finished without changing anything \(information only\)\.|" +
+        @"Finished, but nothing could be verified\.|I couldn't finish this attempt; what's done so far is kept\.|I'm not making progress on this, so I've stopped\. Tell me how you'd like to proceed\.|" +
+        @"The AI service couldn't complete this attempt \(it may be offline, busy or rate-limited\)\. Say continue to try again\.|" +
+        @"VoxStride restarted\. \d+ verified step\(s\) are kept; say continue to let me carry on\.|" +
+        System.Text.RegularExpressions.Regex.Escape(ExecutionStatuses.UnverifiedText) + @" Please check, then say continue\.)$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The status note, only if it is one of the app's own fixed sentences. Other notes (a saved workflow's or planner's
+    /// summary) can quote what a step read, so they are replaced by a neutral sentence (review fix 5, B46 rule).
+    /// </summary>
+    public static string SafeNote(TaskRecord t)
+    {
+        var note = t.StatusNote ?? "";
+        if (note.Length == 0 || FixedNotes.IsMatch(note)) return note;
+        return t.State switch
+        {
+            TaskState.NeedsAttention => "It stopped and needs you. Ask VoxStride \"why did the task stop?\" to hear the reason.",
+            TaskState.Failed => "It stopped. Ask VoxStride why to hear the reason.",
+            TaskState.Completed => "Finished.",
+            _ => "",
+        };
     }
 
     public static string StateLabel(TaskState s) => s switch
@@ -213,6 +239,14 @@ public sealed class TaskCenterModel : IDisposable
     public static string UndoWords(TaskRow task, ReceiptRow step) => $"Undo the step \"{step.Step}\" of background task {task.ShortId}.";
 
     public TaskCommandResult Do(Guid id, TaskAction a) => Commands.Execute(id, a);
+
+    /// <summary>The exact words a Continue or Run-again press would send to the conversation (shown for confirmation first).</summary>
+    public string? WordsFor(Guid id, TaskAction a) => _tasks.Get(id) is not { } t ? null : a switch
+    {
+        TaskAction.RunAgain => TaskCommands.RunAgainWords(t),
+        TaskAction.Continue => TaskCommands.ContinueWords(t),
+        _ => null,
+    };
 
     // ---------------- approvals ----------------
 

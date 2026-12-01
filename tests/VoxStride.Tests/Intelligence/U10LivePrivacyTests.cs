@@ -103,6 +103,42 @@ public sealed class U10LivePrivacyTests : IAsyncDisposable
         Assert.Contains("no wake word", LivePrivacy.ConsentText);
     }
 
+    [Fact]
+    public void Review_fix_1_after_a_no_a_wake_word_never_reopens_the_dialog_and_classic_keeps_the_words()
+    {
+        const int none = 0;
+        // never asked (upgrade path): the automatic start asks once; a wake word never opens a modal (classic takes the words)
+        Assert.Equal(LiveStart.Ask, LivePrivacy.Decide(LiveTrigger.Automatic, none, askedBefore: false));
+        Assert.Equal(LiveStart.UseClassic, LivePrivacy.Decide(LiveTrigger.WakeWord, none, askedBefore: false));
+        // declined: automatic starts stay off quietly, wake words go to classic, only an explicit request asks again
+        Assert.Equal(LiveStart.Skip, LivePrivacy.Decide(LiveTrigger.Automatic, none, askedBefore: true));
+        Assert.Equal(LiveStart.UseClassic, LivePrivacy.Decide(LiveTrigger.WakeWord, none, askedBefore: true));
+        Assert.Equal(LiveStart.Ask, LivePrivacy.Decide(LiveTrigger.Explicit, none, askedBefore: true));
+        foreach (var t in Enum.GetValues<LiveTrigger>()) Assert.Equal(LiveStart.Start, LivePrivacy.Decide(t, LivePrivacy.ConsentVersion, true));
+        // the app wires the wake word through this decision and returns false (classic handles the command)
+        var app = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Desktop", "App.Companion.cs"));
+        Assert.Contains("LiveTrigger.WakeWord", app);
+        Assert.Contains("MessageBox.Show(owner,", app);                 // review fix 2: the dialog has a topmost owner
+    }
+
+    [Fact]
+    public async Task Review_fix_3_indicator_turns_off_when_consent_is_withdrawn_even_in_silence_and_queued_frames_are_dropped()
+    {
+        _consent = true;
+        await _c.StartAsync();
+        Assert.True(_c.MicOpenForService);
+        _consent = false;
+        _c.ConsentChanged();
+        Assert.False(_c.MicOpenForService);                             // badge truthful without waiting for a frame
+        Assert.Equal(LiveAudioIndicator.Off, LivePrivacy.Indicator(_c.MicOpenForService, _c.SendingAudio));
+        var before = Chunks;
+        for (var i = 0; i < 20; i++) _mic.Emit(8000);
+        await Task.Delay(150);
+        Assert.Equal(before, Chunks);
+        var wizard = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Desktop", "SetupWizard.xaml.cs"));
+        Assert.Contains("StopCompanionAsync(\"live-audio consent withdrawn in setup\")", wizard);
+    }
+
     /// <summary>The wording test: no UI text or user document claims audio never leaves the PC while Live mode exists.</summary>
     [Fact]
     public void No_user_facing_text_claims_audio_never_leaves_the_pc()

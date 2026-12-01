@@ -321,6 +321,8 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     }
 
     private DateTime _lastRealEvent = DateTime.UtcNow;
+
+    private void BackgroundText_Click(object sender, MouseButtonEventArgs e) { _app.ShowMain(Pages.Tasks); _app.DismissTaskCue(); }
     private void OnActivity(string what, bool started) => Dispatcher.BeginInvoke(() => { if (started) { StatusText.Text = what + "…"; _motion.OnToolStarted(Now); WakeAnimation(); } });
     private void OnToolFinished(string tool, bool ok, bool changed) => Dispatcher.BeginInvoke(() => { _motion.OnToolFinished(ok, changed, Now); WakeAnimation(); });
 

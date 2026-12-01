@@ -261,11 +261,13 @@ public partial class MainWindow
         s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
         s.ReducedMotion = ReducedMotionBox.IsChecked == true;
         s.CompanionAlwaysOnTop = OnTopBox.IsChecked == true;
+        s.CompanionShowsTaskTitles = TaskTitlesBox.IsChecked == true;
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.CharacterMode = ModeArtistic.IsChecked == true ? "artistic" : ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
+        _app.RefreshTaskCue();
         ModeStatus.Text = _app.CinematicStatusText();
         _vm.AddActivity("Appearance saved.");
     }
@@ -279,6 +281,7 @@ public partial class MainWindow
         IntensitySlider.Value = s.AnimationIntensity;
         ReducedMotionBox.IsChecked = s.ReducedMotion;
         OnTopBox.IsChecked = s.CompanionAlwaysOnTop;
+        TaskTitlesBox.IsChecked = s.CompanionShowsTaskTitles;
         OsMotionText.Text = SystemParameters.ClientAreaAnimation
             ? "Windows animations are on."
             : "Windows animations are off (Settings › Accessibility › Visual effects), so VoxStride already uses reduced motion.";

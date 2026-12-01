@@ -55,7 +55,7 @@ public partial class MainWindow : Window
         if (_pages is null) return;
         for (var i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
-        if (Nav.SelectedIndex == Pages.Tasks) EnsureTaskCenter();
+        if (Nav.SelectedIndex == Pages.Tasks) { EnsureTaskCenter(); _app.DismissTaskCue(); }   // the user is looking at the task news
         if (Nav.SelectedIndex == Pages.Studio) ShowStudio(); else HideStudio();
         if (Nav.SelectedIndex == Pages.History) _ = RefreshHistoryAsync();
         if (Nav.SelectedIndex == Pages.Providers) _ = RefreshUsageAsync();
@@ -399,7 +399,7 @@ public partial class MainWindow : Window
         var consentNow = LiveAudioConsentBox.IsChecked == true;
         s.LiveAudioConsentVersion = consentNow ? VoxStride.Core.Ux.LivePrivacy.ConsentVersion : 0;
         if (consentNow != consentBefore) { s.LiveAudioConsentAsked = true; Log.Info("live", $"live-audio consent {(consentNow ? "given" : "withdrawn")} in Voice settings"); }
-        if (consentBefore && !consentNow && _app.Companion is { IsOn: true }) await _app.StopCompanionAsync("live-audio consent withdrawn");
+        if (consentBefore && !consentNow && _app.Companion is { IsOn: true } live) { live.ConsentChanged(); await _app.StopCompanionAsync("live-audio consent withdrawn"); }
         s.LiveMode = LiveModeBox.IsChecked == true; s.LiveStartListening = LiveStartBox.IsChecked == true; s.LiveUsingSpeakers = LiveSpeakersBox.IsChecked == true;
         s.UserName = UserNameBox.Text.Trim() is { Length: > 0 } un ? un : null;
         s.CompanionPersonality = PersonalityBox.Text.Trim() is { Length: > 0 } pe ? pe : null;

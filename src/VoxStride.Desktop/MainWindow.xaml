@@ -679,6 +679,8 @@
                             <TextBlock x:Name="OsMotionText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="50,2,0,0" />
                             <CheckBox x:Name="OnTopBox" Content="Keep the companion on top of other windows" Margin="0,6,0,0"
                                       AutomationProperties.HelpText="When off, other windows can cover the companion. You can also change this from the companion's menu." />
+                            <CheckBox x:Name="TaskTitlesBox" Content="Show background task titles on the companion (anyone who sees your screen or stream can read them)" Margin="0,6,0,0"
+                                      AutomationProperties.HelpText="Off: the companion only says &quot;A background task&quot;. The full titles are always in Tasks." />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Text="The character only animates smoothly while something is happening and rests (using almost no CPU) otherwise. It pauses completely when hidden." />
                         </StackPanel>
                     </Border>
