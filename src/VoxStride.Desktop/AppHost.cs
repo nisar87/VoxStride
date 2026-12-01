@@ -304,6 +304,10 @@ public sealed class AppHost : IAsyncDisposable
         Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));
+        // U11-D: the conversation's local routes (task status/control, saved workflows by name, scoped undo); no new tool
+        var undoLedger = new VoxStride.Core.Routing.UndoLedger(time);
+        Broker.Completed += undoLedger.OnStepCompleted;
+        Runs.Local = new VoxStride.Core.Routing.LocalRoutes(new VoxStride.Core.Routing.CoreLocalRouteSources(Tasks, Workflows, Scope, time), undoLedger);
 
         var control = new ControlPhraseDetector(new ControlPhraseOptions { AllowPlainProceed = settings.AllowPlainProceed });
         Microphone = new AudioHub(() => OpenMicrophone(Settings.MicrophoneName), m => Log.Info("mic", m));
