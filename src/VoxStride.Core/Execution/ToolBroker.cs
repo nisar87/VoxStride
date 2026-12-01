@@ -168,7 +168,8 @@ public sealed class ToolBroker(
             if (ApprovalTitlePrefix.Length > 0) req = req with { Title = ApprovalTitlePrefix + req.Title };
             if (req.RunId != auth.RunId) return await BlockAsync(request, auth, "approval_run_mismatch", "Approval request bound to another run.", ct);
 
-            if (req.Operation == StandingRuleOperations.ReversibleSameRootMove && req.Risk <= RiskTier.Moderate && standingRules.Covers(req, out var ruleId))
+            // careful mode (untrusted content was just read) is never covered by a saved rule: the user confirms this exact step
+            if (!careful && req.Operation == StandingRuleOperations.ReversibleSameRootMove && req.Risk <= RiskTier.Moderate && standingRules.Covers(req, out var ruleId))
             {
                 ctx.Approval = new Approval(Guid.NewGuid(), auth.RunId, req.ManifestDigest, req.Operation, time.GetUtcNow().AddMinutes(5), "standing-rule:" + ruleId);
                 Log.Info("tool", $"{request.StepId} {request.ToolName} approved by standing rule {ruleId} op={req.Operation} risk={req.Risk}");
