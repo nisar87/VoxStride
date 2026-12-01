@@ -13,7 +13,7 @@ namespace VoxStride.Core.Documents;
 /// stream filters, composite fonts without a ToUnicode map, scanned pages (no OCR), form-field and annotation text.
 /// Reading order follows the content stream; layout spacing is approximate.
 /// </summary>
-public sealed class PdfTextExtractor
+public sealed partial class PdfTextExtractor
 {
     private readonly byte[] _b;
     private readonly ReadBudget _budget;
