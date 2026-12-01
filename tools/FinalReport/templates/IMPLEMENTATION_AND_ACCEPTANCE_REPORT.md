@@ -25,8 +25,7 @@ counted as met.
 {{not_met_detail}}
 
 For the gates that are "not measured": unseen apps = (b) live provider + (c) scripted planner (its lexicon makes success
-circular); startup = (a) a matched series of clean CI runs; long sessions = (a) dispatch `soak.yml` (2 h, manual, uses CI
-minutes); live concurrency, cost, voice latency = (b) owner hardware and keys; usability = (b) fresh-user walkthrough.
+circular); live concurrency, cost, voice latency = (b) owner hardware and keys; usability = (b) fresh-user walkthrough.
 
 ## 3. Exit gates per phase
 

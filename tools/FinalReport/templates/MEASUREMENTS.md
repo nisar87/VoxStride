@@ -76,8 +76,10 @@ Baseline for comparison (`PERFORMANCE_BASELINE.md`, run 46424666391 at `d133566`
 Short soak (`u11c-soak.json`): ${res.soak.seconds} s, ${res.soak.turns} turns, threads ${res.soak.threadsBefore} →
 ${res.soak.threadsAfter}, retained heap after full compacting GCs ${res.soak.retainedMbBaseline} → ${res.soak.retainedMbEnd} MB,
 slope ${res.soak.slopeBytesPerTurnSecondHalf} bytes/turn in the second half, turn p50 ${res.soak.turnMs.p50} / p95
-${res.soak.turnMs.p95} ms, approvals left ${res.soak.approvalsWaitingAtEnd}. The 2-hour soak (`.github/workflows/soak.yml`, manual) has
-**not** been run.
+${res.soak.turnMs.p95} ms, approvals left ${res.soak.approvalsWaitingAtEnd}. The 2-hour soak (`.github/workflows/soak.yml`, manual) passed in
+run 46697890790 at main d262f8c (Linux CI, scripted provider; "Passed 1, Total 1, Duration 2 h 2 m", executed-test guard (1,1,1)); its
+turn and heap numbers are in that run's soak-results artifact, which this sandbox could not download. Run 46670943923 was a false pass
+(0 tests matched the filter; soak.yml now requires the test to have executed). An owner-PC soak is still owner verification.
 
 ## 7. Section 8 gate verdicts
 

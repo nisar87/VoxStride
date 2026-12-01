@@ -35,8 +35,8 @@ read p95 ${res.enqueue-status.statusReadMs.p95} ms, Stop → Cancelled p95 ${res
 
 ## 5. Not measured
 
-Owner-PC CPU/GPU/memory per mode; real voice turn and barge-in latency; 30-turn live concurrency; 2-hour soak; matched p95
-startup series (only single samples exist).
+Owner-PC CPU/GPU/memory per mode; real voice turn and barge-in latency; 30-turn live concurrency; owner-PC 2-hour soak
+(the CI soak passed, run 46697890790); startup on the owner's PC (the matched CI series is in the gate table).
 
 ## 6. CI runs used
 

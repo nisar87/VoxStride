@@ -45,10 +45,10 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
 | Resource use | **partly met** | after setup cpu=0.96% ws=142.5 MB private=52.8 MB (CI only) |
-| Startup | **partly met** | p95 +10.9 % / +0.7 % vs d133566 in two matched series (target ≤ 10 %) |
+| Startup | **partly met** | p95 +10.9 / +0.7 / -0.9 % vs d133566 in three matched series (target ≤ 10 %); p50 about +9 % |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
 | Usability | **partly met** | wizard walked through by UIA in CI; person + real key: owner |
-| Long sessions | **not measured** | 2 h soak not run |
+| Long sessions | **met** | met (Linux CI 2 h soak, scripted provider; owner-PC soak still owner verification) |
 
 ## Sanitized source archive
 

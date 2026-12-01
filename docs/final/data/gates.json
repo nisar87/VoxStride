@@ -88,9 +88,9 @@
     {
       "gate": "Startup",
       "status": "partly met",
-      "measured": "Matched clean-start series (CI job startup-series: baseline d133566, patched only to report its startup split, and this branch built and installed on the same runner, interleaved, 2 x 12 cold `--smoke-test` starts each, the method of the 319.9 ms baseline). After the final-perf deferrals: p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} % (run 46714318215) and +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % (run 46718706116); p50 +${ci.46714318215.startupSeries.matched.startupP50ChangePct} % / +${ci.46718706116.startupSeries.matched.startupP50ChangePct} %. One of two runs is within the 10 % p95 target. Before: +28.0 % p95 (run 46673282556). Made lazy: ToolSelector's compiled keyword regexes, a NonBacktracking regex in InvokeUiTool's statics, SafeHttp's load of System.Net.Http, and the PC, package and code/creative tool families (ToolRegistry.AddDeferred). Still in the difference (run 46718706116 medians): AppHost ${ci.46718706116.startupSeries.baseline.splitMedianMs.hostMs} → ${ci.46718706116.startupSeries.current.splitMedianMs.hostMs} ms (tasks/workflows ${ci.46718706116.startupSeries.current.phaseMedianMs.host:tasks-workflows} ms, broker/usage ${ci.46718706116.startupSeries.current.phaseMedianMs.host:broker-usage} ms, SDK capability ${ci.46718706116.startupSeries.current.phaseMedianMs.host:code-sdk} ms, web reader ${ci.46718706116.startupSeries.current.phaseMedianMs.host:web} ms, the rest spread), app catalogue ${ci.46718706116.startupSeries.baseline.splitMedianMs.catalogMs} → ${ci.46718706116.startupSeries.current.splitMedianMs.catalogMs} ms (AppLaunchPolicy checks per Start-menu shortcut). Idle after setup ${ci.46718706116.idleAfterSetup} (gate 180 MB)",
-      "short": "p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} % / +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % vs d133566 in two matched series (target ≤ 10 %)",
-      "source": "CI 46714318215, 46718706116 STARTUP-SERIES / STARTUP-SPLIT / STARTUP-PHASES; `scripts/Measure-StartupSeries.ps1`"
+      "measured": "Matched clean-start series (CI job startup-series: baseline d133566, patched only to report its startup split, and this branch built and installed on the same runner, interleaved, 2 x 12 cold `--smoke-test` starts each, the method of the 319.9 ms baseline). After the final-perf deferrals: p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} %, +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % and ${ci.46722992753.startupSeries.matched.startupP95ChangePct} % (runs 46714318215, 46718706116, 46722992753); p50 +${ci.46714318215.startupSeries.matched.startupP50ChangePct} / +${ci.46718706116.startupSeries.matched.startupP50ChangePct} / +${ci.46722992753.startupSeries.matched.startupP50ChangePct} %. Two of three runs are within the 10 % p95 target; the median start is consistently about 9 % slower. Before: +28.0 % p95 (run 46673282556). Made lazy: ToolSelector's compiled keyword regexes, a NonBacktracking regex in InvokeUiTool's statics, SafeHttp's load of System.Net.Http, and the PC, package and code/creative tool families (ToolRegistry.AddDeferred). Still in the difference (run 46718706116 medians): AppHost ${ci.46718706116.startupSeries.baseline.splitMedianMs.hostMs} → ${ci.46718706116.startupSeries.current.splitMedianMs.hostMs} ms (tasks/workflows ${ci.46718706116.startupSeries.current.phaseMedianMs.host:tasks-workflows} ms, broker/usage ${ci.46718706116.startupSeries.current.phaseMedianMs.host:broker-usage} ms, SDK capability ${ci.46718706116.startupSeries.current.phaseMedianMs.host:code-sdk} ms, web reader ${ci.46718706116.startupSeries.current.phaseMedianMs.host:web} ms, the rest spread), app catalogue ${ci.46718706116.startupSeries.baseline.splitMedianMs.catalogMs} → ${ci.46718706116.startupSeries.current.splitMedianMs.catalogMs} ms (AppLaunchPolicy checks per Start-menu shortcut). Idle after setup ${ci.46718706116.idleAfterSetup} (gate 180 MB)",
+      "short": "p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} / +${ci.46718706116.startupSeries.matched.startupP95ChangePct} / ${ci.46722992753.startupSeries.matched.startupP95ChangePct} % vs d133566 in three matched series (target ≤ 10 %); p50 about +9 %",
+      "source": "CI 46714318215, 46718706116, 46722992753 STARTUP-SERIES / STARTUP-SPLIT / STARTUP-PHASES; `scripts/Measure-StartupSeries.ps1`"
     },
     {
       "gate": "Visual quality",
@@ -108,10 +108,10 @@
     },
     {
       "gate": "Long sessions",
-      "status": "not measured",
-      "measured": "Short CI soak only: ${res.soak.seconds} s, ${res.soak.turns} turns, 0 failures, threads ${res.soak.threadsBefore} → ${res.soak.threadsAfter}, retained heap ${res.soak.retainedMbBaseline} → ${res.soak.retainedMbEnd} MB after full GCs (slope ${res.soak.slopeBytesPerTurnSecondHalf} B/turn in the second half), turn p95 ${res.soak.turnMs.p95} ms; the 2-hour soak (`.github/workflows/soak.yml`, manual dispatch) has never been run",
-      "short": "2 h soak not run",
-      "source": "`u11c-soak.json`"
+      "status": "met",
+      "measured": "2-hour soak, run 46697890790 at main d262f8c (`.github/workflows/soak.yml`, Linux CI, typed product stack, scripted provider): soak step 17:00:05Z → 19:03:05Z, dotnet test \"Passed 1, Total 1, Duration 2 h 2 m\", executed-test guard \"Soak executed and passed: (1,1,1)\"; its assertions (retained heap ≤ 64 MB after full compacting GCs, second-half growth < 2 KB/turn, bounded per-session collections) therefore held. The exact turn count and heap numbers are in that run's soak-results artifact (ID 15525994428), which this sandbox could not download (the proxy blocks the artifact host); the owner can download it from the run page. The earlier run 46670943923 was a FALSE PASS: 0 tests matched the filter after the test moved classes (\"No test matches the given testcase filter\"); soak.yml now fails unless the test executed. Short offline soak: ${res.soak.seconds} s, ${res.soak.turns} turns, retained heap ${res.soak.retainedMbBaseline} → ${res.soak.retainedMbEnd} MB, turn p95 ${res.soak.turnMs.p95} ms. Owner-PC soak: still owner verification",
+      "short": "met (Linux CI 2 h soak, scripted provider; owner-PC soak still owner verification)",
+      "source": "CI 46697890790 (soak); `u11c-soak.json`"
     }
   ],
   "notMet": [
@@ -165,8 +165,8 @@
     },
     {
       "gate": "Startup",
-      "case": "Matched clean-start series, CI 46714318215 and 46718706116 (installed smoke, d133566 vs this branch)",
-      "reason": "startup p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} % and +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % (target ≤ 10 %): within target in one of two runs; p50 about +9 % in both",
+      "case": "Matched clean-start series, CI 46714318215, 46718706116, 46722992753 (installed smoke, d133566 vs this branch)",
+      "reason": "startup p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} %, +${ci.46718706116.startupSeries.matched.startupP95ChangePct} %, ${ci.46722992753.startupSeries.matched.startupP95ChangePct} % (target ≤ 10 %): within target in two of three runs; p50 about +9 % in all three",
       "class": "(a) engineering: remaining cost is spread (tasks/workflows, usage ledger, SDK capability registration, web reader, app-launch policy in the catalogue); defer task/workflow construction until the first task or workflow request, and re-measure"
     }
   ]
