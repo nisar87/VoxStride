@@ -471,6 +471,36 @@ public sealed class U11DImagePdfTests : IDisposable
         Assert.Contains("/S /GoTo", text);
     }
 
+    /// <summary>Re-verification n7: /Annots entries with neither /Type nor /Rect (bare FileAttachment, Movie and Sound
+    /// pointing at external files) are still annotations and must pass the allow-list; a bare allow-listed note survives.</summary>
+    [Fact]
+    public async Task Annotations_without_type_or_rect_still_pass_the_allow_list()
+    {
+        var objs = new Dictionary<int, string>
+        {
+            [1] = "<< /Type /Catalog /Pages 2 0 R >>",
+            [2] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            [3] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R /Annots [5 0 R 6 0 R 7 0 R 8 0 R] >>",
+            [4] = "<< /Length 27 >>\nstream\nBT 10 10 Td (Bare annots) Tj ET\nendstream",
+            [5] = "<< /Subtype /FileAttachment /FS << /F (x.exe) >> >>",
+            [6] = "<< /Subtype /Movie /Movie << /F (evil.exe) >> >>",
+            [7] = "<< /Subtype /Sound /Sound << /Length 0 >> >>",
+            [8] = "<< /Subtype /Text /Contents (bare note) >>",
+        };
+        var sb = new StringBuilder("%PDF-1.7\n");
+        foreach (var (n, body) in objs) sb.Append(n).Append(" 0 obj\n").Append(body).Append("\nendobj\n");
+        sb.Append("trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        _c.PutBytes("bare.pdf", Encoding.Latin1.GetBytes(sb.ToString()));
+        _c.PutBytes("plain2.pdf", Pdf("Plain page"));
+        var r = await _c.Call("files_combine_pdfs", Combine("BareSanitized", "bare.pdf", "plain2.pdf"));
+        Assert.Equal(ExecutionStatus.Verified, Status(r));
+        Assert.True(r.ObservedState!["removedActiveItems"]!.GetValue<int>() >= 3);
+        var text = Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(_c.Desk, "BareSanitized.pdf")));
+        foreach (var bad in new[] { "/FileAttachment", "/Movie", "/Sound", "x.exe", "evil.exe", Hex("x.exe"), Hex("evil.exe") })
+            Assert.DoesNotContain(bad, text);
+        Assert.Contains("/Subtype /Text", text);
+    }
+
     [Theory]
     [InlineData("https://example.com/a", true)]
     [InlineData("mailto:someone@example.com", true)]

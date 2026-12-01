@@ -228,7 +228,12 @@ public static class PdfCombiner
                 // annotations: only allow-listed ones are referenced from the copy at all (the others are never copied)
                 if (pdf.Resolve(copy.GetValueOrDefault("Annots")) is List<object?> annots)
                 {
-                    var keep = annots.Where(a => pdf.Resolve(a) is PdfTextExtractor.PdfDict ad && !Unsafe(ad, pdf.Resolve)).ToList();
+                    // every /Annots entry IS an annotation, whatever it declares: its resolved /Subtype must be present and
+                    // allow-listed even without /Type or /Rect (re-verification n7: bare FileAttachment/Movie/Sound)
+                    var keep = annots.Where(a => pdf.Resolve(a) is PdfTextExtractor.PdfDict ad
+                                                 && pdf.Resolve(ad.GetValueOrDefault("Subtype")) is PdfTextExtractor.PdfName st
+                                                 && SafeAnnotations.Contains(st.Value)
+                                                 && !Unsafe(ad, pdf.Resolve)).ToList();
                     removed.Items += annots.Count - keep.Count;
                     if (keep.Count > 0) copy["Annots"] = keep; else copy.Remove("Annots");
                 }
