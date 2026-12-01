@@ -7,6 +7,21 @@ namespace VoxStride.Core.Tasks;
 /// <summary>Lifecycle of a delegated task (master plan U2). Terminal states never change again.</summary>
 public enum TaskState { Queued, Running, Paused, NeedsAttention, Completed, Failed, Cancelled }
 
+/// <summary>U11-D review 3: the ONE order in which tasks are shown and read out (task center, task_status readout) and in
+/// which "the second task" is counted: unfinished first (running, then waiting for the user, then the rest), higher priority
+/// first, oldest first; then finished ones, newest first.</summary>
+public static class TaskOrdering
+{
+    public static IReadOnlyList<TaskRecord> ForUser(IEnumerable<TaskRecord> tasks)
+    {
+        var all = tasks.ToList();
+        var open = all.Where(t => !TaskStates.IsTerminal(t.State)).OrderBy(t => t.State == TaskState.Running ? 0 : t.State == TaskState.NeedsAttention ? 1 : 2)
+            .ThenByDescending(t => t.Priority).ThenBy(t => t.CreatedAt);
+        var done = all.Where(t => TaskStates.IsTerminal(t.State)).OrderByDescending(t => t.UpdatedAt);
+        return open.Concat(done).ToList();
+    }
+}
+
 public static class TaskStates
 {
     public static bool IsTerminal(TaskState s) => s is TaskState.Completed or TaskState.Failed or TaskState.Cancelled;

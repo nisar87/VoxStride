@@ -308,6 +308,8 @@ public sealed class AppHost : IAsyncDisposable
         var undoLedger = new VoxStride.Core.Routing.UndoLedger(time);
         Broker.Completed += undoLedger.OnStepCompleted;
         Runs.Local = new VoxStride.Core.Routing.LocalRoutes(new VoxStride.Core.Routing.CoreLocalRouteSources(Tasks, Workflows, Scope, time), undoLedger);
+        taskBroker.Completed += undoLedger.OnTaskStepCompleted;      // a newer task change is never skipped over by "undo that"
+        Broker.Completed += Runs.Local.OnStepCompleted;               // the task list read out = the order "the second task" counts in
 
         var control = new ControlPhraseDetector(new ControlPhraseOptions { AllowPlainProceed = settings.AllowPlainProceed });
         Microphone = new AudioHub(() => OpenMicrophone(Settings.MicrophoneName), m => Log.Info("mic", m));

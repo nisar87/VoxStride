@@ -8,7 +8,6 @@ using VoxStride.Core.Workflows;
 
 namespace VoxStride.Core.Routing;
 
-/// <summary>A local intent resolved to exactly one registered tool call (it still goes through the broker like any step).</summary>
 /// <summary>A local intent resolved to exactly one registered tool call (it still goes through the broker like any step).
 /// <paramref name="AlsoAllows"/>: tools the user's words also authorize for what this call starts (a saved workflow's own
 /// step tools, which its task grant is limited to, exactly as when the model calls workflow_run in a normal turn).</summary>
@@ -73,6 +72,7 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
     public static readonly TimeSpan QuestionLifetime = TimeSpan.FromMinutes(3);
     private readonly Lock _gate = new();
     private Pending? _pending;
+    private List<string>? _shown;                     // short ids in the order the user was last shown/told them
 
     private sealed record Pending(LocalWorkflowInfo Workflow, Dictionary<string, string> Values, List<WorkflowParameter> Remaining, DateTimeOffset Expires);
 
@@ -81,10 +81,23 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
 
     public IReadOnlyList<string> RunnableWorkflowNames() => sources.RunnableWorkflows().Select(w => w.Name).ToList();
 
-    /// <summary>Turns parsed local intents into concrete calls, a local question, or a deferral to the model.</summary>
-    public RouteDecision Refine(RouteDecision route, string transcript)
+    /// <summary>The task list the user was shown or told, in that order (task_status readout, or the task center). "The
+    /// second task" counts in this list; before any list was shown this session, ordinals defer to the model.</summary>
+    public void NoteShown(IEnumerable<string> shortIds) { lock (_gate) _shown = shortIds.ToList(); }
+
+    /// <summary>Broker listener (conversation broker): a task list read out by task_status becomes the shown list.</summary>
+    public void OnStepCompleted(RunAuthorization auth, ToolRequest request, ToolResult result, bool mutates)
     {
-        if (Answer(transcript) is { } answered) return answered;
+        if (request.ToolName != "task_status" || request.Arguments["taskId"] is not null || result.Outcome != ToolOutcome.Success) return;
+        if (result.ObservedState?["tasks"] is JsonArray list)
+            NoteShown(list.Select(x => x?["taskId"]?.GetValue<string>()).OfType<string>());
+    }
+
+    /// <summary>Turns parsed local intents into concrete calls, a local question, or a deferral to the model.
+    /// <paramref name="natural"/>: a turn ended by a pause (not committed) never answers or drops an open question.</summary>
+    public RouteDecision Refine(RouteDecision route, string transcript, bool natural = false)
+    {
+        if (!natural && Answer(transcript) is { } answered) return answered;
         if (route.Kind != RouteKind.Direct) return route;
         var outList = new List<DirectRecipe>();
         foreach (var r in route.Recipes)
@@ -122,7 +135,7 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
                 }
                 case UndoRecipe u when undo is not null:
                 {
-                    if (undo.IsEmpty && u.Scope is UndoScope.Last or UndoScope.Organize) { outList.Add(u); break; }   // nothing this session: the journal's last organization (legacy)
+                    // nothing changed this session (e.g. after a restart): no guess from an old journal entry (review 5)
                     if (undo.Resolve(u.Scope) is not { } step) return RouteDecision.Cloud("no single undoable change of that kind");
                     outList.Add(step);
                     break;
@@ -149,7 +162,13 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
         switch (r.Kind)
         {
             case TaskRefKind.Ordinal:
-                return r.Ordinal >= 1 && r.Ordinal <= cur.Count ? cur[r.Ordinal - 1] : null;
+            {
+                // counted in the list the user was shown (task center / readout order), never in an order they never saw
+                List<string>? shown;
+                lock (_gate) shown = _shown;
+                if (shown is null || r.Ordinal < 1 || r.Ordinal > shown.Count) return null;
+                return sources.Tasks().FirstOrDefault(t => t.ShortId == shown[r.Ordinal - 1]);
+            }
             case TaskRefKind.It:
                 var it = cur.Where(eligibleForIt).ToList();
                 return it.Count == 1 ? it[0] : null;
@@ -185,11 +204,23 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
         var texts = missing.Where(p => p.Kind != "path").ToList();
         var withs = w.Slots.Where(s => s.Key == "with").Select(s => s.Value).ToList();
         var calleds = w.Slots.Where(s => s.Key == "called").Select(s => s.Value).ToList();
-        // never guess which value fills which parameter: inline files ("with ...") are used only when they fill every file
-        // parameter one to one in order, and names ("called ...") every text parameter; a kind with no inline value is
-        // asked for by name; some but not all values of a kind (which one is it?) goes to the model
-        if (withs.Count > 0 && withs.Count != paths.Count || calleds.Count > 0 && calleds.Count != texts.Count) return null;
+        var froms = w.Slots.Where(s => s.Key == "from").Select(s => s.Value).ToList();
+        var tos = w.Slots.Where(s => s.Key == "to").Select(s => s.Value).ToList();
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (froms.Count + tos.Count > 0)
+        {
+            // labelled places ("from a.csv to Archive", "a.csv se Archive mein"): each label must name exactly one parameter
+            // whose role it is; anything else goes to the model
+            if (withs.Count > 0 || froms.Count > 1 || tos.Count > 1) return null;
+            var src = paths.Where(p => Role(p.Name) == "from").ToList();
+            var dst = paths.Where(p => Role(p.Name) == "to").ToList();
+            if (froms.Count == 1) { if (src.Count != 1 || sources.ResolvePath(froms[0]) is not { } f) return null; values[src[0].Name] = f; }
+            if (tos.Count == 1) { if (dst.Count != 1 || sources.ResolvePath(tos[0]) is not { } t) return null; values[dst[0].Name] = t; }
+        }
+        // never guess which value fills which parameter: unlabelled files ("with ...") only when there is exactly ONE file
+        // parameter (several places with different roles need labels: review 4); names ("called ...") fill the text
+        // parameters one to one; a kind with no value is asked for by name
+        if (withs.Count > 0 && (withs.Count != 1 || paths.Count != 1) || calleds.Count > 0 && calleds.Count != texts.Count) return null;
         for (var i = 0; i < withs.Count; i++)
         {
             if (sources.ResolvePath(withs[i]) is not { } full) return null;
@@ -207,6 +238,11 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
         return null;
     }
 
+    /// <summary>The role of a place parameter from its learned name: where things come from, or where they go.</summary>
+    private static string? Role(string name) =>
+        Regex.IsMatch(name, @"(^|_)(sources?|input|from|path)(_|\d|$)") && !Regex.IsMatch(name, @"(^|_)(destination|target|to)(_|\d|$)") ? "from"
+        : Regex.IsMatch(name, @"(^|_)(destination|target|to|parent)(_|\d|$)") ? "to" : null;
+
     private static LocalToolRecipe RunCall(LocalWorkflowInfo wf, Dictionary<string, string> values) =>
         new("workflow_run", new JsonObject
         {
@@ -218,25 +254,29 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
         ? $"Which file or folder should \"{WorkflowServices.Show(wf.Name)}\" use ({p.Description})? Say or type it, for example report.csv or Documents/Archive."
         : $"What should \"{WorkflowServices.Show(wf.Name)}\" use for {p.Name.Replace('_', ' ')} ({p.Description})?";
 
-    private static readonly HashSet<string> CancelWords = new(StringComparer.Ordinal)
-    { "cancel", "never mind", "nevermind", "forget it", "no", "stop", "nahi", "rehne do", "chhor do", "chor do", "mat karo", "leave it" };
-    private static readonly Regex CommandStart = new(@"^(open|run|start|launch|close|organi[sz]e|tidy|sort|undo|pause|resume|cancel|stop|delete|remove|move|copy|rename|show|list|what|how|why|when|where|who|tell|check|kholo|chalao|band|batao|dikhao|hi|hello|hey|please)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // review 1: hesitation, "forget it", "never mind" and the like cancel the open QUESTION only (nothing else is touched)
+    private static readonly Regex CancelCue = new(@"\b(cancel|never ?mind|forget|leave it|chhoro|chhor do|chor do|choro|rehne do|rehnay do|mat karo|nahi|no|stop|wait|hold on|hmm+|hm+|umm*|uh+|let me think|actually|ruko|ruk jao|baad mein|later)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex CommandStart = new(@"^(open|run|start|launch|close|organi[sz]e|tidy|sort|undo|pause|resume|cancel|stop|delete|remove|move|copy|rename|show|list|what|how|why|when|where|who|tell|check|kholo|chalao|band|batao|dikhao|hi|hello|hey|please|go|search|play|make|create|write|send)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex NameValue = new(@"^[\p{L}\p{N}][\p{L}\p{N}_-]*( [\p{L}\p{N}][\p{L}\p{N}_-]*){0,4}$", RegexOptions.CultureInvariant);
 
-    /// <summary>The next committed turn after a workflow question: a value fills it (no model call); "cancel" drops it;
-    /// anything else drops the question and is routed normally.</summary>
+    /// <summary>The next committed turn after a workflow question: a value-shaped reply fills it (no model call); hesitation or
+    /// "forget it" cancels the question; anything else drops the question and is routed normally (usually to the model).</summary>
     private RouteDecision? Answer(string transcript)
     {
         Pending? p;
         lock (_gate) { p = _pending; _pending = null; }
         if (p is null) return null;
         if (sources.Now > p.Expires) return null;
-        var said = transcript.Trim().Trim('"', '\'').Trim().TrimEnd('.', '!', '?').Trim();
-        var lower = said.ToLowerInvariant();
-        if (CancelWords.Contains(lower)) return RouteDecision.Clarify($"Okay, I won't start \"{WorkflowServices.Show(p.Workflow.Name)}\".");
+        var raw = transcript.Trim().TrimEnd('.', '!', '?').Trim();
+        var quoted = raw.Length >= 2 && (raw[0] == '"' && raw[^1] == '"' || raw[0] == '\'' && raw[^1] == '\'');
+        var said = quoted ? raw[1..^1].Trim() : raw;
+        if (!quoted && CancelCue.IsMatch(said)) return RouteDecision.Clarify($"Okay, I won't start \"{WorkflowServices.Show(p.Workflow.Name)}\".");
         var param = p.Remaining[0];
         if (param.Kind == "path")
         {
-            var looksLikePath = Regex.IsMatch(said, @"^[^\s]+\.[A-Za-z0-9]{1,8}$") || said.IndexOfAny(['/', '\\']) > 0 && !CommandStart.IsMatch(said);
+            // a file name ("report.csv") or a known-folder path ("Documents/Archive"); a web address is not a place here
+            var url = Regex.IsMatch(said, @"^(https?://|www\.)|\.(com|org|net|pk|io)(/|$)", RegexOptions.IgnoreCase);
+            var looksLikePath = !url && (Regex.IsMatch(said, @"^[^\s/\\:]+\.[A-Za-z0-9]{1,8}$") || Regex.IsMatch(said, @"^(Desktop|Documents|Downloads|Pictures|Music|Videos)([/\\][^/\\:*?""<>|]+)*$", RegexOptions.IgnoreCase));
             if (!looksLikePath) return null;                                     // not a file or folder: a new instruction
             if (sources.ResolvePath(said) is not { } full)
                 return RouteDecision.Clarify($"I couldn't find exactly one file called {WorkflowServices.Show(said)} in your folders, so I didn't start \"{WorkflowServices.Show(p.Workflow.Name)}\". You can say the folder too, like Documents/{WorkflowServices.Show(said)}.");
@@ -244,7 +284,12 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
         }
         else
         {
-            if (!SafeText.IsMatch(said) || said.Split(' ').Length > 8 || CommandStart.IsMatch(said) || IntentRouter.LocalWords(IntentRouter.NormalizeText(CommandNormalizer.Canonicalize(said))) is null) return null;
+            // a short name (1-5 plain words) or anything quoted; never a sentence, a command, a web address or filler
+            var plain = NameValue.IsMatch(said) && !CommandStart.IsMatch(said)
+                        && IntentRouter.LocalWords(IntentRouter.NormalizeText(CommandNormalizer.Canonicalize(said))) is { } words
+                        && !words.Any(x => x is "please" or "ok" or "okay" or "yes" or "haan" or "ji" or "so" or "well" or "think" or "maybe" or "shayad");
+            if (!(quoted && SafeText.IsMatch(said)) && !plain) return null;
+            if (!SafeText.IsMatch(said)) return null;
             p.Values[param.Name] = said;
         }
         var rest = p.Remaining.Skip(1).ToList();
@@ -263,7 +308,7 @@ public sealed class LocalRoutes(ILocalRouteSources sources, UndoLedger? undo = n
 public sealed class UndoLedger(TimeProvider time)
 {
     public enum ChangeKind { Organize, Move, Rename, Edit, Undo, Other }
-    public sealed record Change(ChangeKind Kind, string? Ref, string? Path, DateTimeOffset At, bool Undone = false);
+    public sealed record Change(ChangeKind Kind, string? Ref, string? Path, DateTimeOffset At, bool Undone = false, bool FromTask = false);
     public const int Capacity = 50;
     private readonly Lock _gate = new();
     private readonly List<Change> _changes = [];
@@ -272,7 +317,13 @@ public sealed class UndoLedger(TimeProvider time)
     public IReadOnlyList<Change> Changes { get { lock (_gate) return _changes.ToList(); } }
 
     /// <summary>Broker listener: every completed step of the conversation (a change that surely did not happen is ignored).</summary>
-    public void OnStepCompleted(RunAuthorization auth, ToolRequest request, ToolResult result, bool mutates)
+    public void OnStepCompleted(RunAuthorization auth, ToolRequest request, ToolResult result, bool mutates) => Record(request, result, mutates, false);
+
+    /// <summary>Task broker listener (review 5): background-task changes (workflow replays included) are recorded as
+    /// task changes, so a conversation undo never reaches past a newer task change of the same kind (it defers instead).</summary>
+    public void OnTaskStepCompleted(RunAuthorization auth, ToolRequest request, ToolResult result, bool mutates) => Record(request, result, mutates, true);
+
+    private void Record(ToolRequest request, ToolResult result, bool mutates, bool fromTask)
     {
         if (!mutates || result.Outcome == ToolOutcome.Failure) return;   // refused, declined or failed before any effect
         var unknown = result.Outcome == ToolOutcome.Unknown;
@@ -296,7 +347,7 @@ public sealed class UndoLedger(TimeProvider time)
                     : request.Arguments["editId"]?.GetValue<string>() is { } e2 ? _changes.FindLastIndex(c => c.Ref == e2 && !c.Undone) : _changes.FindLastIndex(c => c.Kind == ChangeKind.Edit && !c.Undone);
                 if (target >= 0 && !unknown) _changes[target] = _changes[target] with { Undone = true };
             }
-            _changes.Add(new Change(kind, result.RollbackRef, result.ChangedResources.FirstOrDefault(), time.GetUtcNow()));
+            _changes.Add(new Change(kind, result.RollbackRef, result.ChangedResources.FirstOrDefault(), time.GetUtcNow(), false, fromTask));
             if (_changes.Count > Capacity) _changes.RemoveAt(0);
         }
     }
@@ -316,7 +367,7 @@ public sealed class UndoLedger(TimeProvider time)
                 _ => _changes.LastOrDefault(x => x.Kind == ChangeKind.Edit),
             };
         }
-        if (c is null || c.Undone) return null;
+        if (c is null || c.Undone || c.FromTask) return null;             // a task's change is undone from the task center, not by "undo that"
         return c.Kind switch
         {
             ChangeKind.Organize or ChangeKind.Move or ChangeKind.Rename => new LocalToolRecipe("files_undo_organization", new JsonObject { ["manifestId"] = c.Ref }, "undo:" + c.Kind.ToString().ToLowerInvariant()),

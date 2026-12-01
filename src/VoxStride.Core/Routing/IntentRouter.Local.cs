@@ -84,7 +84,7 @@ public sealed partial class IntentRouter
         ["suspend"] = TaskControlAction.Pause,
         ["resume"] = TaskControlAction.Resume, ["continue"] = TaskControlAction.Resume, ["unpause"] = TaskControlAction.Resume, ["jari"] = TaskControlAction.Resume,
         ["cancel"] = TaskControlAction.Cancel, ["stop"] = TaskControlAction.Cancel, ["kill"] = TaskControlAction.Cancel, ["abort"] = TaskControlAction.Cancel,
-        ["khatam"] = TaskControlAction.Cancel, ["mansookh"] = TaskControlAction.Cancel, ["terminate"] = TaskControlAction.Cancel,
+        ["mansookh"] = TaskControlAction.Cancel, ["terminate"] = TaskControlAction.Cancel,   // not "khatam" (finish or end?): defers
     };
     // words that may stand around a control verb ("dobara shuru", "jari rakho", "for now")
     private static readonly HashSet<string> ControlExtra = new(StringComparer.Ordinal) { "rakho", "rakhein", "for", "now", "dobara", "shuru", "again", "up", "off", "put", "on" };
@@ -171,7 +171,11 @@ public sealed partial class IntentRouter
         if (ParseRef(rest, out var name) is not { } r) return null;
         // a control command names its task with a task noun or "wala" ("pause the music" is not a task), unless it is
         // an ordinal or "it"
-        if (r.Kind == TaskRefKind.Name && !words.Any(w => TaskNouns.Contains(w) || w is "wala" or "wale" or "wali")) return null;
+        var named = words.Any(w => TaskNouns.Contains(w) || w is "wala" or "wale" or "wali");
+        if (r.Kind == TaskRefKind.Name && !named) return null;
+        // review 2: cancelling is final; "stop it"/"cancel it"/"kill it" mean the current speech or action, not a task. A local
+        // cancel needs the task named with a task word ("cancel task 2", "cancel the report task")
+        if (verbs[0] == TaskControlAction.Cancel && (r.Kind == TaskRefKind.It || !named)) return null;
         if (r.Kind == TaskRefKind.Name && name.Count > 4) return null;
         return new TaskControlRecipe(verbs[0], r);
     }
@@ -196,7 +200,9 @@ public sealed partial class IntentRouter
     }
 
     // ---------- workflows
-    private static readonly Regex SlotPattern = new(@"\b(?<k>with|using|called|named)\s+(?<v>""[^""]{1,120}""|'[^']{1,120}'|[^\s""']{1,200})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex SlotPattern = new(@"\b(?<k>with|using|called|named|from|to|source|destination)\s+(?<v>""[^""]{1,120}""|'[^']{1,120}'|[^\s""']{1,200})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // Urdu/Roman Urdu labelled places: "a.csv se Documents/Archive mein" (from ... into ...); the first must look like a file/path
+    private static readonly Regex UrduFromTo = new(@"(?<f>[^\s""']+[./\\][^\s""']*)\s+se\s+(?<t>[^\s""']+)\s+(?:mein|me|main)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private DirectRecipe? MatchWorkflow(string original, string text, IRouteContext context)
     {
@@ -204,9 +210,15 @@ public sealed partial class IntentRouter
         if (names.Count == 0) return null;
         // inline values come from the words as typed/spoken (case kept), then the rest is matched on canonical words
         var slots = new List<KeyValuePair<string, string>>();
-        var stripped = SlotPattern.Replace(original, m =>
+        var urdu = UrduFromTo.Replace(original, m =>
         {
-            var k = m.Groups["k"].Value.ToLowerInvariant() is "with" or "using" ? "with" : "called";
+            slots.Add(new("from", m.Groups["f"].Value.TrimEnd('.', ',')));
+            slots.Add(new("to", m.Groups["t"].Value.TrimEnd('.', ',')));
+            return " ";
+        });
+        var stripped = SlotPattern.Replace(urdu, m =>
+        {
+            var k = m.Groups["k"].Value.ToLowerInvariant() switch { "with" or "using" => "with", "from" or "source" => "from", "to" or "destination" => "to", _ => "called" };
             slots.Add(new(k, m.Groups["v"].Value.Trim('"', '\'').Trim().TrimEnd('.', ',', '?', '!')));
             return " ";
         });

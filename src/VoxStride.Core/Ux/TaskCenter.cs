@@ -109,10 +109,10 @@ public sealed class TaskCenterModel : IDisposable
     /// <summary>Unfinished tasks first (highest priority, oldest first), then the newest finished ones.</summary>
     public IReadOnlyList<TaskRow> Tasks()
     {
-        var all = _tasks.All();
-        var open = all.Where(t => !TaskStates.IsTerminal(t.State)).OrderBy(t => t.State == TaskState.Running ? 0 : t.State == TaskState.NeedsAttention ? 1 : 2)
-            .ThenByDescending(t => t.Priority).ThenBy(t => t.CreatedAt);
-        var done = all.Where(t => TaskStates.IsTerminal(t.State)).OrderByDescending(t => t.UpdatedAt).Take(MaxFinishedShown);
+        // the shared order (U11-D review 3): the same one the voice readout uses and "the second task" counts in
+        var ordered = TaskOrdering.ForUser(_tasks.All());
+        var open = ordered.Where(t => !TaskStates.IsTerminal(t.State));
+        var done = ordered.Where(t => TaskStates.IsTerminal(t.State)).Take(MaxFinishedShown);
         return open.Concat(done).Select(Row).ToList();
     }
 

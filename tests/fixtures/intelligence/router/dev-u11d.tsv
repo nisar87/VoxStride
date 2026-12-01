@@ -1,5 +1,6 @@
 # U11-D DEV SET (written after the U11-D holdout was sealed, used freely while building; same context and label grammar as
 # holdout-u11d.tsv). Not a measurement of generalization.
+# Review (U11-D): 'khatam karo' (finish or end?) defers; 1 row relabelled. Ordinals assume the task list was read out first.
 en	status:all	what are you working on
 en	status:all	what's running in the background
 en	status:all	status of my tasks
@@ -61,7 +62,7 @@ ru	resume:T2	doosra kaam resume karo
 ru	resume:T2	doosra kaam phir se shuru karo
 ru	resume:T2	task 2 dobara shuru kar do
 ru	cancel:T3	teesra task cancel karo
-ru	cancel:T1	pehla kaam khatam kar do
+ru	defer	pehla kaam khatam kar do
 ru	workflow:Weekly report	mera weekly report chalao
 ru	workflow:Photo backup	photo backup chala do
 ru	workflow:Expense copy	expense copy wala workflow chalao

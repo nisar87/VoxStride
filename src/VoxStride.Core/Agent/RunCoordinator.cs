@@ -170,7 +170,7 @@ public sealed class RunCoordinator(
         try
         {
             route = router.Route(command.FinalizedTranscript, local);
-            if (local is not null) route = local.Refine(route, command.FinalizedTranscript);
+            if (local is not null) route = local.Refine(route, command.FinalizedTranscript, command.InputMode == InputMode.VoiceNatural);
         }
         catch (Exception ex) { Log.Error("route", "router threw; sending to the AI instead", ex); route = RouteDecision.Cloud("router error"); }
         lat.Mark("t_route");

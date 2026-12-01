@@ -95,6 +95,7 @@ public sealed class U11DLocalRouteTests
     {
         var (rig, _, second, gate) = await TwoTasksAsync();
         await using var __ = rig;
+        await rig.TypeAsync("what are you working on");                               // the list the ordinal counts in
         await rig.TypeAsync("pause task 2");
         Assert.Equal(TaskState.Paused, rig.Tasks.Get(second.Id)!.State);
         rig.Grants.Revoke(rig.Tasks.Get(second.Id)!.GrantId!.Value);                  // the grant is no longer valid
@@ -110,6 +111,7 @@ public sealed class U11DLocalRouteTests
     {
         var (rig, _, second, gate) = await TwoTasksAsync();
         await using var __ = rig;
+        await rig.TypeAsync("what are you working on");
         var natural = new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), "pause the second task", RunAuthority.HashTranscript("pause the second task"), "en-US", [], DateTimeOffset.UtcNow, InputMode.VoiceNatural, null, null);
         var r = await rig.Runs.RunAsync(natural, CancellationToken.None);
         Assert.False(r.Success);
@@ -194,10 +196,11 @@ public sealed class U11DLocalRouteTests
     public void Ordinals_count_only_current_tasks()
     {
         var ctx = new LocalRouteEvalContext();
-        // a task that finished hours ago is not "the first task" any more
+        // the readout lists unfinished tasks and the newest finished one: a task finished hours ago is not counted
         ctx.TaskList.Insert(0, new LocalTaskInfo(Guid.NewGuid(), "00000000", "clean the old logs", TaskState.Completed, LocalRouteEvalContext.T0.AddHours(-5), LocalRouteEvalContext.T0.AddHours(-4), false));
         var router = new IntentRouter(new RouterEvalCatalog());
         Assert.Equal("pause:T2", LocalRouteEval.Decide(router, ctx, "pause the first task").Got);   // T2 in this list = the eval's T1
+        Assert.Equal("cancel:T4", LocalRouteEval.Decide(router, ctx, "cancel the third task").Got);
         Assert.Equal(RouteKind.Cloud, LocalRouteEval.Decide(router, ctx, "cancel the fifth task").Kind);
     }
 

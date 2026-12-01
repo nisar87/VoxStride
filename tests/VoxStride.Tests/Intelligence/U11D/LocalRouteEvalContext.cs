@@ -31,9 +31,17 @@ public sealed class LocalRouteEvalContext : ILocalRouteSources
     public static readonly string[] NotRunnable = ["Old invoices", "Draft budget"];
 
     public IReadOnlyList<LocalTaskInfo> Tasks() => TaskList;
+    /// <summary>Has the user been shown the task list (readout or task center) this session? The sets assume yes; ordinals
+    /// defer otherwise (review 3).</summary>
+    public bool ListShown { get; set; } = true;
+    /// <summary>The shared order (TaskOrdering.ForUser, all priorities 0 here): running, waiting, others oldest first; finished newest first.</summary>
+    public IEnumerable<string> ShownOrder() =>
+        TaskList.Where(t => !TaskStates.IsTerminal(t.State)).OrderBy(t => t.State == TaskState.Running ? 0 : t.State == TaskState.NeedsAttention ? 1 : 2).ThenBy(t => t.CreatedAt)
+            .Concat(TaskList.Where(t => TaskStates.IsTerminal(t.State)).OrderByDescending(t => t.UpdatedAt).Take(1)).Select(t => t.ShortId);   // as task_status reads it out
     public IReadOnlyList<LocalWorkflowInfo> RunnableWorkflows() => Workflows;
     public string? ResolvePath(string said) =>
-        System.Text.RegularExpressions.Regex.IsMatch(said, @"^[\w.\-]+\.[A-Za-z0-9]{1,8}$") ? "/eval/Documents/" + said : null;
+        System.Text.RegularExpressions.Regex.IsMatch(said, @"^[\w.\-]+\.[A-Za-z0-9]{1,8}$") ? "/eval/Documents/" + said
+        : System.Text.RegularExpressions.Regex.IsMatch(said, @"^(Desktop|Documents|Downloads)/[\w\- ]+$") ? "/eval/" + said : null;
 
     public string Label(string shortId) => "T" + (TaskList.FindIndex(t => t.ShortId == shortId) + 1);
 }
@@ -44,6 +52,7 @@ public static class LocalRouteEval
     public static (RouteKind Kind, string Got, string Reason) Decide(IntentRouter router, LocalRouteEvalContext ctx, string text)
     {
         var routes = new LocalRoutes(ctx);              // fresh per phrase: no open question carries over
+        if (ctx.ListShown) routes.NoteShown(ctx.ShownOrder());
         var d = router.Route(text, routes);
         var refined = routes.Refine(d, text);
         if (d.Kind == RouteKind.Direct && d.Recipes is [WorkflowRunRecipe w] && (refined.Kind == RouteKind.Direct || refined.Kind == RouteKind.Clarify && routes.HasOpenQuestion))

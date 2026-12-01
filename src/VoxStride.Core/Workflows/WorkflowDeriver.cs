@@ -167,7 +167,7 @@ public static class WorkflowDeriver
             for (var i = 2; c.Params.Any(p => p.Name == name); i++) name = baseName + i;
             // U11-D: "destination"/"source"/"parent"/"dir" are places too (files_copy/files_move/files_create_folder); a text
             // parameter for them invited a name where a folder belongs
-            var isPath = path || Regex.IsMatch(key, "path|folder|file|destination|source|parent|dir", RegexOptions.IgnoreCase);
+            var isPath = path || IsPathKey(key);
             // nothing from the learned run is kept as a default (a sub-folder can name a client or a person); the user gives
             // the value each run. Only the bare known folders (Desktop, Documents…) stay as constants, decided by the caller.
             c.Params.Add(new WorkflowParameter(name, isPath ? "path" : "text", $"{key} for step {s.Index + 1}"));
@@ -175,6 +175,10 @@ public static class WorkflowDeriver
         }
         return new JsonObject { ["$param"] = name };
     }
+
+    /// <summary>An argument naming a place (whole words of its snake_case name: "path", "destination", "parentFolder"; not
+    /// "direction" or "resource").</summary>
+    internal static bool IsPathKey(string key) => Regex.IsMatch(Snake(key), "(^|_)(paths?|folders?|files?|destination|sources?|parent|dir)(_|$)");
 
     private static string Snake(string key) =>
         Regex.Replace(key, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant() is var s && Regex.IsMatch(s, "^[a-z][a-z0-9_]{0,30}$") ? s : "value";

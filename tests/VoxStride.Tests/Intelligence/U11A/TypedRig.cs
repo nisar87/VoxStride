@@ -367,6 +367,8 @@ public sealed class TypedRig : IAsyncDisposable
         UndoLedger = new VoxStride.Core.Routing.UndoLedger(Time);
         Broker.Completed += UndoLedger.OnStepCompleted;
         Runs.Local = new VoxStride.Core.Routing.LocalRoutes(new VoxStride.Core.Routing.CoreLocalRouteSources(Tasks, Workflows, Scope, Time), UndoLedger);
+        taskBroker.Completed += UndoLedger.OnTaskStepCompleted;
+        Broker.Completed += Runs.Local.OnStepCompleted;
 
         // U11-C: the rest of AppHost's Core tools (lines after "U4: private reader", "U7: code workspaces", UI automation).
         // Only the OS boundary is replaced: the web reader/downloader run the product's real SafeHttp over an in-process
