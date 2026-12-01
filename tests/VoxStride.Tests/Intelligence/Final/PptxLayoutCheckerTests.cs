@@ -69,10 +69,25 @@ public class PptxLayoutCheckerTests
     [Fact]
     public void Too_much_text_overflows_the_box()
     {
-        var many = Enumerable.Range(1, 14).Select(i => $"Point number {i} with a fairly long explanation of the quarter").ToList();
-        var r = PptxLayoutChecker.Check(Deck(new SlideSpec("Long", many, null)));
+        // the writer now continues long content on the next slide, so the over-full box is made by editing the XML
+        var many = string.Concat(Enumerable.Range(1, 14).Select(i => $"<a:p><a:r><a:rPr lang=\"en-US\" dirty=\"0\"/><a:t>Point number {i} with a fairly long explanation of the quarter</a:t></a:r></a:p>"));
+        var bad = Edit(Normal(), "ppt/slides/slide1.xml", x => x.Replace("<a:p><a:r><a:rPr lang=\"en-US\" dirty=\"0\"/><a:t>Revenue up 12% (1)</a:t></a:r></a:p>", many, StringComparison.Ordinal));
+        var r = PptxLayoutChecker.Check(bad);
         Assert.False(r.Readable);
         Assert.Contains(r.Issues, i => i.Problem.Contains("overflows the box", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_writer_continues_long_content_on_numbered_slides_that_fit()
+    {
+        var many = Enumerable.Range(1, 14).Select(i => $"Point number {i} with a fairly long explanation of the quarter").ToList();
+        var specs = PptxWriter.Paginate([new SlideSpec("Long", many, "notes"), new SlideSpec("Short", ["one"], null)]);
+        Assert.Equal(["Long (1/3)", "Long (2/3)", "Long (3/3)", "Short"], specs.Select(s => s.Title));
+        Assert.Equal(many, specs.Take(3).SelectMany(s => s.Bullets));                 // nothing dropped or reordered
+        Assert.Equal("notes", specs[0].Notes); Assert.Null(specs[1].Notes);
+        var r = PptxLayoutChecker.Check(Deck(new SlideSpec("Long", many, null)));
+        Assert.Equal(3, r.Slides);
+        Assert.True(r.Readable, string.Join("; ", r.Issues.Select(i => i.Problem)));
     }
 
     [Fact]

@@ -188,9 +188,40 @@ public static class PptxWriter
     private const string P = "http://schemas.openxmlformats.org/presentationml/2006/main";
     private const string A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
+    /// <summary>Most bullets, and most bullet characters, one content box holds at the master's 20 pt body size
+    /// (checked by the B30 layout checker); longer content continues on the next slide instead of overflowing.</summary>
+    public const int MaxBulletsPerSlide = 6;
+    public const int MaxBulletCharsPerSlide = 480;
+
+    /// <summary>Splits a slide whose bullets would overflow its box into "Title (1/2)", "Title (2/2)" … in order; notes
+    /// stay with the first part. Nothing is dropped or reordered.</summary>
+    public static IReadOnlyList<SlideSpec> Paginate(IReadOnlyList<SlideSpec> slides)
+    {
+        var result = new List<SlideSpec>();
+        foreach (var s in slides)
+        {
+            var bullets = s.Bullets.Select(b => b.Trim()).Where(b => b.Length > 0).ToList();
+            var parts = new List<List<string>>();
+            var cur = new List<string>();
+            var chars = 0;
+            foreach (var b in bullets)
+            {
+                if (cur.Count > 0 && (cur.Count >= MaxBulletsPerSlide || chars + b.Length > MaxBulletCharsPerSlide)) { parts.Add(cur); cur = []; chars = 0; }
+                cur.Add(b); chars += b.Length;
+            }
+            if (cur.Count > 0 || parts.Count == 0) parts.Add(cur);
+            if (parts.Count == 1) { result.Add(s); continue; }
+            var title = s.Title.Trim();
+            for (var p = 0; p < parts.Count; p++)
+                result.Add(new SlideSpec(string.Create(CultureInfo.InvariantCulture, $"{title} ({p + 1}/{parts.Count})").TrimStart(), parts[p], p == 0 ? s.Notes : null));
+        }
+        return result;
+    }
+
     public static (byte[] Bytes, List<ExpectedBlock> Expected) Build(IReadOnlyList<SlideSpec> slides)
     {
         if (slides.Count == 0) throw new ArgumentException("A presentation needs at least one slide.");
+        slides = Paginate(slides);
         var expected = new List<ExpectedBlock>();
         var anyNotes = slides.Any(s => !string.IsNullOrWhiteSpace(s.Notes));
         using var ms = new MemoryStream();
