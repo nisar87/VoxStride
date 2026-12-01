@@ -128,6 +128,64 @@ public static class DiagramRenderer
         return (placed.ToList(), Math.Ceiling(width), Math.Ceiling(height));
     }
 
+    /// <summary>
+    /// U11-D: the polyline of every edge (null for a self loop). A straight line that would pass through another node (an
+    /// arrow skipping a layer, e.g. "if not urgent, reply directly") is routed around the side of the drawing instead, in
+    /// its own lane, so it is never hidden under a box and its label stays visible. Lanes widen the canvas.
+    /// </summary>
+    public static List<List<(double X, double Y)>?> Routes(DiagramScene s, List<PlacedNode> nodes, ref double width, ref double height)
+    {
+        var byId = nodes.ToDictionary(n => n.Node.Id, StringComparer.Ordinal);
+        var down = s.Direction != "right";
+        var routes = new List<List<(double X, double Y)>?>();
+        var lane = 0;
+        var far = down ? nodes.Max(n => n.X + n.W) : nodes.Max(n => n.Y + n.H);
+        foreach (var e in s.Edges)
+        {
+            var (a, b) = (byId[e.From], byId[e.To]);
+            if (ReferenceEquals(a, b)) { routes.Add(null); continue; }
+            var p1 = Boundary(a, Cx(b), Cy(b)); var p2 = Boundary(b, Cx(a), Cy(a));
+            var blocked = nodes.Any(n => !ReferenceEquals(n, a) && !ReferenceEquals(n, b) && SegmentHitsBox(p1, p2, n.X - 4, n.Y - 4, n.W + 8, n.H + 8));
+            if (!blocked) { routes.Add([p1, p2]); continue; }
+            var l = far + 24 + 16 * lane++;
+            routes.Add(down
+                ? [(a.X + a.W, Cy(a)), (l, Cy(a)), (l, Cy(b)), (b.X + b.W, Cy(b))]
+                : [(Cx(a), a.Y + a.H), (Cx(a), l), (Cx(b), l), (Cx(b), b.Y + b.H)]);
+        }
+        if (lane > 0)
+        {
+            var need = far + 24 + 16 * (lane - 1) + Margin + 20;   // room for the last lane and its label
+            if (down) width = Math.Max(width, Math.Ceiling(need)); else height = Math.Max(height, Math.Ceiling(need));
+        }
+        return routes;
+    }
+
+    /// <summary>Where an edge's label goes: the middle of its longest segment.</summary>
+    public static (double X, double Y) LabelAt(List<(double X, double Y)> route)
+    {
+        var best = 0; var bestLen = -1.0;
+        for (var i = 0; i + 1 < route.Count; i++)
+        {
+            var len = Math.Abs(route[i + 1].X - route[i].X) + Math.Abs(route[i + 1].Y - route[i].Y);
+            if (len > bestLen) { bestLen = len; best = i; }
+        }
+        return ((route[best].X + route[best + 1].X) / 2, (route[best].Y + route[best + 1].Y) / 2);
+    }
+
+    private static bool SegmentHitsBox((double X, double Y) p, (double X, double Y) q, double bx, double by, double bw, double bh)
+    {
+        // Liang-Barsky clip of the segment against the box
+        double t0 = 0, t1 = 1, dx = q.X - p.X, dy = q.Y - p.Y;
+        foreach (var (pp, qq) in new[] { (-dx, p.X - bx), (dx, bx + bw - p.X), (-dy, p.Y - by), (dy, by + bh - p.Y) })
+        {
+            if (Math.Abs(pp) < 1e-12) { if (qq < 0) return false; continue; }
+            var r = qq / pp;
+            if (pp < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+            else { if (r < t0) return false; if (r < t1) t1 = r; }
+        }
+        return t1 - t0 > 1e-9;
+    }
+
     public static void Validate(DiagramScene s)
     {
         if (s.Kind is not ("flowchart" or "canvas")) throw new CreativeRejectedException("invalid_scene", "The scene kind must be 'flowchart' or 'canvas'.");
@@ -168,7 +226,8 @@ public static class DiagramRenderer
         var sb = new StringBuilder();
         double width, height;
         List<PlacedNode> nodes = [];
-        if (s.Kind == "flowchart") (nodes, width, height) = Layout(s);
+        List<List<(double X, double Y)>?> routes = [];
+        if (s.Kind == "flowchart") { (nodes, width, height) = Layout(s); routes = Routes(s, nodes, ref width, ref height); }
         else { width = s.Width; height = s.Height; }
         if (width > MaxSide || height > MaxSide) throw new CreativeRejectedException("too_large", "The drawing would be too large; split it into smaller diagrams.");
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -181,19 +240,25 @@ public static class DiagramRenderer
         {
             if (s.Title.Length > 0) sb.Append($"<text class=\"title\" x=\"{F(width / 2)}\" y=\"28\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\">{Esc(s.Title)}</text>\n");
             var byId = nodes.ToDictionary(n => n.Node.Id, StringComparer.Ordinal);
-            foreach (var e in s.Edges)
+            for (var ei = 0; ei < s.Edges.Count; ei++)
             {
+                var e = s.Edges[ei];
                 var (a1, b1) = (byId[e.From], byId[e.To]);
-                var (x1, y1) = Boundary(a1, Cx(b1), Cy(b1));
-                var (x2, y2) = Boundary(b1, Cx(a1), Cy(a1));
                 string d;
-                if (ReferenceEquals(a1, b1)) // self loop: a small arc to the right
+                double mx, my;
+                if (routes[ei] is not { } route) // self loop: a small arc to the right
+                {
                     d = $"M{F(a1.X + a1.W)},{F(a1.Y + a1.H * 0.3)} C{F(a1.X + a1.W + 40)},{F(a1.Y)} {F(a1.X + a1.W + 40)},{F(a1.Y + a1.H)} {F(a1.X + a1.W)},{F(a1.Y + a1.H * 0.7)}";
-                else d = $"M{F(x1)},{F(y1)} L{F(x2)},{F(y2)}";
+                    (mx, my) = (a1.X + a1.W + 30, Cy(a1));
+                }
+                else
+                {
+                    d = "M" + string.Join(" L", route.Select(q => $"{F(q.X)},{F(q.Y)}"));
+                    (mx, my) = LabelAt(route);
+                }
                 sb.Append($"<g class=\"edge\" data-from=\"{Esc(e.From)}\" data-to=\"{Esc(e.To)}\"><path d=\"{d}\" fill=\"none\" stroke=\"#333333\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>");
                 if (e.Label is { Length: > 0 } lbl)
                 {
-                    var (mx, my) = ((x1 + x2) / 2, (y1 + y2) / 2);
                     var w = Math.Min(lbl.Length, 40) * CharWidth * 0.85 + 10;
                     sb.Append($"<rect x=\"{F(mx - w / 2)}\" y=\"{F(my - 10)}\" width=\"{F(w)}\" height=\"18\" fill=\"#ffffff\"/><text class=\"edge-label\" x=\"{F(mx)}\" y=\"{F(my + 4)}\" text-anchor=\"middle\" font-size=\"12\">{Esc(lbl.Length > 40 ? lbl[..40] + "…" : lbl)}</text>");
                 }

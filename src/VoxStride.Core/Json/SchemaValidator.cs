@@ -126,6 +126,9 @@ public static class Schema
     }
     public static JsonObject Int(string description, int min, int max) =>
         new() { ["type"] = "integer", ["description"] = description, ["minimum"] = min, ["maximum"] = max };
+    /// <summary>A real number with bounds (U11-D: map coordinates).</summary>
+    public static JsonObject Num(string description, double min, double max) =>
+        new() { ["type"] = "number", ["description"] = description, ["minimum"] = min, ["maximum"] = max };
     public static JsonObject Bool(string description) => new() { ["type"] = "boolean", ["description"] = description };
     public static JsonObject Array(string description, JsonObject items, int maxItems) =>
         new() { ["type"] = "array", ["description"] = description, ["items"] = items, ["maxItems"] = maxItems };
