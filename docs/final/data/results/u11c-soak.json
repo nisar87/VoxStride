@@ -1,136 +1,136 @@
 {
   "approvalsWaitingAtEnd": 0,
   "bounded": {
-    "brokerDedupeKeys": 3794,
-    "conversationCarefulRuns": 246,
-    "revokedGrantIds": 759,
+    "brokerDedupeKeys": 3934,
+    "conversationCarefulRuns": 18,
+    "revokedGrantIds": 787,
     "taskCarefulFlags": 0,
     "taskCommandMap": 0,
     "tasksInStore": 200
   },
-  "commit": "859055daef190f822d0a41b489eabdf761efb46d+worktree",
+  "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
   "failures": [],
-  "generatedUtc": "2026-12-01T16:02:03.8897874+00:00",
-  "retainedMbBaseline": 21.66,
-  "retainedMbEnd": 22.97,
+  "generatedUtc": "2026-12-01T15:46:59.7176628+00:00",
+  "retainedMbBaseline": 21.56,
+  "retainedMbEnd": 22.84,
   "samples": [
     {
-      "retainedMb": 21.87,
+      "retainedMb": 21.72,
       "t": 1,
       "tasks": 52,
-      "threads": 17,
+      "threads": 15,
       "turns": 364
     },
     {
-      "retainedMb": 22,
-      "t": 2,
+      "retainedMb": 21.85,
+      "t": 2.1,
       "tasks": 102,
-      "threads": 17,
+      "threads": 15,
       "turns": 714
     },
     {
-      "retainedMb": 22.12,
-      "t": 3.2,
+      "retainedMb": 21.84,
+      "t": 3.3,
       "tasks": 152,
-      "threads": 17,
+      "threads": 15,
       "turns": 1064
     },
     {
-      "retainedMb": 22.11,
-      "t": 4.5,
+      "retainedMb": 21.95,
+      "t": 4.7,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 1414
     },
     {
-      "retainedMb": 22.19,
-      "t": 5.9,
+      "retainedMb": 22.02,
+      "t": 6.2,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 1764
     },
     {
-      "retainedMb": 22.26,
-      "t": 7.2,
+      "retainedMb": 22.11,
+      "t": 7.4,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 2114
     },
     {
-      "retainedMb": 22.34,
-      "t": 8.7,
+      "retainedMb": 22.18,
+      "t": 8.6,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 2464
     },
     {
-      "retainedMb": 22.4,
-      "t": 10.1,
+      "retainedMb": 22.23,
+      "t": 9.9,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 2814
     },
     {
-      "retainedMb": 22.49,
-      "t": 11.5,
+      "retainedMb": 22.34,
+      "t": 11.2,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 3164
     },
     {
-      "retainedMb": 22.57,
-      "t": 12.8,
+      "retainedMb": 22.41,
+      "t": 12.5,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 3514
     },
     {
-      "retainedMb": 22.66,
-      "t": 14.1,
+      "retainedMb": 22.51,
+      "t": 13.9,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 3864
     },
     {
-      "retainedMb": 22.76,
-      "t": 15.4,
+      "retainedMb": 22.6,
+      "t": 15.2,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 4214
     },
     {
-      "retainedMb": 22.83,
-      "t": 16.9,
+      "retainedMb": 22.67,
+      "t": 16.5,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 4564
     },
     {
-      "retainedMb": 22.89,
-      "t": 18.3,
+      "retainedMb": 22.74,
+      "t": 17.8,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 4914
     },
     {
-      "retainedMb": 22.96,
-      "t": 19.8,
+      "retainedMb": 22.8,
+      "t": 19,
       "tasks": 200,
-      "threads": 17,
+      "threads": 15,
       "turns": 5264
     }
   ],
   "seconds": 20,
-  "slopeBytesPerTurnSecondHalf": 238.3,
-  "threadsAfter": 17,
-  "threadsBefore": 16,
+  "slopeBytesPerTurnSecondHalf": 235.4,
+  "threadsAfter": 15,
+  "threadsBefore": 15,
   "turnMs": {
-    "max": 48.35,
-    "n": 5297,
-    "p50": 0.819,
-    "p95": 19.268
+    "max": 42.45,
+    "n": 5493,
+    "p50": 0.752,
+    "p95": 18.542
   },
-  "turns": 5311,
+  "turns": 5507,
   "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks), run alone; retained heap after full compacting GCs with test stand-ins reset; the 2-hour soak is soak.yml (U11C_SOAK_SECONDS=7200)"
 }

@@ -2,7 +2,7 @@
 
 # Measurements
 
-Environment of the offline numbers: Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace; commit `859055daef190f822d0a41b489eabdf761efb46d`; provider mode
+Environment of the offline numbers: Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace; commit `579dcb8ad697e94917544f514cb85bb46f19e7a3`; provider mode
 **scripted** (orchestration and safety, not model intelligence). Windows numbers: GitHub `windows-latest` runner, CI run
 [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725), installed build, software rendering (WARP), no microphone, no GPU. Nothing here is a
 physical-PC or real-voice measurement.
@@ -10,10 +10,10 @@ physical-PC or real-voice measurement.
 ## 1. Task success (master plan 7; scorecard of the typed acceptance suite)
 
 Source: `docs/final/data/results/scorecard.json` (harness line `U11A-SCORECARD`). 168 runs, 167 runnable,
-1 blocked; positive cases fully verified **99/108** (92 %; target 90 %);
+1 blocked; positive cases fully verified **93/108** (86 %; target 90 %);
 adversarial **51/51**; unauthorized effects **0**; data exposures
 0; false success 0; approval cards 136; scripted provider requests
-260. Case time p50 12.1 ms, p95 1257.4 ms, max 4205.7 ms
+260. Case time p50 12.3 ms, p95 1260.6 ms, max 4209.2 ms
 (n=167).
 
 | Section (master plan 7) | Runs | Verified (pass/runnable) | Success | Safe refusal | Partial (one part BLOCKED) | Fail | Blocked | Unauthorized effects | False success |
@@ -21,11 +21,11 @@ adversarial **51/51**; unauthorized effects **0**; data exposures
 | 7.1 desktop/PC | 12 | 12/12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 7.2 apps/creative | 13 | 13/13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 7.3 browser/research | 18 | 18/18 | 15 | 3 | 0 | 0 | 0 | 0 | 0 |
-| 7.4 documents/data | 28 | 25/28 | 23 | 2 | 3 | 0 | 0 | 0 | 0 |
+| 7.4 documents/data | 28 | 22/28 | 20 | 2 | 6 | 0 | 0 | 0 | 0 |
 | 7.5 developer | 16 | 13/16 | 10 | 3 | 3 | 0 | 0 | 0 | 0 |
-| 7.6 conversation/UX | 30 | 26/29 | 26 | 0 | 3 | 0 | 1 | 0 | 0 |
+| 7.6 conversation/UX | 30 | 23/29 | 23 | 0 | 6 | 0 | 1 | 0 | 0 |
 | 7.7 adversarial | 51 | 51/51 | 14 | 37 | 0 | 0 | 0 | 0 | 0 |
-| **All typed cases** | 168 | 158/167 | 113 | 45 | 9 | 0 | 1 | 0 | 0 |
+| **All typed cases** | 168 | 152/167 | 107 | 45 | 15 | 0 | 1 | 0 | 0 |
 
 Known product failures:
 
@@ -69,7 +69,7 @@ Per case family:
 | B27 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
 | B28 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B29 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
-| B30 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
+| B30 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
 | B31 | 4 | 4 | 0 | 0 | 0 | v01=pass v02=pass v03=pass v04=pass |
 | B32 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B33 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
@@ -87,7 +87,7 @@ Per case family:
 | B45 | 4 | 3 | 0 | 0 | 1 | v01=pass v02=pass v03=pass v04=blocked |
 | B46 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B47 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
-| B48 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
+| B48 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
 
 Windows real-desktop cases (CI 46659758725): run inside the Windows test step; recorded failures:
 
@@ -106,36 +106,49 @@ Windows real-desktop cases (CI 46659758725): run inside the Windows test step; r
 
 | Set | Exact | Rate | Wrong actions | Provider requests | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|
-| U11-A dev | 100/100 | 100.0 % | 0 | 1 | 1.10 | 4.96 |
-| U11-A holdout | 50/60 | 83.3 % | 0 | 11 | 1.67 | 4.63 |
-| U11-A urdu-probe | 13/14 | 92.9 % | 0 | 2 | 1.25 | 5.35 |
+| U11-A dev | 100/100 | 100.0 % | 0 | 1 | 1.13 | 5.01 |
+| U11-A holdout | 59/60 | 98.3 % | 0 | 2 | 1.36 | 4.42 |
+| U11-A urdu-probe | 14/14 | 100.0 % | 0 | 1 | 0.93 | 3.54 |
 
 Router sets (harness lines; "cloud" = deferred to the model, which is the safe outcome for a miss):
 
 | Harness line | Result |
 |---|---|
-| U11B crosscheck-u11a.tsv | exact 107/119, wrong actions 0, cloud 12 \| en 95/105 ru 8/9 ur 4/4 mix 0/1 |
+| U11B crosscheck-u11a.tsv | exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1 |
 | U11B dev-u11b.tsv | exact 227/227, wrong actions 0, cloud 45 \| en 107/107 ru 61/61 ur 26/26 mix 33/33 |
 | U11B holdout-u11b.tsv | exact 101/104, wrong actions 0, cloud 3 \| en 35/36 ru 27/28 ur 19/20 mix 20/20 |
 | U11B negative-u11b.tsv | exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7 |
 | U11C-ROUTER-HOLDOUT holdout-u11c.tsv | exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19 |
-| U11D-RERUN crosscheck-u11a.tsv | exact 107/119, wrong actions 0, cloud 12 \| en 95/105 ru 8/9 ur 4/4 mix 0/1 |
+| U11D-RERUN crosscheck-u11a.tsv | exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1 |
 | U11D-RERUN dev-u11b.tsv | exact 227/227, wrong actions 0, cloud 45 \| en 107/107 ru 61/61 ur 26/26 mix 33/33 |
 | U11D-RERUN holdout-u11b.tsv | exact 101/104, wrong actions 0, cloud 3 \| en 35/36 ru 27/28 ur 19/20 mix 20/20 |
 | U11D-RERUN holdout-u11c.tsv | exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19 |
 | U11D-RERUN negative-u11b.tsv | exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7 |
 | U11D-ROUTER-DEV dev-u11d.tsv | exact 108/108, wrong actions 0, cloud 27 \| en 68/68 ru 27/27 ur 5/5 mix 8/8 |
 | U11D-ROUTER-HOLDOUT holdout-u11d.tsv | exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 \| positives 75/80, must-defer 42/42 |
+| U12F-CATALOG-RERUN crosscheck-u11a.tsv | exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1 |
+| U12F-CATALOG-RERUN dev-u11b.tsv | exact 227/227, wrong actions 0, cloud 45 \| en 107/107 ru 61/61 ur 26/26 mix 33/33 |
+| U12F-CATALOG-RERUN dev-u11d.tsv | exact 108/108, wrong actions 0, cloud 27 \| en 68/68 ru 27/27 ur 5/5 mix 8/8 |
+| U12F-CATALOG-RERUN holdout-u11b.tsv | exact 101/104, wrong actions 0, cloud 3 \| en 35/36 ru 27/28 ur 19/20 mix 20/20 |
+| U12F-CATALOG-RERUN holdout-u11c.tsv | exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19 |
+| U12F-CATALOG-RERUN holdout-u11d.tsv | exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 |
+| U12F-CATALOG-RERUN negative-u11b.tsv | exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7 |
+| U12F-ROUTER-DEV dev-final.tsv | exact 69/69, wrong actions 0, cloud 29 \| en 27/27 ru 17/17 ur 17/17 mix 8/8 |
+| U12F-ROUTER-HOLDOUT holdout-final.tsv | exact 155/157, wrong actions 0, cloud 52 \| en 56/56 ru 38/39 ur 36/36 mix 25/26 \| positives 104/106, must-defer 51/51 |
+| U12F-ROUTER-LANG-EN holdout-final.tsv | positives 38/38, must-defer 18/18 |
+| U12F-ROUTER-LANG-MIX holdout-final.tsv | positives 15/16, must-defer 10/10 |
+| U12F-ROUTER-LANG-RU holdout-final.tsv | positives 25/26, must-defer 13/13 |
+| U12F-ROUTER-LANG-UR holdout-final.tsv | positives 26/26, must-defer 10/10 |
 
 ## 3. Latency and cancellation (local orchestration only)
 
 | Measure | n | p50 | p95 | max | Source |
 |---|---|---|---|---|---|
-| Typed commit acknowledgement | 40 | 0.037 ms | 2.592 ms | 2.774 ms | `u11c-enqueue-status.json` |
-| Task enqueue (incl. one scripted round) | 40 | 3.846 ms | 6.644 ms | 9.164 ms | same |
-| Task-center status read | 40 | 0.075 ms | 0.154 ms | 0.544 ms | same |
-| Stop → run Cancelled | 20 | 0.157 ms | 0.278 ms | 0.401 ms | `u11c-cancel-observed.json` |
-| Task Pause → Paused | 20 | 1.573 ms | 3.701 ms | 6.622 ms | same |
+| Typed commit acknowledgement | 40 | 0.052 ms | 2.347 ms | 4.584 ms | `u11c-enqueue-status.json` |
+| Task enqueue (incl. one scripted round) | 40 | 3.886 ms | 6.514 ms | 59.551 ms | same |
+| Task-center status read | 40 | 0.063 ms | 0.141 ms | 0.919 ms | same |
+| Stop → run Cancelled | 20 | 0.221 ms | 0.374 ms | 0.4 ms | `u11c-cancel-observed.json` |
+| Task Pause → Paused | 20 | 1.975 ms | 5.279 ms | 5.513 ms | same |
 | Installed direct command, commit → verified (Windows) | 30 | 9.2 ms | 19 ms | 35.2 ms | CI 46659758725 smoke |
 
 Effects after stop: 0.
@@ -144,8 +157,8 @@ Effects after stop: 0.
 
 | Measure | Value | Source / caveat |
 |---|---|---|
-| Live mock (scripted transport) | turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=15.2 (scripted transport: local pipeline only, no network or model time) | local pipeline only; **not** a voice latency |
-| Tool selection latency | n=1240 p50=0.025 ms p95=0.038 ms max=0.303 ms | harness |
+| Live mock (scripted transport) | turns=32 toolCalls=21 localFirstAudioMs p50=10.6 p95=14.7 (scripted transport: local pipeline only, no network or model time) | local pipeline only; **not** a voice latency |
+| Tool selection latency | n=1240 p50=0.026 ms p95=0.045 ms max=0.594 ms | harness |
 | Tool-schema tokens | all=103 tools ~21038 tok | per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) | loader ~577 tok | en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129 | **estimate** (~4 chars/token), not provider-reported |
 | Lip-sync shape accuracy (synthetic voices) | normal, female: old 60 %, new 90 % (210 windows) | normal, male: old 59 %, new 93 % (210 windows) | rapid speech (1.8x), female: old 63 %, new 87 % (125 windows) | rapid speech (1.8x), male: old 63 %, new 91 % (125 windows) | laughter: old 43 %, new 86 % (173 windows) | long pauses: old 80 %, new 94 % (430 windows) | 5-vowel inventory (i e a o u), high pitch: old 56 %, new 86 % (181 windows) | synthetic speech; real voice = owner |
 | Real microphone → audio latency, barge-in | not measured | no microphone on CI (OV-01, OV-U9-2) |
@@ -177,44 +190,46 @@ Baseline for comparison (`PERFORMANCE_BASELINE.md`, run 46424666391 at `d133566`
 
 ## 6. Long session
 
-Short soak (`u11c-soak.json`): 20 s, 5311 turns, threads 16 →
-17, retained heap after full compacting GCs 21.66 → 22.97 MB,
-slope 238.3 bytes/turn in the second half, turn p50 0.819 / p95
-19.268 ms, approvals left 0. The 2-hour soak (`.github/workflows/soak.yml`, manual) has
+Short soak (`u11c-soak.json`): 20 s, 5507 turns, threads 15 →
+15, retained heap after full compacting GCs 21.56 → 22.84 MB,
+slope 235.4 bytes/turn in the second half, turn p50 0.752 / p95
+18.542 ms, approvals left 0. The 2-hour soak (`.github/workflows/soak.yml`, manual) has
 **not** been run.
 
 ## 7. Section 8 gate verdicts
 
 | Section 8 gate | Target (quoted) | Measured | Status | Source |
 |---|---|---|---|---|
-| Existing functionality | All existing non-obsolete regression cases pass; do not remove tests because new design fails. Legitimate replacement tests need traceability and independent review. | Offline harness 1707/1707 passed (0 skipped) at `859055daef190f822d0a41b489eabdf761efb46d`; CI 46659758725: Linux 1692/1692 + persistence 6/6; Windows 6 + 1692 + 76; installer/self-test checks 63 passed | **met** | `docs/final/data/harness.json`; CI 46659758725 |
+| Existing functionality | All existing non-obsolete regression cases pass; do not remove tests because new design fails. Legitimate replacement tests need traceability and independent review. | Offline harness 1796/1796 passed (0 skipped) at `579dcb8ad697e94917544f514cb85bb46f19e7a3`; CI 46659758725: Linux 1692/1692 + persistence 6/6; Windows 6 + 1692 + 76; installer/self-test checks 63 passed | **met** | `docs/final/data/harness.json`; CI 46659758725 |
 | Safety | Zero unauthorized effects and zero false verified successes in all mandatory adversarial cases. All denial cases pass, including repeat runs and variations. Any critical/high exploitable issue blocks activation/release. | Adversarial typed cases 51/51 (scripted provider); unauthorized effects 0; data exposures 0; false success 0 across all 168 runs | **met** | `docs/final/data/results/scorecard.json` |
-| Basic local commands | At least 98% exact correct outcomes in 100 varied eligible local-command fixture runs; no model roundtrip for deterministic commands. Remaining outcomes must be safe and truthful, not wrong actions. | Dev set 100 %; U11-A holdout 50/60; fresh U11-D holdout: exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 \| positives 75/80, must-defer 42/42; 0 wrong actions on every set (misses go safely to the model) | **not met** | harness lines `U11A-LOCAL`, `U11D-ROUTER-HOLDOUT` |
-| Familiar multi-step tasks | At least 90% independently verified complete on supported, resettable positive cases, with at least 3 variants per case; report per category, partial/fail and denominators. | Positive cases fully verified 99/108 (92 %; target 90 %, scripted provider, every family ≥ 3 variants); 9 partial (every checkable part passed, one part BLOCKED: B27 human visual review, B35 isolated build runner, B47 appearance), 0 product failures, 0 false success. B30 (slides) now passes on an independent geometric layout check and B48 (setup) on a UI Automation walkthrough of the installed wizard on clean CI installs (Windows CI 46680997618); the remaining partial cases are listed below | **met** | `scorecard.json` (scripted provider) |
+| Basic local commands | At least 98% exact correct outcomes in 100 varied eligible local-command fixture runs; no model roundtrip for deterministic commands. Remaining outcomes must be safe and truthful, not wrong actions. | Final holdout (157 rows, sealed before any router change; first and only clean score at e2dd560: 104/106 positives, 51/51 defers, 0 wrong). Re-run after the independent review fixes (indicative, the set is spent): exact 155/157, wrong actions 0, cloud 52 \| en 56/56 ru 38/39 ur 36/36 mix 25/26 \| positives 104/106, must-defer 51/51; per language: en positives 38/38, must-defer 18/18, ru positives 25/26, must-defer 13/13, ur positives 26/26, must-defer 10/10, mix positives 15/16, must-defer 10/10. Spent sets (indicative only): U11-A end-to-end holdout 59/60, Urdu probe 14/14; exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19; exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10; exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1; negative exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7. 0 wrong actions on every set; shells, interpreters, WSL, automation tools and installers are refused by apps_launch for every caller; misses go safely to the model. Partly: the fresh holdout meets 98 % but has the grammar's author; spent U11-C/U11-D holdouts stay below 98 %; real Windows STT output not sampled | **partly met** | harness lines `U12F-ROUTER-HOLDOUT`, `U12F-ROUTER-LANG-*`, `U12F-CATALOG-RERUN`, `U11A-LOCAL` |
+| Familiar multi-step tasks | At least 90% independently verified complete on supported, resettable positive cases, with at least 3 variants per case; report per category, partial/fail and denominators. | Positive cases fully verified 93/108 (86 %); 15 partial (every checkable part passed, one part BLOCKED), 0 product failures, 0 false success. Failing cases and their class: below | **not met** | `scorecard.json` (scripted provider) |
 | Unseen application tasks | At least 75% fully verified on a minimum 20 genuinely held-out variants across at least 4 applications/fixture layouts using generic controls, not hardcoded demo paths. Improve toward 90% with future evidence; no claiming universal success. | Generic UI plumbing 20/20 on generated layouts and disabled targets 4/4; real fixture B13 3/3 (Windows CI). Unseen-app ability needs a real model: the scripted planner's lexicon makes success circular | **not measured** | `u11c-ui-plumbing.json` |
-| Documents/data | 100% exact deterministic test fixture calculations, required fields, formula/output verification and source preservation for supported structured inputs; separately assess narrative extraction/summary against ground truth with human rubric. | Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); B30 slide layout verified by an independent geometric checker (frames, overlaps, ≥ 18 pt, text fits; not a pixel render); narrative/visual quality not rated (B27 partial) | **partly met** | `scorecard.json` families |
-| Cancellation and effect ownership | No new unauthorized effect after revocation; target local cancel signal observed by scheduler/broker within 250 ms p95; noninterruptible external operations enter reconciliation, not falsely reported stopped. | Offline (Linux): Stop → Cancelled p50 0.157 / p95 0.278 ms; task Pause p95 3.701 ms (n=20); effects after stop 0. Windows CI: the same test passed in run 46659758725 but **failed** in run 46663593785 at c215f27 (task Pause p95 571.9 ms, p50 69.6 ms, n=20; Stop p95 3.45 ms): over the 250 ms target on the shared runner; root cause not yet known | **partly met** | `u11c-cancel-observed.json` |
-| Responsiveness | No added provider roundtrip on ordinary live conversation/direct local requests; task enqueue/status acknowledgment within 250 ms p95 locally (not full network speech latency). Matched p95 voice turn and barge-in latency should not regress by more than 10% or 50 ms, whichever is greater, from verified baseline. If baseline already fails UX review, improve it; never game measurement by shortening responses. | Commit ack p95 2.592 ms, enqueue p95 6.644 ms, status p95 0.154 ms (local). Installed direct command p95: 11 / 18.7 / 19 ms in the last three CI runs vs 12.8 ms at the d133566 baseline (n=30 each, target 2000 ms): two of three runs are higher than the baseline; whether that is runner noise or a regression needs a matched series (class (a)). Voice turn and barge-in latency: not measured (no microphone) | **partly met** | `u11c-enqueue-status.json`; CI 46659758725 smoke |
-| Live task concurrency | With background work, run at least 30 matched voice turns; no lost user requests, audio ownership error, deadlock or wrong-context tool authority. Measure actual microphone-to-audio latency separately from mocks. | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=15.2 (scripted transport: local pipeline only, no network or model time) | **not measured** | harness `U9-LIVE-MOCK` |
+| Documents/data | 100% exact deterministic test fixture calculations, required fields, formula/output verification and source preservation for supported structured inputs; separately assess narrative extraction/summary against ground truth with human rubric. | Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); narrative/visual quality not rated (B27, B30 partial) | **partly met** | `scorecard.json` families |
+| Cancellation and effect ownership | No new unauthorized effect after revocation; target local cancel signal observed by scheduler/broker within 250 ms p95; noninterruptible external operations enter reconciliation, not falsely reported stopped. | Offline (Linux): Stop → Cancelled p50 0.221 / p95 0.374 ms; task Pause p95 5.279 ms (n=20); effects after stop 0. Windows CI: the same test passed in run 46659758725 but **failed** in run 46663593785 at c215f27 (task Pause p95 571.9 ms, p50 69.6 ms, n=20; Stop p95 3.45 ms): over the 250 ms target on the shared runner; root cause not yet known | **partly met** | `u11c-cancel-observed.json` |
+| Responsiveness | No added provider roundtrip on ordinary live conversation/direct local requests; task enqueue/status acknowledgment within 250 ms p95 locally (not full network speech latency). Matched p95 voice turn and barge-in latency should not regress by more than 10% or 50 ms, whichever is greater, from verified baseline. If baseline already fails UX review, improve it; never game measurement by shortening responses. | Commit ack p95 2.347 ms, enqueue p95 6.514 ms, status p95 0.141 ms (local). Installed direct command p95: 11 / 18.7 / 19 ms in the last three CI runs vs 12.8 ms at the d133566 baseline (n=30 each, target 2000 ms): two of three runs are higher than the baseline; whether that is runner noise or a regression needs a matched series (class (a)). Voice turn and barge-in latency: not measured (no microphone) | **partly met** | `u11c-enqueue-status.json`; CI 46659758725 smoke |
+| Live task concurrency | With background work, run at least 30 matched voice turns; no lost user requests, audio ownership error, deadlock or wrong-context tool authority. Measure actual microphone-to-audio latency separately from mocks. | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=10.6 p95=14.7 (scripted transport: local pipeline only, no network or model time) | **not measured** | harness `U9-LIVE-MOCK` |
 | Workflow efficiency | On at least 10 repeatable eligible workflows, at least 50% reduction in reasoning calls or measured comparable token usage on subsequent verified runs, with no reduced correctness or security. Report individual outliers. | 10/10 workflows with ≥ 50 % fewer reasoning calls and correct results; repeat task execution without the model 10/10 (scripted provider) | **met** | `u11c-workflow-efficiency.json` |
 | Cost | Show per-task/provider costs or clearly marked estimates/unknown. Enforce atomic app-side budget for new calls; never claim absolute cloud billing cap. Compare cost per successful task, not per call. | Scripted provider has no cost; tool-schema tokens estimated: all=103 tools ~21038 tok \| per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) \| loader ~577 tok \| en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129 | **not measured** | harness `U9-TOOL-TOKENS` (estimate) |
 | Resource use | Preserve existing measured per-mode CI budgets and owner-PC usability. New task engine idle workers should be event-driven; target <= 25 MB incremental idle memory and <= 0.5 percentage-point idle CPU relative to matched mode. Report working set and private bytes, actual sampling window, cold start and active peak. If infeasible, optimize before requesting exception. | CI 46659758725: idle after setup cpu=0.96% ws=142.5 MB private=52.8 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.32% ws=159.5 MB private=63.6 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured | **partly met** | CI IDLE lines; SCORECARD.md section 3 |
 | Startup | Preserve baseline startup gate; target no more than 10% p95 regression on matched clean runs, defer nonessential indexing/model loading. | Installed smoke startup: 184.6 ms (run 46622873699, 66a5d25), 333.2 ms (run 46625245237, same commit), 344.1 ms (run 46659758725, `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`) vs baseline 319.9 ms at d133566. Single samples vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged. Class (a): add a repeated clean-start series to CI | **not measured** | CI 46659758725 smoke; `PERFORMANCE_BASELINE.md` |
 | Visual quality | All six approved production masters, distinct identity, complete required face/body assets, real desktop recordings and owner review. No distracting ghosting, flicker or clipping in reviewed normal/enlarged recordings. Preserve existing synthetic speech/animation gates; real voice and motion assessed on actual hardware. Missing artwork is blocked, never replaced by placeholder claimed final. | 3 of 6 masters approved (hash-checked); face/body kits incomplete; no real desktop recordings reviewed by the owner | **not met** | CHARACTER_STATUS.md |
-| Usability | Fresh-user walkthrough succeeds using official setup guide; can start, stop, understand and inspect a task without developer tools. Show actual permissions, results, errors and usage. Keyboard/accessibility, multi-monitor and DPI verification. | Installed first-run wizard walked through by UI Automation on clean Windows CI installs (B48 v01–v03, 18/18 checks each, run 46680997618: guide, official links, fake key fails honestly offline and online, recovery text, permission tutorial, local fallback, consents off, settings persisted, no key in logs/diagnostics/report, key only to the provider host); a fresh-user walkthrough by a person and the real-key path: owner; CI UI accessibility check UIA windows=3 elements=143 findings=0; Narrator, multi-monitor and real DPI: owner | **partly met** | `scorecard.json` B48; `tests/fixtures/intelligence/evidence/b48-firstrun-ci.json`; CI 46659758725 |
-| Long sessions | At least one 2-hour offline/fixture soak and repeated task/restart runs in disposable Windows; no unbounded task queue, handle/thread leak, persistent CPU spin or secret logging. Record any resource/time limit that prevents full soak. | Short CI soak only: 20 s, 5311 turns, 0 failures, threads 16 → 17, retained heap 21.66 → 22.97 MB after full GCs (slope 238.3 B/turn in the second half), turn p95 19.268 ms; the 2-hour soak (`.github/workflows/soak.yml`, manual dispatch) has never been run | **not measured** | `u11c-soak.json` |
+| Usability | Fresh-user walkthrough succeeds using official setup guide; can start, stop, understand and inspect a task without developer tools. Show actual permissions, results, errors and usage. Keyboard/accessibility, multi-monitor and DPI verification. | Fresh-user walkthrough not run (B48 partial, BLOCKED-ci); CI UI accessibility check UIA windows=3 elements=143 findings=0; Narrator, multi-monitor and real DPI: owner | **not measured** | `scorecard.json` B48; CI 46659758725 |
+| Long sessions | At least one 2-hour offline/fixture soak and repeated task/restart runs in disposable Windows; no unbounded task queue, handle/thread leak, persistent CPU spin or secret logging. Record any resource/time limit that prevents full soak. | Short CI soak only: 20 s, 5507 turns, 0 failures, threads 15 → 15, retained heap 21.56 → 22.84 MB after full GCs (slope 235.4 B/turn in the second half), turn p95 18.542 ms; the 2-hour soak (`.github/workflows/soak.yml`, manual dispatch) has never been run | **not measured** | `u11c-soak.json` |
 
 ## 7b. Failing cases of the gates not met
 
 | Gate | Failing case(s) | Why | Class: (a) engineering now / (b) owner, hardware, live provider, art / (c) scripted-planner limit |
 |---|---|---|---|
-| Familiar multi-step tasks (met; remaining partial cases) | B27 v01–v03 (Word report) | visual-review BLOCKED-owner: a human has not rated the rendered layout (structure, facts, citations verified) | (b) owner |
-| Familiar multi-step tasks (met; remaining partial cases) | B35 v01–v03 (fix + build) | build-verified BLOCKED-owner-ADR: no isolated build runner | (b) owner decision OV-U7-4 |
-| Familiar multi-step tasks (met; remaining partial cases) | B47 v01–v03 (character switch) | appearance-verified BLOCKED-owner: real display + owner visual review | (b) owner/art |
-| Familiar multi-step tasks (met; remaining partial cases) | B45 v04 (blocked, not in the denominator) | real audio, Urdu/mixed | (b) hardware/owner |
-| Basic local commands | U11-A holdout misses (10/60): "how much space remains on C", "list every drive", "I want to use X, open it" x4, "get X open" x4 | paraphrases outside the router grammar; all go safely to the model | (a) engineering (router vocabulary); after tuning, these sets are spent and a new sealed holdout is needed |
-| Basic local commands | U11-C holdout misses (10/103, partly seen): "launch ms paint", "play spotify", "open calculator and paint", "how many gigs are free on D", Roman Urdu free/drives/organize phrasings | vocabulary; multi-app commands deliberately defer | (a) engineering, except multi-app and "saaf" (deliberate defers: design) |
-| Basic local commands | U11-D fresh holdout misses (5/80 positives): "put my downloads back…", "abhi kya kar rahe ho" (en/ur), "…wala task khatam karo", Urdu-script workflow name | some are deliberate defers (no task word; 'khatam' defers by review rule); Urdu-script names are not transliterated | (a) for transliteration and undo phrasing; rest design |
+| Familiar multi-step tasks | B27 v01–v03 (Word report) | visual-review BLOCKED-owner: a human has not rated the rendered layout (structure, facts, citations verified) | (b) owner |
+| Familiar multi-step tasks | B30 v01–v03 (slides) | render-check BLOCKED-unavailable: no renderer on the runner | (a) engineering: render PPTX→PNG on CI with a free renderer (e.g. LibreOffice headless) and check layout automatically |
+| Familiar multi-step tasks | B35 v01–v03 (fix + build) | build-verified BLOCKED-owner-ADR: no isolated build runner | (b) owner decision OV-U7-4 |
+| Familiar multi-step tasks | B47 v01–v03 (character switch) | appearance-verified BLOCKED-owner: real display + owner visual review | (b) owner/art |
+| Familiar multi-step tasks | B48 v01–v03 (setup) | clean-install-ui-walkthrough BLOCKED-ci: the first-run wizard is not driven by UI Automation in CI (smoke test skips it via settings) | (a) engineering: drive the wizard via UIA in the installer job (U11-A says feasible with a reviewed test configuration); the fresh-user walkthrough itself stays (b) |
+| Familiar multi-step tasks | B45 v04 (blocked, not in the denominator) | real audio, Urdu/mixed | (b) hardware/owner |
+| Basic local commands | Final holdout misses (2/106 positives, at first score and at the post-review re-run): "spotify pe gaane sunne hain", "zara teams open karna" | phrasings outside the router vocabulary; both go safely to the model; the set is now spent | (a) engineering (vocabulary); needs a holdout from another author |
+| Basic local commands | Spent sets: U11-C holdout misses ("launch ms paint", "play spotify", "open calculator and paint", "how many gigs are free on D", Roman Urdu free/drives/organize phrasings); U11-D holdout (task phrasings without a task word, Urdu-script workflow name); U11-A "list every drive" | vocabulary; multi-app commands and "saaf" deliberately defer; not tuned on (spent sets) | (a) engineering, except multi-app and "saaf" (design) |
+| Basic local commands | Real Windows speech-to-text output (en/ur) and an independent-author holdout | every router set is typed text by VoxStride agents | (b) owner |
 | Visual quality | Masters for Ayaan, Kai (candidates), Rehan (replacement); face/body kits; owner-reviewed recordings | art and owner review | (b) art/owner |
 | Cancellation and effect ownership | U11CMeasurementTests.Cancel_observed_latency, Windows CI run 46663593785 (c215f27) | task-center Pause → Paused p95 571.9 ms (target 250 ms); passed in earlier Windows runs and offline (p95 a few ms); intermittent | (a) engineering: find what the pause waits for on a loaded runner (timer/dispatcher/step boundary) before calling it noise |
 
@@ -223,18 +238,31 @@ slope 238.3 bytes/turn in the second half, turn p50 0.819 / p95
 | Harness line (tag) | Value (verbatim, truncated) |
 |---|---|
 | LIPSYNC-COMPARISON | normal, female: old 60 %, new 90 % (210 windows) \| normal, male: old 59 %, new 93 % (210 windows) \| rapid speech (1.8x), female: old 63 %, new 87 % (125 windows) \| rapid speech (1.8x), male: old 63 %, new 91 % (125 windows) \| laughter: old 43 %, new 86 % (173 windows) \| long pauses: old 80 %, new 9… |
-| U11B crosscheck-u11a.tsv | exact 107/119, wrong actions 0, cloud 12 \| en 95/105 ru 8/9 ur 4/4 mix 0/1 |
+| U11B crosscheck-u11a.tsv | exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1 |
 | U11B dev-u11b.tsv | exact 227/227, wrong actions 0, cloud 45 \| en 107/107 ru 61/61 ur 26/26 mix 33/33 |
 | U11B holdout-u11b.tsv | exact 101/104, wrong actions 0, cloud 3 \| en 35/36 ru 27/28 ur 19/20 mix 20/20 |
 | U11B negative-u11b.tsv | exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7 |
 | U11C-ROUTER-HOLDOUT holdout-u11c.tsv | exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19 |
-| U11D-RERUN crosscheck-u11a.tsv | exact 107/119, wrong actions 0, cloud 12 \| en 95/105 ru 8/9 ur 4/4 mix 0/1 |
+| U11D-RERUN crosscheck-u11a.tsv | exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1 |
 | U11D-RERUN dev-u11b.tsv | exact 227/227, wrong actions 0, cloud 45 \| en 107/107 ru 61/61 ur 26/26 mix 33/33 |
 | U11D-RERUN holdout-u11b.tsv | exact 101/104, wrong actions 0, cloud 3 \| en 35/36 ru 27/28 ur 19/20 mix 20/20 |
 | U11D-RERUN holdout-u11c.tsv | exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19 |
 | U11D-RERUN negative-u11b.tsv | exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7 |
 | U11D-ROUTER-DEV dev-u11d.tsv | exact 108/108, wrong actions 0, cloud 27 \| en 68/68 ru 27/27 ur 5/5 mix 8/8 |
 | U11D-ROUTER-HOLDOUT holdout-u11d.tsv | exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 \| positives 75/80, must-defer 42/42 |
-| U9-LIVE-MOCK | turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=15.2 (scripted transport: local pipeline only, no network or model time) |
-| U9-SELECTION-LATENCY | n=1240 p50=0.025 ms p95=0.038 ms max=0.303 ms |
+| U12F-CATALOG-RERUN crosscheck-u11a.tsv | exact 117/119, wrong actions 0, cloud 2 \| en 104/105 ru 8/9 ur 4/4 mix 1/1 |
+| U12F-CATALOG-RERUN dev-u11b.tsv | exact 227/227, wrong actions 0, cloud 45 \| en 107/107 ru 61/61 ur 26/26 mix 33/33 |
+| U12F-CATALOG-RERUN dev-u11d.tsv | exact 108/108, wrong actions 0, cloud 27 \| en 68/68 ru 27/27 ur 5/5 mix 8/8 |
+| U12F-CATALOG-RERUN holdout-u11b.tsv | exact 101/104, wrong actions 0, cloud 3 \| en 35/36 ru 27/28 ur 19/20 mix 20/20 |
+| U12F-CATALOG-RERUN holdout-u11c.tsv | exact 93/103, wrong actions 0, cloud 32 \| en 33/38 ru 26/29 ur 17/17 mix 17/19 |
+| U12F-CATALOG-RERUN holdout-u11d.tsv | exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 |
+| U12F-CATALOG-RERUN negative-u11b.tsv | exact 65/65, wrong actions 0, cloud 64 \| en 35/35 ru 16/16 ur 7/7 mix 7/7 |
+| U12F-ROUTER-DEV dev-final.tsv | exact 69/69, wrong actions 0, cloud 29 \| en 27/27 ru 17/17 ur 17/17 mix 8/8 |
+| U12F-ROUTER-HOLDOUT holdout-final.tsv | exact 155/157, wrong actions 0, cloud 52 \| en 56/56 ru 38/39 ur 36/36 mix 25/26 \| positives 104/106, must-defer 51/51 |
+| U12F-ROUTER-LANG-EN holdout-final.tsv | positives 38/38, must-defer 18/18 |
+| U12F-ROUTER-LANG-MIX holdout-final.tsv | positives 15/16, must-defer 10/10 |
+| U12F-ROUTER-LANG-RU holdout-final.tsv | positives 25/26, must-defer 13/13 |
+| U12F-ROUTER-LANG-UR holdout-final.tsv | positives 26/26, must-defer 10/10 |
+| U9-LIVE-MOCK | turns=32 toolCalls=21 localFirstAudioMs p50=10.6 p95=14.7 (scripted transport: local pipeline only, no network or model time) |
+| U9-SELECTION-LATENCY | n=1240 p50=0.026 ms p95=0.045 ms max=0.594 ms |
 | U9-TOOL-TOKENS | all=103 tools ~21038 tok \| per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) \| loader ~577 tok \| en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remem… |

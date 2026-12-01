@@ -86,9 +86,9 @@ public static class RouterLanguageEval
 
     /// <summary>Scores a set with the conversation's router as the product now runs it (U11-D context and resolution);
     /// <paramref name="grammarOnly"/> scores the context-free router (what background task planners use).</summary>
-    public static (List<RouterVerdict> Verdicts, JsonObject Summary) Run(string file, bool grammarOnly = false)
+    public static (List<RouterVerdict> Verdicts, JsonObject Summary) Run(string file, bool grammarOnly = false, VoxStride.Core.Tools.IAppCatalog? catalog = null)
     {
-        var router = new IntentRouter(new RouterEvalCatalog());
+        var router = new IntentRouter(catalog ?? new RouterEvalCatalog());
         var ctx = grammarOnly ? null : new VoxStride.Tests.Intelligence.U11D.LocalRouteEvalContext();
         var v = Load(file).Select(s => Score(router, ctx, s)).ToList();
         var summary = new JsonObject

@@ -46,6 +46,8 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         if (text.Length == 0) return RouteDecision.Clarify("I didn't get an instruction. What would you like me to do?");
         if (CorrectionMarker().IsMatch(text)) return RouteDecision.Cloud("contains a correction");
         var local = context is null ? null : MatchLocalIntent(transcript ?? "", text, context);
+        // a wish ("weekly report workflow chalana hai") is never a command to change something; status reads stay local
+        if (local is not null and not TaskStatusRecipe && IsDesire(text)) local = null;
         if (local is WorkflowRunRecipe) return new RouteDecision(RouteKind.Direct, [local], "direct grammar (saved workflow)");
         // task intents come after the U11-B commands: "d drive kitni bhari hui hai" is free space, not a task called "d drive"
         var grammar = RouteGrammar(transcript ?? "", text, context);
@@ -68,9 +70,14 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
             {
                 // A bare "and"/"aur"/comma joins two commands only when EVERY part is fully understood on its own.
                 var sub = new List<DirectRecipe>();
+                string? prevPart = null;
                 foreach (var part in parts)
                 {
                     var pr = MatchClause(part, recipes) ?? MatchLanguageClause(part);
+                    // "I want to use paint, open it": "open it" is the command for the app the previous WISH named. After an
+                    // explicit launch ("open spotify, open that") the pronoun may mean something else: defer (review 5).
+                    if (pr is null && PronounLaunch().IsMatch(part) && sub.Count > 0 && sub[^1] is LaunchAppRecipe && prevPart is not null && IsDesire(prevPart)) { prevPart = part; continue; }
+                    prevPart = part;
                     if (pr is null or ClarifyMarker) { sub = null; break; }
                     if (pr is not NoopRecipe) sub.Add(pr);
                 }
@@ -82,6 +89,8 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         }
         recipes = recipes.Distinct().ToList();
         if (recipes.Count == 0) return RouteDecision.Cloud("no actionable clause");
+        // A wish anywhere in the sentence ("I want to use excel and delete temp files") never authorizes a change.
+        if (recipes.Any(r => r is not (FreeSpaceRecipe or ListDrivesRecipe or LaunchAppRecipe)) && IsDesire(text)) return RouteDecision.Cloud("a wish for a change, not a command");
         // a named undo (rename, move, edit) needs the conversation's undo history; without it only the legacy undo runs
         if (recipes.Any(r => r is UndoRecipe { Scope: UndoScope.Move or UndoScope.Rename or UndoScope.Edit }) && context is null) return RouteDecision.Cloud("scoped undo without undo history");
         if (recipes.OfType<UndoRecipe>().Count() > 1 || recipes.Count > 1 && recipes.Any(r => r is UndoRecipe)) return RouteDecision.Cloud("undo combined with another command");
@@ -141,7 +150,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
             if (name.EndsWith(" plus", StringComparison.Ordinal)) return null;     // "notepad plus": Notepad or Notepad++? defer
             if (DriveLetter(name) is not null || name.Contains("drive", StringComparison.Ordinal) || name.Contains("folder", StringComparison.Ordinal) || name.Contains("file", StringComparison.Ordinal)) return null;
             var res = apps.Resolve(name);
-            if (res.App is not null) return new LaunchAppRecipe(res.App);
+            if (res.App is not null) return AppLaunchPolicy.IsDenied(res.App, out _) ? null : new LaunchAppRecipe(res.App);
             if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
             return null;
         }
@@ -178,6 +187,8 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         };
     }
 
+    [GeneratedRegex(@"^(?:please )?(?:(?:open|launch|start|run) (?:it|that)|(?:isay|usay|ise|use|isko|usko|ye|yeh|wo|woh) (?:kholo|khol do|chalao|chala do)|kholo|khol do)(?: please| for me)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex PronounLaunch();
     [GeneratedRegex(@"\b(actually|instead|rather|scratch that|wait|no wait|change that|on second thought)\b", RegexOptions.IgnoreCase)]
     private static partial Regex CorrectionMarker();
     [GeneratedRegex(@"'[^']{2,}'")]

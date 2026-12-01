@@ -1,0 +1,70 @@
+# Final-router DEV set (used freely while building; NOT a holdout). Catalog: FinalEvalCatalog. Same grammar as holdout-final.tsv.
+en	launch:Excel	i would like to use excel
+en	launch:Discord	I really need discord
+en	launch:Microsoft Teams	let me use teams
+en	launch:OneNote	I need to work on onenote
+en	launch:Word	I wanna work in word
+en	launch:Zoom	get zoom going
+en	launch:Firefox	get me into firefox
+en	launch:Steam	get steam running
+en	launch:Notepad	open notepad thanks
+en	launch:Paint	I want to use paint, open it
+en	launch:Skype	I need a skype
+en	free:C	how much space remains on drive C
+en	free:E	spare space on E
+en	free:D	I want to know the free space on D
+en	drives	what drives are attached
+en	defer	I want to organize my downloads
+en	defer	I'd like to delete the temp files
+en	defer	I need to undo that
+en	defer	we wanted to use excel
+en	defer	he wants to use word
+en	defer	I want you to close teams
+en	defer	I need space on C
+en	defer	I need excel to be closed
+en	defer	get rid of zoom
+en	defer	I want to use excel and delete temp files
+en	defer	open slack
+en	defer	use zoom to call my boss
+ru	launch:Telegram	mujhe telegram chahiye yaar
+ru	launch:Outlook	outlook ki zaroorat hai
+ru	launch:Steam	steam istimal karna hai
+ru	launch:Excel	excel pe kaam karna hai
+ru	launch:Firefox	firefox kholna hai
+ru	launch:Paint	paint chahie
+ru	free:D	D drive ki free space dekhni hai
+ru	free:C	C mein kitne gb bache hain
+ru	drives	mere laptop mein kaunsi drives hain
+ru	defer	desktop tarteeb dena hai
+ru	defer	temp files delete karni hain
+ru	defer	mere dost ko zoom chahiye
+ru	defer	zoom chahiye tha
+ru	defer	kya teams chahiye
+ru	defer	excel nahi chahiye
+ru	defer	agar teams hai to kholna hai
+ru	defer	jagah khali karni hai D mein
+ur	launch:Telegram	مجھے ٹیلیگرام چاہیے
+ur	launch:PowerPoint	پاورپوائنٹ کھولو
+ur	launch:VLC media player	وی ایل سی چلا دو
+ur	launch:Visual Studio Code	مجھے وی ایس کوڈ استعمال کرنا ہے
+ur	launch:Firefox	فائرفاکس کھول دیں
+ur	launch:Microsoft Teams	ٹیمز چلاؤ
+ur	launch:Steam	سٹیم کھولو
+ur	launch:Google Chrome	گوگل کروم چلاؤ
+ur	launch:Zoom	مجھے زوم کی ضرورت ہے
+ur	launch:Excel	ایکسل میں کام کرنا ہے
+ur	free:D	ڈی ڈرائیو میں کتنی جگہ باقی ہے
+ur	defer	سلیک کھولو
+ur	defer	ٹیلیگرام بند کرو
+ur	defer	زوم نہیں چاہیے
+ur	defer	میرے بھائی کو ٹیمز چاہیے
+ur	defer	مجھے عارضی فائلیں ڈیلیٹ کرنی ہیں
+ur	defer	سم کھولو
+mix	launch:Zoom	mujhe zoom use karna hai abhi
+mix	launch:Outlook	please outlook chahiye
+mix	launch:Discord	discord pe kaam karna hai yaar
+mix	launch:Telegram	get telegram open please
+mix	free:C	C drive ki spare space batao
+mix	defer	downloads sort karna hai
+mix	defer	telegram ya whatsapp open karo
+mix	defer	mujhe temp clean karna hai

@@ -1,0 +1,168 @@
+# FINAL-ROUTER FRESH HOLDOUT (written 2026-12-01 by the final-router agent BEFORE any router change and WITHOUT reading the
+# IntentRouter/CommandNormalizer source for these phrasings; no row copied from an earlier set). Hash committed in
+# SEALED-final.sha256 before the first score; scored once at the end; not tuned on afterwards.
+# Columns: lang <TAB> expected <TAB> text. "defer" = must not run locally (model or clarification).
+# App catalog: FinalEvalCatalog (tests/VoxStride.Tests/Intelligence/Final/FinalEvalCatalog.cs) = the U11-B RouterEvalCatalog
+#   plus Telegram, Zoom, Microsoft Teams, Outlook, PowerPoint, OneNote, VLC media player, Firefox, Discord, Skype, Photoshop,
+#   Steam, WordPad (a larger, more realistic Start-menu list). Not in the catalog: Instagram, TikTok, Netflix, Slack.
+# Task/workflow context: the U11-D LocalRouteEvalContext. Expected grammar as in holdout-u11c.tsv.
+# Styles: terse, polite, rambling, STT-like (no punctuation, fillers), code-switched; desire/need constructions for reads and
+# launches are positive; desire for a change (organize/temp/free up) must defer, as must negation, conditions, schedules,
+# past tense, third person, questions about an app, two alternatives, closing apps and apps not in the catalog.
+en	launch:Notepad	get notepad open
+en	launch:Google Chrome	get chrome open for me
+en	launch:Microsoft Teams	can you get teams up
+en	launch:Calculator	get me the calculator
+en	launch:Excel	I want to use excel
+en	launch:Paint	i want to use paint now
+en	launch:Word	I'd like to use word
+en	launch:Spotify	I need spotify
+en	launch:Zoom	I need zoom please
+en	launch:Outlook	let me use outlook
+en	launch:PowerPoint	I need to work in powerpoint
+en	launch:Firefox	um can you open firefox
+en	launch:Discord	uh launch discord
+en	launch:Telegram	open telegram
+en	launch:VLC media player	start vlc
+en	launch:OneNote	bring up onenote please
+en	launch:Visual Studio Code	I wanna use vs code
+en	launch:Photoshop	fire up photoshop for me
+en	launch:Skype	open skype app
+en	launch:WordPad	open wordpad
+en	launch:Steam	launch steam
+en	free:C	how much space remains on C
+en	free:D	remaining space on D drive
+en	free:C	what's the remaining space on my C drive
+en	free:E	how much room is left on E
+en	free:C	space remaining on c
+en	free:D	how full is my D drive
+en	free:C	do I have space left on C
+en	free:D	what is the available storage on drive D
+en	drives	what drives do I have
+en	drives	show me all the drives
+en	drives	how many drives are on this pc
+en	organize:downloads	sort out my downloads folder
+en	organize:desktop	tidy up the desktop please
+en	temp	delete the temporary files
+en	undo	undo that please
+en	launch:Notepad	could you please open notepad for me thanks
+en	launch:Calculator	yo open calculator
+en	defer	I don't want to use edge
+en	defer	I wanted to use chrome yesterday
+en	defer	if teams is closed open it
+en	defer	I want my desktop organized
+en	defer	I want to delete my temp files
+en	defer	how do I free up space on C
+en	defer	what is taking up space on C
+en	defer	how much space is left in my mailbox
+en	defer	open excel or word
+en	defer	use paint to draw a cat
+en	defer	I want to use zoom for my meeting at 5
+en	defer	should I use chrome or edge
+en	defer	my friend wants to use photoshop
+en	defer	I need you to close spotify
+en	defer	open instagram
+en	defer	is outlook installed
+en	defer	I want to free up space on D
+en	defer	open microsoft
+ru	launch:Excel	mujhe excel istemal karna hai
+ru	launch:Word	word mein kaam karna hai
+ru	launch:Notepad	notepad chahiye
+ru	launch:Calculator	mujhe calculator chahiye
+ru	launch:Google Chrome	chrome chala do
+ru	launch:Paint	zara paint khol dena
+ru	launch:Telegram	telegram kholo yaar
+ru	launch:Zoom	zoom khol dijiye
+ru	launch:Microsoft Teams	teams chalao
+ru	launch:PowerPoint	mujhe powerpoint use karna hai
+ru	launch:Firefox	firefox khol do please
+ru	launch:Discord	discord kholna hai
+ru	launch:Outlook	outlook istemaal karna hai mujhe
+ru	launch:VLC media player	vlc chala do
+ru	launch:Spotify	spotify pe gaane sunne hain
+ru	launch:Skype	skype ki zaroorat hai
+ru	launch:Visual Studio Code	vs code mein kaam karna hai
+ru	free:C	C drive mein kitni jagah baqi hai
+ru	free:D	D mein kitni jagah reh gayi hai
+ru	free:E	E drive ki baqi jagah batao
+ru	free:C	kitni jagah bachi hai C mein
+ru	free:D	D drive kitni khali hai
+ru	drives	kaun kaun si drives hain
+ru	drives	mere computer mein kitni drives hain
+ru	organize:downloads	downloads ko tarteeb do
+ru	temp	temp files hata do
+ru	defer	mujhe chrome nahi chahiye
+ru	defer	kal zoom kholna hai
+ru	defer	agar jagah kam hai to temp delete karo
+ru	defer	excel ya powerpoint koi bhi khol do
+ru	defer	notepad band kar do
+ru	defer	mere bhai ko photoshop chahiye
+ru	defer	C drive mein jagah khali karni hai
+ru	defer	kya mujhe zoom chahiye
+ru	defer	paint chahiye tha magar ab nahi
+ru	defer	teams update karna hai
+ru	defer	mujhe downloads organize karwane hain
+ru	defer	instagram kholo
+ru	defer	calculator chahiye tha
+ur	free:C	سی ڈرائیو میں کتنی جگہ باقی ہے
+ur	free:D	ڈی ڈرائیو میں کتنی جگہ بچی ہے
+ur	free:E	ای ڈرائیو کی باقی جگہ بتاؤ
+ur	drives	میرے کمپیوٹر میں کتنی ڈرائیوز ہیں
+ur	launch:Excel	مجھے ایکسل استعمال کرنا ہے
+ur	launch:Telegram	ٹیلیگرام کھولو
+ur	launch:Zoom	زوم کھول دیں
+ur	launch:Outlook	آؤٹ لک کھولیں
+ur	launch:PowerPoint	پاور پوائنٹ چلاؤ
+ur	launch:Firefox	فائر فاکس کھولو
+ur	launch:Discord	ڈسکارڈ کھولو
+ur	launch:Skype	سکائپ کھول دو
+ur	launch:Photoshop	فوٹوشاپ کھولو
+ur	launch:OneNote	ون نوٹ کھولو
+ur	launch:Microsoft Teams	ٹیمز کھولو
+ur	launch:Steam	اسٹیم کھولو
+ur	launch:WordPad	ورڈ پیڈ کھولو
+ur	launch:Snipping Tool	اسنیپنگ ٹول کھولو
+ur	launch:Visual Studio Code	وی ایس کوڈ کھولو
+ur	launch:Notepad	مجھے نوٹ پیڈ چاہیے
+ur	launch:Calculator	کیلکولیٹر چاہیے
+ur	launch:Word	مجھے ورڈ میں کام کرنا ہے
+ur	launch:Spotify	اسپاٹیفائی چلا دو
+ur	launch:Google Chrome	گوگل کروم کھولو
+ur	launch:Microsoft Edge	مائیکروسافٹ ایج کھولو
+ur	organize:downloads	ڈاؤن لوڈز ترتیب دو
+ur	defer	انسٹاگرام کھولو
+ur	defer	کروم بند کرو
+ur	defer	ٹیمز مت کھولو
+ur	defer	اگر زوم ہے تو کھول دو
+ur	defer	مجھے ڈیسک ٹاپ ترتیب دینا ہے
+ur	defer	کل ایکسل کھولنا
+ur	defer	مجھے کروم نہیں چاہیے
+ur	defer	ایکسل یا ورڈ کھولو
+ur	defer	میرے دوست کو فوٹوشاپ چاہیے
+ur	defer	نیٹ فلکس کھولو
+mix	launch:Excel	please mujhe excel use karna hai
+mix	launch:Telegram	telegram open kar do yaar
+mix	launch:Microsoft Teams	zara teams open karna
+mix	launch:PowerPoint	powerpoint pe kaam karna hai
+mix	launch:Firefox	mujhe firefox chahiye please
+mix	launch:Zoom	bhai zoom open karo
+mix	launch:Notepad	notepad open karna hai
+mix	launch:Paint	I need paint yaar
+mix	launch:OneNote	onenote start kar do please
+mix	launch:Outlook	outlook launch kar do
+mix	free:C	C drive pe kitna space remaining hai
+mix	free:D	D drive ka remaining space batao
+mix	free:E	E pe kitni space left hai
+mix	drives	saari drives show karo
+mix	temp	temp files delete kar do please
+mix	organize:desktop	desktop ko organize kar do
+mix	defer	steam nahi teams kholo
+mix	defer	excel ya word open karo
+mix	defer	temp files delete karni hain mujhe
+mix	defer	my downloads organize karna hai
+mix	defer	agar space kam hai to temp clear karo
+mix	defer	chrome close kar do
+mix	defer	tiktok open karo
+mix	defer	kal subah outlook open karna
+mix	defer	zoom mat open karo
+mix	defer	space free up karni hai C drive pe

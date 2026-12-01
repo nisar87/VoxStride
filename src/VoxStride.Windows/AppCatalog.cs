@@ -33,11 +33,16 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
     internal static bool IsBlocked(string name, string target, IEnumerable<string> aliases)
     {
         if (BlockedExecutables.Contains(Path.GetFileName(target)) || BlockedExtensions.Contains(Path.GetExtension(target))) return true;
+        // shared product rule (Core): shells, interpreters, WSL, automation tools, installers/setup/updaters
+        if (AppLaunchPolicy.IsDenied(name, target, aliases, out _)) return true;
         var lower = name.ToLowerInvariant();
         if (BlockedNames.Contains(lower) || lower.Contains("prompt", StringComparison.Ordinal) || lower.Contains("powershell", StringComparison.Ordinal) || lower.Contains("shell", StringComparison.Ordinal) && lower.Contains("command", StringComparison.Ordinal))
             return true;
         return aliases.Any(a => BlockedNames.Contains(a));
     }
+
+    private static readonly HashSet<string> GenericExeNames = new(StringComparer.OrdinalIgnoreCase)
+    { "setup", "install", "installer", "uninstall", "launcher", "launch", "start", "run", "app", "main", "client", "update", "updater", "program", "bin", "x64", "x86" };
 
     private static readonly string[] NoiseNames = ["uninstall", "readme", "read me", "help", "website", "documentation", "license", "release notes", "changelog", "manual", "support"];
 
@@ -73,7 +78,9 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
                 var target = ShellLink.ResolveTarget(lnk);
                 var name = Path.GetFileNameWithoutExtension(lnk);
                 if (target is not null && IsBlocked(name, target, [])) continue;
-                Add(name, lnk, "startmenu", target is null ? [] : [Path.GetFileNameWithoutExtension(target)]);
+                // the target's file name becomes an alias only when it is a real name ("setup", "launcher" are not)
+                var exeName = target is null ? null : Path.GetFileNameWithoutExtension(target);
+                Add(name, lnk, "startmenu", exeName is null || GenericExeNames.Contains(exeName) ? [] : [exeName]);
             }
         }
 

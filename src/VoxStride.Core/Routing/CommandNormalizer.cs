@@ -56,6 +56,9 @@ public static class CommandNormalizer
         ["پہنچا"] = "pohncha", ["پہنچی"] = "pohnchi", ["چل"] = "chal", ["رہا"] = "raha", ["رہی"] = "rahi", ["رہے"] = "rahe", ["ہو"] = "ho",
         ["ہوا"] = "hua", ["حال"] = "haal", ["اسٹیٹس"] = "status", ["سٹیٹس"] = "status", ["پچھلا"] = "pichla", ["پچھلی"] = "pichli",
         ["پچھلے"] = "pichle", ["نام"] = "naam",
+        // final router: desire/need and launch words (app names themselves are matched by AppNameTransliteration)
+        ["استعمال"] = "istemal", ["استمعال"] = "istemal", ["استمال"] = "istemal", ["چاہیے"] = "chahiye", ["چاہئے"] = "chahiye", ["چاہیئے"] = "chahiye",
+        ["ضرورت"] = "zaroorat", ["یوز"] = "use", ["اوپن"] = "open", ["لانچ"] = "launch", ["اسٹارٹ"] = "start", ["سٹارٹ"] = "start",
         ["ذرا"] = "zara", ["براہ"] = "barah", ["مہربانی"] = "meherbani", ["مجھے"] = "mujhe", ["ابھی"] = "abhi", ["گیا"] = "gaya", ["گئی"] = "gayi",
     };
 
@@ -66,7 +69,7 @@ public static class CommandNormalizer
         ["kitny"] = "kitni", ["kitnee"] = "kitni", ["ktni"] = "kitni", ["kitna"] = "kitni", ["kitne"] = "kitni",
         ["main"] = "mein", ["mai"] = "mein", ["men"] = "mein", ["mn"] = "mein", ["may"] = "mein", ["me"] = "me",
         ["he"] = "hai", ["hay"] = "hai", ["hy"] = "hai", ["hen"] = "hain", ["hein"] = "hain", ["hai"] = "hai",
-        ["ky"] = "kya", ["kia"] = "kya", ["baki"] = "baqi", ["bachy"] = "bachi", ["bacha"] = "bachi", ["bachhi"] = "bachi",
+        ["ky"] = "kya", ["kia"] = "kya", ["baki"] = "baqi", ["bachy"] = "bachi", ["bacha"] = "bachi", ["bachhi"] = "bachi", ["bache"] = "bachi",
         ["btao"] = "batao", ["bataen"] = "batao", ["batayen"] = "batao", ["bataiye"] = "batao", ["batain"] = "batao", ["bataein"] = "batao", ["batado"] = "batao",
         ["dikhaen"] = "dikhao", ["dikhayen"] = "dikhao", ["dikhaiye"] = "dikhao", ["dikhado"] = "dikhao", ["dkhao"] = "dikhao",
         ["kholdo"] = "kholo", ["kholen"] = "kholo", ["kholein"] = "kholo", ["kholiye"] = "kholo", ["kholiyay"] = "kholo", ["kholiye"] = "kholo", ["kholdein"] = "kholo", ["kholde"] = "kholo",
@@ -82,6 +85,8 @@ public static class CommandNormalizer
         ["plz"] = "please", ["pls"] = "please", ["plzz"] = "please", ["zra"] = "zara", ["yar"] = "yaar", ["nhi"] = "nahi", ["nahin"] = "nahi", ["nai"] = "nahi",
         ["tasveeren"] = "tasveerein", ["tasveeron"] = "tasveerein", ["tasaveer"] = "tasveerein", ["tasweerein"] = "tasveerein", ["tasweeren"] = "tasveerein",
         ["gaanon"] = "gaane", ["ganay"] = "gaane", ["gane"] = "gaane", ["alawa"] = "ilawa", ["siwaye"] = "siwa",
+        ["istemaal"] = "istemal", ["istimal"] = "istemal", ["istamal"] = "istemal", ["istemal"] = "istemal", ["istimaal"] = "istemal",
+        ["chahye"] = "chahiye", ["chahie"] = "chahiye", ["chaiye"] = "chahiye", ["chahiay"] = "chahiye", ["zarurat"] = "zaroorat", ["zarorat"] = "zaroorat",
         ["dain"] = "dein", ["den"] = "dein", ["dijie"] = "dijiye", ["dijye"] = "dijiye",
     };
 
