@@ -9,6 +9,23 @@ using Xunit;
 
 namespace VoxStride.Tests;
 
+/// <summary>
+/// The transports the companion's factory created. The factory runs on the companion's (re)connect thread while a test
+/// reads on its own: a plain List&lt;T&gt; is not safe for that, because List.Add publishes the new Count before it stores
+/// the element, so an unlocked reader can see Count + 1 and a null last element (CI run 46635718347 attempt 1:
+/// NullReferenceException in IdleClosesByTheServiceNeverWearOutTheReconnects). Every access is locked.
+/// </summary>
+public sealed class FakeTransports : IEnumerable<FakeLiveTransport>
+{
+    private readonly List<FakeLiveTransport> _list = [];
+    private readonly Lock _gate = new();
+    public FakeLiveTransport Create() { var t = new FakeLiveTransport(); lock (_gate) _list.Add(t); return t; }
+    public int Count { get { lock (_gate) return _list.Count; } }
+    public FakeLiveTransport this[Index i] { get { lock (_gate) return _list[i]; } }
+    public IEnumerator<FakeLiveTransport> GetEnumerator() { List<FakeLiveTransport> copy; lock (_gate) copy = [.. _list]; return copy.GetEnumerator(); }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 public sealed class FakeLiveTransport : ILiveTransport
 {
     public string Name => "fake-live";
@@ -130,7 +147,7 @@ public sealed class LiveCompanionTests : IAsyncDisposable
     private readonly Mic _mic = new();
     private readonly AudioHub _hub;
     private readonly FakeSpeaker _speaker = new();
-    private readonly List<FakeLiveTransport> _transports = [];
+    private readonly FakeTransports _transports = new();   // locked: the factory runs on the companion's thread
     private readonly ToolRegistry _registry = new();
     private readonly RunAuthority _authority = new(TimeProvider.System);
     private readonly NoClick _click = new();
@@ -147,7 +164,7 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         _registry.Add(new ReadTool()).Add(_write).Add(_delete).Add(new LookTool()).Add(_doc).Add(_move).Add(new SubmitTool());
         _approval = new LiveApproval(_click, TimeProvider.System);
         var broker = new ToolBroker(_registry, _authority, new InMemoryJournal(), _approval, new NoStandingRules(), new RecordingSink(), TimeProvider.System);
-        _c = new LiveCompanion(() => { var t = new FakeLiveTransport(); _transports.Add(t); return t; }, _hub, _speaker, _registry, broker, _authority, _approval, null,
+        _c = new LiveCompanion(_transports.Create, _hub, _speaker, _registry, broker, _authority, _approval, null,
             new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(200), Hangover = TimeSpan.FromMilliseconds(100), AnswerGuard = TimeSpan.FromMilliseconds(50) }, TimeProvider.System);
     }
 
@@ -703,5 +720,30 @@ public sealed class LiveApprovalTests
         var typed = req with { RunId = Guid.NewGuid() };
         Assert.Null(await a.RequestAsync(typed, CancellationToken.None)); // not live: the normal card decides (declined here)
         Assert.Single(inner.Requests);
+    }
+}
+
+/// <summary>Guards the test fake itself: transports created on another thread are never seen half-added (the race behind
+/// CI run 46635718347's NullReferenceException; a plain List shows a null last element within about a thousand rounds).</summary>
+public sealed class FakeTransportsTests
+{
+    [Fact]
+    public void A_transport_counted_by_the_reader_is_always_there()
+    {
+        for (var round = 0; round < 3000; round++)
+        {
+            var log = new FakeTransports();
+            var done = 0;
+            var writer = new Thread(() => { for (var i = 0; i < 1000; i++) log.Create(); Volatile.Write(ref done, 1); });
+            writer.Start();
+            var seen = 0;
+            while (Volatile.Read(ref done) == 0 || seen < log.Count)
+            {
+                var c = log.Count;
+                if (c > seen) { Assert.NotNull(log[c - 1]); Assert.NotNull(log[^1]); seen = c; }
+            }
+            writer.Join();
+            Assert.Equal(1000, log.Count);
+        }
     }
 }

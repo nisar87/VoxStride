@@ -32,7 +32,7 @@ public sealed class U10LivePrivacyTests : IAsyncDisposable
     }
 
     private readonly Mic _mic = new();
-    private readonly List<FakeLiveTransport> _transports = [];
+    private readonly FakeTransports _transports = new();   // locked: the factory runs on the companion's thread
     private bool _consent;
     private readonly LiveCompanion _c;
 
@@ -41,7 +41,7 @@ public sealed class U10LivePrivacyTests : IAsyncDisposable
         var reg = new ToolRegistry();
         var auth = new RunAuthority(TimeProvider.System);
         var broker = new ToolBroker(reg, auth, new InMemoryJournal(), new AutoApprove(), new NoStandingRules(), new RecordingSink(), TimeProvider.System);
-        _c = new LiveCompanion(() => { var t = new FakeLiveTransport(); _transports.Add(t); return t; }, new AudioHub(() => _mic) { AutoGainEnabled = false }, new FakeSpeaker(),
+        _c = new LiveCompanion(_transports.Create, new AudioHub(() => _mic) { AutoGainEnabled = false }, new FakeSpeaker(),
             reg, broker, auth, null, null, new LiveOptions { Hangover = TimeSpan.FromMilliseconds(50), MayStreamAudio = () => _consent }, TimeProvider.System);
     }
 

@@ -77,7 +77,7 @@ public sealed class U9LiveGoldenPathTests : IAsyncDisposable
 
     private readonly Mic _mic = new();
     private readonly FakeSpeaker _speaker = new();
-    private readonly List<FakeLiveTransport> _transports = [];
+    private readonly FakeTransports _transports = new();   // locked: the factory runs on the companion's thread
     private readonly ToolRegistry _registry = new();
     private readonly SlowTool _slow = new();
     private readonly WriteTool _write = new();
@@ -94,7 +94,7 @@ public sealed class U9LiveGoldenPathTests : IAsyncDisposable
         var authority = new RunAuthority(TimeProvider.System);
         _approval = new LiveApproval(_click, TimeProvider.System);
         var broker = new ToolBroker(_registry, authority, new InMemoryJournal(), _approval, new NoStandingRules(), new RecordingSink(), TimeProvider.System);
-        _c = new LiveCompanion(() => { var t = new FakeLiveTransport(); _transports.Add(t); return t; }, new AudioHub(() => _mic) { AutoGainEnabled = false }, _speaker,
+        _c = new LiveCompanion(_transports.Create, new AudioHub(() => _mic) { AutoGainEnabled = false }, _speaker,
             _registry, broker, authority, _approval, null,
             new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(200), Hangover = TimeSpan.FromMilliseconds(100), AnswerGuard = TimeSpan.FromMilliseconds(50), AnswerSettle = TimeSpan.FromMilliseconds(400) }, TimeProvider.System);
         _c.TurnTimed += t => { lock (_timings) _timings.Add(t); };
