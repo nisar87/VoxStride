@@ -2,7 +2,7 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `90217ad943f76a4863c7b366b6964189610a3f34` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `1f633cbb4420f0c26fd80438850529c11344e089` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
 merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725) at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
@@ -33,13 +33,13 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1820/1820 offline; CI 46659758725 green |
+| Existing functionality | **met** | 1824/1824 offline; CI 46659758725 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **partly met** | final holdout 104/106 positives (98.1 %, then spent), 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |
-| Cancellation and effect ownership | **met** | Stop p95 0.314 ms, task Pause observed p95 1.727 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
+| Cancellation and effect ownership | **met** | Stop p95 0.318 ms, task Pause observed p95 2.301 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
 | Responsiveness | **partly met** | local acks met; voice latency not measured |
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |

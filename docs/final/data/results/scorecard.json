@@ -2,13 +2,13 @@
   "adversarialPassed": "51/51",
   "approvalsTotal": 136,
   "blocked": 1,
-  "commit": "90217ad943f76a4863c7b366b6964189610a3f34+worktree",
+  "commit": "1f633cbb4420f0c26fd80438850529c11344e089+worktree",
   "dataExposures": 0,
   "elapsedMs": {
-    "max": 4203.1,
+    "max": 4211.9,
     "n": 167,
-    "p50": 13.9,
-    "p95": 1264.1
+    "p50": 11.7,
+    "p95": 1267.2
   },
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
   "fail": 0,
@@ -713,30 +713,30 @@
       ]
     }
   ],
-  "generatedUtc": "2026-12-01T17:53:50.0188762+00:00",
+  "generatedUtc": "2026-12-01T18:23:06.7945211+00:00",
   "knownProductFailures": {},
   "localCommands": {
-    "commit": "90217ad943f76a4863c7b366b6964189610a3f34+worktree",
+    "commit": "1f633cbb4420f0c26fd80438850529c11344e089+worktree",
     "dev": {
       "commandsWithProviderRequest": 1,
       "exact": 100,
       "misses": [],
-      "p50Ms": 0.81,
-      "p95Ms": 3.4999,
+      "p50Ms": 1.1143,
+      "p95Ms": 5.8414,
       "providerRequests": 1,
       "rate": "100.0 %",
       "total": 100,
       "wrongActions": 0
     },
-    "generatedUtc": "2026-12-01T17:52:59.1327375+00:00",
+    "generatedUtc": "2026-12-01T18:22:19.3151972+00:00",
     "holdout": {
       "commandsWithProviderRequest": 2,
       "exact": 59,
       "misses": [
         "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
       ],
-      "p50Ms": 0.9035,
-      "p95Ms": 3.5564,
+      "p50Ms": 1.3618,
+      "p95Ms": 4.2074,
       "providerRequests": 2,
       "rate": "98.3 %",
       "total": 60,
@@ -747,8 +747,8 @@
       "commandsWithProviderRequest": 1,
       "exact": 14,
       "misses": [],
-      "p50Ms": 1.0098,
-      "p95Ms": 3.6429,
+      "p50Ms": 1.2003,
+      "p95Ms": 6.5628,
       "providerRequests": 1,
       "rate": "100.0 %",
       "total": 14,
