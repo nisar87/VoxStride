@@ -46,7 +46,7 @@
    },
    {
     "name": "voxstride:sourceCommit",
-    "value": "11ee57266741857f47f6d36b62f44407a69c10fd"
+    "value": "b23e7310279e3df1d4273856e7c3712a122eae95"
    },
    {
     "name": "voxstride:finding",
@@ -77,7 +77,7 @@
     "value": "Application icon (.ico; .png twin embedded as a WPF resource): shipped with licence LicenseRef-Unknown (unknown), provenance unknown"
    }
   ],
-  "timestamp": "2026-12-01T08:56:37Z"
+  "timestamp": "2026-12-01T09:45:37Z"
  },
  "components": [
   {
@@ -197,14 +197,14 @@
    "licenses": [
     {
      "license": {
-      "id": "Bitstream-Vera"
+      "name": "LicenseRef-DejaVu-Fonts"
      }
     }
    ],
    "properties": [
     {
      "name": "voxstride:evidence",
-     "value": "Bitstream Vera Fonts licence, DejaVu changes public domain: full text in src/VoxStride.Core/Creative/Fonts/LICENSE-DejaVu.txt; subset with fontTools pyftsubset from Debian fonts-dejavu-core 2.37 DejaVuSans.ttf (sha256 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280); embedded in VoxStride.Core.dll and loaded lazily"
+     "value": "DejaVu fonts licence = Bitstream Vera Fonts licence (SPDX Bitstream-Vera) AND Arev Fonts licence (c) 2006 Tavmjong Bah (glyphs imported from Arev); DejaVu changes public domain: full upstream text in src/VoxStride.Core/Creative/Fonts/LICENSE-DejaVu.txt; subset with fontTools pyftsubset from Debian fonts-dejavu-core 2.37 DejaVuSans.ttf (sha256 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280); embedded in VoxStride.Core.dll and loaded lazily"
     },
     {
      "name": "voxstride:licenceClass",
@@ -212,7 +212,7 @@
     },
     {
      "name": "voxstride:note",
-     "value": "Modified (subset), not renamed to a name containing 'Bitstream' or 'Vera', as the licence requires; may be sold only as part of the larger software, never on its own."
+     "value": "Modified (subset), not renamed to a name containing 'Bitstream', 'Vera', 'Tavmjong Bah' or 'Arev', as the licences require; may be sold only as part of the larger software, never on its own."
     },
     {
      "name": "voxstride:path",
@@ -221,6 +221,12 @@
     {
      "name": "voxstride:provenance",
      "value": "third-party-licensed-modified"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "83c6c06dc6c13dc7fdfc727fd7c5627fc35a826c1f980f02c7f65170ed9669bd"
     }
    ]
   },
@@ -1692,5 +1698,5 @@
    ]
   }
  ],
- "serialNumber": "urn:uuid:7fbbf8fa-698e-5fc1-b22a-2a4e29515e42"
+ "serialNumber": "urn:uuid:c194b99c-7869-566b-a848-9161b62a7936"
 }

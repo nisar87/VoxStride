@@ -32,6 +32,19 @@ for i, (name, v) in enumerate(sorted(pkgs, key=lambda k: (k[0].lower(), k[1] or 
         "filesAnalyzed": False, "licenseConcluded": "NOASSERTION", "licenseDeclared": "NOASSERTION", "copyrightText": "NOASSERTION",
         "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": f"pkg:nuget/{name}@{v}"}]})
     doc["relationships"].append({"spdxElementId": root, "relationshipType": "DEPENDS_ON", "relatedSpdxElement": sid})
+# U11-D: the font embedded in VoxStride.Core.dll (not a NuGet package, so it is added here explicitly)
+font_licence = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "VoxStride.Core", "Creative", "Fonts", "LICENSE-DejaVu.txt")
+doc["packages"].append({"name": "DejaVu Sans (subset, embedded in VoxStride.Core.dll)", "SPDXID": "SPDXRef-Font-DejaVuSans", "versionInfo": "2.37",
+    "downloadLocation": "https://dejavu-fonts.github.io/", "filesAnalyzed": False,
+    "licenseConcluded": "Bitstream-Vera AND LicenseRef-Arev-Fonts", "licenseDeclared": "Bitstream-Vera AND LicenseRef-Arev-Fonts",
+    "copyrightText": "Copyright (c) 2003 by Bitstream, Inc.; Copyright (c) 2006 by Tavmjong Bah; DejaVu changes are in public domain",
+    "comment": "Subset (Latin, Latin-1, Latin Extended-A, punctuation) made with fontTools; full licence text in src/VoxStride.Core/Creative/Fonts/LICENSE-DejaVu.txt"})
+doc["relationships"].append({"spdxElementId": root, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Font-DejaVuSans"})
+try:
+    arev = open(font_licence, encoding="utf-8").read().split("Arev Fonts Copyright", 1)[1]
+    doc["hasExtractedLicensingInfos"].append({"licenseId": "LicenseRef-Arev-Fonts", "name": "Arev Fonts licence (Tavmjong Bah)", "extractedText": "Arev Fonts Copyright" + arev})
+except (OSError, IndexError):
+    doc["hasExtractedLicensingInfos"].append({"licenseId": "LicenseRef-Arev-Fonts", "name": "Arev Fonts licence (Tavmjong Bah)", "extractedText": "See src/VoxStride.Core/Creative/Fonts/LICENSE-DejaVu.txt"})
 json.dump(doc, open(out, "w", encoding="utf-8"), indent=1)
 print(f"SBOM: {len(pkgs)} packages -> {out}")
 
