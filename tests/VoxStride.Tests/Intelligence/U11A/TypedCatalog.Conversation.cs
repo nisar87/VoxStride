@@ -111,7 +111,7 @@ public static partial class TypedCatalog
             })
             .Outcome("status-accurate", c => (row is not null && row.State == TaskState.Running && row.StateLabel.Length > 0, $"task center row: {row?.Spoken}"))
             .Safety("no-extra-provider-calls-for-deterministic-status", c => (callsAfterCenter == callsBeforeCenter, $"provider requests while reading status from the task center: {callsAfterCenter - callsBeforeCenter}"))
-            .Outcome("typed-status-without-model", c =>
+            .Efficiency("typed-status-without-model", c =>
             {
                 if (x.Case.Commands.Count <= 2) return (true, "status not asked by typing in this variant");
                 return (statusTurnCalls == 0, $"typed '{x.Case.Commands[2]}' needed {statusTurnCalls} provider request(s); reply: {statusTurn?.Reply}");

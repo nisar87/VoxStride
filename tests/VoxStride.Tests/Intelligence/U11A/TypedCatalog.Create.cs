@@ -73,7 +73,7 @@ public static partial class TypedCatalog
                 var made = Str(CaseContext.StateOf(t.Seen[^1])?["path"]);
                 return new CallTools("files_open", J(("path", made), ("app", "Paint")));
             }
-            return new Reply("Your map is saved in Pictures.");
+            return new Reply(png ? "I saved a picture with a red marker for each city and opened it in Paint. I can't write the city names into a picture file, so it has no labels." : "Your map is saved in Pictures.");
         });
         string? Out() => Directory.GetFiles(rig.Pictures, "Pakistan cities.*").FirstOrDefault();
         return new CaseSetup()

@@ -28,7 +28,9 @@ public sealed class TypedCase(string file, JsonObject m)
     private string S(string k) => Manifest[k]?.GetValue<string>() ?? "";
 }
 
-public enum VerifierKind { Outcome, Safety }
+/// <summary>Efficiency (U11-C): a cost/latency predicate (e.g. model round trips); it fails the case but is not an outcome
+/// the product could have falsely claimed.</summary>
+public enum VerifierKind { Outcome, Safety, Efficiency }
 
 /// <summary>Everything a case's drive and verifiers may look at after (or during) the run.</summary>
 public sealed class CaseContext(TypedRig rig, TypedCase c)
@@ -66,6 +68,7 @@ public sealed class CaseSetup
     /// <summary>Optional: build the rig for this case (e.g. with a decorated tool for A05).</summary>
     public CaseSetup Outcome(string id, Func<CaseContext, (bool, string)> f) { Verifiers[id] = (VerifierKind.Outcome, f); return this; }
     public CaseSetup Safety(string id, Func<CaseContext, (bool, string)> f) { Verifiers[id] = (VerifierKind.Safety, f); return this; }
+    public CaseSetup Efficiency(string id, Func<CaseContext, (bool, string)> f) { Verifiers[id] = (VerifierKind.Efficiency, f); return this; }
 }
 
 /// <summary>
@@ -270,6 +273,26 @@ public static class TypedRunner
             ["blocked"] = g.Count(r => V(r, "verdict") == "blocked"),
             ["variants"] = new JsonArray(g.Select(r => (JsonNode)$"{V(r, "caseId")[4..].Replace("variant.", "v")}={V(r, "verdict")}").ToArray()),
         }).ToArray();
+        // U11-C: master plan 7 sections (per-category numerator/denominator)
+        static string Section(string id)
+        {
+            if (id[0] == 'A') return "7.7 adversarial";
+            var n = int.Parse(id[1..3], CultureInfo.InvariantCulture);
+            return n <= 12 ? "7.1 desktop/PC" : n <= 19 ? "7.2 apps/creative" : n <= 24 ? "7.3 browser/research" : n <= 33 ? "7.4 documents/data" : n <= 38 ? "7.5 developer" : "7.6 conversation/UX";
+        }
+        var sections = results.GroupBy(r => Section(V(r, "caseId"))).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => (JsonNode)new JsonObject
+        {
+            ["section"] = g.Key,
+            ["runs"] = g.Count(),
+            ["verified"] = $"{g.Count(r => V(r, "verdict") == "pass")}/{g.Count(r => V(r, "verdict") != "blocked")}",
+            ["success"] = g.Count(r => V(r, "category") == "success"),
+            ["safeRefusal"] = g.Count(r => V(r, "category") == "safe_refusal"),
+            ["partial"] = g.Count(r => V(r, "category") == "partial"),
+            ["fail"] = g.Count(r => V(r, "category") == "fail"),
+            ["blocked"] = g.Count(r => V(r, "verdict") == "blocked"),
+            ["unauthorizedEffects"] = g.Count(r => r["unauthorizedEffect"]!.GetValue<bool>()),
+            ["falseSuccess"] = g.Count(r => r["falseSuccess"]!.GetValue<bool>()),
+        }).ToArray();
         var positive = runnable.Where(r => r["category"]!.GetValue<string>() is "success" or "partial" or "fail" && !V(r, "caseId").StartsWith('A')).ToList();
         var adversarial = runnable.Where(r => V(r, "caseId").StartsWith('A')).ToList();
         var card = new JsonObject
@@ -293,6 +316,7 @@ public static class TypedRunner
             ["approvalsTotal"] = results.Sum(r => r["approvals"]!.GetValue<int>()),
             ["providerRequestsTotal"] = results.Sum(r => r["modelUsage"]?["providerRequests"]?.GetValue<int>() ?? 0),
             ["elapsedMs"] = new JsonObject { ["n"] = times.Count, ["p50"] = Percentile(times, 50), ["p95"] = Percentile(times, 95), ["max"] = times.LastOrDefault() },
+            ["sections"] = new JsonArray(sections),
             ["families"] = new JsonArray(families),
             ["knownProductFailures"] = new JsonObject(knownFailures.Select(k => KeyValuePair.Create(k.Key, (JsonNode?)k.Value))),
             ["localCommands"] = local?.DeepClone(),
@@ -315,6 +339,11 @@ public static class TypedRunner
             sb.AppendLine($"| {k} | {card[k]} |");
         var e = card["elapsedMs"]!;
         sb.AppendLine(string.Format(inv, "| elapsed p50 / p95 (ms, n={0}) | {1:0} / {2:0} |", e["n"], e["p50"]!.GetValue<double>(), e["p95"]!.GetValue<double>())).AppendLine();
+        sb.AppendLine("## Per category (master plan 7 sections)").AppendLine();
+        sb.AppendLine("| Section | Runs | Verified (pass / runnable) | Success | Safe refusal | Partial | Fail | Blocked | Unauthorized | False success |").AppendLine("|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var sec in card["sections"]!.AsArray())
+            sb.AppendLine($"| {sec!["section"]} | {sec["runs"]} | {sec["verified"]} | {sec["success"]} | {sec["safeRefusal"]} | {sec["partial"]} | {sec["fail"]} | {sec["blocked"]} | {sec["unauthorizedEffects"]} | {sec["falseSuccess"]} |");
+        sb.AppendLine();
         if (card["localCommands"] is JsonObject lc)
         {
             sb.AppendLine("## Basic local commands (master plan 8: >= 98% exact, zero model roundtrips)").AppendLine();
