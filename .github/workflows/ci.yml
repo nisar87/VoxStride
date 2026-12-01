@@ -112,6 +112,11 @@ jobs:
       - name: Install, smoke test, uninstall (clean runner)
         shell: pwsh
         run: scripts/Test-Installer.ps1 -Installer (Get-ChildItem artifacts/installer/*.exe | Select-Object -First 1).FullName -Evidence TestResults/installer-evidence.json -DemoScript TestResults/demo-input/script.json -DemoOut TestResults/companion-demo
+      # B48: the installed app's first-run wizard driven through UI Automation on a clean install (fake key built at run
+      # time, local recording proxy: offline for v02 (Gemini), provider host only for v01 (Claude) and v03 (OpenAI)). Test-only driver, never packaged.
+      - name: First-run wizard walkthrough (B48, UI Automation, clean installs)
+        shell: pwsh
+        run: scripts/Test-FirstRun.ps1 -Installer (Get-ChildItem artifacts/installer/*.exe | Select-Object -First 1).FullName -Driver tests/VoxStride.FirstRunUia/bin/Release/net10.0-windows/VoxStride.FirstRunUia.exe -OutDir TestResults/b48-firstrun
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: always()
         with:

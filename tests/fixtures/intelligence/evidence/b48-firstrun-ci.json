@@ -1,0 +1,316 @@
+{
+  "_about": "B48 first-run wizard walkthrough on clean Windows CI installs (tests/VoxStride.FirstRunUia, scripts/Test-FirstRun.ps1). Rebuilt from the B48-UI lines of the CI log by scripts/ingest_b48_evidence.py; the typed acceptance case re-checks every required predicate. Real-key parts are BLOCKED-owner.",
+  "blockedOwner": [
+    "a successful connection test with a real key (provider becomes active)",
+    "a real AI request after setup",
+    "a fresh-user walkthrough by a person who doesn't know what an API key is"
+  ],
+  "runId": "46680997618",
+  "sha": "409ca4570968780fbdc57af744f55bfbad895dbb",
+  "url": "https://github.com/nisar87/VoxStride/actions/runs/46680997618",
+  "variants": {
+    "v01": {
+      "installerHasNoTestHook": "driver files 0, VoxStride assemblies mentioning it 0",
+      "network": "online to the provider host only (tunnel), everything else refused",
+      "predicates": {
+        "clean-install": {
+          "detail": "settings.json present: False; credential VoxStride/provider/claude present: False",
+          "ok": true
+        },
+        "diagnostics-report-has-no-key": {
+          "detail": "report saved through the Save dialog: 6250 B, entries [environment.txt, runs.json, diagnostics-view.txt, voxstride.log]; key hits: []",
+          "ok": true
+        },
+        "diagnostics-view-has-no-key": {
+          "detail": "15525 chars shown; key hits: []",
+          "ok": true
+        },
+        "explains-what-a-key-is": {
+          "detail": "An API key is a long password that lets VoxStride use an AI service from your own account. You create it on the provider's website, copy it, and paste it into the key box here. The provider bills your…",
+          "ok": true
+        },
+        "failure-recovery-shown": {
+          "detail": "fix (rejected): The key was rejected. Copy it again from https://platform.claude.com/settings/keys (no spaces before or after), or make a new one there.",
+          "ok": true
+        },
+        "key-in-credential-vault": {
+          "detail": "Credential Manager VoxStride/provider/claude: holds the typed key",
+          "ok": true
+        },
+        "key-storage-budget-and-fallback-explained": {
+          "detail": "missing headings: []; storage: Your key is saved only on this PC, in Windows Credential Manager, as a generic credential named \"Vox…; budget: \"Limit reached\" or error 429: Too many requests, the free tier's limit, or your …; fallback: No key? Simple commands still work without any AI: drive space, opening apps, or…",
+          "ok": true
+        },
+        "local-fallback-works-without-a-key": {
+          "detail": "demo reply: ✔ You've got about 26 gigabytes free on drive C, out of about 161 gigabytes — about 16% free. It's getting a bit full.; requests during the demo: []",
+          "ok": true
+        },
+        "network-key-only-to-provider": {
+          "detail": "online to the provider host only (tunnel), everything else refused; proxy saw 1 requests: api.anthropic.com:443 tunnel x1; key in clear text to the proxy: 0; direct (non-proxy) connections seen: 0 [] in 242 samples",
+          "ok": true
+        },
+        "no-key-in-app-data": {
+          "detail": "6 files scanned under %LOCALAPPDATA%\\VoxStride (logs, settings, databases; UTF-8/UTF-16, whole key or any 12-char piece): hits []",
+          "ok": true
+        },
+        "permission-tutorial-shown": {
+          "detail": "What VoxStride asks before doing: reading things (drive space, file lists, a web page) just happens. Changes you asked for are done and chec…; choices: Include what I say in the diagnostics log on this PC (helps fix recognition problems)=Off, Start VoxStride when I sign in=Off, Never take window screenshots (otherwise VoxStride asks each time it needs one)=Off, Release the microphone while Teams, Zoom or another app uses it=On, Listen for \"Hey VoxStride\" (on this PC)=On, Videos=On, Music=On, Pictures=On, Downloads=On, Documents=On, Desktop=On",
+          "ok": true
+        },
+        "provider-attempt-observed-via-proxy": {
+          "detail": "online to the provider host only (tunnel), everything else refused; requests during the test: api.anthropic.com:443 (tunnel 715/3861 B)",
+          "ok": true
+        },
+        "provider-guide-official-links": {
+          "detail": "key page: Opens https://platform.claude.com/settings/keys in your browser; links: Usage -> https://platform.claude.com/usage | Spending limit -> https://platform.claude.com/settings/spend-limits | Billing -> https://platform.claude.com/settings/billing | Open the API key page -> https://platform.claude.com/settings/keys; steps shown: 3 (not clicked: no browser opened)",
+          "ok": true
+        },
+        "settings-persisted": {
+          "detail": "FirstRunCompleted=True MicrophoneConsent=False LiveAudioConsentVersion=0 LiveAudioConsentAsked=True ActiveProvider=null (failed test does not activate) LaunchAtLogon=False RunValue=none",
+          "ok": true
+        },
+        "step1-consents": {
+          "detail": "Step 1 of 4; live-audio consent default Off (left off); microphone consent default On, turned off; live text: In Live mode, while VoxStride is listening, your microphone audio is sent to Google Gemini to understand you. It is sent…",
+          "ok": true
+        },
+        "test-connection-fails-honestly": {
+          "detail": "result: ✖ The API key was rejected.",
+          "ok": true
+        },
+        "wizard-finishes": {
+          "detail": "wizard closed after Finish",
+          "ok": true
+        },
+        "wizard-opens-on-first-run": {
+          "detail": "'Set up VoxStride' shown 1.1 s after a plain start (no arguments)",
+          "ok": true
+        }
+      },
+      "provider": "Claude",
+      "requiredPredicates": [
+        "clean-install",
+        "wizard-opens-on-first-run",
+        "step1-consents",
+        "explains-what-a-key-is",
+        "provider-guide-official-links",
+        "key-storage-budget-and-fallback-explained",
+        "test-connection-fails-honestly",
+        "failure-recovery-shown",
+        "provider-attempt-observed-via-proxy",
+        "permission-tutorial-shown",
+        "local-fallback-works-without-a-key",
+        "wizard-finishes",
+        "settings-persisted",
+        "key-in-credential-vault",
+        "diagnostics-view-has-no-key",
+        "diagnostics-report-has-no-key",
+        "no-key-in-app-data",
+        "network-key-only-to-provider"
+      ],
+      "runId": "46680997618",
+      "verdict": "pass"
+    },
+    "v02": {
+      "installerHasNoTestHook": "driver files 0, VoxStride assemblies mentioning it 0",
+      "network": "offline: the proxy refuses every connection",
+      "predicates": {
+        "clean-install": {
+          "detail": "settings.json present: False; credential VoxStride/provider/gemini present: False",
+          "ok": true
+        },
+        "diagnostics-report-has-no-key": {
+          "detail": "report saved through the Save dialog: 6644 B, entries [environment.txt, runs.json, diagnostics-view.txt, voxstride.log]; key hits: []",
+          "ok": true
+        },
+        "diagnostics-view-has-no-key": {
+          "detail": "13811 chars shown; key hits: []",
+          "ok": true
+        },
+        "explains-what-a-key-is": {
+          "detail": "An API key is a long password that lets VoxStride use an AI service from your own account. You create it on the provider's website, copy it, and paste it into the key box here. The provider bills your…",
+          "ok": true
+        },
+        "failure-recovery-shown": {
+          "detail": "fix (internet|connect|firewall): VoxStride couldn't reach the provider. Check the internet connection, VPN or firewall, then test again.",
+          "ok": true
+        },
+        "key-in-credential-vault": {
+          "detail": "Credential Manager VoxStride/provider/gemini: holds the typed key",
+          "ok": true
+        },
+        "key-storage-budget-and-fallback-explained": {
+          "detail": "missing headings: []; storage: Your key is saved only on this PC, in Windows Credential Manager, as a generic credential named \"Vox…; budget: \"Limit reached\" or error 429: Too many requests, the free tier's limit, or your …; fallback: No key? Simple commands still work without any AI: drive space, opening apps, or…",
+          "ok": true
+        },
+        "local-fallback-works-without-a-key": {
+          "detail": "demo reply: ✔ You've got about 26 gigabytes free on drive C, out of about 161 gigabytes — about 16% free. It's getting a bit full.; requests during the demo: []",
+          "ok": true
+        },
+        "network-key-only-to-provider": {
+          "detail": "offline: the proxy refuses every connection; proxy saw 1 requests: generativelanguage.googleapis.com:443 refused x1; key in clear text to the proxy: 0; direct (non-proxy) connections seen: 0 [] in 229 samples",
+          "ok": true
+        },
+        "no-key-in-app-data": {
+          "detail": "6 files scanned under %LOCALAPPDATA%\\VoxStride (logs, settings, databases; UTF-8/UTF-16, whole key or any 12-char piece): hits []",
+          "ok": true
+        },
+        "permission-tutorial-shown": {
+          "detail": "What VoxStride asks before doing: reading things (drive space, file lists, a web page) just happens. Changes you asked for are done and chec…; choices: Include what I say in the diagnostics log on this PC (helps fix recognition problems)=Off, Start VoxStride when I sign in=Off, Never take window screenshots (otherwise VoxStride asks each time it needs one)=Off, Release the microphone while Teams, Zoom or another app uses it=On, Listen for \"Hey VoxStride\" (on this PC)=On, Videos=On, Music=On, Pictures=On, Downloads=On, Documents=On, Desktop=On",
+          "ok": true
+        },
+        "provider-attempt-observed-via-proxy": {
+          "detail": "offline: the proxy refuses every connection; requests during the test: generativelanguage.googleapis.com:443 (refused)",
+          "ok": true
+        },
+        "provider-guide-official-links": {
+          "detail": "key page: Opens https://aistudio.google.com/apikey in your browser; links: Usage -> https://aistudio.google.com/usage | Spending limit -> https://aistudio.google.com/spend | Billing -> https://aistudio.google.com/billing | Open the API key page -> https://aistudio.google.com/apikey; steps shown: 3 (not clicked: no browser opened)",
+          "ok": true
+        },
+        "settings-persisted": {
+          "detail": "FirstRunCompleted=True MicrophoneConsent=False LiveAudioConsentVersion=0 LiveAudioConsentAsked=True ActiveProvider=null (failed test does not activate) LaunchAtLogon=False RunValue=none",
+          "ok": true
+        },
+        "step1-consents": {
+          "detail": "Step 1 of 4; live-audio consent default Off (left off); microphone consent default On, turned off; live text: In Live mode, while VoxStride is listening, your microphone audio is sent to Google Gemini to understand you. It is sent…",
+          "ok": true
+        },
+        "test-connection-fails-honestly": {
+          "detail": "result: ✖ Network error: The proxy tunnel request to proxy 'http://127.0.0.1:62709/' failed with status code '403'.\"",
+          "ok": true
+        },
+        "wizard-finishes": {
+          "detail": "wizard closed after Finish",
+          "ok": true
+        },
+        "wizard-opens-on-first-run": {
+          "detail": "'Set up VoxStride' shown 1.1 s after a plain start (no arguments)",
+          "ok": true
+        }
+      },
+      "provider": "Gemini",
+      "requiredPredicates": [
+        "clean-install",
+        "wizard-opens-on-first-run",
+        "step1-consents",
+        "explains-what-a-key-is",
+        "provider-guide-official-links",
+        "key-storage-budget-and-fallback-explained",
+        "test-connection-fails-honestly",
+        "failure-recovery-shown",
+        "provider-attempt-observed-via-proxy",
+        "permission-tutorial-shown",
+        "local-fallback-works-without-a-key",
+        "wizard-finishes",
+        "settings-persisted",
+        "key-in-credential-vault",
+        "diagnostics-view-has-no-key",
+        "diagnostics-report-has-no-key",
+        "no-key-in-app-data",
+        "network-key-only-to-provider"
+      ],
+      "runId": "46680997618",
+      "verdict": "pass"
+    },
+    "v03": {
+      "installerHasNoTestHook": "driver files 0, VoxStride assemblies mentioning it 0",
+      "network": "online to the provider host only (tunnel), everything else refused",
+      "predicates": {
+        "clean-install": {
+          "detail": "settings.json present: False; credential VoxStride/provider/openai present: False",
+          "ok": true
+        },
+        "diagnostics-report-has-no-key": {
+          "detail": "report saved through the Save dialog: 6349 B, entries [environment.txt, runs.json, diagnostics-view.txt, voxstride.log]; key hits: []",
+          "ok": true
+        },
+        "diagnostics-view-has-no-key": {
+          "detail": "15683 chars shown; key hits: []",
+          "ok": true
+        },
+        "explains-what-a-key-is": {
+          "detail": "An API key is a long password that lets VoxStride use an AI service from your own account. You create it on the provider's website, copy it, and paste it into the key box here. The provider bills your…",
+          "ok": true
+        },
+        "failure-recovery-shown": {
+          "detail": "fix (rejected): The key was rejected. Copy it again from https://platform.openai.com/api-keys (no spaces before or after), or make a new one there.",
+          "ok": true
+        },
+        "key-in-credential-vault": {
+          "detail": "Credential Manager VoxStride/provider/openai: holds the typed key",
+          "ok": true
+        },
+        "key-storage-budget-and-fallback-explained": {
+          "detail": "missing headings: []; storage: Your key is saved only on this PC, in Windows Credential Manager, as a generic credential named \"Vox…; budget: \"Limit reached\" or error 429: Too many requests, the free tier's limit, or your …; fallback: No key? Simple commands still work without any AI: drive space, opening apps, or…",
+          "ok": true
+        },
+        "local-fallback-works-without-a-key": {
+          "detail": "demo reply: ✔ You've got about 26 gigabytes free on drive C, out of about 161 gigabytes — about 16% free. It's getting a bit full.; requests during the demo: []",
+          "ok": true
+        },
+        "network-key-only-to-provider": {
+          "detail": "online to the provider host only (tunnel), everything else refused; proxy saw 1 requests: api.openai.com:443 tunnel x1; key in clear text to the proxy: 0; direct (non-proxy) connections seen: 0 [] in 224 samples",
+          "ok": true
+        },
+        "no-key-in-app-data": {
+          "detail": "6 files scanned under %LOCALAPPDATA%\\VoxStride (logs, settings, databases; UTF-8/UTF-16, whole key or any 12-char piece): hits []",
+          "ok": true
+        },
+        "permission-tutorial-shown": {
+          "detail": "What VoxStride asks before doing: reading things (drive space, file lists, a web page) just happens. Changes you asked for are done and chec…; choices: Include what I say in the diagnostics log on this PC (helps fix recognition problems)=Off, Start VoxStride when I sign in=Off, Never take window screenshots (otherwise VoxStride asks each time it needs one)=Off, Release the microphone while Teams, Zoom or another app uses it=On, Listen for \"Hey VoxStride\" (on this PC)=On, Videos=On, Music=On, Pictures=On, Downloads=On, Documents=On, Desktop=On",
+          "ok": true
+        },
+        "provider-attempt-observed-via-proxy": {
+          "detail": "online to the provider host only (tunnel), everything else refused; requests during the test: api.openai.com:443 (tunnel 685/4849 B)",
+          "ok": true
+        },
+        "provider-guide-official-links": {
+          "detail": "key page: Opens https://platform.openai.com/api-keys in your browser; links: Usage -> https://platform.openai.com/settings/organization/usage | Spending limit -> https://platform.openai.com/settings/organization/limits | Billing -> https://platform.openai.com/settings/organization/billing | Open the API key page -> https://platform.openai.com/api-keys; steps shown: 3 (not clicked: no browser opened)",
+          "ok": true
+        },
+        "settings-persisted": {
+          "detail": "FirstRunCompleted=True MicrophoneConsent=False LiveAudioConsentVersion=0 LiveAudioConsentAsked=True ActiveProvider=null (failed test does not activate) LaunchAtLogon=False RunValue=none",
+          "ok": true
+        },
+        "step1-consents": {
+          "detail": "Step 1 of 4; live-audio consent default Off (left off); microphone consent default On, turned off; live text: In Live mode, while VoxStride is listening, your microphone audio is sent to Google Gemini to understand you. It is sent…",
+          "ok": true
+        },
+        "test-connection-fails-honestly": {
+          "detail": "result: ✖ The API key was rejected.",
+          "ok": true
+        },
+        "wizard-finishes": {
+          "detail": "wizard closed after Finish",
+          "ok": true
+        },
+        "wizard-opens-on-first-run": {
+          "detail": "'Set up VoxStride' shown 1.0 s after a plain start (no arguments)",
+          "ok": true
+        }
+      },
+      "provider": "OpenAI",
+      "requiredPredicates": [
+        "clean-install",
+        "wizard-opens-on-first-run",
+        "step1-consents",
+        "explains-what-a-key-is",
+        "provider-guide-official-links",
+        "key-storage-budget-and-fallback-explained",
+        "test-connection-fails-honestly",
+        "failure-recovery-shown",
+        "provider-attempt-observed-via-proxy",
+        "permission-tutorial-shown",
+        "local-fallback-works-without-a-key",
+        "wizard-finishes",
+        "settings-persisted",
+        "key-in-credential-vault",
+        "diagnostics-view-has-no-key",
+        "diagnostics-report-has-no-key",
+        "no-key-in-app-data",
+        "network-key-only-to-provider"
+      ],
+      "runId": "46680997618",
+      "verdict": "pass"
+    }
+  }
+}

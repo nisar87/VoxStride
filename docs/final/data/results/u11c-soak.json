@@ -1,129 +1,143 @@
 {
   "approvalsWaitingAtEnd": 0,
   "bounded": {
-    "brokerDedupeKeys": 3583,
-    "conversationCarefulRuns": 204,
-    "revokedGrantIds": 716,
+    "brokerDedupeKeys": 4073,
+    "conversationCarefulRuns": 46,
+    "revokedGrantIds": 814,
     "taskCarefulFlags": 0,
     "taskCommandMap": 0,
     "tasksInStore": 200
   },
-  "commit": "8e02b8778fbee156a958f73cbdd9342d87ff394d+worktree",
+  "commit": "4b2158cc7a0eb9f91dad846a5ff6716f7413a779+worktree",
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
   "failures": [],
-  "generatedUtc": "2026-12-01T16:50:16.5081637+00:00",
-  "retainedMbBaseline": 21.39,
-  "retainedMbEnd": 22.77,
+  "generatedUtc": "2026-12-01T16:16:45.4095081+00:00",
+  "retainedMbBaseline": 21.68,
+  "retainedMbEnd": 23.07,
   "samples": [
     {
-      "retainedMb": 21.6,
-      "t": 1,
+      "retainedMb": 21.86,
+      "t": 0.8,
       "tasks": 52,
       "threads": 17,
       "turns": 364
     },
     {
-      "retainedMb": 21.73,
-      "t": 2.1,
+      "retainedMb": 21.99,
+      "t": 1.8,
       "tasks": 102,
       "threads": 17,
       "turns": 714
     },
     {
-      "retainedMb": 21.85,
-      "t": 3.3,
+      "retainedMb": 22.1,
+      "t": 3,
       "tasks": 152,
       "threads": 17,
       "turns": 1064
     },
     {
-      "retainedMb": 21.96,
-      "t": 4.7,
+      "retainedMb": 22.09,
+      "t": 4.2,
       "tasks": 200,
       "threads": 17,
       "turns": 1414
     },
     {
-      "retainedMb": 22.05,
-      "t": 6.2,
+      "retainedMb": 22.18,
+      "t": 5.6,
       "tasks": 200,
       "threads": 17,
       "turns": 1764
     },
     {
-      "retainedMb": 22.12,
-      "t": 7.8,
+      "retainedMb": 22.25,
+      "t": 6.9,
       "tasks": 200,
       "threads": 17,
       "turns": 2114
     },
     {
-      "retainedMb": 22.18,
-      "t": 9.4,
+      "retainedMb": 22.31,
+      "t": 8.2,
       "tasks": 200,
       "threads": 17,
       "turns": 2464
     },
     {
-      "retainedMb": 22.25,
-      "t": 10.7,
+      "retainedMb": 22.38,
+      "t": 9.5,
       "tasks": 200,
       "threads": 17,
       "turns": 2814
     },
     {
-      "retainedMb": 22.34,
-      "t": 12.1,
+      "retainedMb": 22.47,
+      "t": 10.7,
       "tasks": 200,
-      "threads": 16,
+      "threads": 17,
       "turns": 3164
     },
     {
-      "retainedMb": 22.42,
-      "t": 13.6,
+      "retainedMb": 22.55,
+      "t": 12,
       "tasks": 200,
       "threads": 16,
       "turns": 3514
     },
     {
-      "retainedMb": 22.5,
-      "t": 15.1,
+      "retainedMb": 22.64,
+      "t": 13.4,
       "tasks": 200,
       "threads": 16,
       "turns": 3864
     },
     {
-      "retainedMb": 22.62,
-      "t": 16.5,
+      "retainedMb": 22.73,
+      "t": 14.6,
       "tasks": 200,
       "threads": 16,
       "turns": 4214
     },
     {
-      "retainedMb": 22.68,
-      "t": 18,
+      "retainedMb": 22.79,
+      "t": 15.9,
       "tasks": 200,
       "threads": 16,
       "turns": 4564
     },
     {
-      "retainedMb": 22.75,
-      "t": 19.6,
+      "retainedMb": 22.87,
+      "t": 17.2,
       "tasks": 200,
       "threads": 16,
       "turns": 4914
+    },
+    {
+      "retainedMb": 22.93,
+      "t": 18.5,
+      "tasks": 200,
+      "threads": 16,
+      "turns": 5264
+    },
+    {
+      "retainedMb": 22.99,
+      "t": 19.7,
+      "tasks": 200,
+      "threads": 16,
+      "turns": 5614
     }
   ],
   "seconds": 20,
-  "slopeBytesPerTurnSecondHalf": 251,
+  "slopeBytesPerTurnSecondHalf": 231.9,
   "threadsAfter": 16,
-  "threadsBefore": 16,
+  "threadsBefore": 17,
   "turnMs": {
-    "max": 131.067,
-    "n": 5002,
-    "p50": 0.893,
-    "p95": 20.087
+    "max": 100.166,
+    "n": 5688,
+    "p50": 0.766,
+    "p95": 17.704
   },
-  "turns": 5016,
+  "turns": 5702,
   "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks), run alone; retained heap after full compacting GCs with test stand-ins reset; the 2-hour soak is soak.yml (U11C_SOAK_SECONDS=7200)"
 }

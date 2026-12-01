@@ -2,7 +2,7 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `8e02b8778fbee156a958f73cbdd9342d87ff394d` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `4b2158cc7a0eb9f91dad846a5ff6716f7413a779` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
 merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725) at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
@@ -33,21 +33,21 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1800/1800 offline; CI 46659758725 green |
+| Existing functionality | **met** | 1810/1810 offline; CI 46659758725 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **partly met** | final holdout 104/106 positives (98.1 %, then spent), 0 wrong actions; spent sets below 98 % |
-| Familiar multi-step tasks | **not met** | 93/108 (86 %) vs 90 % |
+| Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |
-| Cancellation and effect ownership | **met** | Stop p95 0.417 ms, task Pause observed p95 3.691 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
+| Cancellation and effect ownership | **partly met** | Stop p95 met; task Pause p95 571.9 ms in one Windows CI run (c215f27) |
 | Responsiveness | **partly met** | local acks met; voice latency not measured |
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
 | Resource use | **partly met** | after setup cpu=0.96% ws=142.5 MB private=52.8 MB (CI only) |
-| Startup | **not met** | p95 +18.1 % vs d133566 (matched series, n=24); target ≤ 10 % |
+| Startup | **not measured** | 344.1 ms now; 184.6 and 333.2 ms at the previous commit; baseline 319.9 ms (single samples) |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
-| Usability | **not measured** | walkthrough is an owner step |
+| Usability | **partly met** | wizard walked through by UIA in CI; person + real key: owner |
 | Long sessions | **not measured** | 2 h soak not run |
 
 ## Sanitized source archive

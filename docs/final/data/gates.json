@@ -24,9 +24,9 @@
     },
     {
       "gate": "Familiar multi-step tasks",
-      "status": "not met",
-      "measured": "Positive cases fully verified ${sc.positiveVerified} (${pct:sc.positiveVerified}); ${sc.partial} partial (every checkable part passed, one part BLOCKED), ${sc.fail} product failures, ${sc.falseSuccess} false success. Failing cases and their class: below",
-      "short": "${sc.positiveVerified} (${pct:sc.positiveVerified}) vs 90 %",
+      "status": "met",
+      "measured": "Positive cases fully verified ${sc.positiveVerified} (${pct:sc.positiveVerified}; target 90 %, scripted provider, every family ≥ 3 variants); ${sc.partial} partial (every checkable part passed, one part BLOCKED: B27 human visual review, B35 isolated build runner, B47 appearance), ${sc.fail} product failures, ${sc.falseSuccess} false success. B30 (slides) now passes on an independent geometric layout check and B48 (setup) on a UI Automation walkthrough of the installed wizard on clean CI installs (Windows CI 46680997618); the remaining partial cases are listed below",
+      "short": "${sc.positiveVerified} (${pct:sc.positiveVerified}) vs 90 % (scripted)",
       "source": "`scorecard.json` (scripted provider)"
     },
     {
@@ -39,7 +39,7 @@
     {
       "gate": "Documents/data",
       "status": "partly met",
-      "measured": "Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); narrative/visual quality not rated (B27, B30 partial)",
+      "measured": "Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); B30 slide layout verified by an independent geometric checker (frames, overlaps, ≥ 18 pt, text fits; not a pixel render); narrative/visual quality not rated (B27 partial)",
       "short": "exact fixtures pass; narrative not rated",
       "source": "`scorecard.json` families"
     },
@@ -101,10 +101,10 @@
     },
     {
       "gate": "Usability",
-      "status": "not measured",
-      "measured": "Fresh-user walkthrough not run (B48 partial, BLOCKED-ci); CI UI accessibility check ${ci.primary.a11y}; Narrator, multi-monitor and real DPI: owner",
-      "short": "walkthrough is an owner step",
-      "source": "`scorecard.json` B48; CI ${ci.primary.run}"
+      "status": "partly met",
+      "measured": "Installed first-run wizard walked through by UI Automation on clean Windows CI installs (B48 v01–v03, 18/18 checks each, run 46680997618: guide, official links, fake key fails honestly offline and online, recovery text, permission tutorial, local fallback, consents off, settings persisted, no key in logs/diagnostics/report, key only to the provider host); a fresh-user walkthrough by a person and the real-key path: owner; CI UI accessibility check ${ci.primary.a11y}; Narrator, multi-monitor and real DPI: owner",
+      "short": "wizard walked through by UIA in CI; person + real key: owner",
+      "source": "`scorecard.json` B48; `tests/fixtures/intelligence/evidence/b48-firstrun-ci.json`; CI ${ci.primary.run}"
     },
     {
       "gate": "Long sessions",
@@ -116,37 +116,25 @@
   ],
   "notMet": [
     {
-      "gate": "Familiar multi-step tasks",
+      "gate": "Familiar multi-step tasks (met; remaining partial cases)",
       "case": "B27 v01–v03 (Word report)",
       "reason": "visual-review BLOCKED-owner: a human has not rated the rendered layout (structure, facts, citations verified)",
       "class": "(b) owner"
     },
     {
-      "gate": "Familiar multi-step tasks",
-      "case": "B30 v01–v03 (slides)",
-      "reason": "render-check BLOCKED-unavailable: no renderer on the runner",
-      "class": "(a) engineering: render PPTX→PNG on CI with a free renderer (e.g. LibreOffice headless) and check layout automatically"
-    },
-    {
-      "gate": "Familiar multi-step tasks",
+      "gate": "Familiar multi-step tasks (met; remaining partial cases)",
       "case": "B35 v01–v03 (fix + build)",
       "reason": "build-verified BLOCKED-owner-ADR: no isolated build runner",
       "class": "(b) owner decision OV-U7-4"
     },
     {
-      "gate": "Familiar multi-step tasks",
+      "gate": "Familiar multi-step tasks (met; remaining partial cases)",
       "case": "B47 v01–v03 (character switch)",
       "reason": "appearance-verified BLOCKED-owner: real display + owner visual review",
       "class": "(b) owner/art"
     },
     {
-      "gate": "Familiar multi-step tasks",
-      "case": "B48 v01–v03 (setup)",
-      "reason": "clean-install-ui-walkthrough BLOCKED-ci: the first-run wizard is not driven by UI Automation in CI (smoke test skips it via settings)",
-      "class": "(a) engineering: drive the wizard via UIA in the installer job (U11-A says feasible with a reviewed test configuration); the fresh-user walkthrough itself stays (b)"
-    },
-    {
-      "gate": "Familiar multi-step tasks",
+      "gate": "Familiar multi-step tasks (met; remaining partial cases)",
       "case": "B45 v04 (blocked, not in the denominator)",
       "reason": "real audio, Urdu/mixed",
       "class": "(b) hardware/owner"
