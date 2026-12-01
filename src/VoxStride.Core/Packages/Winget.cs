@@ -100,6 +100,8 @@ public static class WingetArgs
         return source;
     }
 
+    private static string ScopeArg(PackageScope s) => s == PackageScope.Machine ? "machine" : "user";
+
     public static WingetCommand Version() => new("version", ["--version"], false);
 
     public static WingetCommand Search(string query, string source, int count)
@@ -109,11 +111,14 @@ public static class WingetArgs
         return new("search", ["search", "--query", query, "--source", Src(source), "--count", count.ToString(CultureInfo.InvariantCulture), "--disable-interactivity"], false);
     }
 
-    public static WingetCommand Show(string id, string source, string? version = null)
+    /// <summary>show: with <paramref name="scope"/> set, winget selects the installer exactly as install --scope does, so
+    /// the installer type/URL/SHA-256 shown on the card are the ones that install will use (review G2-2).</summary>
+    public static WingetCommand Show(string id, string source, string? version = null, PackageScope? scope = null)
     {
         Check(PackagePolicy.IsValidId(id, source), "id");
         var a = new List<string> { "show", "--id", id, "--exact", "--source", Src(source) };
         if (version is not null) { Check(PackagePolicy.IsValidVersion(version), "version"); a.Add("--version"); a.Add(version); }
+        if (scope is { } sc) { a.Add("--scope"); a.Add(ScopeArg(sc)); }
         a.Add("--disable-interactivity");
         return new("show", a, false);
     }
@@ -132,7 +137,7 @@ public static class WingetArgs
         var a = new List<string> { "install", "--id", id, "--exact" };
         if (version is not null) { Check(PackagePolicy.IsValidVersion(version), "version"); a.Add("--version"); a.Add(version); }
         else Check(source == PackagePolicy.StoreSource, "version (required for the winget source)");
-        a.AddRange(["--source", Src(source), "--scope", scope == PackageScope.Machine ? "machine" : "user", "--interactive", "--no-upgrade", "--disable-interactivity"]);
+        a.AddRange(["--source", Src(source), "--scope", ScopeArg(scope), "--interactive", "--no-upgrade", "--disable-interactivity"]);
         if (acceptPackageAgreements) a.Add(AcceptPackageAgreements);
         if (acceptSourceAgreements) a.Add(AcceptSourceAgreements);
         return new("install", a, true);
@@ -166,6 +171,9 @@ public interface IWingetJob
     Task<bool> WaitAsync(TimeSpan max, CancellationToken ct);
     /// <summary>The last part of winget's output (for logs; untrusted).</summary>
     string OutputTail { get; }
+    /// <summary>Process id and start time, persisted so a restarted VoxStride can still tell whether it is running.</summary>
+    int? ProcessId { get; }
+    DateTime? ProcessStartUtc { get; }
 }
 
 /// <summary>
@@ -179,6 +187,9 @@ public interface IWingetHost
     WingetLocation? Locate(out string reason);
     Task<WingetRun> RunAsync(WingetLocation winget, WingetCommand command, TimeSpan timeout, CancellationToken ct);
     IWingetJob? Start(WingetLocation winget, WingetCommand command);
+    /// <summary>After a restart: the install/upgrade process with this id AND start time, or an ended job (exit code
+    /// unknown) if it is gone. Never starts or stops anything.</summary>
+    IWingetJob Reattach(int processId, DateTime processStartUtc);
 }
 
 /// <summary>winget exit codes this adapter explains (winget-cli doc/windows/package-manager/winget/returnCodes.md).</summary>
@@ -245,17 +256,27 @@ public static class WingetText
 {
     private static readonly Regex Ansi = new(@"\x1B\[[0-9;?]*[ -/]*[@-~]|\x1B\][^\x07]*\x07", RegexOptions.CultureInvariant);
 
-    public static IReadOnlyList<string> Lines(string output)
+    /// <summary>One output line; <see cref="Tainted"/> when a carriage return was embedded in real text (not winget's
+    /// spinner redraw), i.e. a value tried to overwrite what is displayed. Tainted lines are parse failures.</summary>
+    public readonly record struct Line(string Text, bool Tainted);
+
+    // winget redraws a spinner (- \\ | /) and download progress bars (blocks, digits, "MB / 3 MB", "%") with \r; nothing else
+    private static readonly Regex Progress = new(@"\A[\s\u2580-\u259F\d.,/%]*(?:[KMG]?B)?[\s\u2580-\u259F\d.,/%]*(?:[KMG]?B)?\s*\z", RegexOptions.CultureInvariant);
+    private static bool Spinner(string segment) => segment.Trim() is var t && (t.Length <= 1 && t.All(c => c is '-' or '\\' or '|' or '/') || Progress.IsMatch(t));
+
+    public static IReadOnlyList<Line> Lines(string output)
     {
         var text = Ansi.Replace(output ?? "", "");
-        var lines = new List<string>();
+        var lines = new List<Line>();
         foreach (var raw in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
-            var cr = raw.LastIndexOf('\r');
-            var line = cr >= 0 ? raw[(cr + 1)..] : raw;
+            var segments = raw.Split('\r');
+            // only spinner frames ("-", "\\", "|", "/", blank) may be overwritten; any other text before a \r is an attack or garbage
+            var tainted = segments.Length > 1 && segments[..^1].Any(seg => !Spinner(seg));
+            var line = segments[^1];
             var sb = new StringBuilder(line.Length);
             foreach (var c in line) if (!char.IsControl(c) || c == '\t') sb.Append(c == '\t' ? ' ' : c);
-            lines.Add(sb.ToString().TrimEnd());
+            lines.Add(new Line(sb.ToString().TrimEnd(), tainted));
         }
         return lines;
     }
@@ -282,11 +303,12 @@ public static class WingetTable
     public static IReadOnlyList<IReadOnlyList<string>> Parse(string output, out int headerColumns)
     {
         headerColumns = 0;
-        var lines = WingetText.Lines(output);
+        var all = WingetText.Lines(output);
+        var lines = all.Select(l => l.Text).ToList();
         var dash = -1;
         for (var i = 1; i < lines.Count; i++)
             if (lines[i].Length >= 10 && lines[i].All(c => c == '-')) { dash = i; break; }
-        if (dash < 1) return [];
+        if (dash < 1 || all[dash - 1].Tainted) return [];
         var header = lines[dash - 1];
         var starts = new List<int>();
         var col = 0;
@@ -302,6 +324,7 @@ public static class WingetTable
         {
             var line = lines[r];
             if (line.Trim().Length == 0) break;                      // the table ends at the first empty line
+            if (all[r].Tainted) continue;                            // a row that overwrote itself is dropped, never repaired
             var cells = new string[starts.Count];
             var sb = new StringBuilder();
             var cell = 0; col = 0;
@@ -360,7 +383,9 @@ public static class WingetParsers
     /// <summary>Parses <c>winget show</c> (English key names; other display languages give a manifest with only the id).</summary>
     public static PackageManifest? Show(string output)
     {
-        var lines = WingetText.Lines(output);
+        var parsed = WingetText.Lines(output);
+        if (parsed.Any(l => l.Tainted)) return null;                 // a field that overwrote other text: refuse the whole answer
+        var lines = parsed.Select(l => l.Text).ToList();
         string? id = null, name = null;
         var top = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var sections = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -381,10 +406,20 @@ public static class WingetParsers
                 if (colon <= 0) { section = null; continue; }
                 var key = line[..colon].Trim();
                 var value = line[(colon + 1)..].Trim();
+                if (top.ContainsKey(key) || sections.ContainsKey(key)) return null;   // duplicate key: ambiguous, refuse
                 if (value.Length == 0) { section = key; sections[key] = []; }
-                else { section = null; top.TryAdd(key, value); }
+                else { section = null; top[key] = value; }
             }
-            else if (section is not null) sections[section].Add(line.Trim());
+            else if (section is not null)
+            {
+                var item = line.Trim();
+                // a key inside a section (Installer Url, Pricing, …) may appear only once
+                var c = item.IndexOf(':');
+                if (c > 0 && !section.Equals("Tags", StringComparison.OrdinalIgnoreCase) && !section.Equals("Dependencies", StringComparison.OrdinalIgnoreCase)
+                    && !section.Equals("Agreements", StringComparison.OrdinalIgnoreCase)
+                    && sections[section].Any(e => e.IndexOf(':') == c && e[..c].Equals(item[..c], StringComparison.OrdinalIgnoreCase))) return null;
+                sections[section].Add(item);
+            }
         }
         if (id is null) return null;
         string? T(string k) => top.TryGetValue(k, out var v) && v.Length > 0 ? v : null;
@@ -421,7 +456,9 @@ public sealed record PackageManifest(
     string? Pricing, string? FreeTrial, IReadOnlyList<string> Agreements, IReadOnlyList<string> Dependencies, IReadOnlyList<string> Tags)
 {
     /// <summary>The fields an approval binds: a change in any of them after approval means the user didn't approve it.</summary>
-    public string BindingText() => string.Join("\n", Id, Version, Publisher, InstallerType, InstallerUrl, InstallerSha256, License, Pricing, string.Join("|", Agreements), string.Join("|", Dependencies));
+    public string BindingText() => string.Join("\n", Id, Name, Version, Publisher, PublisherUrl, Homepage, License, LicenseUrl, Copyright,
+        InstallerType, InstallerUrl, InstallerSha256, Pricing, FreeTrial, string.Join("|", Agreements), string.Join("|", Dependencies),
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes((Description ?? "") + "\u0001" + string.Join("|", Tags)))));
 
     public string? InstallerHost => InstallerUrl is not null && Uri.TryCreate(InstallerUrl, UriKind.Absolute, out var u) ? u.Host : null;
 }

@@ -236,7 +236,7 @@ public sealed class PackageTests : IDisposable
         Assert.Equal("install | --id | VideoLAN.VLC | --exact | --version | 3.0.21 | --source | winget | --scope | user | --interactive | --no-upgrade | --disable-interactivity", Vec(job));
         Assert.True(r.Verified, r.Message);
         Assert.Equal(ToolOutcome.Success, r.Outcome);
-        Assert.Contains("winget lists that version and Windows' installed apps list shows VLC media player 3.0.21", r.Message);
+        Assert.Contains("winget lists that version and Windows' installed apps list has a matching entry (VLC media player 3.0.21)", r.Message);
     }
 
     [Fact]
@@ -535,7 +535,7 @@ public sealed class PackageTests : IDisposable
     [Fact]
     public void Verification_needs_both_winget_and_windows_inventory()
     {
-        var a = new PackageAttempt("install", "A.B", "winget", "Some App", "1.2", null, [], new DoneJob(0), DateTimeOffset.UtcNow);
+        var a = new PackageAttempt("install", "A.B", "winget", "Some App", null, "1.2", null, [], new DoneJob(0), DateTimeOffset.UtcNow);
         Assert.True(PackageEvidence.Judge(new PackageEvidence.Result(true, "1.2", true, ["Some App 1.2"], null), a, 0).Verified);
         Assert.False(PackageEvidence.Judge(new PackageEvidence.Result(true, "1.2", false, [], null), a, 0).Verified);
         Assert.False(PackageEvidence.Judge(new PackageEvidence.Result(false, null, true, ["Some App 1.2"], null), a, 0).Verified);
@@ -554,6 +554,8 @@ public sealed class PackageTests : IDisposable
         public int? ExitCode => code;
         public Task<bool> WaitAsync(TimeSpan max, CancellationToken ct) => Task.FromResult(true);
         public string OutputTail => "";
+        public int? ProcessId => null;
+        public DateTime? ProcessStartUtc => null;
     }
 
     // ---------------- policy placement ----------------
@@ -594,5 +596,6 @@ public sealed class PackageTests : IDisposable
         Assert.Empty(p.Winget.Commands);
         Assert.Equal(0, p.Winget.Locates);
         Assert.Equal(0, p.Apps.Reads);
+        Assert.Equal(0, p.Store.Loads);
     }
 }

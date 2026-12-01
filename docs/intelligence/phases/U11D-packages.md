@@ -51,7 +51,7 @@ parsers, cost heuristic, version compare), `src/VoxStride.Core/Tools/PackageTool
 
 ## Tests
 
-Offline harness after merging main: **1581 passed, 0 failed** (1507 at the branch base; 1579 before the merge). New: `tests/VoxStride.Tests/Intelligence/PackageTests.cs`
+Offline harness after merging main and the review fixes: **1595 passed, 0 failed** (1581 before the review) (1507 at the branch base; 1579 before the merge). New: `tests/VoxStride.Tests/Intelligence/PackageTests.cs`
 (72 cases incl. theories) over `PackageFakes.cs` (fake winget answering in winget's text format; no process exists):
 exact argument vectors for every template; forbidden options never emitted; injection refused for ids (`x; rm`,
 `--override`, `-h`, spaces, quotes, newline, unicode hyphen/em dash, `&`, `|`, paths, URLs, fullwidth, bidi), versions and
@@ -75,6 +75,21 @@ signer `CN=Microsoft Corporation, O=Microsoft Corporation, …`; `--version` v1.
 works); `search PowerToys` parsed (Microsoft.PowerToys@0.102.3101 first); `show` parsed id/version/publisher/MIT/
 github.com/SHA-256 present → `free_licence`; `list` of a non-installed id → 0x8A150014; `list Git.Git` → row "Git 2.56.1".
 Nothing installed, no setting changed, no agreement accepted.
+
+## Independent security review of cd1d321 (all fixed, `PackageReviewTests`)
+
+| # | Finding | Fix | Failing-before evidence (fix reverted → test fails) |
+|---|---|---|---|
+| G2-1 | Third-party text reached the model unmarked (refusals, install/update/check results incl. failures, verification text) | Every install/update/check result is wrapped `untrusted: true` on all paths; validation refusals carry only the validated id and pattern-checked versions (`SafeVersion`) | marker removed → `G2_1_an_instruction_like_package_name_turns_careful_mode_on_for_every_outcome`; old refusal text → `G2_1_refusals_returned_without_a_marker_carry_no_third_party_text` |
+| G2-2 | Card's installer not bound to the install scope | `winget show` gets the same `--scope` in validation and in the re-check before start | scope dropped → `G2_2_show_uses_the_install_scope…` |
+| G2-3 | `\r` inside values and first-wins duplicate keys | Text before a `\r` other than winget's spinner/progress redraw taints the line (show → refused, table row dropped); duplicate top-level or section keys → refused | each reverted → `G2_3_embedded_carriage_returns_and_duplicate_keys_are_parse_failures` |
+| G2-4 | Two-way substring / version-only registration match | Exact normalised name (brackets, version/arch words removed) AND publisher (company suffixes ignored) when both known; documented that winget list and ARP are not independent | old match → `G2_4_an_unrelated_registration…`, `G2_4_a_registration_from_another_publisher…` |
+| G2-5 | Agreements cut to 200 chars but accepted | Shown in full (≤ 40 lines × 1000 chars, no control chars) or not accepted (card says so; winget stops) | flag always passed → `G2_5_agreements_are_shown_in_full_or_not_accepted` |
+| G2-6 | Binding missed card fields | `BindingText` adds name, publisher URL, homepage, licence URL, copyright, free trial and a SHA-256 of description + tags | name/licence removed → `G2_6_…(name)`, `(license)` |
+| G2-7 | Signer substring match; Process not disposed; attempts lost on restart | RDN parse (exactly one CN and one O = "Microsoft Corporation"; root not pinned, residual); exit code captured on `Exited` and the Process disposed; `JsonPackageAttemptStore` (`%LOCALAPPDATA%\VoxStride\package-attempts.json`, ≤ 16, ids/versions only, tampered entries ignored) and `IWingetHost.Reattach(pid, start time)` | store ignored → `G2_7_an_install_running_across_a_restart…`; RDN cases in `WingetWindowsTests.Signer_check_requires_microsoft_corporation` (Windows CI) |
+
+Residuals: `apps_update_package` shows the manifest without `--scope` (winget upgrades in the installed scope, which
+VoxStride can't read reliably); architecture/locale selection is winget's default for both show and install on the same PC.
 
 ## Not done / BLOCKED (honest)
 

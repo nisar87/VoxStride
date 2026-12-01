@@ -28,15 +28,71 @@ public sealed class PackageServices(IWingetHost winget, IInstalledAppInventory a
     /// broker's 60 s step timeout; the installer keeps going and is reconciled by apps_check_package).</summary>
     public TimeSpan InstallWait { get; init; } = TimeSpan.FromSeconds(25);
 
+    /// <summary>Where unreconciled attempts are kept across restarts (review G2-7). Null = this session only.</summary>
+    public IPackageAttemptStore? Store { get; init; }
+
     private readonly ConcurrentDictionary<string, PackageAttempt> _attempts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock _gate = new();
+    private bool _loaded;
+
+    /// <summary>Loads persisted attempts once, on the first package tool call (nothing is read at startup).</summary>
+    private void EnsureLoaded()
+    {
+        lock (_gate)
+        {
+            if (_loaded) return;
+            _loaded = true;
+            if (Store is null) return;
+            foreach (var p in Store.Load())
+            {
+                if (!PackagePolicy.IsValidId(p.Id, p.Source) || p.Operation is not ("install" or "update")) continue;   // a tampered file adds nothing
+                var job = p.ProcessId is { } pid && p.ProcessStartUtc is { } st ? Winget.Reattach(pid, st) : new EndedJob();
+                var before = (p.Before ?? []).Select(b => new InstalledApp(b.Id, "", null, b.Version, null, null, "", null, null, false)).ToList();
+                _attempts.TryAdd(p.Source + ":" + p.Id, new PackageAttempt(p.Operation, p.Id, p.Source, p.Name, p.Publisher, p.TargetVersion, p.VersionBefore, before, job, p.StartedAt, Restored: true));
+            }
+        }
+    }
+
+    private void Save()
+    {
+        if (Store is null) return;
+        try
+        {
+            Store.Save(_attempts.Values.Select(a => new PersistedPackageAttempt(a.Operation, a.Id, a.Source, a.Name, a.Publisher, a.TargetVersion, a.VersionBefore,
+                a.InventoryBefore.Select(b => new PersistedRegistration(b.Id, b.Version)).ToList(), a.Job.ProcessId, a.Job.ProcessStartUtc, a.StartedAt)).ToList());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("packages", "attempt list could not be saved", ex); }
+    }
 
     internal void Remember(PackageAttempt a)
     {
+        EnsureLoaded();
         if (_attempts.Count >= 16) foreach (var old in _attempts.Where(kv => kv.Value.Job.HasExited).Select(kv => kv.Key).ToList()) _attempts.TryRemove(old, out _);
         _attempts[a.Source + ":" + a.Id] = a;
+        Save();
     }
 
-    public PackageAttempt? Attempt(string source, string id) => _attempts.TryGetValue(source + ":" + id, out var a) ? a : null;
+    /// <summary>An attempt whose end was observed and checked against the PC is forgotten (also on disk).</summary>
+    internal void Reconciled(PackageAttempt a)
+    {
+        if (_attempts.TryGetValue(a.Source + ":" + a.Id, out var cur) && ReferenceEquals(cur, a) && _attempts.TryRemove(a.Source + ":" + a.Id, out _)) Save();
+    }
+
+    public PackageAttempt? Attempt(string source, string id)
+    {
+        EnsureLoaded();
+        return _attempts.TryGetValue(source + ":" + id, out var a) ? a : null;
+    }
+
+    private sealed class EndedJob : IWingetJob
+    {
+        public bool HasExited => true;
+        public int? ExitCode => null;
+        public Task<bool> WaitAsync(TimeSpan max, CancellationToken ct) => Task.FromResult(true);
+        public string OutputTail => "";
+        public int? ProcessId => null;
+        public DateTime? ProcessStartUtc => null;
+    }
 
     internal WingetLocation? Locate(out string reason) => Winget.Locate(out reason);
 
@@ -44,14 +100,14 @@ public sealed class PackageServices(IWingetHost winget, IInstalledAppInventory a
         await Winget.RunAsync(w, c, timeout ?? QueryTimeout, ct).ConfigureAwait(false);
 
     /// <summary>winget show for one exact package (optionally a version). Null manifest + reason on failure.</summary>
-    internal async Task<(PackageManifest? Manifest, string? Error)> ShowAsync(WingetLocation w, string id, string source, string? version, CancellationToken ct, TimeSpan? timeout = null)
+    internal async Task<(PackageManifest? Manifest, string? Error)> ShowAsync(WingetLocation w, string id, string source, string? version, CancellationToken ct, TimeSpan? timeout = null, PackageScope? scope = null)
     {
-        var run = await Run(w, WingetArgs.Show(id, source, version), ct, timeout).ConfigureAwait(false);
+        var run = await Run(w, WingetArgs.Show(id, source, version, scope), ct, timeout).ConfigureAwait(false);
         if (run.TimedOut) return (null, "winget took too long to answer");
         if (run.ExitCode is WingetCodes.NoApplicationsFound or WingetCodes.NoManifestFound) return (null, version is null ? "winget has no package with exactly that id" : $"winget has no version {version} of that package");
         if (run.ExitCode != 0) return (null, $"winget reported an error ({WingetCodes.Hex(run.ExitCode)})");
         var m = WingetParsers.Show(run.Output);
-        if (m is null || !string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) return (null, "winget's answer didn't name the requested package");
+        if (m is null || !string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) return (null, "winget's answer couldn't be read safely or didn't name the requested package");
         return (m, null);
     }
 
@@ -66,13 +122,71 @@ public sealed class PackageServices(IWingetHost winget, IInstalledAppInventory a
     }
 
     internal static string Clean(string? s, int max = 120) => s is null ? "" : FriendlyNames.Clean(s, max);
+
+    /// <summary>A version for a message the broker returns WITHOUT an untrusted marker (validation refusals): only text
+    /// that passed the version pattern, never free third-party text (review G2-1).</summary>
+    internal static string SafeVersion(string? v) => PackagePolicy.IsValidVersion(v) ? v! : "an unreadable version";
+
+    /// <summary>Every install/update/check result carries third-party text (names, versions, registrations): marked
+    /// untrusted on every path, so careful mode follows (review G2-1).</summary>
+    internal static ToolResult Untrusted(ToolResult r)
+    {
+        var st = r.ObservedState as JsonObject ?? new JsonObject();
+        st["untrusted"] = true;
+        return r with { ObservedState = st };
+    }
 }
 
-/// <summary>One install/upgrade started in this session, with the inventory before it (for reconciliation).</summary>
-public sealed record PackageAttempt(string Operation, string Id, string Source, string Name, string TargetVersion, string? VersionBefore,
-    IReadOnlyList<InstalledApp> InventoryBefore, IWingetJob Job, DateTimeOffset StartedAt);
+/// <summary>Persists unreconciled install/update attempts (no names of other apps: only registration ids and versions).</summary>
+public interface IPackageAttemptStore
+{
+    IReadOnlyList<PersistedPackageAttempt> Load();
+    void Save(IReadOnlyList<PersistedPackageAttempt> attempts);
+}
 
-/// <summary>Independent evidence after an install/upgrade: winget's own list and Windows' installed-apps registrations.</summary>
+public sealed record PersistedRegistration(string Id, string? Version);
+public sealed record PersistedPackageAttempt(string Operation, string Id, string Source, string Name, string? Publisher, string TargetVersion, string? VersionBefore,
+    IReadOnlyList<PersistedRegistration>? Before, int? ProcessId, DateTime? ProcessStartUtc, DateTimeOffset StartedAt);
+
+/// <summary>JSON file store under VoxStride's own app-data folder (bounded to 16 entries; a damaged file is ignored).</summary>
+public sealed class JsonPackageAttemptStore(string path) : IPackageAttemptStore
+{
+    private static readonly System.Text.Json.JsonSerializerOptions Options = new() { WriteIndented = false };
+
+    public IReadOnlyList<PersistedPackageAttempt> Load()
+    {
+        try
+        {
+            if (!File.Exists(path) || new FileInfo(path).Length > 256 * 1024) return [];
+            return (System.Text.Json.JsonSerializer.Deserialize<List<PersistedPackageAttempt>>(File.ReadAllText(path), Options) ?? []).Take(16).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            Log.Warn("packages", "attempt list unreadable; ignored", ex);
+            return [];
+        }
+    }
+
+    public void Save(IReadOnlyList<PersistedPackageAttempt> attempts)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(attempts.Take(16).ToList(), Options));
+        File.Move(tmp, path, true);
+    }
+}
+
+/// <summary>One install/upgrade started by VoxStride, with the inventory before it (for reconciliation). Restored = loaded
+/// after a restart (exit code unknown; only the PC's state decides).</summary>
+public sealed record PackageAttempt(string Operation, string Id, string Source, string Name, string? Publisher, string TargetVersion, string? VersionBefore,
+    IReadOnlyList<InstalledApp> InventoryBefore, IWingetJob Job, DateTimeOffset StartedAt, bool Restored = false);
+
+/// <summary>
+/// Evidence after an install/upgrade: winget's list and Windows' uninstall registrations (U6 inventory). NOTE: these are
+/// not independent witnesses — winget list itself reads the same registrations (plus its own correlation). Requiring both
+/// is a consistency check: the exact version must be reported by winget AND a new/changed registration must carry this
+/// package's exact (normalised) name and, when both are known, its publisher (review G2-4).
+/// </summary>
 public static class PackageEvidence
 {
     public sealed record Result(bool WingetShowsTarget, string? WingetVersion, bool InventoryChanged, IReadOnlyList<string> InventoryChanges, string? WingetError);
@@ -95,18 +209,34 @@ public static class PackageEvidence
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { err = "winget took too long to answer"; }
         }
         var changes = Changes(a.InventoryBefore, s.Apps.Read());
-        // the registration must relate to this package: same version, or a name that matches the package's name
-        var related = changes.Where(c => PackageVersions.Same(c.Version, a.TargetVersion) || NameMatches(c.Name, a.Name)).ToList();
+        // only a registration with this package's exact normalised name (and publisher when both are known) counts;
+        // a version that happens to match on an unrelated app is not evidence
+        var related = changes.Where(c => NameMatches(c.Name, a.Name) && PublisherMatches(c.Publisher, a.Publisher)).ToList();
         return new Result(row is not null && PackageVersions.Same(row.Version, a.TargetVersion), row?.Version, related.Count > 0,
             related.Select(c => PackageServices.Clean(c.Name, 80) + (c.Version is { } v ? " " + PackageServices.Clean(v, 40) : "")).ToList(), err);
     }
 
+    private static readonly System.Text.RegularExpressions.Regex Bracketed = new(@"\([^)]*\)|\[[^\]]*\]", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex VersionWord = new(@"\A(?:v?\d+(?:[.\-_]\d+)*|x64|x86|arm64|64-bit|32-bit)\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly HashSet<string> CompanyWords = new(StringComparer.OrdinalIgnoreCase) { "inc", "ltd", "llc", "gmbh", "corp", "corporation", "co", "limited", "ag", "sa", "bv" };
+
+    /// <summary>Exact match after normalising: brackets "(x64)" and version/architecture words removed, letters and digits
+    /// only, case-insensitive. No substring matching either way.</summary>
     internal static bool NameMatches(string registration, string package)
     {
-        static string Key(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        static string Key(string s) => string.Concat(Bracketed.Replace(s, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !VersionWord.IsMatch(w)).Select(w => new string(w.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray())));
         var r = Key(registration); var p = Key(package);
-        if (p.Length < 3 || r.Length < 3) return false;
-        return r.Contains(p, StringComparison.Ordinal) || p.Contains(r, StringComparison.Ordinal);
+        return p.Length >= 2 && r == p;
+    }
+
+    /// <summary>Publishers must match (company suffixes ignored) when both are known; unknown on either side doesn't block.</summary>
+    internal static bool PublisherMatches(string? registration, string? package)
+    {
+        if (string.IsNullOrWhiteSpace(registration) || string.IsNullOrWhiteSpace(package)) return true;
+        static string Key(string s) => string.Concat(s.Split([' ', ',', '.'], StringSplitOptions.RemoveEmptyEntries).Where(w => !CompanyWords.Contains(w))
+            .Select(w => new string(w.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray())));
+        return Key(registration) == Key(package);
     }
 
     /// <summary>Verified only when BOTH winget lists the target version and Windows' installed apps show a matching new or
@@ -116,7 +246,7 @@ public static class PackageEvidence
         var name = PackageServices.Clean(a.Name, 80);
         var restart = exitCode is { } c && WingetCodes.RestartNeeded(c);
         if (e.WingetShowsTarget && e.InventoryChanged && !restart)
-            return new ToolVerification(true, ToolOutcome.Success, $"{name} {a.TargetVersion} is installed: winget lists that version and Windows' installed apps list shows {string.Join(", ", e.InventoryChanges)}.");
+            return new ToolVerification(true, ToolOutcome.Success, $"{name} {a.TargetVersion} is installed: winget lists that version and Windows' installed apps list has a matching entry ({string.Join(", ", e.InventoryChanges)}).");
         if (restart)
             return new ToolVerification(false, ToolOutcome.Partial, $"{name}: the installer says Windows must restart to finish. After you restart, ask me to check it.");
         if (e.WingetShowsTarget)
@@ -224,7 +354,10 @@ public sealed class AppsCheckPackageTool(PackageServices s) : ToolBase
         return ValueTask.FromResult(ToolValidation.Valid());
     }
 
-    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct) =>
+        PackageServices.Untrusted(await CheckAsync(args, ct).ConfigureAwait(false));
+
+    private async Task<ToolResult> CheckAsync(JsonObject args, CancellationToken ct)
     {
         var id = Str(args, "packageId");
         var src = Str(args, "source", PackagePolicy.WingetSource);
@@ -253,7 +386,9 @@ public sealed class AppsCheckPackageTool(PackageServices s) : ToolBase
             state["wingetShowsTarget"] = e.WingetShowsTarget;
             state["installedAppsChanges"] = new JsonArray(e.InventoryChanges.Select(x => (JsonNode)x!).ToArray());
             state["verified"] = verdict.Verified;
+            state["restoredAfterRestart"] = attempt.Restored;
             msg = verdict.Message ?? "";
+            if (e.WingetError is null) s.Reconciled(attempt);         // its end was observed and checked against the PC
             return ToolResult.Ok(state, msg, true);
         }
         if (w is null) return ToolResult.Fail("winget_unavailable", why);
@@ -298,16 +433,18 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
 
         // reconcile first: never start a second action for a package whose last one hasn't been accounted for
         if (S.Attempt(src, id) is { } prior && !prior.Job.HasExited)
-            return ToolValidation.Invalid("package_action_in_progress", $"The earlier {prior.Operation} of {PackageServices.Clean(prior.Name, 80)} is still running. Let it finish, then I'll check it (apps_check_package) before anything else.");
+            return ToolValidation.Invalid("package_action_in_progress", $"The earlier {prior.Operation} of {prior.Id} is still running. Let it finish, then I'll check it (apps_check_package) before anything else.");
 
         var (before, listErr) = await S.ListAsync(w, id, src, ct).ConfigureAwait(false);
         if (listErr is not null) return ToolValidation.Invalid("winget_error", $"I couldn't check what is installed: {listErr}.");
         if (!IsUpdate && before is not null)
-            return ToolValidation.Invalid("already_installed", $"{PackageServices.Clean(before.Name, 80)} {before.Version} is already installed. I can update it instead.");
+            return ToolValidation.Invalid("already_installed", $"{id} {PackageServices.SafeVersion(before.Version)} is already installed. I can update it instead.");
         if (IsUpdate && before is null)
             return ToolValidation.Invalid("not_installed", $"{id} isn't installed (according to winget), so there's nothing to update.");
 
-        var (m, err) = await S.ShowAsync(w, id, src, version, ct).ConfigureAwait(false);
+        // install: show with the same --scope install will use, so the card's installer is the one that runs (review G2-2).
+        // upgrade keeps the installed scope (winget decides from what is installed); see the phase record.
+        var (m, err) = await S.ShowAsync(w, id, src, version, ct, scope: IsUpdate ? null : scope).ConfigureAwait(false);
         if (m is null) return ToolValidation.Invalid("package_not_found", $"I couldn't read that package's details: {err}.");
         var target = version ?? m.Version;
         if (src == PackagePolicy.WingetSource && (!PackagePolicy.IsValidVersion(target) || (version is not null && !string.Equals(m.Version, version, StringComparison.Ordinal))))
@@ -317,12 +454,15 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         if (IsUpdate)
         {
             var cmp = PackageVersions.Compare(target, before!.Version);
-            if (cmp is <= 0) return ToolValidation.Invalid("no_update_available", $"{PackageServices.Clean(before.Name, 80)} {before.Version} is already the newest version I can offer ({target}).");
+            if (cmp is <= 0) return ToolValidation.Invalid("no_update_available", $"{id} {PackageServices.SafeVersion(before.Version)} is already the newest version I can offer ({PackageServices.SafeVersion(target)}).");
         }
 
         var name = PackageServices.Clean(m.Name, 80);
         var (costKind, costNote) = PackageCost.Classify(m);
-        var acceptPkg = m.Agreements.Count > 0;
+        // agreements are accepted only if the card shows ALL of their text (review G2-5); otherwise the flag is not
+        // passed and winget stops at them (reported honestly)
+        var agreementsFit = m.Agreements.Count <= MaxAgreementLines && m.Agreements.All(a => a.Length <= MaxAgreementChars && PackageServices.Clean(a, MaxAgreementChars) == a.Trim());
+        var acceptPkg = m.Agreements.Count > 0 && agreementsFit;
         var acceptSrc = src == PackagePolicy.StoreSource;
         var lines = new List<string>
         {
@@ -336,9 +476,11 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         };
         if (acceptPkg)
         {
-            lines.Add("By approving you accept the package's agreements:");
-            lines.AddRange(m.Agreements.Take(8).Select(a => "  " + PackageServices.Clean(a, 200)));
+            lines.Add("By approving you accept the package's agreements (full text as winget reports it):");
+            lines.AddRange(m.Agreements.Select(a => "  " + a.Trim()));
         }
+        else if (m.Agreements.Count > 0)
+            lines.Add("The package has agreements too long to show here in full, so I won't accept them for you; the installation will stop at them and you can accept them yourself in winget or the publisher's installer.");
         if (acceptSrc) lines.Add("By approving you accept the Microsoft Store source terms for this install.");
         lines.Add($"Installer: {PackageServices.Clean(m.InstallerType ?? "not reported", 30)} from {PackageServices.Clean(m.InstallerHost ?? "not reported", 80)}" + (m.InstallerSha256 is { } h ? $"; winget checks its SHA-256 {h[..16]}…" : ""));
         lines.Add("Download size: not reported by winget.");
@@ -355,7 +497,13 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, Operation, digest, title, lines, RiskTier.High));
     }
 
-    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    private const int MaxAgreementLines = 40;
+    private const int MaxAgreementChars = 1000;
+
+    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct) =>
+        PackageServices.Untrusted(await RunAsync(ctx, ct).ConfigureAwait(false));
+
+    private async Task<ToolResult> RunAsync(ToolContext ctx, CancellationToken ct)
     {
         var plan = (Plan)ctx.Items["plan"];
         var m = plan.Manifest;
@@ -365,7 +513,7 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         var w = S.Locate(out var why);
         if (w is null) return ToolResult.Fail("winget_unavailable", why);
         var pinned = plan.Source == PackagePolicy.WingetSource ? plan.Version : null;
-        var (now, err) = await S.ShowAsync(w, m.Id, plan.Source, pinned, ct).ConfigureAwait(false);
+        var (now, err) = await S.ShowAsync(w, m.Id, plan.Source, pinned, ct, scope: IsUpdate ? null : plan.Scope).ConfigureAwait(false);
         if (now is null || now.BindingText() != m.BindingText())
             return ToolResult.Fail("changed_since_approved", $"{name}'s package details changed after you approved (or couldn't be read again{(err is null ? "" : ": " + err)}), so I didn't start anything.");
         var (current, listErr) = await S.ListAsync(w, m.Id, plan.Source, ct).ConfigureAwait(false);
@@ -379,7 +527,7 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         ctx.EnsureCanWrite(ct);
         var job = S.Winget.Start(w, cmd);
         if (job is null) return ToolResult.Fail("launch_failed", "Windows didn't start the Windows Package Manager. Nothing was installed.");
-        var attempt = new PackageAttempt(IsUpdate ? "update" : "install", m.Id, plan.Source, m.Name, plan.Version, plan.Before?.Version, inventoryBefore, job, S.Time.GetUtcNow());
+        var attempt = new PackageAttempt(IsUpdate ? "update" : "install", m.Id, plan.Source, m.Name, m.Publisher, plan.Version, plan.Before?.Version, inventoryBefore, job, S.Time.GetUtcNow());
         S.Remember(attempt);
         ctx.Items["attempt"] = attempt;
         ctx.Items["winget"] = w;
@@ -401,6 +549,7 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         {
             // honest about what is on the PC after a failed or cancelled run (checked, not assumed)
             var e = await PackageEvidence.CollectAsync(S, w, attempt, CancellationToken.None).ConfigureAwait(false);
+            if (e.WingetError is null && !e.WingetShowsTarget && !e.InventoryChanged) S.Reconciled(attempt);
             var after = e.WingetShowsTarget ? $" However, winget now lists {name} {plan.Version}; ask me to check it."
                 : e.InventoryChanged ? $" Windows' installed apps list changed ({string.Join(", ", e.InventoryChanges)}); ask me to check it."
                 : IsUpdate ? $" {name} stays at {plan.Before?.Version} (checked)." : $" {name} is not installed (checked).";
@@ -424,7 +573,9 @@ public abstract class PackageChangeToolBase(PackageServices s) : ToolBase
         if (!a.Job.HasExited)
             return new ToolVerification(false, ToolOutcome.Partial, $"The {a.Operation} of {name} is still running, so it isn't confirmed yet. When the installer is done, ask me to check it.");
         var e = await PackageEvidence.CollectAsync(S, ctx.Items["winget"] as WingetLocation, a, ct).ConfigureAwait(false);
-        return PackageEvidence.Judge(e, a, a.Job.ExitCode);
+        var v = PackageEvidence.Judge(e, a, a.Job.ExitCode);
+        if (v.Verified) S.Reconciled(a);
+        return v;
     }
 }
 

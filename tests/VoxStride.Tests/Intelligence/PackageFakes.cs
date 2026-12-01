@@ -27,6 +27,11 @@ public sealed class FakeWinget : IWingetHost
         public string? Pricing;
         /// <summary>Older versions winget can still show by --version.</summary>
         public HashSet<string> OtherVersions = new(StringComparer.Ordinal);
+        /// <summary>A different installer per scope (winget selects by --scope); missing = same installer.</summary>
+        public Dictionary<string, string> ScopeSha = new(StringComparer.Ordinal);
+        /// <summary>Name/publisher Windows registers (default: Name/Publisher).</summary>
+        public string? RegisteredName;
+        public string? RegisteredPublisher;
     }
 
     public Dictionary<string, Pkg> Catalogue { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -58,16 +63,36 @@ public sealed class FakeWinget : IWingetHost
         return Task.FromResult(command.Verb switch
         {
             "search" => Search(Arg("--query")),
-            "show" => Show(Arg("--id"), a.Contains("--version") ? Arg("--version") : null),
+            "show" => Show(Arg("--id"), a.Contains("--version") ? Arg("--version") : null, a.Contains("--scope") ? Arg("--scope") : null),
             "list" => List(Arg("--id")),
             _ => new WingetRun(0, "v1.0.0", false),
         });
     }
 
+    private int _pid = 1000;
+
+    public IWingetJob Reattach(int processId, DateTime processStartUtc)
+    {
+        Reattached++;
+        var live = Jobs.FirstOrDefault(j => j.ProcessId == processId && j.ProcessStartUtc == processStartUtc);
+        return live is { HasExited: false } ? live : new GoneJob(processId, processStartUtc);
+    }
+    public int Reattached { get; private set; }
+
+    private sealed class GoneJob(int pid, DateTime start) : IWingetJob
+    {
+        public bool HasExited => true;
+        public int? ExitCode => null;
+        public Task<bool> WaitAsync(TimeSpan max, CancellationToken ct) => Task.FromResult(true);
+        public string OutputTail => "";
+        public int? ProcessId => pid;
+        public DateTime? ProcessStartUtc => start;
+    }
+
     public IWingetJob? Start(WingetLocation winget, WingetCommand command)
     {
         lock (Commands) Commands.Add(command);
-        var job = new FakeJob(this, command);
+        var job = new FakeJob(this, command) { ProcessId = ++_pid, ProcessStartUtc = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc).AddSeconds(_pid) };
         Jobs.Add(job);
         OnStart?.Invoke(job);
         return job;
@@ -81,7 +106,7 @@ public sealed class FakeWinget : IWingetHost
         return new WingetRun(0, Table(["Name", "Id", "Version"], hits.Select(h => new[] { h.Name, h.Id, h.Version }).ToList()), false);
     }
 
-    private WingetRun Show(string id, string? version)
+    private WingetRun Show(string id, string? version, string? scope)
     {
         if (!Catalogue.TryGetValue(id, out var p)) return new WingetRun(WingetCodes.NoApplicationsFound, "No package found matching input criteria.", false);
         if (version is not null && version != p.Version && !p.OtherVersions.Contains(version)) return new WingetRun(WingetCodes.NoManifestFound, "No version found matching: " + version, false);
@@ -104,7 +129,8 @@ public sealed class FakeWinget : IWingetHost
         if (p.Dependencies.Count > 0) { sb.Append("Dependencies:\n"); foreach (var d in p.Dependencies) sb.Append("  " + d + "\n"); }
         sb.Append("Installer:\n  Installer Type: inno\n");
         sb.Append($"  Installer Url: {p.InstallerUrl}\n");
-        if (p.Sha is not null) sb.Append($"  Installer SHA256: {p.Sha}\n");
+        var sha = scope is not null && p.ScopeSha.TryGetValue(scope, out var ss) ? ss : p.Sha;
+        if (sha is not null) sb.Append($"  Installer SHA256: {sha}\n");
         return new WingetRun(0, sb.ToString(), false);
     }
 
@@ -138,6 +164,8 @@ public sealed class FakeWinget : IWingetHost
         public int? ExitCode => _done.Task.IsCompleted ? _done.Task.Result : null;
         public string OutputTail => "";
         public bool ThrowOnWait { get; set; }
+        public int? ProcessId { get; init; }
+        public DateTime? ProcessStartUtc { get; init; }
 
         /// <summary>Ends the job. <paramref name="register"/> = what the installer did to the PC.</summary>
         public void Finish(int code, bool register = true, bool wingetSees = true, string? registeredVersion = null)
@@ -148,9 +176,10 @@ public sealed class FakeWinget : IWingetHost
             if (wingetSees) w.Installed[id] = v;
             if (register && w.Inventory is { } inv)
             {
-                var name = w.Catalogue.TryGetValue(id, out var p) ? p.Name : id;
+                var p = w.Catalogue.TryGetValue(id, out var pk) ? pk : null;
+                var name = p?.RegisteredName ?? p?.Name ?? id;
                 inv.Apps.RemoveAll(x => x.Name == name);
-                inv.Apps.Add(new InstalledApp("app-" + Math.Abs(id.GetHashCode() % 1_000_000_000_000).ToString("x12"), name, p?.Publisher, registeredVersion ?? v, null, 1000, "user", null, null, false));
+                inv.Apps.Add(new InstalledApp("app-" + Math.Abs(id.GetHashCode() % 1_000_000_000_000).ToString("x12"), name, p?.RegisteredPublisher ?? p?.Publisher, registeredVersion ?? v, null, 1000, "user", null, null, false));
             }
             _done.TrySetResult(code);
         }
@@ -173,10 +202,12 @@ public sealed class PackageHarness : IDisposable
     public FakeInstalledApps Apps { get; } = new();
     public PackageServices Services { get; }
 
+    public MemoryAttemptStore Store { get; } = new();
+
     public PackageHarness(IReadOnlySet<string>? sources = null)
     {
         Winget.Inventory = Apps;
-        Services = new PackageServices(Winget, Apps, H.Time) { AllowedSources = sources ?? new HashSet<string> { PackagePolicy.WingetSource } };
+        Services = new PackageServices(Winget, Apps, H.Time) { AllowedSources = sources ?? new HashSet<string> { PackagePolicy.WingetSource }, Store = Store };
         H.Registry.Add(new AppsSearchPackagesTool(Services)).Add(new AppsInstallPackageTool(Services)).Add(new AppsUpdatePackageTool(Services)).Add(new AppsCheckPackageTool(Services));
         Winget.Catalogue["VideoLAN.VLC"] = new FakeWinget.Pkg { Id = "VideoLAN.VLC", Name = "VLC media player", Version = "3.0.21", Publisher = "VideoLAN", License = "GPL-2.0-or-later", Description = "Free and open source multimedia player.", OtherVersions = { "3.0.20" } };
         Winget.Catalogue["Example.Shotcut"] = new FakeWinget.Pkg { Id = "Example.Shotcut", Name = "Shotcut", Version = "24.11.17", Publisher = "Meltytech", License = "GPL-3.0" };
@@ -184,4 +215,13 @@ public sealed class PackageHarness : IDisposable
     }
 
     public void Dispose() => H.Dispose();
+}
+
+/// <summary>In-memory attempt store (stands in for the JSON file across a simulated restart).</summary>
+public sealed class MemoryAttemptStore : IPackageAttemptStore
+{
+    public List<PersistedPackageAttempt> Items { get; set; } = [];
+    public int Loads;
+    public IReadOnlyList<PersistedPackageAttempt> Load() { Loads++; return Items.ToList(); }
+    public void Save(IReadOnlyList<PersistedPackageAttempt> attempts) => Items = attempts.ToList();
 }

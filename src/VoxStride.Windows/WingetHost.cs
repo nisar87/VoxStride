@@ -64,7 +64,7 @@ public sealed class WindowsWingetHost : IWingetHost
                 return null;
             }
             var signer = WinTrust.Signer(exe);
-            if (signer is null || !IsMicrosoft(signer))
+            if (signer is null || !IsMicrosoft(new X500DistinguishedName(signer)))
             {
                 reason = "winget isn't signed by Microsoft, so I won't run it.";
                 Log.Warn("packages", "winget signer is not Microsoft: refused");
@@ -82,10 +82,29 @@ public sealed class WindowsWingetHost : IWingetHost
         }
     }
 
-    /// <summary>The certificate subject must name Microsoft Corporation as both CN and O (a public CA verifies the
-    /// organisation; a self-made certificate fails WinVerifyTrust before this).</summary>
-    public static bool IsMicrosoft(string subject) =>
-        subject.Contains("CN=Microsoft Corporation", StringComparison.Ordinal) && subject.Contains("O=Microsoft Corporation", StringComparison.Ordinal);
+    /// <summary>The signer's subject, parsed by RDN (review G2-7): exactly one CN and exactly one O, each exactly
+    /// "Microsoft Corporation". A self-made certificate fails WinVerifyTrust before this; the root is not pinned
+    /// (documented residual).</summary>
+    public static bool IsMicrosoft(X500DistinguishedName subject)
+    {
+        const string CommonName = "2.5.4.3", Organization = "2.5.4.10";
+        var cn = new List<string>(); var o = new List<string>();
+        foreach (var rdn in subject.EnumerateRelativeDistinguishedNames())
+        {
+            if (rdn.HasMultipleElements) return false;
+            var oid = rdn.GetSingleElementType().Value;
+            var value = rdn.GetSingleElementValue();
+            if (oid == CommonName && value is not null) cn.Add(value);
+            if (oid == Organization && value is not null) o.Add(value);
+        }
+        return cn.Count == 1 && o.Count == 1 && cn[0] == "Microsoft Corporation" && o[0] == "Microsoft Corporation";
+    }
+
+    public static bool IsMicrosoft(string subject)
+    {
+        try { return IsMicrosoft(new X500DistinguishedName(subject)); }
+        catch (System.Security.Cryptography.CryptographicException) { return false; }
+    }
 
     public async Task<WingetRun> RunAsync(WingetLocation winget, WingetCommand command, TimeSpan timeout, CancellationToken ct)
     {
@@ -117,7 +136,8 @@ public sealed class WindowsWingetHost : IWingetHost
     public IWingetJob? Start(WingetLocation winget, WingetCommand command)
     {
         if (!command.ChangesThePc) throw new InvalidOperationException("read-only commands use RunAsync");
-        var p = new Process { StartInfo = Info(winget, command, hidden: true) };
+        var p = new Process { StartInfo = Info(winget, command, hidden: true), EnableRaisingEvents = true };
+        var job = new Job(p);                                  // subscribes to Exited before the start, so no exit is missed
         try
         {
             if (!p.Start()) { p.Dispose(); return null; }
@@ -130,7 +150,21 @@ public sealed class WindowsWingetHost : IWingetHost
         }
         Log.Info("packages", $"winget {command.Verb} started pid={p.Id}");
         p.StandardInput.Close();
-        return new Job(p, Drain(p.StandardOutput), Drain(p.StandardError));
+        job.Started(Drain(p.StandardOutput), Drain(p.StandardError));
+        return job;
+    }
+
+    public IWingetJob Reattach(int processId, DateTime processStartUtc)
+    {
+        try
+        {
+            var p = Process.GetProcessById(processId);
+            // the same process only if its start time matches (ids are reused); otherwise it has ended
+            if (Math.Abs((p.StartTime.ToUniversalTime() - processStartUtc).TotalSeconds) < 2) return new ReattachedJob(p, processStartUtc);
+            p.Dispose();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception) { }
+        return new ReattachedJob(null, processStartUtc);
     }
 
     private static ProcessStartInfo Info(WingetLocation winget, WingetCommand command, bool hidden)
@@ -163,11 +197,38 @@ public sealed class WindowsWingetHost : IWingetHost
         return sb.ToString();
     }
 
-    private sealed class Job(Process p, Task<string> output, Task<string> errors) : IWingetJob
+    /// <summary>An install/upgrade VoxStride started. The exit code is captured on exit and the Process is disposed then
+    /// (review G2-7); it is never killed.</summary>
+    private sealed class Job : IWingetJob
     {
-        public bool HasExited { get { try { return p.HasExited; } catch (InvalidOperationException) { return true; } } }
-        public int? ExitCode { get { try { return p.HasExited ? p.ExitCode : null; } catch (InvalidOperationException) { return null; } } }
-        public string OutputTail => output.IsCompleted ? Tail(output.Result) : "";
+        private readonly TaskCompletionSource<int> _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Task<string> _output = Task.FromResult("");
+        private Task<string> _errors = Task.FromResult("");
+        private readonly Process _p;
+
+        public Job(Process p)
+        {
+            _p = p;
+            p.Exited += (_, _) =>
+            {
+                int code;
+                try { code = p.ExitCode; } catch (InvalidOperationException) { code = -1; }
+                _exit.TrySetResult(code);
+                _ = Task.WhenAll(_output, _errors).ContinueWith(_ => p.Dispose(), TaskScheduler.Default);
+            };
+        }
+
+        public void Started(Task<string> output, Task<string> errors)
+        {
+            _output = output; _errors = errors;
+            try { ProcessId = _p.Id; ProcessStartUtc = _p.StartTime.ToUniversalTime(); } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+        }
+
+        public int? ProcessId { get; private set; }
+        public DateTime? ProcessStartUtc { get; private set; }
+        public bool HasExited => _exit.Task.IsCompleted;
+        public int? ExitCode => _exit.Task.IsCompleted ? _exit.Task.Result : null;
+        public string OutputTail => _output.IsCompleted ? Tail(_output.Result) : "";
         private static string Tail(string s) => s.Length > 2000 ? s[^2000..] : s;
 
         public async Task<bool> WaitAsync(TimeSpan max, CancellationToken ct)
@@ -176,14 +237,42 @@ public sealed class WindowsWingetHost : IWingetHost
             bound.CancelAfter(max);
             try
             {
-                await p.WaitForExitAsync(bound.Token).ConfigureAwait(false);
-                try { await Task.WhenAll(output, errors).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false); } catch (TimeoutException) { }
+                await _exit.Task.WaitAsync(bound.Token).ConfigureAwait(false);
+                try { await Task.WhenAll(_output, _errors).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false); } catch (TimeoutException) { }
                 return true;
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 return false;                              // still running: never stopped by VoxStride
             }
+        }
+    }
+
+    /// <summary>After a restart: watches the earlier process if it still runs (exit code unknown either way).</summary>
+    private sealed class ReattachedJob : IWingetJob
+    {
+        private readonly TaskCompletionSource _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ReattachedJob(Process? p, DateTime start)
+        {
+            ProcessStartUtc = start;
+            if (p is null) { _exit.TrySetResult(); return; }
+            ProcessId = p.Id;
+            _ = p.WaitForExitAsync().ContinueWith(_ => { _exit.TrySetResult(); p.Dispose(); }, TaskScheduler.Default);
+        }
+
+        public int? ProcessId { get; }
+        public DateTime? ProcessStartUtc { get; }
+        public bool HasExited => _exit.Task.IsCompleted;
+        public int? ExitCode => null;
+        public string OutputTail => "";
+
+        public async Task<bool> WaitAsync(TimeSpan max, CancellationToken ct)
+        {
+            using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bound.CancelAfter(max);
+            try { await _exit.Task.WaitAsync(bound.Token).ConfigureAwait(false); return true; }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return false; }
         }
     }
 

@@ -46,6 +46,11 @@ public sealed class WingetWindowsTests
         Assert.False(WindowsWingetHost.IsMicrosoft("CN=Microsoft Corporation"));                       // no organisation
         Assert.False(WindowsWingetHost.IsMicrosoft("CN=Micros0ft Corporation, O=Micros0ft Corporation"));
         Assert.False(WindowsWingetHost.IsMicrosoft("CN=Evil, O=Evil Ltd, OU=Microsoft Corporation"));
+        // exact RDN values, one each (review G2-7): no prefix/substring tricks, no second O
+        Assert.False(WindowsWingetHost.IsMicrosoft("CN=Microsoft Corporation Evil, O=Microsoft Corporation"));
+        Assert.False(WindowsWingetHost.IsMicrosoft("CN=Microsoft Corporation, O=Microsoft Corporation, O=Evil Ltd"));
+        Assert.False(WindowsWingetHost.IsMicrosoft("CN=Evil, OU=CN=Microsoft Corporation, O=Microsoft Corporation"));
+        Assert.False(WindowsWingetHost.IsMicrosoft("not a distinguished name"));
     }
 
     [Fact]

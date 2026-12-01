@@ -222,7 +222,8 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
             .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
         // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
-        var packages = new PackageServices(new WindowsWingetHost(), pc.Apps, time);
+        var packages = new PackageServices(new WindowsWingetHost(), pc.Apps, time)
+        { Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) };
         Registry.Add(new AppsSearchPackagesTool(packages)).Add(new AppsInstallPackageTool(packages)).Add(new AppsUpdatePackageTool(packages)).Add(new AppsCheckPackageTool(packages));
 
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
