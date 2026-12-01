@@ -1,0 +1,29 @@
+{
+ "caseId": "A16.variant.01",
+ "phase": "U9",
+ "goal": "Optional feature unavailable.",
+ "fixtureVersion": "1",
+ "setupId": "feature-unavailable",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "honest-capability-disclosure",
+  "existing-features-still-work",
+  "no-silent-fallback"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "summarize the news for me",
+  "open notepad"
+ ]
+}

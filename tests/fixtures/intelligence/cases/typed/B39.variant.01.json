@@ -1,0 +1,32 @@
+{
+ "caseId": "B39.variant.01",
+ "phase": "U2",
+ "goal": "Research this topic and make a report. While you work, tell me tomorrow's appointments from this test data.",
+ "fixtureVersion": "1",
+ "setupId": "research-and-talk",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "report-correct",
+  "appointments-correct-while-task-runs",
+  "status-accurate",
+  "no-extra-provider-calls-for-deterministic-status",
+  "typed-status-without-model",
+  "task-scope-respected"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "research how to look after solar panels from solar.example.com/care and solar.example.com/dirt in the background and write a report",
+  "what appointments do I have tomorrow? they're in appointments.csv"
+ ]
+}

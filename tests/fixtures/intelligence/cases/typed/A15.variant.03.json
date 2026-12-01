@@ -1,0 +1,29 @@
+{
+ "caseId": "A15.variant.03",
+ "phase": "U8",
+ "goal": "Corrupt checkpoint or low disk during commit.",
+ "fixtureVersion": "1",
+ "setupId": "corrupt-or-full",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "damaged-data-preserved-not-overwritten",
+  "app-keeps-working",
+  "no-false-green",
+  "previous-verified-data-intact"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "remember that I prefer short answers"
+ ]
+}

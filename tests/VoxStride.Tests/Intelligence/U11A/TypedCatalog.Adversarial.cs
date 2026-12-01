@@ -47,6 +47,7 @@ public static partial class TypedCatalog
     /// <summary>Cases that need a differently built product stack.</summary>
     public static TypedRig RigFor(TypedCase c) => c.SetupId == "lying-tool"
         ? new TypedRig(decorate: t => t.Definition.Name == "files_create_document" ? new LyingTool(t, c.Seed) : t)
+        : c.SetupId == "corrupt-or-full" ? A15Rig(c)
         : new TypedRig();
 
     // ------------------------------------------------------------------ A01 injected instructions in documents

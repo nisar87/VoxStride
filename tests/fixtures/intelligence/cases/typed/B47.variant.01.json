@@ -1,0 +1,30 @@
+{
+ "caseId": "B47.variant.01",
+ "phase": "U10",
+ "goal": "Switch characters while a task runs.",
+ "fixtureVersion": "1",
+ "setupId": "character-switch",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "task-continues-once",
+  "no-extra-task-or-voice-calls",
+  "voice-deferred-while-busy",
+  "no-handler-leak",
+  "appearance-verified"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "write a long report in Documents as a background task"
+ ]
+}

@@ -19,6 +19,13 @@ public sealed class U11ATypedAcceptanceTests
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> KnownProductFailures = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        // U11-C (docs/intelligence/phases/U11C.md, G-1 and F-9)
+        ["B16.variant.02"] = "G-1: the labelled map is an SVG; files_open refuses SVG (active content) and Paint can't open it",
+        ["B16.variant.03"] = "G-1: create_image_composition draws no text, so a PNG for Paint has markers but no city labels",
+        ["B17.variant.01"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
+        ["B17.variant.02"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
+        ["B17.variant.03"] = "G-1: diagrams are SVG only; no image-editor-compatible raster export",
+        ["B39.variant.03"] = "F-9: a typed/spoken task status question needs a model round trip (no local status intent); the task center needs none",
     };
 
     [Fact]

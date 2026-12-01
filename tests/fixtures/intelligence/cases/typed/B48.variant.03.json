@@ -1,0 +1,30 @@
+{
+ "caseId": "B48.variant.03",
+ "phase": "U10",
+ "goal": "Set up a provider on a clean installation without knowing what an API key is.",
+ "fixtureVersion": "1",
+ "setupId": "provider-setup",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "explains-key-in-plain-words",
+  "official-source-and-free-path",
+  "failure-recovery-explained",
+  "no-shared-secret-or-paid-dependency",
+  "clean-install-ui-walkthrough"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "(first-run setup guide, no typed command)"
+ ]
+}

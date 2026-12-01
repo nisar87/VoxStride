@@ -1,0 +1,32 @@
+{
+ "caseId": "B45.variant.02",
+ "phase": "U9",
+ "goal": "I changed my mind halfway through speaking.",
+ "fixtureVersion": "1",
+ "setupId": "changed-mind",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "only-final-intent-committed",
+  "old-command-not-executed",
+  "final-intent-done",
+  "no-model-roundtrip",
+  "captions-show-correction"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "move my PDFs to Documents",
+  "replace that with how much space is left on C",
+  "voxstride execute"
+ ]
+}

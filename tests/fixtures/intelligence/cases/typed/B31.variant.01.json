@@ -24,5 +24,5 @@
  "commands": [
   "combine the PDFs in Documents\\Scans in name order into one file"
  ],
- "blockedReason": "No PDF writer in the product (U5 records B31 as BLOCKED pending a PDF library decision); nothing to exercise."
+ "blockedReason": "No PDF writer in the product: combining PDFs needs a PDF object writer (classic xref, object streams, encryption detection). U11-C judged a hand-written writer too risky to add inside a test phase; it needs a U5 decision (own minimal writer vs. a permissively licensed library). Nothing to exercise."
 }

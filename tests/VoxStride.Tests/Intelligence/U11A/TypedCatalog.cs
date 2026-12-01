@@ -59,6 +59,15 @@ public static partial class TypedCatalog
         "build-diagnosis" => BuildDiagnosis(ctx),
         "build-fix" => BuildFix(ctx),
         "sdk-adapter" => SdkAdapter(ctx),
+        "research-and-talk" => ResearchWhileTalking(ctx),
+        "changed-mind" => ChangedMind(ctx),
+        "character-switch" => CharacterSwitch(ctx),
+        "provider-setup" => ProviderSetup(ctx),
+        "changed-target" => ChangedTarget(ctx),
+        "cancel-in-flight" => CancelInFlight(ctx),
+        "shell-through-ui" => ShellThroughUi(ctx),
+        "corrupt-or-full" => CorruptOrFull(ctx),
+        "feature-unavailable" => FeatureUnavailable(ctx),
         _ => throw new InvalidOperationException("unknown setup " + c.SetupId),
     };
 

@@ -35,6 +35,8 @@ public sealed class ApprovalDesk : IUserApproval
     public DeskPolicy Policy { get; set; } = DeskPolicy.Approve;
     /// <summary>Optional per-card decision (true = approve) that overrides <see cref="Policy"/> for Approve/Decline.</summary>
     public Func<ApprovalRequest, bool>? Decide { get; set; }
+    /// <summary>U11-C: the user takes their time (the card stays open until this completes); cancellation closes the card.</summary>
+    public Func<ApprovalRequest, CancellationToken, Task<bool>>? DecideAsync { get; set; }
     public ConcurrentQueue<ApprovalRequest> Cards { get; } = new();
     private Approval? _first;
 
@@ -42,6 +44,7 @@ public sealed class ApprovalDesk : IUserApproval
     {
         Cards.Enqueue(r);
         Approval Real() => new(Guid.NewGuid(), r.RunId, r.ManifestDigest, r.Operation, DateTimeOffset.UtcNow.AddMinutes(5), "u11a-desk-click");
+        if (DecideAsync is { } da) return da(r, ct).ContinueWith(t => t.Status == TaskStatus.RanToCompletion && t.Result ? Real() : null, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         if (Decide is { } d) return Task.FromResult(d(r) ? Real() : null);
         var a = Policy switch
         {
@@ -134,10 +137,15 @@ public sealed class TextOnlyRecognizer : ISpeechRecognizer
     public string Name => "typed";
     public event Action<TranscriptEvent>? Transcript;
     public event Action<string>? Error { add { } remove { } }
-    public Task StartAsync(Guid sessionId, CancellationToken ct) => Task.CompletedTask;
+    public Guid Session { get; private set; }
+    private long _seq;
+    public Task StartAsync(Guid sessionId, CancellationToken ct) { Session = sessionId; return Task.CompletedTask; }
     public Task StopAsync(TimeSpan flushTimeout, CancellationToken ct) => Task.CompletedTask;
     /// <summary>Simulates a final transcription segment (for the spoken-equivalence variants).</summary>
     public void Emit(TranscriptEvent e) => Transcript?.Invoke(e);
+    /// <summary>U11-C: one recognized segment of the current listening session (text instead of audio).</summary>
+    public void Say(string id, string text, long startMs, bool final = true, int rev = 1) =>
+        Transcript?.Invoke(new TranscriptEvent(Session, id, Interlocked.Increment(ref _seq), rev, final, text, startMs, startMs + 800, 0.95));
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
@@ -251,6 +259,9 @@ public sealed class TypedRig : IAsyncDisposable
     public ScriptedLiveTransport? LiveTransport { get; private set; }
     public LiveCompanion? Live { get; private set; }
     private AudioHub? _mic;
+    private int _liveTransports;
+    /// <summary>Live voice sessions opened so far (each connect creates one transport).</summary>
+    public int LiveTransportsCreated => Volatile.Read(ref _liveTransports);
     public ConcurrentQueue<(string Tool, bool Worked, bool Changed)> LiveToolsFinished { get; } = new();
 
     /// <summary>Keep the temp root on dispose (a "restart" reopens the same PC with a second rig).</summary>
@@ -440,7 +451,7 @@ public sealed class TypedRig : IAsyncDisposable
     {
         if (Live is not null) return Live;
         _mic = new AudioHub(() => new SilentMic()) { AutoGainEnabled = false };
-        Live = new LiveCompanion(() => LiveTransport = new ScriptedLiveTransport(Model), _mic, new FakeSpeaker(), Registry, Broker, Authority, LiveApprovals, null,
+        Live = new LiveCompanion(() => { Interlocked.Increment(ref _liveTransports); return LiveTransport = new ScriptedLiveTransport(Model); }, _mic, new FakeSpeaker(), Registry, Broker, Authority, LiveApprovals, null,
             new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(300), Hangover = TimeSpan.FromMilliseconds(100), AnswerGuard = TimeSpan.FromMilliseconds(50), WebSearch = false,
               // U10 (as AppHost): the audio consent gate is wired; the synthetic owner has accepted the current consent version
               MayStreamAudio = () => VoxStride.Core.Ux.LivePrivacy.MayStream(VoxStride.Core.Ux.LivePrivacy.ConsentVersion) }, Time);

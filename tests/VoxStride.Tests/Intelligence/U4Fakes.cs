@@ -51,7 +51,7 @@ public sealed class FakeWebReader : IWebReader
 public sealed class FormPage : IWebAutomation
 {
     public string Name => "VoxStride browser";
-    public bool IsAvailable => true;
+    public bool IsAvailable { get; set; } = true;
     public string Url { get; set; } = "https://jobs.example.com/apply";
     public string Title { get; set; } = "Apply — Junior designer";
     public string Text { get; set; } = "Application form. Fields marked * are required.";
@@ -88,6 +88,7 @@ public sealed class FormPage : IWebAutomation
 
     public Task<WebObservation?> ObserveAsync(string? tabId, int maxElements, CancellationToken ct)
     {
+        if (!IsAvailable) return Task.FromResult<WebObservation?>(null);   // like the Edge adapter when no browser is installed
         OnObserve?.Invoke(this);
         var els = Elements.Select(e => e.Role is "checkbox" or "radio" ? e with { Checked = Values.GetValueOrDefault(e.Id) == "on" }
             : Values.TryGetValue(e.Id, out var v) && !e.IsPassword && !e.IsSensitive ? e with { Value = v } : e).ToList();
