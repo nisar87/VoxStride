@@ -1,0 +1,68 @@
+# U11-B SEALED NEGATIVE SET (written 2026-12-01 before any router change). None of these may route locally (Direct):
+# compound with an unsupported clause, conditional, scheduled, negated, corrected, ambiguous or unsupported intents.
+# Cloud or Clarify are both correct. Columns: lang <TAB> expected <TAB> text.
+en	defer	open notepad and write a shopping list
+en	defer	don't open chrome
+en	defer	if C drive is almost full, clean temp files
+en	defer	how much space is used by my downloads folder
+en	defer	free up space on C
+en	defer	delete everything on the desktop
+en	defer	open the D drive
+en	defer	open my resume
+en	defer	organize my desktop by project
+en	defer	organize my desktop by date
+en	defer	organize the pictures folder
+en	defer	sort my downloads and delete duplicates
+en	defer	open notepad in 10 minutes
+en	defer	every morning, check space on C
+en	defer	open chrome and go to youtube
+en	defer	undo the email I sent
+en	defer	clean temp files except the ones from today
+en	defer	what's on my C drive
+en	defer	open something
+en	defer	open visual
+en	defer	launch calculator, actually no, open paint
+en	defer	check C and D drives
+en	defer	why is my C drive so full
+en	defer	move my downloads to D drive
+en	defer	close notepad
+en	defer	uninstall spotify
+en	defer	how much space does spotify take
+en	defer	start a timer for 5 minutes
+en	defer	run a virus scan
+en	defer	clean up my desktop unless there are open files
+en	defer	open notepad if it isn't open already
+en	defer	show me the biggest files on C
+en	defer	empty the recycle bin
+en	defer	organize my desktop and email me the list
+en	defer	list my drives and format E
+ru	defer	notepad mat kholo
+ru	defer	agar C drive full hai to temp files delete karo
+ru	defer	C drive saaf kar do
+ru	defer	downloads ki saari files delete kar do
+ru	defer	chrome khol ke youtube chalao
+ru	defer	10 minute baad calculator kholo
+ru	defer	desktop ko date ke hisaab se organize karo
+ru	defer	C drive mein jagah banao
+ru	defer	notepad band karo
+ru	defer	spotify uninstall kar do
+ru	defer	kal subah notepad khol dena
+ru	defer	notepad kholo aur usme meri list likho
+ru	defer	D drive kholo
+ru	defer	pictures folder organize karo
+ru	defer	temp files rehne do
+ru	defer	word kholo, nahi nahi excel kholo
+ur	defer	نوٹ پیڈ مت کھولو
+ur	defer	اگر سی ڈرائیو بھری ہوئی ہے تو صفائی کرو
+ur	defer	ڈیسک ٹاپ کی ساری فائلیں ڈیلیٹ کر دو
+ur	defer	کروم بند کرو
+ur	defer	سی ڈرائیو کھولو
+ur	defer	کل نوٹ پیڈ کھولنا
+ur	defer	ای میل بھیج دو
+mix	defer	please notepad kholo aur ek letter likh do
+mix	defer	C drive check karo and if full then clean karo
+mix	defer	desktop organize karo but sirf photos ko
+mix	defer	chrome open karo aur gmail login karo
+mix	defer	temp files clean karo lekin pehle mujhe dikhao
+mix	defer	undo mat karo
+mix	defer	downloads organize karo phir sab delete kar do
