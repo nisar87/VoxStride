@@ -71,6 +71,8 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
                 foreach (var part in parts)
                 {
                     var pr = MatchClause(part, recipes) ?? MatchLanguageClause(part);
+                    // "I want to use paint, open it": "open it" names the app the previous part just named
+                    if (pr is null && PronounLaunch().IsMatch(part) && sub.Count > 0 && sub[^1] is LaunchAppRecipe) continue;
                     if (pr is null or ClarifyMarker) { sub = null; break; }
                     if (pr is not NoopRecipe) sub.Add(pr);
                 }
@@ -82,6 +84,8 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         }
         recipes = recipes.Distinct().ToList();
         if (recipes.Count == 0) return RouteDecision.Cloud("no actionable clause");
+        // A wish anywhere in the sentence ("I want to use excel and delete temp files") never authorizes a change.
+        if (recipes.Any(r => r is not (FreeSpaceRecipe or ListDrivesRecipe or LaunchAppRecipe)) && IsDesire(text)) return RouteDecision.Cloud("a wish for a change, not a command");
         // a named undo (rename, move, edit) needs the conversation's undo history; without it only the legacy undo runs
         if (recipes.Any(r => r is UndoRecipe { Scope: UndoScope.Move or UndoScope.Rename or UndoScope.Edit }) && context is null) return RouteDecision.Cloud("scoped undo without undo history");
         if (recipes.OfType<UndoRecipe>().Count() > 1 || recipes.Count > 1 && recipes.Any(r => r is UndoRecipe)) return RouteDecision.Cloud("undo combined with another command");
@@ -178,6 +182,8 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         };
     }
 
+    [GeneratedRegex(@"^(?:please )?(?:(?:open|launch|start|run) (?:it|that)|(?:isay|usay|ise|use|isko|usko|ye|yeh|wo|woh) (?:kholo|khol do|chalao|chala do)|kholo|khol do)(?: please| for me)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex PronounLaunch();
     [GeneratedRegex(@"\b(actually|instead|rather|scratch that|wait|no wait|change that|on second thought)\b", RegexOptions.IgnoreCase)]
     private static partial Regex CorrectionMarker();
     [GeneratedRegex(@"'[^']{2,}'")]

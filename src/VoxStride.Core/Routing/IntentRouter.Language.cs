@@ -54,12 +54,12 @@ public sealed partial class IntentRouter
         "could you please", "can you please", "would you please", "can you", "could you", "would you", "will you", "can u", "could u",
         "i want you to", "i'd like you to", "i would like you to", "i want to", "i'd like to", "i would like to", "id like to", "i need to",
         "i wanna", "go ahead and", "let's", "for me", "mere liye", "meherbani karke", "meherbani kar ke", "barah e karam", "real quick",
-        "right now", "let me know",
+        "right now", "let me know", "thank you", "thanks a lot",
     ];
     private static readonly HashSet<string> FillerWords = new(StringComparer.Ordinal)
     {
         "please", "kindly", "zara", "yaar", "bhai", "ji", "jee", "jaldi", "quickly", "now", "abhi", "just", "hey", "ok", "okay", "so",
-        "um", "uh", "voxstride", "acha", "achha", "mujhe",
+        "um", "uh", "voxstride", "acha", "achha", "mujhe", "yo", "thanks", "shukriya", "shukria",
     };
 
     /// <summary>Canonical token list for one clause, or null when the clause has a stop word.</summary>
@@ -121,20 +121,23 @@ public sealed partial class IntentRouter
 
     // ---------- intents
     private static readonly HashSet<string> SpaceCue = new(StringComparer.Ordinal)
-    { "space", "room", "storage", "jagah", "capacity", "size", "full", "bhari", "bhar", "khali", "free", "available", "remaining", "left", "baqi", "bachi", "big", "check", "see" };
+    { "space", "room", "storage", "jagah", "capacity", "size", "full", "bhari", "bhar", "khali", "free", "available", "remaining", "left", "baqi", "bachi", "big", "check", "see",
+      "remains", "remain", "spare", "unused" };
     private static readonly HashSet<string> FreeVocab = new(StringComparer.Ordinal)
     {
         "how", "much", "what", "what's", "is", "the", "my", "on", "in", "of", "for", "disk", "hard", "drive", "free", "space", "room", "storage",
         "left", "remaining", "available", "do", "i", "have", "got", "there", "there's", "check", "show", "me", "tell", "get", "see", "find",
         "out", "total", "capacity", "size", "big", "full", "mein", "main", "pe", "par", "ki", "ka", "ke", "kitni", "jagah", "khali", "baqi",
         "bachi", "hai", "kya", "reh", "rahi", "gayi", "gaya", "gai", "hui", "hua", "bhari", "bhar", "how's", "it", "its", "currently",
+        // final router: synonyms of "remaining" and of "tell me / I want to know"
+        "remains", "remain", "spare", "unused", "hain", "gb", "gbs", "gigs", "gigabytes", "know", "raha", "janna", "janni", "dekhna", "dekhni", "pata",
     };
     private static readonly HashSet<string> DrivesVocab = new(StringComparer.Ordinal)
     {
         "list", "show", "display", "what", "which", "are", "there", "do", "i", "have", "all", "my", "the", "me", "how", "many", "much", "is",
         "on", "this", "pc", "computer", "laptop", "system", "with", "and", "their", "free", "space", "mein", "kaun", "si", "kitni", "hain",
         "hai", "saari", "sab", "meri", "ki", "tell", "of", "available", "see", "got", "every", "hard", "connected", "kya", "storage", "jagah",
-        "drives", "disks", "partitions", "left", "in",
+        "drives", "disks", "partitions", "left", "in", "mere", "mera", "attached", "plugged", "present", "kon", "konsi", "kaunsi", "know",
     };
     private static readonly HashSet<string> UndoCue = new(StringComparer.Ordinal) { "undo", "revert", "reverse" };
     private static readonly HashSet<string> UndoVocab = new(StringComparer.Ordinal)
@@ -182,7 +185,12 @@ public sealed partial class IntentRouter
         if (MatchUndo(work) is { } u) found.Add(u);
         if (MatchTemp(work) is { } tc) found.Add(tc);
         if (MatchOrganize(work, excluded ?? []) is { } o) found.Add(o);
+        // A wish ("I want to delete my temp files", "downloads organize karna hai") is a command only for a read or a launch.
+        var desire = IsDesire(clause);
+        if (desire && found.Any(r => r is not (FreeSpaceRecipe or ListDrivesRecipe))) return null;
         if (found.Count == 0 && MatchLaunch(work) is { } l) found.Add(l);
+        if (found.Count == 0 && MatchGetLaunch(work) is { } g) found.Add(g);
+        if (found.Count == 0 && desire && MatchDesireLaunch(work) is { } dl) found.Add(dl);
         return found.Count == 1 ? found[0] : null;
     }
 
@@ -275,15 +283,7 @@ public sealed partial class IntentRouter
             name.Add(w);
         }
         if (gaps > 0 || name.Count == 0) return null;
-        if (name.Count > 1 && name[^1] == "browser") name.RemoveAt(name.Count - 1);
-        if (name.Count > 1 && name[^1] == "plus") return null;                  // "notepad plus": Notepad or Notepad++? defer
-        var n = string.Join(' ', name);
-        if (DriveLetter(n) is not null || name.Any(w => w is "drive" or "folder" or "file" or "files" or "drives" || FolderWords.ContainsKey(w))) return null;
-        if (name.Any(w => Regex.IsMatch(w, @"[^a-z0-9+#.\-]"))) return null; // untransliterated script or symbols
-        var res = apps.Resolve(n);
-        if (res.App is not null) return new LaunchAppRecipe(res.App);
-        if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
-        return null;
+        return LaunchByName(name);   // Latin names via the catalog; Urdu-script names by transliteration against the catalog
     }
 
     /// <summary>"organize documents except documents": the folder and the excluded category are the same word (defer).</summary>
