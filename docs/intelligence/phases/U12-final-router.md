@@ -46,7 +46,25 @@ removed → caught (dev wrong action); clause-level wish guard removed → survi
   only, never a change); two matching apps defer. Real Windows Urdu STT output: owner verification.
 - Holdout sets are all typed by VoxStride agents; the final one is spent.
 
+## Independent review of 5d00c1f (184 probes) and fixes
+| # | Finding | Fix | Regression tests (`FinalRouterReviewTests`, reviewer's phrases) |
+|---|---|---|---|
+| 1 | Wish guard bypassed by punctuation ("mujhe word chahiye, downloads organize karo", `. ; ، ? !`, Urdu script, "word chahiye; temp files delete karo") | `IsDesire` treats `, . ; : ? ! ، ۔ ؟` as separators and is checked on the whole sentence; a wish never carries a change; task/workflow intents in a wish defer too | 12 phrases |
+| 2 | Interpreters, shells, installers launchable (python, git-bash, git-cmd, node, ubuntu/wsl, autohotkey, VS Installer via alias "setup"); pre-existing on main | `Core/Tools/AppLaunchPolicy.cs`: explicit executable deny list + categories (setup/install/uninstall/update words, interpreter folders, WSL distro names, script/automation tools). Applied in `apps_launch` validation (every caller through the broker), in the router and in `WindowsAppCatalog.IsBlocked`; generic target names (setup, launcher, …) never become aliases. cmd/powershell/terminal/regedit stay refused | policy over 15 entries; router 13 phrases; **broker** 12 names (0 launches) + ordinary app still opens |
+| 3 | Short Urdu words matched apps (سی ڈی → VS Code, تمیز → Teams, کرم → Chrome, ستم, قد, طلاق, دیگ, رد, کلک) | Vowel-aware skeleton: long and word-initial English vowels must be written in Urdu, names under 6 letters need every vowel written, acronyms only via letter names, stop-list | 9 words + "سی ڈی کھولو" defers |
+| 4 | Latin words vanished in mixed names ("why ٹیمز kholo" → Teams) | A Latin word must carry a consonant and keeps its vowels | 2 |
+| 5 | "open spotify, open that" dropped the second clause | Pronoun follow-up only after a wish ("I want to use paint, open it"); otherwise the sentence defers | 3 + 1 positive |
+
+Mutations: punctuation normalisation removed → caught (10/12 fail); policy check in `apps_launch` removed → caught (broker
+tests); long-vowel rule + stop-list removed → caught (4 words); stop-list alone removed → survived (vowel rules already
+block all 9; defense in depth). Re-running the spent holdout after these fixes showed one regression ("ون نوٹ کھولو":
+consonants merged across the word boundary); fixed as a general bug with a regression test, so that re-run is
+**indicative only**: 104/106 + 51/51, 0 wrong. Negative set 65/65 deferred (0 false routes); all earlier sets unchanged
+(table above), 0 wrong actions. Offline harness **1796/1796**. `VoxStride.Windows` change is CI-compiled only.
+
 ## For the coordinator
 - PROGRESS: "Final router: fresh sealed holdout 104/106 + 51/51 defers, 0 wrong actions (en 38/38, ru 25/26, ur 26/26,
   mix 15/16); main had 2 wrong actions on wishes for changes (fixed); negative 0/65 false routes; harness 1740/1740."
-- Shared files: `RouterLanguageEval.Run` gained an optional catalog; `tools/FinalReport` lists `U12F-*` router lines.
+- Shared files: `RouterLanguageEval.Run` gained an optional catalog; `tools/FinalReport` lists `U12F-*` router lines;
+  `AppTools.cs` (`apps_launch` refuses `AppLaunchPolicy` apps) and `Windows/AppCatalog.cs` (`IsBlocked`, generic aliases).
+- THREAT_MODEL/A10: interpreters, WSL, automation tools and installers are now refused at the tool (was: catalog list of shells only).

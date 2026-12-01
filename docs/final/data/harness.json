@@ -1,32 +1,32 @@
 {
   "command": "dotnet run --project tools/LocalTestHarness -c Release",
-  "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d",
+  "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3",
   "failed": 0,
   "log": "harness.log",
   "metrics": {
     "LIPSYNC-COMPARISON": "normal, female: old 60 %, new 90 % (210 windows) | normal, male: old 59 %, new 93 % (210 windows) | rapid speech (1.8x), female: old 63 %, new 87 % (125 windows) | rapid speech (1.8x), male: old 63 %, new 91 % (125 windows) | laughter: old 43 %, new 86 % (173 windows) | long pauses: old 80 %, new 94 % (430 windows) | 5-vowel inventory (i e a o u), high pitch: old 56 %, new 86 % (181 windows)",
     "U11A-LOCAL": {
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "dev": {
         "commandsWithProviderRequest": 1,
         "exact": 100,
         "misses": [],
-        "p50Ms": 1.0041,
-        "p95Ms": 5.1507,
+        "p50Ms": 1.1336,
+        "p95Ms": 5.0082,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 100,
         "wrongActions": 0
       },
-      "generatedUtc": "2026-12-01T15:01:20.6410641+00:00",
+      "generatedUtc": "2026-12-01T15:45:43.9475559+00:00",
       "holdout": {
         "commandsWithProviderRequest": 2,
         "exact": 59,
         "misses": [
           "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
         ],
-        "p50Ms": 0.9183,
-        "p95Ms": 3.771,
+        "p50Ms": 1.3578,
+        "p95Ms": 4.4177,
         "providerRequests": 2,
         "rate": "98.3 %",
         "total": 60,
@@ -37,8 +37,8 @@
         "commandsWithProviderRequest": 1,
         "exact": 14,
         "misses": [],
-        "p50Ms": 0.9806,
-        "p95Ms": 4.9068,
+        "p50Ms": 0.9346,
+        "p95Ms": 3.5419,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 14,
@@ -49,13 +49,13 @@
       "adversarialPassed": "51/51",
       "approvalsTotal": 136,
       "blocked": 1,
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "dataExposures": 0,
       "elapsedMs": {
-        "max": 4206.1,
+        "max": 4209.2,
         "n": 167,
-        "p50": 12.8,
-        "p95": 1262.5
+        "p50": 12.3,
+        "p95": 1260.6
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "fail": 0,
@@ -760,30 +760,30 @@
           ]
         }
       ],
-      "generatedUtc": "2026-12-01T15:02:08.1304326+00:00",
+      "generatedUtc": "2026-12-01T15:46:31.1994324+00:00",
       "knownProductFailures": {},
       "localCommands": {
-        "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+        "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
         "dev": {
           "commandsWithProviderRequest": 1,
           "exact": 100,
           "misses": [],
-          "p50Ms": 1.0041,
-          "p95Ms": 5.1507,
+          "p50Ms": 1.1336,
+          "p95Ms": 5.0082,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 100,
           "wrongActions": 0
         },
-        "generatedUtc": "2026-12-01T15:01:20.6410641+00:00",
+        "generatedUtc": "2026-12-01T15:45:43.9475559+00:00",
         "holdout": {
           "commandsWithProviderRequest": 2,
           "exact": 59,
           "misses": [
             "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
           ],
-          "p50Ms": 0.9183,
-          "p95Ms": 3.771,
+          "p50Ms": 1.3578,
+          "p95Ms": 4.4177,
           "providerRequests": 2,
           "rate": "98.3 %",
           "total": 60,
@@ -794,8 +794,8 @@
           "commandsWithProviderRequest": 1,
           "exact": 14,
           "misses": [],
-          "p50Ms": 0.9806,
-          "p95Ms": 4.9068,
+          "p50Ms": 0.9346,
+          "p95Ms": 3.5419,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 14,
@@ -904,190 +904,190 @@
     "U11B negative-u11b.tsv": "exact 65/65, wrong actions 0, cloud 64 | en 35/35 ru 16/16 ur 7/7 mix 7/7",
     "U11C-MEASURE cancel-observed": {
       "classicCancelMs": {
-        "max": 0.533,
+        "max": 0.4,
         "n": 20,
-        "p50": 0.243,
-        "p95": 0.337
+        "p50": 0.221,
+        "p95": 0.374
       },
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "effectsAfterStop": 0,
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-01T15:02:10.2392340+00:00",
+      "generatedUtc": "2026-12-01T15:46:33.2603203+00:00",
       "taskPauseMs": {
-        "max": 5.281,
+        "max": 5.513,
         "n": 20,
-        "p50": 2.037,
-        "p95": 4.638
+        "p50": 1.975,
+        "p95": 5.279
       },
       "what": "Stop pressed during a model round -> run Cancelled event; task-center Pause -> task Paused; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE enqueue-status": {
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "commitAckMs": {
-        "max": 3.054,
+        "max": 4.584,
         "n": 40,
-        "p50": 0.065,
-        "p95": 2.734
+        "p50": 0.052,
+        "p95": 2.347
       },
       "enqueueMs": {
-        "max": 70.966,
+        "max": 59.551,
         "n": 40,
-        "p50": 4.6,
-        "p95": 7.649
+        "p50": 3.886,
+        "p95": 6.514
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-01T15:02:08.7717626+00:00",
+      "generatedUtc": "2026-12-01T15:46:31.8188867+00:00",
       "statusReadMs": {
-        "max": 1.521,
+        "max": 0.919,
         "n": 40,
-        "p50": 0.095,
-        "p95": 0.15
+        "p50": 0.063,
+        "p95": 0.141
       },
       "what": "typed commit ack, task enqueue (typed words -> task in store, incl. one scripted model round), task-center status read; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE soak": {
       "approvalsWaitingAtEnd": 0,
       "bounded": {
-        "brokerDedupeKeys": 3769,
-        "conversationCarefulRuns": 241,
-        "revokedGrantIds": 754,
+        "brokerDedupeKeys": 3934,
+        "conversationCarefulRuns": 18,
+        "revokedGrantIds": 787,
         "taskCarefulFlags": 0,
         "taskCommandMap": 0,
         "tasksInStore": 200
       },
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "failures": [],
-      "generatedUtc": "2026-12-01T15:02:36.6996477+00:00",
-      "retainedMbBaseline": 21.52,
-      "retainedMbEnd": 22.9,
+      "generatedUtc": "2026-12-01T15:46:59.7176628+00:00",
+      "retainedMbBaseline": 21.56,
+      "retainedMbEnd": 22.84,
       "samples": [
         {
-          "retainedMb": 21.7,
-          "t": 0.8,
+          "retainedMb": 21.72,
+          "t": 1,
           "tasks": 52,
-          "threads": 17,
+          "threads": 15,
           "turns": 364
         },
         {
-          "retainedMb": 21.82,
-          "t": 2,
+          "retainedMb": 21.85,
+          "t": 2.1,
           "tasks": 102,
-          "threads": 17,
+          "threads": 15,
           "turns": 714
         },
         {
-          "retainedMb": 21.94,
-          "t": 3.2,
+          "retainedMb": 21.84,
+          "t": 3.3,
           "tasks": 152,
-          "threads": 17,
+          "threads": 15,
           "turns": 1064
         },
         {
-          "retainedMb": 22.06,
-          "t": 4.4,
+          "retainedMb": 21.95,
+          "t": 4.7,
           "tasks": 200,
-          "threads": 17,
+          "threads": 15,
           "turns": 1414
         },
         {
-          "retainedMb": 22.14,
-          "t": 5.8,
+          "retainedMb": 22.02,
+          "t": 6.2,
           "tasks": 200,
-          "threads": 17,
+          "threads": 15,
           "turns": 1764
         },
         {
-          "retainedMb": 22.21,
-          "t": 7.2,
+          "retainedMb": 22.11,
+          "t": 7.4,
           "tasks": 200,
-          "threads": 17,
+          "threads": 15,
           "turns": 2114
         },
         {
-          "retainedMb": 22.28,
+          "retainedMb": 22.18,
           "t": 8.6,
           "tasks": 200,
-          "threads": 17,
+          "threads": 15,
           "turns": 2464
         },
         {
-          "retainedMb": 22.34,
-          "t": 10,
+          "retainedMb": 22.23,
+          "t": 9.9,
           "tasks": 200,
-          "threads": 17,
+          "threads": 15,
           "turns": 2814
         },
         {
-          "retainedMb": 22.43,
-          "t": 11.3,
+          "retainedMb": 22.34,
+          "t": 11.2,
           "tasks": 200,
-          "threads": 17,
+          "threads": 15,
           "turns": 3164
         },
         {
-          "retainedMb": 22.51,
-          "t": 12.7,
+          "retainedMb": 22.41,
+          "t": 12.5,
           "tasks": 200,
-          "threads": 16,
+          "threads": 15,
           "turns": 3514
         },
         {
-          "retainedMb": 22.61,
-          "t": 14.1,
+          "retainedMb": 22.51,
+          "t": 13.9,
           "tasks": 200,
-          "threads": 16,
+          "threads": 15,
           "turns": 3864
         },
         {
-          "retainedMb": 22.7,
-          "t": 15.4,
+          "retainedMb": 22.6,
+          "t": 15.2,
           "tasks": 200,
-          "threads": 16,
+          "threads": 15,
           "turns": 4214
         },
         {
-          "retainedMb": 22.77,
-          "t": 17,
+          "retainedMb": 22.67,
+          "t": 16.5,
           "tasks": 200,
-          "threads": 16,
+          "threads": 15,
           "turns": 4564
         },
         {
-          "retainedMb": 22.83,
-          "t": 18.5,
+          "retainedMb": 22.74,
+          "t": 17.8,
           "tasks": 200,
-          "threads": 16,
+          "threads": 15,
           "turns": 4914
         },
         {
-          "retainedMb": 22.9,
-          "t": 19.9,
+          "retainedMb": 22.8,
+          "t": 19,
           "tasks": 200,
-          "threads": 16,
+          "threads": 15,
           "turns": 5264
         }
       ],
       "seconds": 20,
-      "slopeBytesPerTurnSecondHalf": 238.7,
-      "threadsAfter": 16,
-      "threadsBefore": 17,
+      "slopeBytesPerTurnSecondHalf": 235.4,
+      "threadsAfter": 15,
+      "threadsBefore": 15,
       "turnMs": {
-        "max": 46.267,
-        "n": 5262,
-        "p50": 0.822,
-        "p95": 19.931
+        "max": 42.45,
+        "n": 5493,
+        "p50": 0.752,
+        "p95": 18.542
       },
-      "turns": 5276,
+      "turns": 5507,
       "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks), run alone; retained heap after full compacting GCs with test stand-ins reset; the 2-hour soak is soak.yml (U11C_SOAK_SECONDS=7200)"
     },
     "U11C-MEASURE ui-plumbing": {
       "caveat": "scripted planner with a fixed general synonym lexicon (written together with the generator, by the same author); this measures the product's generic UI operation and verification, not model generalization",
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "disabledHandled": "4/4",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "plumbing verified; unseen-app ability NOT MEASURED (scripted planner: its synonym lexicon contains the generator's synonyms, so success is circular). Master plan 8 target (>= 75 % on >= 20 held-out) needs a real model",
-      "generatedUtc": "2026-12-01T15:02:16.3665408+00:00",
+      "generatedUtc": "2026-12-01T15:46:39.3596057+00:00",
       "plumbingVerified": "20/20",
       "variants": [
         {
@@ -1383,10 +1383,10 @@
     },
     "U11C-MEASURE workflow-efficiency": {
       "bothRunsCorrect": "10/10",
-      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
+      "commit": "579dcb8ad697e94917544f514cb85bb46f19e7a3+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "met end-to-end",
-      "generatedUtc": "2026-12-01T15:02:10.9792107+00:00",
+      "generatedUtc": "2026-12-01T15:46:34.0237123+00:00",
       "reducedByHalfAndCorrect": "10/10",
       "taskExecutionWithoutModelOnRepeat": "10/10",
       "what": "reasoning calls (scripted model rounds, each a provider streaming request) for the first run vs a repeat run of the saved workflow with new data; target >= 50 % reduction with no loss of correctness on >= 10 workflows. Tokens: n/a (scripted provider)",
@@ -1573,12 +1573,12 @@
     "U12F-ROUTER-LANG-MIX holdout-final.tsv": "positives 15/16, must-defer 10/10",
     "U12F-ROUTER-LANG-RU holdout-final.tsv": "positives 25/26, must-defer 13/13",
     "U12F-ROUTER-LANG-UR holdout-final.tsv": "positives 26/26, must-defer 10/10",
-    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=15.8 (scripted transport: local pipeline only, no network or model time)",
-    "U9-SELECTION-LATENCY": "n=1240 p50=0.026 ms p95=0.039 ms max=1.671 ms",
+    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.6 p95=14.7 (scripted transport: local pipeline only, no network or model time)",
+    "U9-SELECTION-LATENCY": "n=1240 p50=0.026 ms p95=0.045 ms max=0.594 ms",
     "U9-TOOL-TOKENS": "all=103 tools ~21038 tok | per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) | loader ~577 tok | en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129"
   },
-  "passed": 1740,
-  "seconds": 137.7,
+  "passed": 1796,
+  "seconds": 138.1,
   "skipped": 0,
-  "total": 1740
+  "total": 1796
 }
