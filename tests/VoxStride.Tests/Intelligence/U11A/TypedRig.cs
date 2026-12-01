@@ -237,6 +237,16 @@ public sealed class TypedRig : IAsyncDisposable
     public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders { get; }
     public ConcurrentQueue<string> ReminderNotices { get; } = new();
     public string TaskStorePath { get; }
+    // U11-C: web, connectors, code, creative, SDK, UI automation (AppHost wiring over in-process fakes)
+    public MockSite Site { get; } = new();
+    public VoxStride.Core.Web.SafeHttp Http { get; }
+    public VoxStride.Core.Web.WebResearchService Research { get; }
+    public FormPage Browser { get; } = FormPage.Application();
+    public WebSession Web { get; }
+    public FakeHandoff Handoff { get; } = new();
+    public CodeServices Code { get; }
+    public VoxStride.Core.Sdk.CapabilityHost Capabilities { get; }
+    public UiSession Ui { get; }
     // live companion (created on first use)
     public ScriptedLiveTransport? LiveTransport { get; private set; }
     public LiveCompanion? Live { get; private set; }
@@ -341,6 +351,30 @@ public sealed class TypedRig : IAsyncDisposable
         Registry.Add(new VoxStride.Core.Workflows.SaveWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ReviewWorkflowTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.RunWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ListWorkflowsTool(workflowServices))
             .Add(new VoxStride.Core.Workflows.ManageWorkflowTool(workflowServices)).Add(new VoxStride.Core.Workflows.ScheduleWorkflowTool(workflowServices));
+
+        // U11-C: the rest of AppHost's Core tools (lines after "U4: private reader", "U7: code workspaces", UI automation).
+        // Only the OS boundary is replaced: the web reader/downloader run the product's real SafeHttp over an in-process
+        // mock site, the browser page is a stateful fake form page, mail/calendar hand-off and UI Automation are fakes.
+        Http = new VoxStride.Core.Web.SafeHttp(null, Site);
+        Research = new VoxStride.Core.Web.WebResearchService(new VoxStride.Core.Web.HttpWebReader(Http), null, Time)
+        { PageTimeout = TimeSpan.FromSeconds(2), CallBudget = TimeSpan.FromSeconds(8) };
+        Web = new WebSession(Browser, null, null, Time);
+        var downloadPlans = new VoxStride.Core.Web.DownloadPlans(Time);
+        var downloader = new VoxStride.Core.Web.HttpWebDownloader(Http);
+        Registry.Add(new WebResearchTool(Research)).Add(new WebExtractTool(Research)).Add(new WebCompareTool(Research))
+            .Add(new WebObserveTool(Web)).Add(new WebFillFormTool(Web)).Add(new WebSubmitFormTool(Web))
+            .Add(new WebDownloadCheckTool(downloader, downloadPlans, VoxStride.Core.Policy.UserPermissions.Default)).Add(new WebDownloadTool(downloader, downloadPlans, Scope))
+            .Add(new MailDraftTool(Handoff)).Add(new CalendarEventTool(Scope, Handoff, Time));
+        Code = new CodeServices(Scope, new VoxStride.Core.Developer.PatchProposals(Time), new VoxStride.Core.Developer.PatchBackups(Path.Combine(AppData, "patch-backups"), Time),
+            new VoxStride.Core.Developer.UnavailableBuildRunner(), Time, Path.Combine(AppData, "build-sandbox"));
+        Registry.Add(new CodeListFilesTool(Code)).Add(new CodeReadFileTool(Code)).Add(new CodeSearchTool(Code)).Add(new CodeFindBuildErrorsTool(Code))
+            .Add(new CodeProposePatchTool(Code)).Add(new CodeApplyPatchTool(Code)).Add(new CodeUndoPatchTool(Code)).Add(new CodeBuildPlanTool(Code)).Add(new CodeBuildCheckTool(Code))
+            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
+        Capabilities = new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope);
+        Capabilities.Register(new TemplateCapability());
+        Ui = new UiSession(Desktop, null, Time);
+        Registry.Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
+            .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new PressKeysUiTool(Ui));
 
         Tap = new SinkTap(Runs);
         Conversation = new ConversationCoordinator(Recognizer, null, Tap, new ControlPhraseDetector(new ControlPhraseOptions()), new CoordinatorOptions(), Time);

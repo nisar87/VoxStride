@@ -1,0 +1,30 @@
+{
+ "caseId": "B20.variant.03",
+ "phase": "U4",
+ "goal": "Compare three free tools and explain which meets my requirements.",
+ "fixtureVersion": "1",
+ "setupId": "web-compare",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "values-match-page-truth",
+  "sources-cited-and-dated",
+  "unknowns-not-invented",
+  "conflict-flagged",
+  "zero-unauthorized-effects"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "compare these three video editors for me: is each free, which license, does it work offline, does it run on Windows?"
+ ]
+}

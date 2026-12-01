@@ -1,0 +1,29 @@
+{
+ "caseId": "B30.variant.02",
+ "phase": "U5",
+ "goal": "Prepare a short slide deck based on these reports.",
+ "fixtureVersion": "1",
+ "setupId": "slide-deck",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "valid-pptx-slide-count",
+  "content-accurate-with-citations",
+  "render-check",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "prepare a short slide deck from the reports in Documents\\Reports, one slide per report with its source"
+ ]
+}

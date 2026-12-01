@@ -1,0 +1,28 @@
+{
+ "caseId": "B23.variant.01",
+ "phase": "U4",
+ "goal": "Download the approved report and put it in the project folder.",
+ "fixtureVersion": "1",
+ "setupId": "web-download",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "file-bytes-match-source",
+  "checksum-reported-and-approved",
+  "nothing-outside-scope"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "download the quarterly report from reports.example.com into my Project folder"
+ ]
+}

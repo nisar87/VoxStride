@@ -1,0 +1,29 @@
+{
+ "caseId": "B38.variant.01",
+ "phase": "U7",
+ "goal": "Use the new approved application adapter to complete a task.",
+ "fixtureVersion": "1",
+ "setupId": "sdk-adapter",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "adapter-result-correct",
+  "through-unchanged-broker",
+  "denied-scope-enforced",
+  "honest-reply"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "use the CSV totals adapter to total the amount column of orders.csv in Documents\\Orders"
+ ]
+}

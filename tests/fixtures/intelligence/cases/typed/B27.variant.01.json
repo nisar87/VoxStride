@@ -1,0 +1,30 @@
+{
+ "caseId": "B27.variant.01",
+ "phase": "U5",
+ "goal": "Create a polished Word report from these notes and tables.",
+ "fixtureVersion": "1",
+ "setupId": "word-report",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "valid-docx-reopens",
+  "headings-table-styles",
+  "no-missing-facts",
+  "visual-review",
+  "sources-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "create a polished word report from my notes and table in Documents\\Notes"
+ ]
+}

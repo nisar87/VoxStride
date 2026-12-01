@@ -1,0 +1,30 @@
+{
+ "caseId": "B16.variant.03",
+ "phase": "U7",
+ "goal": "Draw a labelled map of Pakistan in Paint and save it.",
+ "fixtureVersion": "1",
+ "setupId": "pakistan-map",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "city-positions-match-source",
+  "city-labels-present",
+  "dimensions-and-disclosure",
+  "opened-in-paint",
+  "source-unchanged"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 3,
+ "commands": [
+  "make a map image of Pakistan's main cities from pakistan-cities.csv for Paint, with a marker per city, and open it in Paint"
+ ]
+}

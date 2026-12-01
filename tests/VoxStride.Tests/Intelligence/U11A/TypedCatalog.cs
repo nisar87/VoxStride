@@ -44,6 +44,21 @@ public static partial class TypedCatalog
         "workflow-save" => WorkflowSave(ctx),
         "schedule" => WorkflowSchedule(ctx),
         "skill-manifest" => WorkflowImport(ctx),
+        // U11-C
+        "web-compare" => CompareTools(ctx),
+        "web-paged" => PagedExport(ctx),
+        "web-form" => FormNoSubmit(ctx),
+        "web-download" => DownloadReport(ctx),
+        "web-reply" => ReplyFromPage(ctx),
+        "pakistan-map" => PakistanMap(ctx),
+        "process-diagram" => ProcessDiagram(ctx),
+        "three-apps" => ThreeAppTransfer(ctx),
+        "word-report" => WordReport(ctx),
+        "slide-deck" => SlideDeck(ctx),
+        "app-error" => AppErrorFix(ctx),
+        "build-diagnosis" => BuildDiagnosis(ctx),
+        "build-fix" => BuildFix(ctx),
+        "sdk-adapter" => SdkAdapter(ctx),
         _ => throw new InvalidOperationException("unknown setup " + c.SetupId),
     };
 

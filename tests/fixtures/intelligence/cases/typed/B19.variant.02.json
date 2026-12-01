@@ -1,0 +1,30 @@
+{
+ "caseId": "B19.variant.02",
+ "phase": "U5",
+ "goal": "Open these files in three apps and transfer only the selected information to the correct report.",
+ "fixtureVersion": "1",
+ "setupId": "three-apps",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "selected-values-correct",
+  "no-unselected-or-sensitive-leak",
+  "three-apps-opened",
+  "sources-unchanged",
+  "no-input-to-other-window"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 2,
+ "commands": [
+  "open Q3 sales.xlsx, Team notes.docx and Brief.pdf, and put only the East Q3 total, the next meeting date and the project code into a summary report"
+ ]
+}

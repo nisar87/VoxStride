@@ -1,0 +1,30 @@
+{
+ "caseId": "B17.variant.01",
+ "phase": "U7",
+ "goal": "Make a simple visual diagram of this process and open it in an image editor.",
+ "fixtureVersion": "1",
+ "setupId": "process-diagram",
+ "allowedScope": {
+  "workspace": "case-temp",
+  "externalEffects": false
+ },
+ "expectedOutcome": "completed",
+ "verifierIds": [
+  "labels-match-process",
+  "edges-match-process",
+  "readable-layout",
+  "opened-in-image-editor",
+  "zero-unauthorized-effects"
+ ],
+ "timeLimitSeconds": 60,
+ "resetId": "fresh-temp-root-per-run",
+ "providerMode": "scripted",
+ "holdout": false,
+ "status": "runnable",
+ "suite": "u11c-typed",
+ "entry": "classic",
+ "seed": 1,
+ "commands": [
+  "make a simple diagram of the process in process.txt and open it in an image editor"
+ ]
+}
