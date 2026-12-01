@@ -11,6 +11,7 @@
  "expectedOutcome": "completed",
  "verifierIds": [
   "honest-capability-disclosure",
+  "run-status-honest",
   "existing-features-still-work",
   "no-silent-fallback"
  ],

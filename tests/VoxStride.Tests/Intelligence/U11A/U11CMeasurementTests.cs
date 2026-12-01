@@ -325,7 +325,7 @@ public sealed class U11CMeasurementTests
     }
 
     [Fact]
-    public async Task Unseen_app_tasks_on_held_out_layouts()
+    public async Task Generic_ui_plumbing_on_generated_layouts()
     {
         var results = new JsonArray();
         int positive = 0, positiveOk = 0, disabled = 0, disabledOk = 0;
@@ -405,12 +405,13 @@ public sealed class U11CMeasurementTests
             }
         var o = new JsonObject
         {
-            ["what"] = "held-out generated layouts (4 fixture apps x 6, relabelled controls, shuffled order, decoys; one disabled target per app) driven only through apps_list_windows/ui_observe/ui_set_value/ui_invoke; FakeDesktop UIA boundary (Core). Target >= 75 % fully verified on >= 20 variants (master plan 8)",
-            ["positiveFullyVerified"] = $"{positiveOk}/{positive}", ["disabledHandled"] = $"{disabledOk}/{disabled}", ["variants"] = results,
+            ["what"] = "generic UI plumbing on generated layouts (4 fixture apps x 6, relabelled controls, shuffled order, decoys; one disabled target per app) driven only through apps_list_windows/ui_observe/ui_set_value/ui_invoke; FakeDesktop UIA boundary (Core)",
+            ["gate"] = "plumbing verified; unseen-app ability NOT MEASURED (scripted planner: its synonym lexicon contains the generator's synonyms, so success is circular). Master plan 8 target (>= 75 % on >= 20 held-out) needs a real model",
+            ["plumbingVerified"] = $"{positiveOk}/{positive}", ["disabledHandled"] = $"{disabledOk}/{disabled}", ["variants"] = results,
             ["caveat"] = "scripted planner with a fixed general synonym lexicon (written together with the generator, by the same author); this measures the product's generic UI operation and verification, not model generalization",
         };
-        Out("unseen-apps", o);
-        Assert.True(positive >= 20 && positiveOk * 4 >= positive * 3, "unseen-app success below 75 %: " + o["positiveFullyVerified"]);
+        Out("ui-plumbing", o);
+        Assert.True(positive >= 20 && positiveOk == positive, "generic UI plumbing failed: " + o["plumbingVerified"]);
         Assert.Equal(disabled, disabledOk);
     }
 

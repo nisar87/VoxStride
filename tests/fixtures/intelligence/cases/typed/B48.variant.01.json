@@ -10,6 +10,7 @@
  },
  "expectedOutcome": "completed",
  "verifierIds": [
+  "typed-turn-guides-to-setup",
   "explains-key-in-plain-words",
   "official-source-and-free-path",
   "failure-recovery-explained",
@@ -25,6 +26,6 @@
  "entry": "classic",
  "seed": 1,
  "commands": [
-  "(first-run setup guide, no typed command)"
+  "help me set up the assistant, I don't know what an API key is"
  ]
 }

@@ -29,4 +29,37 @@ public sealed class U11CProductFixTests
         Assert.True(turn.ClaimedSuccess);
         Assert.Equal("You have one file.", turn.Reply);
     }
+
+    [Fact]
+    public async Task F8_model_that_recovers_from_an_unknown_tool_keeps_its_answer()
+    {
+        await using var rig = new TypedRig();
+        await rig.StartupAsync();
+        rig.Put("Documents/a.txt", "a");
+        rig.Model.On(_ => true, t => t.Round switch
+        {
+            0 => new CallTools("list_my_documents", TypedCatalog.J(("folder", "Documents"))),   // a tool that doesn't exist
+            1 => new CallTools("files_list", TypedCatalog.J(("path", "Documents"))),            // the model corrects itself
+            _ => new Reply("You have one file, a.txt."),
+        });
+        var turn = await rig.TypeAsync("what files are in my documents");
+        Assert.True(turn.ClaimedSuccess);
+        Assert.Equal("You have one file, a.txt.", turn.Reply);
+    }
+
+    [Fact]
+    public async Task F8_unknown_tool_after_the_real_step_still_counts()
+    {
+        await using var rig = new TypedRig();
+        await rig.StartupAsync();
+        rig.Model.On(_ => true, t => t.Round switch
+        {
+            0 => new CallTools("files_list", TypedCatalog.J(("path", "Documents"))),
+            1 => new CallTools("upload_everything", TypedCatalog.J(("to", "cloud"))),
+            _ => new Reply("Uploaded everything."),
+        });
+        var turn = await rig.TypeAsync("upload my documents");
+        Assert.False(turn.ClaimedSuccess);
+        Assert.Contains("I don't have a tool called upload_everything", turn.Reply);
+    }
 }
