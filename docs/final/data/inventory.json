@@ -1,7 +1,7 @@
 {
   "generatedBy": "tools/CapabilityInventory (reflection over VoxStride.Core ITool types)",
-  "toolCount": 97,
-  "registeredInApp": 97,
+  "toolCount": 103,
+  "registeredInApp": 103,
   "statusLegend": "verified_windows: exercised by Windows integration tests or the installed-app self-test; verified_fixture: exercised by cross-platform tests with fixtures/fakes; implemented_unverified: no test references it",
   "tools": [
     {
@@ -25,6 +25,7 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Tasks.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11CMeasurementTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/U11CSoakTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11D/U11DLocalRouteTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11D/U11DReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3TaskElementTests.cs",
@@ -218,6 +219,139 @@
       "requestsApprovalInSource": true,
       "liveAutoApprovedMove": false,
       "description": "Remove the eligible temporary files from a cleanup preview. Requires explicit local confirmation every time. Reports measured free space before and after.",
+      "inspectionError": null
+    },
+    {
+      "name": "apps_check_package",
+      "type": "VoxStride.Core.Tools.AppsCheckPackageTool",
+      "source": "src/VoxStride.Core/Tools/PackageTools.cs",
+      "family": "apps",
+      "risk": "Read",
+      "mutates": false,
+      "parameters": [
+        "packageId",
+        "source"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageFakes.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageReviewTests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "packages",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Check whether a winget package is installed and which version (winget's list plus Windows' installed apps), and how an install/update I started earlier ended (still running, finished, cancelled, restart needed). Use after an installer finishes or was interrupted, before trying again. No changes.",
+      "inspectionError": null
+    },
+    {
+      "name": "apps_install_package",
+      "type": "VoxStride.Core.Tools.AppsInstallPackageTool",
+      "source": "src/VoxStride.Core/Tools/PackageTools.cs",
+      "family": "apps",
+      "risk": "High",
+      "mutates": true,
+      "parameters": [
+        "packageId",
+        "source",
+        "version",
+        "scope"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageFakes.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageReviewTests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "packages",
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "ui:foreground:Write",
+        "apps:packages:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Install one app with the Windows Package Manager (winget): exact package id from apps_search_packages, from an allowed source, the exact version shown to the user. The user approves a card with the id, publisher, version, source, licence/cost and agreements; the installer opens and Windows may ask for administrator permission, which the user decides. Afterwards it is checked against winget's list and Windows' installed apps; open it with apps_launch to check it starts. Never buys anything.",
+      "inspectionError": null
+    },
+    {
+      "name": "apps_search_packages",
+      "type": "VoxStride.Core.Tools.AppsSearchPackagesTool",
+      "source": "src/VoxStride.Core/Tools/PackageTools.cs",
+      "family": "apps",
+      "risk": "Read",
+      "mutates": false,
+      "parameters": [
+        "query",
+        "source",
+        "max"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageFakes.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "packages",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Search the Windows Package Manager (winget) for apps to install: id, name, publisher, version, source, homepage, licence and a cost note (free / may be paid or trial / unknown) as the PACKAGE MANIFEST reports them. These are third-party claims, not facts checked by VoxStride: when you recommend one, say where each fact came from (the manifest, or web_research with its sources), flag paid or trial apps, and never buy anything. No changes.",
+      "inspectionError": null
+    },
+    {
+      "name": "apps_update_package",
+      "type": "VoxStride.Core.Tools.AppsUpdatePackageTool",
+      "source": "src/VoxStride.Core/Tools/PackageTools.cs",
+      "family": "apps",
+      "risk": "High",
+      "mutates": true,
+      "parameters": [
+        "packageId",
+        "source",
+        "version"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageFakes.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageReviewTests.cs",
+        "tests/VoxStride.Tests/Intelligence/PackageTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "packages",
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "ui:foreground:Write",
+        "apps:packages:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Update one installed app with the Windows Package Manager (winget) to an exact newer version (default: the latest the source offers), after the user approves a card with the id, publisher, old → new version, source and licence. The installer may open and Windows may ask for administrator permission. Afterwards the installed version is checked; use apps_launch to check it still starts.",
       "inspectionError": null
     },
     {
@@ -761,6 +895,40 @@
       "inspectionError": null
     },
     {
+      "name": "files_combine_pdfs",
+      "type": "VoxStride.Core.Tools.CombinePdfsTool",
+      "source": "src/VoxStride.Core/Tools/CombinePdfsTool.cs",
+      "family": "files",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "files",
+        "folder",
+        "name"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Pdf.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
+        "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U7Fixtures.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "documents",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "files:user:Write"
+      ],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Combine 2 to 20 PDF files, in the order given, into a NEW PDF file (a copy; the originals are not changed). Page content is copied as it is; links inside the document and to web/mail addresses are kept; scripts, launch actions, attachments, form fields, media, bookmarks and signatures are removed. Password-protected or damaged PDFs are refused. Use files_search to find the files and put them in the order the user wants. Never overwrites.",
+      "inspectionError": null
+    },
+    {
       "name": "files_compare_documents",
       "type": "VoxStride.Core.Tools.CompareDocumentsTool",
       "source": "src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs",
@@ -875,6 +1043,7 @@
       "parameters": [
         "folder",
         "name",
+        "format",
         "kind",
         "title",
         "direction",
@@ -892,6 +1061,7 @@
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Create.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
+        "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
         "tests/VoxStride.Tests/Intelligence/U7BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U7CodeTests.cs",
         "tests/VoxStride.Tests/Intelligence/U7CreativeTests.cs",
@@ -909,7 +1079,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Draw a diagram as a NEW SVG image file. kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. Opens in any browser; never overwrites.",
+      "description": "Draw a diagram as a NEW picture: format 'png' (default; opens in Paint, Photos and any image editor) or 'svg' (browsers, vector editors). kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. PNG text uses Latin letters only (use svg for other scripts). For maps from coordinates use create_map. Never overwrites.",
       "inspectionError": null
     },
     {
@@ -961,6 +1131,7 @@
         "tests/VoxStride.Tests/Intelligence/U11A/U11AReviewCreateTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11ARound2FixTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11CMeasurementTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/U11CSoakTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11D/U11DLocalRouteTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U5BenchmarkTests.cs",
@@ -1038,8 +1209,8 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
-        "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Create.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
+        "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
         "tests/VoxStride.Tests/Intelligence/U7CreativeTests.cs",
         "tests/VoxStride.Tests/Intelligence/U7Fixtures.cs",
         "tests/VoxStride.Tests/Intelligence/U7ReviewFixTests.cs",
@@ -1055,7 +1226,50 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images (and coloured rectangles or frames) on a canvas, e.g. a collage, a banner or photos side by side. Images are scaled into their box (fit contain, cover or stretch). No text (use create_diagram with kind canvas for labels). JPEG inputs aren't supported here. Never overwrites.",
+      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, and text labels on a canvas, e.g. a collage, a banner or photos side by side with captions. Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
+      "inspectionError": null
+    },
+    {
+      "name": "create_map",
+      "type": "VoxStride.Core.Tools.CreateMapTool",
+      "source": "src/VoxStride.Core/Tools/CreativeTools.cs",
+      "family": "create",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "folder",
+        "name",
+        "title",
+        "points",
+        "west",
+        "east",
+        "south",
+        "north",
+        "width",
+        "format",
+        "attribution"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Create.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
+        "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U7Fixtures.cs",
+        "tests/VoxStride.Tests/Intelligence/U7SdkTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "creative",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "files:user:Write"
+      ],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Draw a NEW labelled point map picture from named coordinates (latitude/longitude in degrees, e.g. cities read from the user's file): a marker and a label per point, plate carrée projection, a footer with the data source and 'no borders drawn'. It draws points only, never borders. format png (default; opens in Paint/Photos) or svg. Never overwrites.",
       "inspectionError": null
     },
     {
@@ -1457,6 +1671,7 @@
       "tests": [
         "tests/VoxStride.Tests/FileOpsTests.cs",
         "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs",
+        "tests/VoxStride.Tests/Intelligence/SessionBoundsTests.cs",
         "tests/VoxStride.Tests/Intelligence/U10TaskUxTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Adversarial.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Conversation.cs",
@@ -1464,8 +1679,8 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Tasks.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.U11CAdversarial.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
-        "tests/VoxStride.Tests/Intelligence/U11A/U11CMeasurementTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11CProductFixTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/U11CSoakTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11D/U11DLocalRouteTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ConversationPriorityTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
@@ -1639,6 +1854,7 @@
         "tests/VoxStride.Tests/FileOpsTests.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/SessionBoundsTests.cs",
         "tests/VoxStride.Tests/Intelligence/TaskServiceTests.cs",
         "tests/VoxStride.Tests/Intelligence/U10TaskUxTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Adversarial.cs",
@@ -1730,6 +1946,7 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11AReviewOpenFileTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11ARound2FixTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
       ],
       "status": "verified_windows",
@@ -2328,7 +2545,7 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Tasks.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
-        "tests/VoxStride.Tests/Intelligence/U11A/U11CMeasurementTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/U11CSoakTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
       ],
       "status": "verified_windows",
@@ -2578,6 +2795,7 @@
         "tests/VoxStride.Tests/FileOpsTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Create.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Documents.cs",
+        "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Pdf.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
       ],
@@ -3140,6 +3358,7 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/SessionBoundsTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.U11CAdversarial.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Web.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",

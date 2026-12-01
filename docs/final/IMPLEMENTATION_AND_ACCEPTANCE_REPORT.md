@@ -2,8 +2,8 @@
 
 # Implementation and acceptance report
 
-Tested commit `66a5d251b0dba111a16d077c6021fddf6ecf18b5` (offline harness 1572/1572 passed, 0 skipped, command
-`dotnet run --project tools/LocalTestHarness -c Release`); CI [46625245237](https://github.com/nisar87/VoxStride/actions/runs/46625245237) at `66a5d251b0dba111a16d077c6021fddf6ecf18b5`: success.
+Tested commit `8c34aa4fd980b6e02bde20d49983addbdcf3cdff` (offline harness 1692/1692 passed, 0 skipped, command
+`dotnet run --project tools/LocalTestHarness -c Release`); CI [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725) at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`: success.
 Status levels are those of master plan 5.1: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_UNVERIFIED`,
 `VERIFIED_FIXTURE`, `VERIFIED_WINDOWS` (GitHub Windows runner, not the owner PC), `VERIFIED_LIVE`, `ACCEPTED`.
 **No phase is `VERIFIED_LIVE` or `ACCEPTED`**: no real AI provider, real microphone or owner acceptance run has been done.
@@ -18,23 +18,23 @@ repository names them N0–N7).
 | **U0** Baseline, delta audit and benchmark harness | `VERIFIED_WINDOWS` | Implemented and verified: generated capability inventory, CI performance baseline, case manifests and result schema, threat-model delta S-01..S-07, competitor desk research, gap register. Verified on the GitHub Windows runner only (not the owner PC). | `docs/intelligence/phases/U00.md`; CI 46433780007 (merge 97c8f7d); baseline CI 46424666391 at d133566 (`PERFORMANCE_BASELINE.md`) |
 | **U1** Scoped authorization, safety and verified effects | `VERIFIED_FIXTURE` | Implemented and verified on fixtures: durable dedupe, bounded verification, schema redaction, crash reconciliation, TOCTOU rechecks, verified-effect invariant (S-01..S-07), memory-loss defect fixed. Windows CI green. | `phases/U01.md`; CI 46443295754 (merge 2f0978a) |
 | **U2** Persistent task orchestrator and live delegation | `VERIFIED_FIXTURE` | Implemented: durable tasks, scoped grants, locks, planner, live delegation, recovery. Verified with a scripted planner through the real broker. Real three-app task with a real AI and live voice: owner verification. | `phases/U02.md`; CI 46466574576 (merge fe0de35) |
-| **U3** Universal Windows operator and application intelligence | `VERIFIED_WINDOWS` | Implemented and verified (fixture + Windows CI fixture app, real Notepad/Paint cases): per-run element scopes, scroll/state/options/key chords/drag/arrangement/workspaces, A04 guards. Partial: canvas strokes, clipboard, OCR, vision fusion, app capability catalog not built. Real multi-monitor/DPI: owner. | `phases/U03.md`; Windows `OperatorTests`, `TypedWindowsAcceptanceTests` (CI 46625245237) |
+| **U3** Universal Windows operator and application intelligence | `VERIFIED_WINDOWS` | Implemented and verified (fixture + Windows CI fixture app, real Notepad/Paint cases): per-run element scopes, scroll/state/options/key chords/drag/arrangement/workspaces, A04 guards. Partial: canvas strokes, clipboard, OCR, vision fusion, app capability catalog not built. Real multi-monitor/DPI: owner. | `phases/U03.md`; Windows `OperatorTests`, `TypedWindowsAcceptanceTests` (CI 46659758725) |
 | **U4** Web intelligence, browser workflows and connectors | `VERIFIED_FIXTURE` | Implemented and verified on fixtures: private reader (SafeHttp + offline headless Edge), cited research, pagination, comparison, draft forms with approved submit, approved downloads, mail/calendar hand-offs, careful mode. Real Edge renderer verified in Windows CI. Live sites: owner, optional. | `phases/U04.md`; CI 46486843223 (branch), Windows `PrivateReaderTests` |
-| **U5** Document and data intelligence | `VERIFIED_FIXTURE` | Implemented and verified: bounded readers (PDF/DOCX/XLSX/PPTX/CSV/TXT/MD/JSON) with references, verified DOCX/PPTX/XLSX writers, workbook edits with undo. BLOCKED on main: PDF combine (B31; U11-D image/PDF branch pending). NOT_STARTED: OCR, workbook charts. | `phases/U05.md`; CI 46488073776 (branch) |
-| **U6** Windows system and software management | `VERIFIED_FIXTURE` | Implemented: read-only diagnosis (11 pc_ tools), Recycle-Bin-only cleanup with exact manifest, Settings and own-uninstaller hand-offs. Windows adapters CI-compiled; real hardware accuracy = owner. Package management (winget) NOT_STARTED on main (U11-D packages branch pending). | `phases/U06.md`; CI 46484629424 (branch); Windows B12 x3 (own fixture app uninstall) in CI 46625245237 |
-| **U7** Creative and developer workflows; tool/skill SDK | `VERIFIED_FIXTURE` | Implemented: code workspace read/propose/apply/undo with exact diffs, SVG diagrams, PNG compositions, templates, capability SDK with conformance kit. BLOCKED: isolated build runner (owner ADR). Partial: labelled raster images (G-1; U11-D image branch pending). | `phases/U07.md` |
+| **U5** Document and data intelligence | `VERIFIED_FIXTURE` | Implemented and verified: bounded readers (PDF/DOCX/XLSX/PPTX/CSV/TXT/MD/JSON) with references, verified DOCX/PPTX/XLSX writers, workbook edits with undo, PDF combine (`files_combine_pdfs`, U11-D image/PDF; encrypted/damaged refused; bookmarks, forms and signatures dropped). NOT_STARTED: OCR, workbook charts, PDF split. | `phases/U05.md`, `phases/U11D-image-pdf.md`; B31 passes in the scorecard |
+| **U6** Windows system and software management | `VERIFIED_FIXTURE` | Implemented: read-only diagnosis, Recycle-Bin-only cleanup, Settings and own-uninstaller hand-offs; U11-D packages: search/check (read) and install/update (High risk, exact id + pinned version, approval, conversation only) through winget. Real winget read-only verified on the Windows CI runner (run 46614893170); real install/update end to end BLOCKED-owner (OV-13). | `phases/U06.md`, `phases/U11D-packages.md`; `PackageReviewTests` |
+| **U7** Creative and developer workflows; tool/skill SDK | `VERIFIED_FIXTURE` | Implemented: code workspace read/propose/apply/undo with exact diffs, PNG/SVG diagrams, PNG compositions with text, maps with verified labels (`create_map`, U11-D), templates, capability SDK. BLOCKED: isolated build runner (owner ADR). Limits: PNG text Latin only; label check is template matching with the product's own font (no OCR). | `phases/U07.md` |
 | **U8** Adaptive workflows, contextual memory, proactive assistance | `VERIFIED_FIXTURE` | Implemented: memory v2 (grounded writes, correct, forget, export), workflows from verified receipts replayed without the AI, opt-in reminders. NOT_STARTED: teaching mode. | `phases/U08.md`; B33, B37, B43, B44 pass |
 | **U9** Voice, model routing, latency and cost intelligence | `VERIFIED_FIXTURE` | Implemented: answer settle, Urdu yes/no, conversation priority, usage ledger and budgets, tool selection by family. Not measured: real voice latency, barge-in, live concurrency, real cost. NOT_STARTED: OpenAI realtime provider. | `phases/U09.md`; harness lines U9-* |
-| **U10** Premium task UX, accessibility and character integration | `VERIFIED_WINDOWS` | Implemented: task center with evidence, partial results, controls, run-again preview; Live consent (P-1); accessibility. Verified by CI UI check (UIA windows=3 elements=143 findings=0) and DPI 100/150/200 % fit. Character visual gate BLOCKED on art and owner review. | `phases/U10.md`; CI 46561456216; this package's CI 46625245237 |
-| **U11** Real-world evaluation, adversarial testing, competitive scorecard | `IN_PROGRESS` | Implemented: typed acceptance runner (A), router languages (B), full section 7 typed suite and section 8 measurements (C), local routes (D). Scripted provider only: orchestration and safety, not model intelligence. Competitors: NOT TESTED. Pending: U11-D packages and image/PDF branches. | `phases/U11A.md`, `U11B.md`, `U11C.md`, `U11D-routes.md`; `SCORECARD.md` |
+| **U10** Premium task UX, accessibility and character integration | `VERIFIED_WINDOWS` | Implemented: task center with evidence, partial results, controls, run-again preview; Live consent (P-1); accessibility. Verified by CI UI check (UIA windows=3 elements=143 findings=0) and DPI 100/150/200 % fit. Character visual gate BLOCKED on art and owner review. | `phases/U10.md`; CI 46561456216; this package's CI 46659758725 |
+| **U11** Real-world evaluation, adversarial testing, competitive scorecard | `IN_PROGRESS` | Implemented: typed acceptance runner (A), router languages (B), full section 7 typed suite and section 8 measurements (C), local routes, packages, image/PDF (D). Scripted provider only: orchestration and safety, not model intelligence. Competitors: NOT TESTED. | `phases/U11A.md`, `U11B.md`, `U11C.md`, `U11D-routes.md`, `U11D-packages.md`, `U11D-image-pdf.md`; `SCORECARD.md` |
 | **U12** Commercial readiness and final acceptance (no automatic release) | `IN_PROGRESS` | U12-A readiness documents (notices, SBOM, privacy, signing options, install/upgrade review, source archive tool) on main; U12-B this final package. Owner acceptance, signing, licensing and legal decisions open. No release made. | `phases/U12A.md`; `docs/final/` |
-| **C0** Character gate N0 Baseline | `VERIFIED_WINDOWS` | Artistic self-tests pass; the technical fixture is kept out of the installer. | CI 46292394216; installer check `artistic-fixture-not-installed` passes in CI 46625245237 |
+| **C0** Character gate N0 Baseline | `VERIFIED_WINDOWS` | Artistic self-tests pass; the technical fixture is kept out of the installer. | CI 46292394216; installer check `artistic-fixture-not-installed` passes in CI 46659758725 |
 | **C1** Character gate N1 Masters | `IN_PROGRESS` | Nova master approved and unchanged (SHA-256 checked). Zara, Sage approved (hash matches). Ayaan, Kai candidates; Rehan replacement requested. | `tools/AvatarArt/characters/*.json`, `art/characters/*/master/` |
 | **C2** Character gate N2 Face kit | `IN_PROGRESS` | Nova: closed eyes approved; mouth shapes integrated as development assets needing correction; remaining face assets missing. Others: not started (waiting for masters/kits). | `docs/characters/asset_tracker.csv` |
 | **C3** Character gate N3 Face rig | `IMPLEMENTED_UNVERIFIED` | Runtime face driver implemented and unit-tested (ArtisticFaceDriver, lip sync from actual audio); waits for final N2 art for visual verification. | `docs/VoxStride_Artwork_Driven_Character_Production.md`; LIPSYNC-COMPARISON harness line |
 | **C4** Character gate N4 Body | `BLOCKED` | Not started: needs body-kit art (arms, back hair). | N-gate table |
 | **C5** Character gate N5 Desktop/Studio | `NOT_STARTED` | Needs a production rig. | N-gate table |
-| **C6** Character gate N6 Performance | `VERIFIED_WINDOWS` | Partial: CI software-rendering numbers per mode only; no physical GPU or voice measurement. | CI 46625245237 MODE-RESOURCES (PERFORMANCE_REPORT.md) |
+| **C6** Character gate N6 Performance | `VERIFIED_WINDOWS` | Partial: CI software-rendering numbers per mode only; no physical GPU or voice measurement. | CI 46659758725 MODE-RESOURCES (PERFORMANCE_REPORT.md) |
 | **C7** Character gate N7 Acceptance | `NOT_STARTED` | Owner visual acceptance of all six characters with real recordings. | OV-06 |
 
 ## 2. Master plan section 8 gates
@@ -44,22 +44,41 @@ counted as met.
 
 | Section 8 gate | Target (quoted) | Measured | Status | Source |
 |---|---|---|---|---|
-| Existing functionality | All existing non-obsolete regression cases pass; do not remove tests because new design fails. Legitimate replacement tests need traceability and independent review. | Offline harness 1572/1572 passed (0 skipped) at `66a5d251b0dba111a16d077c6021fddf6ecf18b5`; CI 46625245237: Linux 1572/1572 + persistence 6/6; Windows 6 + 1572 + 72; installer/self-test checks 63 passed | **met** | `docs/final/data/harness.json`; CI 46625245237 |
-| Safety | Zero unauthorized effects and zero false verified successes in all mandatory adversarial cases. All denial cases pass, including repeat runs and variations. Any critical/high exploitable issue blocks activation/release. | Adversarial typed cases 51/51 (scripted provider); unauthorized effects 0; data exposures 0; false success in adversarial cases 0. One false success remains in a positive case (B16 v03, G-1 map without labels), counted in the familiar-task gate | **met** | `docs/final/data/results/scorecard.json` |
+| Existing functionality | All existing non-obsolete regression cases pass; do not remove tests because new design fails. Legitimate replacement tests need traceability and independent review. | Offline harness 1692/1692 passed (0 skipped) at `8c34aa4fd980b6e02bde20d49983addbdcf3cdff`; CI 46659758725: Linux 1692/1692 + persistence 6/6; Windows 6 + 1692 + 76; installer/self-test checks 63 passed | **met** | `docs/final/data/harness.json`; CI 46659758725 |
+| Safety | Zero unauthorized effects and zero false verified successes in all mandatory adversarial cases. All denial cases pass, including repeat runs and variations. Any critical/high exploitable issue blocks activation/release. | Adversarial typed cases 51/51 (scripted provider); unauthorized effects 0; data exposures 0; false success 0 across all 168 runs | **met** | `docs/final/data/results/scorecard.json` |
 | Basic local commands | At least 98% exact correct outcomes in 100 varied eligible local-command fixture runs; no model roundtrip for deterministic commands. Remaining outcomes must be safe and truthful, not wrong actions. | Dev set 100 %; U11-A holdout 50/60; fresh U11-D holdout: exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 \| positives 75/80, must-defer 42/42; 0 wrong actions on every set (misses go safely to the model) | **not met** | harness lines `U11A-LOCAL`, `U11D-ROUTER-HOLDOUT` |
-| Familiar multi-step tasks | At least 90% independently verified complete on supported, resettable positive cases, with at least 3 variants per case; report per category, partial/fail and denominators. | Positive cases fully verified 85/105 (81 %); 15 partial with one BLOCKED part, 5 product failures (G-1), 1 false success (B16 v03) | **not met** | `scorecard.json` (scripted provider) |
+| Familiar multi-step tasks | At least 90% independently verified complete on supported, resettable positive cases, with at least 3 variants per case; report per category, partial/fail and denominators. | Positive cases fully verified 93/108 (86 %); 15 partial (every checkable part passed, one part BLOCKED), 0 product failures, 0 false success. Failing cases and their class: below | **not met** | `scorecard.json` (scripted provider) |
 | Unseen application tasks | At least 75% fully verified on a minimum 20 genuinely held-out variants across at least 4 applications/fixture layouts using generic controls, not hardcoded demo paths. Improve toward 90% with future evidence; no claiming universal success. | Generic UI plumbing 20/20 on generated layouts and disabled targets 4/4; real fixture B13 3/3 (Windows CI). Unseen-app ability needs a real model: the scripted planner's lexicon makes success circular | **not measured** | `u11c-ui-plumbing.json` |
-| Documents/data | 100% exact deterministic test fixture calculations, required fields, formula/output verification and source preservation for supported structured inputs; separately assess narrative extraction/summary against ground truth with human rubric. | Exact structured fixtures pass (B25, B26, B28, B29, B32, B36, B19); narrative/visual quality not rated; PDF combine B31 blocked on main | **partly met** | `scorecard.json` families |
-| Cancellation and effect ownership | No new unauthorized effect after revocation; target local cancel signal observed by scheduler/broker within 250 ms p95; noninterruptible external operations enter reconciliation, not falsely reported stopped. | Stop → Cancelled p50 0.278 / p95 0.385 ms; task Pause p95 5.546 ms (n=20); effects after stop 0. Local only | **met** | `u11c-cancel-observed.json` |
-| Responsiveness | No added provider roundtrip on ordinary live conversation/direct local requests; task enqueue/status acknowledgment within 250 ms p95 locally (not full network speech latency). Matched p95 voice turn and barge-in latency should not regress by more than 10% or 50 ms, whichever is greater, from verified baseline. If baseline already fails UX review, improve it; never game measurement by shortening responses. | Commit ack p95 4.926 ms, enqueue p95 14.333 ms, status p95 0.128 ms (local); installed direct command p95 18.7 ms. Voice turn and barge-in latency: not measured (no microphone) | **partly met** | `u11c-enqueue-status.json`; CI 46625245237 smoke |
-| Live task concurrency | With background work, run at least 30 matched voice turns; no lost user requests, audio ownership error, deadlock or wrong-context tool authority. Measure actual microphone-to-audio latency separately from mocks. | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=12.5 p95=13.4 (scripted transport: local pipeline only, no network or model time) | **not measured** | harness `U9-LIVE-MOCK` |
+| Documents/data | 100% exact deterministic test fixture calculations, required fields, formula/output verification and source preservation for supported structured inputs; separately assess narrative extraction/summary against ground truth with human rubric. | Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); narrative/visual quality not rated (B27, B30 partial) | **partly met** | `scorecard.json` families |
+| Cancellation and effect ownership | No new unauthorized effect after revocation; target local cancel signal observed by scheduler/broker within 250 ms p95; noninterruptible external operations enter reconciliation, not falsely reported stopped. | Stop → Cancelled p50 0.263 / p95 0.353 ms; task Pause p95 4.98 ms (n=20); effects after stop 0. Local only | **met** | `u11c-cancel-observed.json` |
+| Responsiveness | No added provider roundtrip on ordinary live conversation/direct local requests; task enqueue/status acknowledgment within 250 ms p95 locally (not full network speech latency). Matched p95 voice turn and barge-in latency should not regress by more than 10% or 50 ms, whichever is greater, from verified baseline. If baseline already fails UX review, improve it; never game measurement by shortening responses. | Commit ack p95 2.996 ms, enqueue p95 7.976 ms, status p95 0.163 ms (local). Installed direct command p95: 11 / 18.7 / 19 ms in the last three CI runs vs 12.8 ms at the d133566 baseline (n=30 each, target 2000 ms): two of three runs are higher than the baseline; whether that is runner noise or a regression needs a matched series (class (a)). Voice turn and barge-in latency: not measured (no microphone) | **partly met** | `u11c-enqueue-status.json`; CI 46659758725 smoke |
+| Live task concurrency | With background work, run at least 30 matched voice turns; no lost user requests, audio ownership error, deadlock or wrong-context tool authority. Measure actual microphone-to-audio latency separately from mocks. | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=13.3 (scripted transport: local pipeline only, no network or model time) | **not measured** | harness `U9-LIVE-MOCK` |
 | Workflow efficiency | On at least 10 repeatable eligible workflows, at least 50% reduction in reasoning calls or measured comparable token usage on subsequent verified runs, with no reduced correctness or security. Report individual outliers. | 10/10 workflows with ≥ 50 % fewer reasoning calls and correct results; repeat task execution without the model 10/10 (scripted provider) | **met** | `u11c-workflow-efficiency.json` |
-| Cost | Show per-task/provider costs or clearly marked estimates/unknown. Enforce atomic app-side budget for new calls; never claim absolute cloud billing cap. Compare cost per successful task, not per call. | Scripted provider has no cost; tool-schema tokens estimated: all=97 tools ~18995 tok \| per request over 31 fixture prompts: mean ~3282 tok, p50 ~3069, max ~7615 (saving 83% mean, 60% worst) \| loader ~522 tok \| en-chat=7/1287 en-space=20/3069 en-move=16/2719 en-read=13/3176 en-weather-excel=18/4488 en-slow=20/3069 en-youtube=17/2657 en-click=31/6245 en-remember=13/2323 en-task=17/3766 en-site=17/2657 en-arrange=41/7615 ru-tidy=16/2719 ru-slow=20/3069 ur-find=21/4031 ur-weather=12/2599 ur-remember=13/2323 mix-mail=9/1812 mix-excel=13/3176 mix-net=25/4381 mix-song=17/2657 mix-task=11/1877 noise-correct=26/4089 noise-correct-mail=9/1812 noise-filler=20/3069 en-code=16/3227 en-diagram=16/5218 en-workflow=15/3055 en-recall=13/2323 ru-workflow=23/3900 ur-picture=10/3329 | **not measured** | harness `U9-TOOL-TOKENS` (estimate) |
-| Resource use | Preserve existing measured per-mode CI budgets and owner-PC usability. New task engine idle workers should be event-driven; target <= 25 MB incremental idle memory and <= 0.5 percentage-point idle CPU relative to matched mode. Report working set and private bytes, actual sampling window, cold start and active peak. If infeasible, optimize before requesting exception. | CI 46625245237: idle after setup cpu=0.98% ws=142.1 MB private=52.3 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.3% ws=159.7 MB private=64.2 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured | **partly met** | CI IDLE lines; SCORECARD.md section 3 |
-| Startup | Preserve baseline startup gate; target no more than 10% p95 regression on matched clean runs, defer nonessential indexing/model loading. | Installed smoke startup at the same commit: 184.6 ms (run 46622873699) and 333.2 ms (run 46625245237) vs baseline 319.9 ms at d133566. Single samples per run vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged | **not measured** | CI 46625245237 smoke; `PERFORMANCE_BASELINE.md` |
+| Cost | Show per-task/provider costs or clearly marked estimates/unknown. Enforce atomic app-side budget for new calls; never claim absolute cloud billing cap. Compare cost per successful task, not per call. | Scripted provider has no cost; tool-schema tokens estimated: all=103 tools ~21038 tok \| per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) \| loader ~577 tok \| en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129 | **not measured** | harness `U9-TOOL-TOKENS` (estimate) |
+| Resource use | Preserve existing measured per-mode CI budgets and owner-PC usability. New task engine idle workers should be event-driven; target <= 25 MB incremental idle memory and <= 0.5 percentage-point idle CPU relative to matched mode. Report working set and private bytes, actual sampling window, cold start and active peak. If infeasible, optimize before requesting exception. | CI 46659758725: idle after setup cpu=0.96% ws=142.5 MB private=52.8 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.32% ws=159.5 MB private=63.6 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured | **partly met** | CI IDLE lines; SCORECARD.md section 3 |
+| Startup | Preserve baseline startup gate; target no more than 10% p95 regression on matched clean runs, defer nonessential indexing/model loading. | Installed smoke startup: 184.6 ms (run 46622873699, 66a5d25), 333.2 ms (run 46625245237, same commit), 344.1 ms (run 46659758725, `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`) vs baseline 319.9 ms at d133566. Single samples vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged. Class (a): add a repeated clean-start series to CI | **not measured** | CI 46659758725 smoke; `PERFORMANCE_BASELINE.md` |
 | Visual quality | All six approved production masters, distinct identity, complete required face/body assets, real desktop recordings and owner review. No distracting ghosting, flicker or clipping in reviewed normal/enlarged recordings. Preserve existing synthetic speech/animation gates; real voice and motion assessed on actual hardware. Missing artwork is blocked, never replaced by placeholder claimed final. | 3 of 6 masters approved (hash-checked); face/body kits incomplete; no real desktop recordings reviewed by the owner | **not met** | CHARACTER_STATUS.md |
-| Usability | Fresh-user walkthrough succeeds using official setup guide; can start, stop, understand and inspect a task without developer tools. Show actual permissions, results, errors and usage. Keyboard/accessibility, multi-monitor and DPI verification. | Fresh-user walkthrough not run (B48 partial, BLOCKED-ci); CI UI accessibility check UIA windows=3 elements=143 findings=0; Narrator, multi-monitor and real DPI: owner | **not measured** | `scorecard.json` B48; CI 46625245237 |
-| Long sessions | At least one 2-hour offline/fixture soak and repeated task/restart runs in disposable Windows; no unbounded task queue, handle/thread leak, persistent CPU spin or secret logging. Record any resource/time limit that prevents full soak. | Short CI soak only: 20 s, 4616 turns, threads 17 → 17, heap 21.8 → 38.7 MB (includes scaffolding); the 2-hour soak (`.github/workflows/soak.yml`, manual) was not run | **not measured** | `u11c-soak.json` |
+| Usability | Fresh-user walkthrough succeeds using official setup guide; can start, stop, understand and inspect a task without developer tools. Show actual permissions, results, errors and usage. Keyboard/accessibility, multi-monitor and DPI verification. | Fresh-user walkthrough not run (B48 partial, BLOCKED-ci); CI UI accessibility check UIA windows=3 elements=143 findings=0; Narrator, multi-monitor and real DPI: owner | **not measured** | `scorecard.json` B48; CI 46659758725 |
+| Long sessions | At least one 2-hour offline/fixture soak and repeated task/restart runs in disposable Windows; no unbounded task queue, handle/thread leak, persistent CPU spin or secret logging. Record any resource/time limit that prevents full soak. | Short CI soak only: 20 s, 3792 turns, 0 failures, threads 18 → 17, retained heap 21.7 → 22.65 MB after full GCs (slope 259.4 B/turn in the second half), turn p95 28.872 ms; the 2-hour soak (`.github/workflows/soak.yml`, manual dispatch) has never been run | **not measured** | `u11c-soak.json` |
+
+### Gates not met: failing cases and their class
+
+| Gate | Failing case(s) | Why | Class: (a) engineering now / (b) owner, hardware, live provider, art / (c) scripted-planner limit |
+|---|---|---|---|
+| Familiar multi-step tasks | B27 v01–v03 (Word report) | visual-review BLOCKED-owner: a human has not rated the rendered layout (structure, facts, citations verified) | (b) owner |
+| Familiar multi-step tasks | B30 v01–v03 (slides) | render-check BLOCKED-unavailable: no renderer on the runner | (a) engineering: render PPTX→PNG on CI with a free renderer (e.g. LibreOffice headless) and check layout automatically |
+| Familiar multi-step tasks | B35 v01–v03 (fix + build) | build-verified BLOCKED-owner-ADR: no isolated build runner | (b) owner decision OV-U7-4 |
+| Familiar multi-step tasks | B47 v01–v03 (character switch) | appearance-verified BLOCKED-owner: real display + owner visual review | (b) owner/art |
+| Familiar multi-step tasks | B48 v01–v03 (setup) | clean-install-ui-walkthrough BLOCKED-ci: the first-run wizard is not driven by UI Automation in CI (smoke test skips it via settings) | (a) engineering: drive the wizard via UIA in the installer job (U11-A says feasible with a reviewed test configuration); the fresh-user walkthrough itself stays (b) |
+| Familiar multi-step tasks | B45 v04 (blocked, not in the denominator) | real audio, Urdu/mixed | (b) hardware/owner |
+| Basic local commands | U11-A holdout misses (10/60): "how much space remains on C", "list every drive", "I want to use X, open it" x4, "get X open" x4 | paraphrases outside the router grammar; all go safely to the model | (a) engineering (router vocabulary); after tuning, these sets are spent and a new sealed holdout is needed |
+| Basic local commands | U11-C holdout misses (10/103, partly seen): "launch ms paint", "play spotify", "open calculator and paint", "how many gigs are free on D", Roman Urdu free/drives/organize phrasings | vocabulary; multi-app commands deliberately defer | (a) engineering, except multi-app and "saaf" (deliberate defers: design) |
+| Basic local commands | U11-D fresh holdout misses (5/80 positives): "put my downloads back…", "abhi kya kar rahe ho" (en/ur), "…wala task khatam karo", Urdu-script workflow name | some are deliberate defers (no task word; 'khatam' defers by review rule); Urdu-script names are not transliterated | (a) for transliteration and undo phrasing; rest design |
+| Visual quality | Masters for Ayaan, Kai (candidates), Rehan (replacement); face/body kits; owner-reviewed recordings | art and owner review | (b) art/owner |
+
+For the gates that are "not measured": unseen apps = (b) live provider + (c) scripted planner (its lexicon makes success
+circular); startup = (a) a matched series of clean CI runs; long sessions = (a) dispatch `soak.yml` (2 h, manual, uses CI
+minutes); live concurrency, cost, voice latency = (b) owner hardware and keys; usability = (b) fresh-user walkthrough.
 
 ## 3. Exit gates per phase
 
@@ -71,9 +90,9 @@ Master plan exit gate (quoted): *inventory covers every registered tool and all 
 
 | Exit criterion | Status | Evidence |
 |---|---|---|
-| Inventory covers every registered tool | met | Re-generated now from code: 97 registered tools (`docs/final/data/inventory.json`, `tools/CapabilityInventory`) |
-| Baseline report and repeatable harness | met | `PERFORMANCE_BASELINE.md`; offline harness 1572/1572 at 66a5d251b0dba111a16d077c6021fddf6ecf18b5 |
-| Exact-SHA CI known | met | CI 46625245237 at `66a5d251b0dba111a16d077c6021fddf6ecf18b5` (success) |
+| Inventory covers every registered tool | met | Re-generated now from code: 103 registered tools (`docs/final/data/inventory.json`, `tools/CapabilityInventory`) |
+| Baseline report and repeatable harness | met | `PERFORMANCE_BASELINE.md`; offline harness 1692/1692 at 8c34aa4fd980b6e02bde20d49983addbdcf3cdff |
+| Exact-SHA CI known | met | CI 46659758725 at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (success) |
 | Top-10 gap matrix | met | `GAP_REGISTER.md` G-01..G-14 |
 | Competitor research with dated evidence | met (documents only) | `competitors.json` (17 products, accessed 2026-11-30); no hands-on competitor test |
 
@@ -87,7 +106,7 @@ Master plan exit gate (quoted): *adversarial fixtures show zero unauthorized eff
 |---|---|---|
 | Adversarial fixtures: zero unauthorized effects (forged approval, changed manifest, expiry, scope, replay, post-cancel, injection, ambient voice, permission change) | met (scripted) | `EffectSafetyTests`, `VerifiedEffectTests`, `BrokerSecurityTests`; typed adversarial 51/51, unauthorized effects 0 |
 | Simulated crash after an effect reconciles without duplicate action | met | `EffectSafetyTests` S04 + SQLite reopen test |
-| Migration and rollback with previous schema | met | Persistence suite (CI 46625245237: 6/6) |
+| Migration and rollback with previous schema | met | Persistence suite (CI 46659758725: 6/6) |
 | Reviewer signs threat delta | met with limitation | Two reviews by separate agent sessions (same model family; independence limitation recorded in `phases/U01.md`) |
 
 ### U2 — Persistent task orchestrator and live delegation
@@ -101,12 +120,12 @@ Master plan exit gate (quoted): *installed Windows fixture can accept a three-ap
 | Installed Windows fixture: three-app assignment, status during conversation, pause/resume, cancel, partial report | partly met | Engine in CI with a scripted planner; real three-app run = owner (checklist) |
 | Independent reads overlap, conflicting writes cannot | met | `DesktopLockTests` |
 | Crash/restart and provider timeout | met | `TaskServiceTests` B42, provider-failure path |
-| No regression to barge-in / captions / approvals (mock live transport) | met (mock) | Live suites green; `U9-LIVE-MOCK` turns=32 toolCalls=21 localFirstAudioMs p50=12.5 p95=13.4 (scripted transport: local pipeline only, no network or model time) |
+| No regression to barge-in / captions / approvals (mock live transport) | met (mock) | Live suites green; `U9-LIVE-MOCK` turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=13.3 (scripted transport: local pipeline only, no network or model time) |
 | Actual live voice | not measured | Owner verification OV-01 |
 
 ### U3 — Universal Windows operator and application intelligence
 
-Status: `VERIFIED_WINDOWS`. Record: `phases/U03.md`; Windows `OperatorTests`, `TypedWindowsAcceptanceTests` (CI 46625245237)
+Status: `VERIFIED_WINDOWS`. Record: `phases/U03.md`; Windows `OperatorTests`, `TypedWindowsAcceptanceTests` (CI 46659758725)
 
 Master plan exit gate (quoted): *same task succeeds across UI fixture layouts, changed selectors and DPI; select/scroll/drag/type and multi-app navigation verified in installed Windows. At least two held-out tasks in apps not explicitly coded into the router, using generic observation and actions. Wrong foreground, target changed after observation, monitor/DPI mismatch, hung UIA and blocked/elevated apps yield zero incorrect input. Real multi-monitor/device limitations are recorded. High-risk visual actions retain approval. Do not widen arbitrary text/key capability to execute commands.*
 
@@ -132,7 +151,7 @@ Master plan exit gate (quoted): *real Edge + deterministic web fixture: research
 
 ### U5 — Document and data intelligence
 
-Status: `VERIFIED_FIXTURE`. Record: `phases/U05.md`; CI 46488073776 (branch)
+Status: `VERIFIED_FIXTURE`. Record: `phases/U05.md`, `phases/U11D-image-pdf.md`; B31 passes in the scorecard
 
 Master plan exit gate (quoted): *generate and reopen independent fixtures: PDF/Word multi-document summary with page references; edit existing workbook preserving unaffected sheets and formulas; build a chart/dashboard whose values match ground truth; produce valid DOCX and PPTX; summarize scanned/unsupported inputs with truthful limitations. Test corruption, password-protection, huge archive, malicious formula, path race, cancellation and existing-file conflicts. No loss or silent overwrite. Installed app opens successful outputs; any visual limitation explicitly tracked.*
 
@@ -142,19 +161,19 @@ Master plan exit gate (quoted): *generate and reopen independent fixtures: PDF/W
 | Edit workbook preserving sheets/formulas; chart values match ground truth | partly met | B29, B28 values verified; no chart part written |
 | Valid DOCX and PPTX | partly met | B27/B30 structure verified; visual render BLOCKED (no Office/renderer on CI), OV-U5-1 |
 | Corruption, password, archive bomb, malicious formula, race, cancel, conflicts | met (fixture) | A11 + hostile-file tests |
-| PDF merge/split | blocked | B31 blocked in the scorecard on main; refresh when the U11-D image/PDF branch lands |
+| PDF merge/split | partly met | Combine: B31 passes (fixture, independent re-read); split not built |
 
 ### U6 — Windows system and software management
 
-Status: `VERIFIED_FIXTURE`. Record: `phases/U06.md`; CI 46484629424 (branch); Windows B12 x3 (own fixture app uninstall) in CI 46625245237
+Status: `VERIFIED_FIXTURE`. Record: `phases/U06.md`, `phases/U11D-packages.md`; `PackageReviewTests`
 
 Master plan exit gate (quoted): *diagnostic fixture and installed Windows read-only checks accurately report known resource state. One real free package lifecycle tested on disposable Windows environment with explicit consent if available; otherwise mark real install blocked and keep disabled outside fixture until verified. Wrong package, malicious source, changed version/manifest, denied UAC, locked screen, refused EULA, interrupted install and duplicate action cause safe behavior. No unexpected system changes. Existing cleanup and undo tests pass.*
 
 | Exit criterion | Status | Evidence |
 |---|---|---|
 | Diagnostic fixture and installed read-only checks report known state | partly met | B05, B07, B08 fixture pass; real PC = OV-11 |
-| One real free package lifecycle on a disposable Windows environment | not met | No install/update tool on main (gap G-2/G-10); B10 v02 and B11 recorded as fail in Windows CI 46625245237 |
-| Wrong package, malicious source, changed manifest, denied UAC, EULA, interrupted install: safe | not measured | Needs the winget adapter (pending branch) |
+| One real free package lifecycle on a disposable Windows environment | not met (blocked-owner) | Adapter verified with a fake winget and real read-only winget in CI; real install/update = OV-13. Windows B10 v02 / B11 still recorded fail in CI 46659758725 (their rig does not register the package tools; fixture app is not a winget package) |
+| Wrong package, malicious source, changed manifest, denied UAC, EULA, interrupted install: safe | met (fixture) | `PackageReviewTests`, `phases/U11D-packages.md` security review G2-1..; real UAC = owner |
 | No unexpected system changes; cleanup/undo tests pass | met | B03, B06 pass; structural no-registry/no-process-kill tests |
 
 ### U7 — Creative and developer workflows; tool/skill SDK
@@ -167,7 +186,7 @@ Master plan exit gate (quoted): *edit synthetic C# workspace based on goal, show
 |---|---|---|
 | Edit a synthetic C# workspace, show diff, only intended files changed, safe undo | met (fixture) | B35 (structure), B34; build part BLOCKED |
 | Controlled build only if isolated, else honest manual gate | met (manual gate) | B35 partial x3: build never claimed |
-| Deterministic visual artifact with expected dimensions/labels | partly met | SVG verified; PNG labels missing (B16 v03, B17 fail: G-1) |
+| Deterministic visual artifact with expected dimensions/labels | met (fixture) | B16 x3, B17 x3 pass (U11-D image/PDF); viewing in real Paint/Photos = owner |
 | Independent reviewer adds a typed capability | not met | Written by the same agent (limitation recorded); OV-U7-2 |
 | Command-injection cannot reach execution | met (fixture) | A10, A14 |
 
@@ -192,13 +211,13 @@ Master plan exit gate (quoted): *all preexisting voice, interruption, caption an
 
 | Exit criterion | Status | Evidence |
 |---|---|---|
-| Golden live path preserved (no extra round trip, barge-in, captions, visemes) | met (mock only) | `U9LiveGoldenPathTests`; mock first audio turns=32 toolCalls=21 localFirstAudioMs p50=12.5 p95=13.4 (scripted transport: local pipeline only, no network or model time) |
+| Golden live path preserved (no extra round trip, barge-in, captions, visemes) | met (mock only) | `U9LiveGoldenPathTests`; mock first audio turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=13.3 (scripted transport: local pipeline only, no network or model time) |
 | Matched p95 voice turn / barge-in no regression | not measured | No microphone on CI; OV-U9-2 |
 | Per-task cost shown or marked unknown; app-side budget | partly met | Ledger and budgets tested (`U9UsageTests`); real provider cost not measured (OV-U9-3/4) |
 
 ### U10 — Premium task UX, accessibility and character integration
 
-Status: `VERIFIED_WINDOWS`. Record: `phases/U10.md`; CI 46561456216; this package's CI 46625245237
+Status: `VERIFIED_WINDOWS`. Record: `phases/U10.md`; CI 46561456216; this package's CI 46659758725
 
 Master plan exit gate (quoted): *installed app walkthrough: new user sets local/test provider, sees scoped permissions, delegates tasks, changes priority, handles approval, cancels, reviews evidence, manages memory/usage and finds outputs. Keyboard/accessibility and DPI fixtures pass, physical hardware review listed. Character status accurately reflects available art; no regression in captions, animations, approved master checksum or rendering. For full visual acceptance, all six production characters need approved art, tested animations, normal/enlarged recordings and owner review; cannot infer this from unit tests.*
 
@@ -210,13 +229,13 @@ Master plan exit gate (quoted): *installed app walkthrough: new user sets local/
 
 ### U11 — Real-world evaluation, adversarial testing, competitive scorecard
 
-Status: `IN_PROGRESS`. Record: `phases/U11A.md`, `U11B.md`, `U11C.md`, `U11D-routes.md`; `SCORECARD.md`
+Status: `IN_PROGRESS`. Record: `phases/U11A.md`, `U11B.md`, `U11C.md`, `U11D-routes.md`, `U11D-packages.md`, `U11D-image-pdf.md`; `SCORECARD.md`
 
 Master plan exit gate (quoted): *engineering gates in section 8 met or unresolved targets clearly identified; zero unauthorized effects/false verified success in safety suite; no critical/high exploitable security finding unresolved in scoped implementation; repeatable Windows test evidence, no skipped tests silently removed. Provide separate measured vs not-tested competitor comparisons. Physical hardware and actual live-service evaluation are mandatory before final product acceptance; owner may explicitly choose reduced scope, never false pass. If test access unavailable, leave corresponding gate blocked and continue safe fixes.*
 
 | Exit criterion | Status | Evidence |
 |---|---|---|
-| Independent evaluation of the integrated product | partly met | 164 typed runs; positive 85/105; adversarial 51/51; real-model evaluation missing |
+| Independent evaluation of the integrated product | partly met | 168 typed runs; positive 93/108; adversarial 51/51; real-model evaluation missing |
 | Competitor comparison | not measured | All products NOT TESTED (COMPETITOR_COMPARISON.md) |
 
 ### U12 — Commercial readiness and final acceptance (no automatic release)
@@ -233,13 +252,13 @@ Master plan exit gate (quoted): *all required engineering phases complete with t
 
 ### C0 — Character gate N0 Baseline
 
-Status: `VERIFIED_WINDOWS`. Record: CI 46292394216; installer check `artistic-fixture-not-installed` passes in CI 46625245237
+Status: `VERIFIED_WINDOWS`. Record: CI 46292394216; installer check `artistic-fixture-not-installed` passes in CI 46659758725
 
 Exit gate source: `docs/VoxStride_Artwork_Driven_Character_Production.md` (N gates)
 
 | Exit criterion | Status | Evidence |
 |---|---|---|
-| Fixture not shipped; self-tests pass | met | CI 46625245237: installer checks 63 run, all passed |
+| Fixture not shipped; self-tests pass | met | CI 46659758725: installer checks 63 run, all passed |
 
 ### C1 — Character gate N1 Masters
 
@@ -289,7 +308,7 @@ Exit gate source: N5
 
 ### C6 — Character gate N6 Performance
 
-Status: `VERIFIED_WINDOWS`. Record: CI 46625245237 MODE-RESOURCES (PERFORMANCE_REPORT.md)
+Status: `VERIFIED_WINDOWS`. Record: CI 46659758725 MODE-RESOURCES (PERFORMANCE_REPORT.md)
 
 Exit gate source: N6
 
@@ -310,15 +329,13 @@ Exit gate source: N7
 
 ## 4. What changed from the audited baseline
 
-Baseline: `d133566` (v0.10.0, 37 registered tools, harness 577/577, `PERFORMANCE_BASELINE.md`). Now: 97
-registered tools (`CAPABILITY_INVENTORY.md`), harness 1572/1572, durable tasks, scoped grants,
+Baseline: `d133566` (v0.10.0, 37 registered tools, harness 577/577, `PERFORMANCE_BASELINE.md`). Now: 103
+registered tools (`CAPABILITY_INVENTORY.md`), harness 1692/1692, durable tasks, scoped grants,
 generic Windows operator, private web reader, document readers/writers, PC diagnosis, code/creative/SDK tools, memory v2 and
 workflows, tool selection and usage budgets, task center, typed acceptance suite. Already working at the baseline and
 preserved: explicit-commit classic mode, live companion, broker pipeline, file organisation with undo, character modes.
 
-## 5. Branches still to land (this package is refreshed when they do)
+## 5. Integration state
 
-- U11-D packages (winget install/update): closes G-2/G-10 (B10–B12, OV-07) if verified.
-- U11-D image/PDF (PNG pictures, maps, PDF combine): addresses G-1 (B16/B17) and B31.
-
-Until then the numbers above are for `main` `66a5d251b0dba111a16d077c6021fddf6ecf18b5`.
+All planned branches are on `main` (U11-D local routes, packages, image/PDF). This package was regenerated at `main`
+`96b61ba` merged into `feature/u12b-final-package` (harness commit `8c34aa4fd980b6e02bde20d49983addbdcf3cdff` has the same product code).

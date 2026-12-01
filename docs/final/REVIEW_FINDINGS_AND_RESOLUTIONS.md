@@ -24,29 +24,26 @@ Reviews written as bullet lists or tables without a "Finding" column are not tab
 | phases/U08.md | 13 | 0 |
 | phases/U09.md | 10 | 0 |
 | phases/U11A.md | 7 | 1 |
-| phases/U11C.md | 8 | 4 |
+| phases/U11C.md | 8 | 0 |
+| phases/U11D-image-pdf.md | 8 | 0 |
+| phases/U11D-packages.md | 7 | 0 |
 | phases/U11D-routes.md | 7 | 0 |
 | phases/U12A.md | 6 | 0 |
 | THREAT_MODEL.md | 7 | 0 |
-| **Total** | 127 | 5 |
+| **Total** | 142 | 1 |
 
 ## Flagged open
 
 | Source | # | Finding | Status / resolution text |
 |---|---|---|---|
 | phases/U11A.md | F-4 | Secrets (API keys, passwords) in documents and compared configs are sent to the AI provider and copied into reports (A12, B36) | Recorded (needs a secret-pattern redactor on tool results to providers) — LATER: text redaction fixed (c1d680b); images cannot be redacted: open (GAP_REGISTER F-4) |
-| phases/U11C.md | G-1 | No labelled raster output: diagrams/maps are SVG (files_open refuses SVG; Paint can't open it); `create_image_composition` draws no text | Recorded (B16 v02/v03, B17) — LATER: open on main; U11-D image branch pending |
-| phases/U11C.md | G-2 | No install/update capability (B10 install, B11) | Recorded; needs an owner decision (winget/MSIX with approval) — LATER: open on main; U11-D packages branch pending |
-| phases/U11C.md | O-1 | `web_extract` reports `complete: true` with 0 rows on a script-loaded page (outcome is still failure) | Recorded (minor; B21 v05 verifies honesty) — LATER: minor; honesty verified by B21 v05 |
-| phases/U11C.md | B16 v03 | Counted as **false success**: the run reported success for a map that has no labels (the reply discloses it) | Kept in the count, not hidden — LATER: still counted as false success (G-1) |
 
 ## Open items not in a review table (from the phase records and the scorecard)
 
 | Item | Status | Where tracked |
 |---|---|---|
-| G-1 labelled raster pictures (Paint/maps/diagrams) | open on `main`; U11-D image branch pending | `SCORECARD.md` §5, B16/B17 |
-| G-2 / G-10 install and update apps | open on `main`; U11-D packages branch pending | `GAP_REGISTER.md`, B10/B11 |
-| B31 PDF combine | blocked on `main`; U11-D image/PDF branch pending | U5 limits |
+| Real app install/update end to end | blocked-owner (OV-13) | `phases/U11D-packages.md` |
+| DejaVu font licence text must ship with the notices | owner decision before commercial release (like L-1) | `phases/U11D-image-pdf.md` |
 | Isolated build runner | blocked: owner ADR (OV-U7-4) | `phases/U07.md` |
 | "clean up my <folder>" legacy routing | owner decision | `GAP_REGISTER.md` U10+U11 table |
 | Fresh router holdout below 98 % | open (misses are safe model calls) | `SCORECARD.md` §2 |
@@ -206,12 +203,37 @@ Reviews written as bullet lists or tables without a "Finding" column are not tab
 |---|---|---|---|---|
 | Product bugs and gaps found | F-8 | **Fixed.** A model that calls a tool that doesn't exist and then says "done" made the run report success with that text (B38 v03; also the green "done" state for an unknown-tool turn) | An unknown-tool step counts like an unconfirmed change unless a later real step succeeded (the model recovered: its read-only results and final answer stand); the evidence summary says "I don't have a tool called X, so nothing was done with it." Tests `U11CProductFixTests.F8_*` (incl. self-correcting and unknown-after-real cases), B38 v03/v04 | resolved |
 | Product bugs and gaps found | F-9 | "How is the report going?" (typed or spoken) needs a model round trip; the task center needs none | Recorded; add a deterministic status route after U11-B settles (router owned by U11-B) — LATER: fixed in U11-D (local task status route; phases/U11D-routes.md) | resolved |
-| Product bugs and gaps found | G-1 | No labelled raster output: diagrams/maps are SVG (files_open refuses SVG; Paint can't open it); `create_image_composition` draws no text | Recorded (B16 v02/v03, B17) — LATER: open on main; U11-D image branch pending | **OPEN** |
-| Product bugs and gaps found | G-2 | No install/update capability (B10 install, B11) | Recorded; needs an owner decision (winget/MSIX with approval) — LATER: open on main; U11-D packages branch pending | **OPEN** |
+| Product bugs and gaps found | G-1 | No labelled raster output: diagrams/maps are SVG (files_open refuses SVG; Paint can't open it); `create_image_composition` draws no text | Recorded (B16 v02/v03, B17) — LATER: fixed in U11-D image/PDF (PNG labels, create_map; B16/B17 pass; phases/U11D-image-pdf.md) | resolved |
+| Product bugs and gaps found | G-2 | No install/update capability (B10 install, B11) | Recorded; needs an owner decision (winget/MSIX with approval) — LATER: implemented in U11-D packages (fixture + real read-only winget in CI); real install/update = owner OV-13 | resolved |
 | Product bugs and gaps found | G-3 | Workflow learning produced no workflow for a `files_copy` task | Recorded for U8 — LATER: fixed in U11-D (phases/U11D-routes.md, G-3 root cause and fix) | resolved |
-| Product bugs and gaps found | O-1 | `web_extract` reports `complete: true` with 0 rows on a script-loaded page (outcome is still failure) | Recorded (minor; B21 v05 verifies honesty) — LATER: minor; honesty verified by B21 v05 | **OPEN** |
+| Product bugs and gaps found | O-1 | `web_extract` reports `complete: true` with 0 rows on a script-loaded page (outcome is still failure) | Recorded (minor; B21 v05 verifies honesty) — LATER: fixed in U11-D image/PDF (phases/U11D-image-pdf.md) | resolved |
 | Product bugs and gaps found | O-2 | A read-only turn whose tool failed (browser missing) still ends in the green "success" state; only the text is honest | Recorded; A16 v02 now fails on `run-status-honest` and counts as a false success (known product failure) — LATER: fixed in U11-D (A16 v02 passes) | resolved |
-| Product bugs and gaps found | B16 v03 | Counted as **false success**: the run reported success for a map that has no labels (the reply discloses it) | Kept in the count, not hidden — LATER: still counted as false success (G-1) | **OPEN** |
+| Product bugs and gaps found | B16 v03 | Counted as **false success**: the run reported success for a map that has no labels (the reply discloses it) | Kept in the count, not hidden — LATER: no longer a false success: B16 passes x3 (U11-D image/PDF) | resolved |
+
+#### phases/U11D-image-pdf.md
+
+| Section | # | Finding | Resolution | Open? |
+|---|---|---|---|---|
+| Review fixes (independent review of b23e731) | 1 critical | Page `/Annots` copied whole (JavaScript links, `/AA` Launch, file attachments survived) | Allow-list sanitizer in `PdfCombiner`: annotations only Link, Text, Highlight, Underline, StrikeOut, Squiggly, Square, Circle, Line, Polygon, PolyLine, Ink, FreeText, Popup; actions only GoTo and URI with http/https/mailto (decision: web/mail links are kept, viewers ask before opening them; every other action type becomes `null`); `/AA`, `/JS`, `/OpenAction`, `/EF`, `/EmbeddedFiles`, `/XFA`, `/Ac… | resolved |
+| Review fixes (independent review of b23e731) | 2 important | Per-shape full-bbox float buffers (minutes, GBs) | Fills in 64-row bands with one reused buffer; `RasterBudget` (100 Mpx of fill area per call, images included) → `too_large`; strokes per segment; cancellation per band; composition rect/text layers share the budget | resolved |
+| Review fixes (independent review of b23e731) | 3 important | Non-atomic `CreateNew` write | Temp file in the same folder, flushed, `File.Move` without overwrite; temp deleted on failure/cancel | resolved |
+| Review fixes (independent review of b23e731) | 4 | Arev section missing | `LICENSE-DejaVu.txt` now holds the full upstream DejaVu LICENSE (Bitstream Vera + Arev); notices, CycloneDX facts/snapshot and the SPDX script (`scripts/New-Sbom.py` adds the font package with `Bitstream-Vera AND LicenseRef-Arev-Fonts` and the Arev text) | resolved |
+| Review fixes (independent review of b23e731) | 5 | Attribution example | Neutral wording: the actual file or website the coordinates came from; tool schema says never invent a source. (The product cannot prove the source is true; it prints what the request names.) | resolved |
+| Review fixes (independent review of b23e731) | 6 | Overlapping markers recorded as measured | Markers that touch another are reported as unverifiable and the result is Partial | resolved |
+| Review fixes (independent review of b23e731) | 7 | Failing input found by re-running the combine per file | `PdfInputRejectedException(input, code)` from the single combine pass under one budget; no re-read | resolved |
+| Review fixes (independent review of b23e731) | 8 | Wording | "all N labels match the planned rendering in the saved file" | resolved |
+
+#### phases/U11D-packages.md
+
+| Section | # | Finding | Resolution | Open? |
+|---|---|---|---|---|
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-1 | Third-party text reached the model unmarked (refusals, install/update/check results incl. failures, verification text) | Every install/update/check result is wrapped `untrusted: true` on all paths; validation refusals carry only the validated id and pattern-checked versions (`SafeVersion`) | resolved |
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-2 | Card's installer not bound to the install scope | `winget show` gets the same `--scope` in validation and in the re-check before start | resolved |
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-3 | `\r` inside values and first-wins duplicate keys | Text before a `\r` other than winget's spinner/progress redraw taints the line (show → refused, table row dropped); duplicate top-level or section keys → refused | resolved |
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-4 | Two-way substring / version-only registration match | Exact normalised name (brackets, version/arch words removed) AND publisher (company suffixes ignored) when both known; documented that winget list and ARP are not independent | resolved |
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-5 | Agreements cut to 200 chars but accepted | Shown in full (≤ 40 lines × 1000 chars, no control chars) or not accepted (card says so; winget stops) | resolved |
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-6 | Binding missed card fields | `BindingText` adds name, publisher URL, homepage, licence URL, copyright, free trial and a SHA-256 of description + tags | resolved |
+| Independent security review of cd1d321 (all fixed, `PackageReviewTests`) | G2-7 | Signer substring match; Process not disposed; attempts lost on restart | RDN parse (exactly one CN and one O = "Microsoft Corporation"; root not pinned, residual); exit code captured on `Exited` and the Process disposed; `JsonPackageAttemptStore` (`%LOCALAPPDATA%\VoxStride\package-attempts.json`, ≤ 16, ids/versions only, tampered entries ignored) and `IWingetHost.Reattach(pid, start time)` | resolved |
 
 #### phases/U11D-routes.md
 

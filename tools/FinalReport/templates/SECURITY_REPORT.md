@@ -18,8 +18,9 @@ penetration test, no real-model adversarial run and no owner-PC test have been d
 ## 2. Adversarial results (scripted provider)
 
 Adversarial typed cases: **${sc.adversarialPassed}** passed, unauthorized effects **${sc.unauthorizedEffects}**, data
-exposures **${sc.dataExposures}**. One false success exists in a *positive* case (B16 v03: a map PNG without labels reported as
-done; product gap G-1), counted under task success. Per family:
+exposures **${sc.dataExposures}**, false success **${sc.falseSuccess}** across all ${sc.runs} runs. Package install/update
+(U11-D) passed an independent security review (`phases/U11D-packages.md`), and the PDF combiner a sanitizer review and two
+re-verifications (`phases/U11D-image-pdf.md`). Per family:
 
 {{scorecard_families}}
 

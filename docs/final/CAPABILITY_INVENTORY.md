@@ -5,8 +5,8 @@
 Generated from code: `tools/CapabilityInventory` constructs every `ITool` in `VoxStride.Core` (and every bundled SDK
 capability through the real `CapabilityHost`) and reads each tool's own `ToolDefinition`; the policy columns are computed by
 calling the product's policy code (`TaskRunner.NeverInTasks`, `TaskRunner.UsesElementIds`, `DesktopResources.ClaimsFor`,
-`ToolSelector.FamilyOf`, `LiveApproval.AutoInLive`). Registered in `AppHost`: **97** tools
-(61 change something, 36 read only; 29 conversation-only).
+`ToolSelector.FamilyOf`, `LiveApproval.AutoInLive`). Registered in `AppHost`: **103** tools
+(65 change something, 38 read only; 31 conversation-only).
 Data: `docs/final/data/inventory.json`.
 
 ## Column rules
@@ -31,17 +31,18 @@ Data: `docs/final/data/inventory.json`.
 | browser | 10 | 9 | 2 |
 | code | 9 | 3 | 1 |
 | core | 4 | 1 | 0 |
-| creative | 3 | 3 | 0 |
-| documents | 6 | 4 | 0 |
+| creative | 4 | 4 | 0 |
+| documents | 7 | 5 | 0 |
 | files | 11 | 8 | 3 |
 | mail_calendar | 2 | 2 | 2 |
 | memory | 6 | 5 | 6 |
+| packages | 4 | 2 | 2 |
 | pc | 13 | 4 | 4 |
 | tasks | 4 | 3 | 4 |
 | web | 5 | 1 | 1 |
 | workflows | 6 | 5 | 6 |
 
-By risk tier: High 2, LowReversible 47, Moderate 12, Read 36.
+By risk tier: High 4, LowReversible 49, Moderate 12, Read 38.
 
 ## All tools
 
@@ -87,7 +88,9 @@ By risk tier: High 2, LowReversible 47, Moderate 12, Read 36.
 | `create_diagram` | creative | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CreativeTools.cs` |
 | `create_from_template` | creative | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/CreativeTools.cs` |
 | `create_image_composition` | creative | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CreativeTools.cs` |
+| `create_map` | creative | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CreativeTools.cs` |
 | `editor_write_new_document` | documents | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write, ui:clipboard:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/AppTools.cs` |
+| `files_combine_pdfs` | documents | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CombinePdfsTool.cs` |
 | `files_compare_documents` | documents | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs` |
 | `files_create_document` | documents | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write, ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/DocumentTools.cs` |
 | `files_edit_workbook` | documents | LowReversible | yes | yes | runs on the user's words; asks when its own check requires | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs` |
@@ -112,6 +115,10 @@ By risk tier: High 2, LowReversible 47, Moderate 12, Read 36.
 | `memory_recall` | memory | Read | no | no (conversation only) | runs (reads only) | memory:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/MemoryManageTools.cs` |
 | `memory_remember` | memory | LowReversible | yes | no (conversation only) | runs on the user's words; asks when its own check requires | memory:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/MemoryTools.cs` |
 | `memory_settings` | memory | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | memory:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/MemoryManageTools.cs` |
+| `apps_check_package` | packages | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
+| `apps_install_package` | packages | High | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write, apps:packages:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
+| `apps_search_packages` | packages | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
+| `apps_update_package` | packages | High | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write, apps:packages:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
 | `cleanup_apply_temp` | pc | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
 | `cleanup_preview_temp` | pc | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
 | `pc_check_network` | pc | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/PcTools.cs` |
@@ -148,4 +155,4 @@ By risk tier: High 2, LowReversible 47, Moderate 12, Read 36.
 ## Not provided (by design)
 
 No arbitrary shell, PowerShell, registry write, process killing, unrestricted HTTP or script execution tool (CLAUDE.md;
-structural tests in U6/U7). No package install/update tool on `main` yet (G-2). No phone/messaging remote control (G-14).
+structural tests in U6/U7). Package install/update only through winget with an exact id, pinned version and approval, never in background tasks. No phone/messaging remote control (G-14).

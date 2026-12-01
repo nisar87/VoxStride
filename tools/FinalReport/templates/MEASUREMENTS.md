@@ -74,13 +74,18 @@ Baseline for comparison (`PERFORMANCE_BASELINE.md`, run 46424666391 at `d133566`
 ## 6. Long session
 
 Short soak (`u11c-soak.json`): ${res.soak.seconds} s, ${res.soak.turns} turns, threads ${res.soak.threadsBefore} →
-${res.soak.threadsAfter}, managed heap ${res.soak.heapMbBefore} → ${res.soak.heapMbAfter} MB after GC (includes test
-scaffolding), approvals left ${res.soak.approvalsWaitingAtEnd}. The 2-hour soak (`.github/workflows/soak.yml`, manual) has
+${res.soak.threadsAfter}, retained heap after full compacting GCs ${res.soak.retainedMbBaseline} → ${res.soak.retainedMbEnd} MB,
+slope ${res.soak.slopeBytesPerTurnSecondHalf} bytes/turn in the second half, turn p50 ${res.soak.turnMs.p50} / p95
+${res.soak.turnMs.p95} ms, approvals left ${res.soak.approvalsWaitingAtEnd}. The 2-hour soak (`.github/workflows/soak.yml`, manual) has
 **not** been run.
 
 ## 7. Section 8 gate verdicts
 
 {{gate_table}}
+
+## 7b. Failing cases of the gates not met
+
+{{not_met_detail}}
 
 ## 8. All harness metric lines (verbatim)
 

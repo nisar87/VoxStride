@@ -1,8 +1,8 @@
 # Limitations
 
 VoxStride does not promise to do every task. It reports what it checked, what it could not check and what failed. This list
-is for `main` `${harness.commit}`; the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
-it predates U8–U11, e.g. it still says "no workflows" and "74 tools").
+is for `main` `${ci.primary.sha}` (offline harness at `${harness.commit}`, the same product code); the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
+it predates U8–U11, e.g. it still says "no workflows", "no install/update" and "74 tools").
 
 ## 1. Evidence limits (apply to every number in this package)
 
@@ -16,9 +16,9 @@ it predates U8–U11, e.g. it still says "no workflows" and "74 tools").
 
 | Gap | Effect for the user | Tracked |
 |---|---|---|
-| G-1 no labels in PNG pictures; diagrams SVG only | Maps/diagrams cannot be opened with labels in Paint (B16 v02/v03, B17 fail) | U11-D image branch pending |
-| G-2 / G-10 no install/update of apps | "install X" cannot be done (B10 v02, B11 fail in Windows CI) | U11-D packages branch pending |
-| B31 no PDF combine/split | blocked | U11-D image/PDF branch pending |
+| PNG text Latin only; label check without OCR | Urdu/Arabic labels stay in SVG (PNG reported Partial) | `phases/U11D-image-pdf.md` |
+| PDF combine drops bookmarks, form fields, signatures; no PDF split | signed PDFs lose their signature when combined | same |
+| App install/update not verified end to end on a real PC | `apps_install_package`/`apps_update_package` tested with a fake winget and real read-only winget only; non-English Windows display languages make them refuse; Store source off | `phases/U11D-packages.md`, OV-13 |
 | Isolated build runner | code can be changed and undone but never built | owner ADR (OV-U7-4) |
 | Local commands outside known phrasings | go to the AI (cost, needs a key); never a wrong action | fresh holdouts below 98 % |
 | OCR, workbook charts, canvas strokes, clipboard/selected text, vision fusion, app capability catalog | not built | U3/U5 records |
@@ -35,3 +35,5 @@ it predates U8–U11, e.g. it still says "no workflows" and "74 tools").
 ## 3. Section 8 gates not met or not measured
 
 {{gate_open}}
+
+{{not_met_detail}}

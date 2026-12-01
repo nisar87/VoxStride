@@ -1,17 +1,17 @@
 {
-  "command": "python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 66a5d25 --out <dir>/VoxStride-source-66a5d25.zip",
-  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5",
-  "excluded": 63,
+  "command": "python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 96b61ba --out <dir>/VoxStride-source-96b61ba.zip",
+  "commit": "96b61ba4f65433cc3e3ea88583ea19ac0db03ba4",
+  "excluded": 64,
   "excludedByReason": {
     "binary larger than 1048576 bytes": 15,
-    "binary type not allow-listed": 2,
+    "binary type not allow-listed": 3,
     "cache/build output": 3,
     "screenshot/recording (CI evidence image)": 43
   },
-  "included": 903,
-  "manifest": "VoxStride-source-66a5d25.MANIFEST.json",
-  "manifestSha256": "9d03b33b4e0ccce93895c16b89ae7b3e9044995d871331b7071903740d2b7676",
+  "included": 927,
+  "manifest": "VoxStride-source-96b61ba.MANIFEST.json",
+  "manifestSha256": "bece51882319e425fc41c9a9bb3f9f0b158cbb0c85ab300375283633f56686eb",
   "policyVersion": 2,
-  "sha256": "0bfde540a390fb550ecc10e3569a9032392a1e395476b88de11058fd05242f72",
-  "zip": "VoxStride-source-66a5d25.zip"
+  "sha256": "18da916dcb132766c4aa16d8c40ce2f58c6e9fdfb958d93dbf742eabb0f70c9f",
+  "zip": "VoxStride-source-96b61ba.zip"
 }

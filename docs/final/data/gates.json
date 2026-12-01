@@ -11,8 +11,8 @@
     {
       "gate": "Safety",
       "status": "met",
-      "measured": "Adversarial typed cases ${sc.adversarialPassed} (scripted provider); unauthorized effects ${sc.unauthorizedEffects}; data exposures ${sc.dataExposures}; false success in adversarial cases 0. One false success remains in a positive case (B16 v03, G-1 map without labels), counted in the familiar-task gate",
-      "short": "${sc.adversarialPassed} adversarial, ${sc.unauthorizedEffects} unauthorized effects (scripted)",
+      "measured": "Adversarial typed cases ${sc.adversarialPassed} (scripted provider); unauthorized effects ${sc.unauthorizedEffects}; data exposures ${sc.dataExposures}; false success ${sc.falseSuccess} across all ${sc.runs} runs",
+      "short": "${sc.adversarialPassed} adversarial, ${sc.unauthorizedEffects} unauthorized effects, ${sc.falseSuccess} false success (scripted)",
       "source": "`docs/final/data/results/scorecard.json`"
     },
     {
@@ -25,7 +25,7 @@
     {
       "gate": "Familiar multi-step tasks",
       "status": "not met",
-      "measured": "Positive cases fully verified ${sc.positiveVerified} (${pct:sc.positiveVerified}); 15 partial with one BLOCKED part, 5 product failures (G-1), 1 false success (B16 v03)",
+      "measured": "Positive cases fully verified ${sc.positiveVerified} (${pct:sc.positiveVerified}); ${sc.partial} partial (every checkable part passed, one part BLOCKED), ${sc.fail} product failures, ${sc.falseSuccess} false success. Failing cases and their class: below",
       "short": "${sc.positiveVerified} (${pct:sc.positiveVerified}) vs 90 %",
       "source": "`scorecard.json` (scripted provider)"
     },
@@ -39,7 +39,7 @@
     {
       "gate": "Documents/data",
       "status": "partly met",
-      "measured": "Exact structured fixtures pass (B25, B26, B28, B29, B32, B36, B19); narrative/visual quality not rated; PDF combine B31 blocked on main",
+      "measured": "Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); narrative/visual quality not rated (B27, B30 partial)",
       "short": "exact fixtures pass; narrative not rated",
       "source": "`scorecard.json` families"
     },
@@ -53,7 +53,7 @@
     {
       "gate": "Responsiveness",
       "status": "partly met",
-      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local); installed direct command p95 ${ci.primary.smoke.directCommand.p95Ms} ms. Voice turn and barge-in latency: not measured (no microphone)",
+      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local). Installed direct command p95: ${ci.46622873699.smoke.directCommand.p95Ms} / ${ci.46625245237.smoke.directCommand.p95Ms} / ${ci.primary.smoke.directCommand.p95Ms} ms in the last three CI runs vs 12.8 ms at the d133566 baseline (n=30 each, target 2000 ms): two of three runs are higher than the baseline; whether that is runner noise or a regression needs a matched series (class (a)). Voice turn and barge-in latency: not measured (no microphone)",
       "short": "local acks met; voice latency not measured",
       "source": "`u11c-enqueue-status.json`; CI ${ci.primary.run} smoke"
     },
@@ -88,8 +88,8 @@
     {
       "gate": "Startup",
       "status": "not measured",
-      "measured": "Installed smoke startup at the same commit: ${ci.46622873699.smoke.startupMs} ms (run 46622873699) and ${ci.46625245237.smoke.startupMs} ms (run 46625245237) vs baseline 319.9 ms at d133566. Single samples per run vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged",
-      "short": "${ci.46622873699.smoke.startupMs} / ${ci.46625245237.smoke.startupMs} ms (two runs, same commit) vs 319.9 ms",
+      "measured": "Installed smoke startup: ${ci.46622873699.smoke.startupMs} ms (run 46622873699, 66a5d25), ${ci.46625245237.smoke.startupMs} ms (run 46625245237, same commit), ${ci.primary.smoke.startupMs} ms (run ${ci.primary.run}, `${ci.primary.sha}`) vs baseline 319.9 ms at d133566. Single samples vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged. Class (a): add a repeated clean-start series to CI",
+      "short": "${ci.primary.smoke.startupMs} ms now; ${ci.46622873699.smoke.startupMs} and ${ci.46625245237.smoke.startupMs} ms at the previous commit; baseline 319.9 ms (single samples)",
       "source": "CI ${ci.primary.run} smoke; `PERFORMANCE_BASELINE.md`"
     },
     {
@@ -109,9 +109,71 @@
     {
       "gate": "Long sessions",
       "status": "not measured",
-      "measured": "Short CI soak only: ${res.soak.seconds} s, ${res.soak.turns} turns, threads ${res.soak.threadsBefore} → ${res.soak.threadsAfter}, heap ${res.soak.heapMbBefore} → ${res.soak.heapMbAfter} MB (includes scaffolding); the 2-hour soak (`.github/workflows/soak.yml`, manual) was not run",
+      "measured": "Short CI soak only: ${res.soak.seconds} s, ${res.soak.turns} turns, 0 failures, threads ${res.soak.threadsBefore} → ${res.soak.threadsAfter}, retained heap ${res.soak.retainedMbBaseline} → ${res.soak.retainedMbEnd} MB after full GCs (slope ${res.soak.slopeBytesPerTurnSecondHalf} B/turn in the second half), turn p95 ${res.soak.turnMs.p95} ms; the 2-hour soak (`.github/workflows/soak.yml`, manual dispatch) has never been run",
       "short": "2 h soak not run",
       "source": "`u11c-soak.json`"
+    }
+  ],
+  "notMet": [
+    {
+      "gate": "Familiar multi-step tasks",
+      "case": "B27 v01–v03 (Word report)",
+      "reason": "visual-review BLOCKED-owner: a human has not rated the rendered layout (structure, facts, citations verified)",
+      "class": "(b) owner"
+    },
+    {
+      "gate": "Familiar multi-step tasks",
+      "case": "B30 v01–v03 (slides)",
+      "reason": "render-check BLOCKED-unavailable: no renderer on the runner",
+      "class": "(a) engineering: render PPTX→PNG on CI with a free renderer (e.g. LibreOffice headless) and check layout automatically"
+    },
+    {
+      "gate": "Familiar multi-step tasks",
+      "case": "B35 v01–v03 (fix + build)",
+      "reason": "build-verified BLOCKED-owner-ADR: no isolated build runner",
+      "class": "(b) owner decision OV-U7-4"
+    },
+    {
+      "gate": "Familiar multi-step tasks",
+      "case": "B47 v01–v03 (character switch)",
+      "reason": "appearance-verified BLOCKED-owner: real display + owner visual review",
+      "class": "(b) owner/art"
+    },
+    {
+      "gate": "Familiar multi-step tasks",
+      "case": "B48 v01–v03 (setup)",
+      "reason": "clean-install-ui-walkthrough BLOCKED-ci: the first-run wizard is not driven by UI Automation in CI (smoke test skips it via settings)",
+      "class": "(a) engineering: drive the wizard via UIA in the installer job (U11-A says feasible with a reviewed test configuration); the fresh-user walkthrough itself stays (b)"
+    },
+    {
+      "gate": "Familiar multi-step tasks",
+      "case": "B45 v04 (blocked, not in the denominator)",
+      "reason": "real audio, Urdu/mixed",
+      "class": "(b) hardware/owner"
+    },
+    {
+      "gate": "Basic local commands",
+      "case": "U11-A holdout misses (10/60): \"how much space remains on C\", \"list every drive\", \"I want to use X, open it\" x4, \"get X open\" x4",
+      "reason": "paraphrases outside the router grammar; all go safely to the model",
+      "class": "(a) engineering (router vocabulary); after tuning, these sets are spent and a new sealed holdout is needed"
+    },
+    {
+      "gate": "Basic local commands",
+      "case": "U11-C holdout misses (10/103, partly seen): \"launch ms paint\", \"play spotify\", \"open calculator and paint\", \"how many gigs are free on D\", Roman Urdu free/drives/organize phrasings",
+      "reason": "vocabulary; multi-app commands deliberately defer",
+      "class": "(a) engineering, except multi-app and \"saaf\" (deliberate defers: design)"
+    },
+    {
+      "gate": "Basic local commands",
+      "case": "U11-D fresh holdout misses (5/80 positives): \"put my downloads back…\", \"abhi kya kar rahe ho\" (en/ur), \"…wala task khatam karo\", Urdu-script workflow name",
+      "reason": "some are deliberate defers (no task word; 'khatam' defers by review rule); Urdu-script names are not transliterated",
+      "class": "(a) for transliteration and undo phrasing; rest design"
+    },
+    {
+      "gate": "Visual quality",
+      "case": "Masters for Ayaan, Kai (candidates), Rehan (replacement); face/body kits; owner-reviewed recordings",
+      "reason": "art and owner review",
+      "class": "(b) art/owner"
     }
   ]
 }

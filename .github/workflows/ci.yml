@@ -30,6 +30,10 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
+      - name: Final package generator tests and docs/final up to date
+        run: |
+          python3 -I tools/FinalReport/test_make_final_report.py
+          python3 -I tools/FinalReport/make_final_report.py check
       - name: Test core
         run: dotnet test tests/VoxStride.Tests/VoxStride.Tests.csproj -c Release --logger "trx;LogFileName=core-linux.trx" --results-directory TestResults
       - name: Test persistence

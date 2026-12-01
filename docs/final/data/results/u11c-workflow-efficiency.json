@@ -1,9 +1,9 @@
 {
   "bothRunsCorrect": "10/10",
-  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+  "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
   "gate": "met end-to-end",
-  "generatedUtc": "2026-12-01T10:22:10.1678400+00:00",
+  "generatedUtc": "2026-12-01T13:48:22.1062665+00:00",
   "reducedByHalfAndCorrect": "10/10",
   "taskExecutionWithoutModelOnRepeat": "10/10",
   "what": "reasoning calls (scripted model rounds, each a provider streaming request) for the first run vs a repeat run of the saved workflow with new data; target >= 50 % reduction with no loss of correctness on >= 10 workflows. Tokens: n/a (scripted provider)",

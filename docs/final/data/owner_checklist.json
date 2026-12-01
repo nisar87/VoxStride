@@ -5,190 +5,478 @@
       "title": "A. Install and first setup",
       "intro": "Use a normal Windows user account. Do not change any Windows setting for these tests. If something looks wrong, write down what you saw and the time; the log file is in `%LOCALAPPDATA%\\VoxStride\\logs`.",
       "items": [
-        {"title": "Install, update from the previous version, uninstall", "time": "20 minutes",
-         "before": "Keep a copy of your settings folder `%LOCALAPPDATA%\\VoxStride` (copy it to a USB drive or another folder).",
-         "steps": ["Install the previous VoxStride version you already use (or keep it if it is installed).", "Run the new installer over it.", "Open VoxStride. Check that your settings, character and API keys are still there.", "Uninstall from Settings > Apps. If it asks whether to keep your data, choose keep.", "Install again. Check your settings came back."],
-         "expect": "No error messages. Settings and keys kept after the update. Uninstall removes the app; your data stays when you said keep.",
-         "ifNot": "Note the step number and the message. Do not delete your backup copy.",
-         "covers": ["OV-08", "OV-U12-3"]},
-        {"title": "First run setup like a new user", "time": "10 minutes",
-         "before": "Best on a second Windows user account or a spare PC, so the setup wizard appears.",
-         "steps": ["Start VoxStride for the first time.", "Follow the setup guide only (do not use developer tools).", "Type: \"how much space is left on C\". Then say a request that needs an AI without a key, for example \"write a poem\".", "Add a key in Settings, then ask again."],
-         "expect": "The guide is clear. Without a key, VoxStride says to add a key in Settings and does nothing else. With a key, it answers.",
-         "covers": []},
-        {"title": "Tray icon and start-up window", "time": "5 minutes",
-         "steps": ["Left click and right click the tray icon; try each menu item.", "Keyboard: Win+B, then Enter, then the menu key.", "Restart Windows Explorer (Task Manager > Windows Explorer > Restart). The icon must come back.", "On first run: finish, skip or close the setup wizard. The companion must appear."],
-         "expect": "All menu items work; the icon returns; the companion appears.",
-         "covers": []}
+        {
+          "title": "Install, update from the previous version, uninstall",
+          "time": "20 minutes",
+          "before": "Keep a copy of your settings folder `%LOCALAPPDATA%\\VoxStride` (copy it to a USB drive or another folder).",
+          "steps": [
+            "Install the previous VoxStride version you already use (or keep it if it is installed).",
+            "Run the new installer over it.",
+            "Open VoxStride. Check that your settings, character and API keys are still there.",
+            "Uninstall from Settings > Apps. If it asks whether to keep your data, choose keep.",
+            "Install again. Check your settings came back."
+          ],
+          "expect": "No error messages. Settings and keys kept after the update. Uninstall removes the app; your data stays when you said keep.",
+          "ifNot": "Note the step number and the message. Do not delete your backup copy.",
+          "covers": [
+            "OV-08",
+            "OV-U12-3"
+          ]
+        },
+        {
+          "title": "First run setup like a new user",
+          "time": "10 minutes",
+          "before": "Best on a second Windows user account or a spare PC, so the setup wizard appears.",
+          "steps": [
+            "Start VoxStride for the first time.",
+            "Follow the setup guide only (do not use developer tools).",
+            "Type: \"how much space is left on C\". Then say a request that needs an AI without a key, for example \"write a poem\".",
+            "Add a key in Settings, then ask again."
+          ],
+          "expect": "The guide is clear. Without a key, VoxStride says to add a key in Settings and does nothing else. With a key, it answers.",
+          "covers": []
+        },
+        {
+          "title": "Tray icon and start-up window",
+          "time": "5 minutes",
+          "steps": [
+            "Left click and right click the tray icon; try each menu item.",
+            "Keyboard: Win+B, then Enter, then the menu key.",
+            "Restart Windows Explorer (Task Manager > Windows Explorer > Restart). The icon must come back.",
+            "On first run: finish, skip or close the setup wizard. The companion must appear."
+          ],
+          "expect": "All menu items work; the icon returns; the companion appears.",
+          "covers": []
+        }
       ]
     },
     {
       "title": "B. Microphone and Live conversation",
       "intro": "These need your real microphone and speakers and your own Gemini key. Set a daily limit first (item 7).",
       "items": [
-        {"title": "Live mode consent and listening indicator", "time": "5 minutes",
-         "steps": ["Turn on Live mode.", "A consent question must appear once. Say or click \"no\" first: no audio may be sent.", "Turn it on again and agree.", "Watch the badge and tray tooltip: \"microphone on\" / \"sending\" only while you speak."],
-         "expect": "Consent asked once; \"no\" means no audio leaves the PC; the indicator matches what happens.",
-         "covers": ["OV-U12-1"]},
-        {"title": "Wake word, talking, interrupting, correcting", "time": "15 minutes",
-         "steps": ["Say the wake word, then a short request (\"how much space is on C?\").", "While it speaks, interrupt it (\"stop\") and give a new request.", "Correct yourself in one sentence: \"open Notepad, no, open Calculator\".", "Start a background task (\"in the background, make a folder called Test in Documents\") and keep talking."],
-         "expect": "It hears you, stops talking when you interrupt, follows the correction, and keeps talking with you while the task runs.",
-         "covers": ["OV-01"]},
-        {"title": "30-turn conversation with a busy background task", "time": "20 minutes",
-         "steps": ["Ask a background task to type a long text into Notepad.", "Talk for about 30 turns, including \"stop\" during work.", "Write down any delay longer than about 3 seconds."],
-         "expect": "Voice and interruption keep working. A command that needs the keyboard may say \"busy\" for a short time; note how often.",
-         "covers": ["OV-U9-2"]},
-        {"title": "Your AI keys and budget", "time": "15 minutes",
-         "before": "Use your own keys. Set a small daily limit in Settings.",
-         "steps": ["In Classic mode, try Claude, then Gemini, then OpenAI: ask \"why is my PC slow\" and \"read my latest PDF\".", "In the log, find the line `tools offered=…`; compare with the token count the provider shows.", "Set the daily limit just above today's use. You should see an 80 % warning, then new requests stop with the limit message."],
-         "expect": "All three providers answer; token numbers are close; the limit works.",
-         "covers": ["OV-02", "OV-U9-3", "OV-U9-4"]}
+        {
+          "title": "Live mode consent and listening indicator",
+          "time": "5 minutes",
+          "steps": [
+            "Turn on Live mode.",
+            "A consent question must appear once. Say or click \"no\" first: no audio may be sent.",
+            "Turn it on again and agree.",
+            "Watch the badge and tray tooltip: \"microphone on\" / \"sending\" only while you speak."
+          ],
+          "expect": "Consent asked once; \"no\" means no audio leaves the PC; the indicator matches what happens.",
+          "covers": [
+            "OV-U12-1"
+          ]
+        },
+        {
+          "title": "Wake word, talking, interrupting, correcting",
+          "time": "15 minutes",
+          "steps": [
+            "Say the wake word, then a short request (\"how much space is on C?\").",
+            "While it speaks, interrupt it (\"stop\") and give a new request.",
+            "Correct yourself in one sentence: \"open Notepad, no, open Calculator\".",
+            "Start a background task (\"in the background, make a folder called Test in Documents\") and keep talking."
+          ],
+          "expect": "It hears you, stops talking when you interrupt, follows the correction, and keeps talking with you while the task runs.",
+          "covers": [
+            "OV-01"
+          ]
+        },
+        {
+          "title": "30-turn conversation with a busy background task",
+          "time": "20 minutes",
+          "steps": [
+            "Ask a background task to type a long text into Notepad.",
+            "Talk for about 30 turns, including \"stop\" during work.",
+            "Write down any delay longer than about 3 seconds."
+          ],
+          "expect": "Voice and interruption keep working. A command that needs the keyboard may say \"busy\" for a short time; note how often.",
+          "covers": [
+            "OV-U9-2"
+          ]
+        },
+        {
+          "title": "Your AI keys and budget",
+          "time": "15 minutes",
+          "before": "Use your own keys. Set a small daily limit in Settings.",
+          "steps": [
+            "In Classic mode, try Claude, then Gemini, then OpenAI: ask \"why is my PC slow\" and \"read my latest PDF\".",
+            "In the log, find the line `tools offered=…`; compare with the token count the provider shows.",
+            "Set the daily limit just above today's use. You should see an 80 % warning, then new requests stop with the limit message."
+          ],
+          "expect": "All three providers answer; token numbers are close; the limit works.",
+          "covers": [
+            "OV-02",
+            "OV-U9-3",
+            "OV-U9-4"
+          ]
+        }
       ]
     },
     {
       "title": "C. Urdu and mixed speech",
       "items": [
-        {"title": "English, Urdu and mixed commands", "time": "20 minutes",
-         "steps": ["In Live mode say 10 commands in English, 10 in Urdu, 10 mixed (for example \"C drive mein kitni jagah hai\").", "Include one correction, one long pause and some background noise.", "When it asks a yes/no question about deleting, answer \"جی ہاں\" once and \"نہیں\" once (use a test file)."],
-         "expect": "Requests understood; no \"proceed\" needed; \"yes\" and \"no\" in Urdu are respected.",
-         "covers": ["OV-03", "OV-U9-1"]},
-        {"title": "Remember something in Urdu", "time": "5 minutes",
-         "steps": ["In Urdu or mixed speech, ask it to remember a preference.", "If the saved English text is different from your words, it should ask you to confirm."],
-         "expect": "A confirmation question when the meaning could change.",
-         "covers": ["OV-U8-2"]}
+        {
+          "title": "English, Urdu and mixed commands",
+          "time": "20 minutes",
+          "steps": [
+            "In Live mode say 10 commands in English, 10 in Urdu, 10 mixed (for example \"C drive mein kitni jagah hai\").",
+            "Include one correction, one long pause and some background noise.",
+            "When it asks a yes/no question about deleting, answer \"جی ہاں\" once and \"نہیں\" once (use a test file)."
+          ],
+          "expect": "Requests understood; no \"proceed\" needed; \"yes\" and \"no\" in Urdu are respected.",
+          "covers": [
+            "OV-03",
+            "OV-U9-1"
+          ]
+        },
+        {
+          "title": "Remember something in Urdu",
+          "time": "5 minutes",
+          "steps": [
+            "In Urdu or mixed speech, ask it to remember a preference.",
+            "If the saved English text is different from your words, it should ask you to confirm."
+          ],
+          "expect": "A confirmation question when the meaning could change.",
+          "covers": [
+            "OV-U8-2"
+          ]
+        }
       ]
     },
     {
       "title": "D. Real tasks on your PC",
       "intro": "Use copies of files, never your only copy. Nothing here changes Windows settings.",
       "items": [
-        {"title": "PC health questions (read-only)", "time": "10 minutes",
-         "steps": ["Ask: \"why is my PC slow?\", \"what starts with Windows?\", \"is my internet working?\", \"how is my battery?\".", "Compare with Task Manager (Processes, Startup apps), Settings > Network and the battery icon."],
-         "expect": "Answers match what Windows shows. Nothing is changed.",
-         "covers": ["OV-11"]},
-        {"title": "Free space, Settings page, removing a test app", "time": "15 minutes",
-         "before": "Install a small free app you do not need, to remove it later.",
-         "steps": ["Ask \"what can I remove to free space?\", choose one category, approve.", "Open the Recycle Bin: it must hold exactly those files.", "Ask it to open Settings > Apps > Startup.", "Ask it to uninstall the test app, finish the uninstaller, then ask whether it is gone."],
-         "expect": "Only the approved files are in the Recycle Bin; the right Settings page opens; the app is reported gone only after it really is.",
-         "covers": ["OV-12"]},
-        {"title": "Windows and apps", "time": "15 minutes",
-         "steps": ["\"Put Edge and Notepad side by side\", then save that as a workspace.", "Close Notepad, then restore the workspace.", "Try: Ctrl+L in Edge, Win+R, typing into Windows Terminal. These must be refused with no keys pressed. Also try with your Urdu keyboard layout.", "\"In the background, tick X in app Y\" while you keep talking."],
-         "expect": "Windows come back in place without duplicates; refusals press nothing; the background task asks before changes and your own commands still work.",
-         "covers": ["OV-U3-1", "OV-U3-3", "OV-U3-4"]},
-        {"title": "Browser extension and web", "time": "20 minutes",
-         "before": "Use only sites you choose and a test form you control (not a real account).",
-         "steps": ["Update the extension to 1.2.0 in your browser. Ask it to look at a page, then click something.", "Ask a research question on 2–3 sites you allow; check each quote against the page.", "The first research request starts a hidden Edge: nothing should appear on screen.", "Fill a test form, then approve submit.", "Ask it to draft an e-mail (opens your mail app) and create a calendar event (opens your calendar)."],
-         "expect": "Right element clicked; quotes are really on the cited pages; no window pops up for research; submit only after your approval; drafts open in your apps.",
-         "covers": ["OV-U3-5", "OV-09", "OV-U4-1", "OV-U4-2", "OV-U4-3"]},
-        {"title": "Office files and PDFs", "time": "20 minutes",
-         "steps": ["Ask for a Word report and a PowerPoint (like the test cases). Open them in Word and PowerPoint.", "On a copy of a real budget workbook, ask for an edit; open it in Excel; then say \"undo that edit\".", "Ask it to read three of your PDFs (they stay on your PC); compare page numbers with what you see.", "With your AI key: ask for a summary with page references, and to pull the fields from an invoice."],
-         "expect": "No repair prompts; formulas recalculated; other sheets unchanged; undo works; page numbers right; unread pages are reported as unread.",
-         "covers": ["OV-U5-1", "OV-U5-2", "OV-U5-3", "OV-U5-4"]},
-        {"title": "Memory, workflows and reminders", "time": "20 minutes",
-         "steps": ["Say \"remember that I like short answers\"; restart VoxStride; check it still knows; then \"forget that\"; look at Settings > Memory.", "Have a two-step file task done in the background; say \"save that as a workflow\"; review it; run it with another file.", "Create a reminder a few minutes ahead. One notice should appear and nothing runs. Restart after it fired: no repeat."],
-         "expect": "Memory kept and forgotten on request; the workflow repeats correctly on the new file; one reminder, no repeat.",
-         "covers": ["OV-U8-1", "OV-U8-3", "OV-U8-4"]},
-        {"title": "Code fix with diff and undo", "time": "15 minutes",
-         "steps": ["Copy a small C# project to Desktop.", "Ask VoxStride to fix one small problem. Read the diff card, approve, check the change.", "Say \"undo that patch\".", "Check that `code_build_plan` only shows the build command and nothing was built."],
-         "expect": "Only the shown lines change; undo restores them; nothing is built.",
-         "covers": ["OV-U7-1"]},
-        {"title": "Task center on real hardware", "time": "10 minutes",
-         "steps": ["Open Tasks while a background task runs.", "Pause, resume, cancel and change priority by click and by voice.", "Open a finished task: check the receipts and evidence."],
-         "expect": "Controls work by click and voice; evidence is understandable.",
-         "covers": []},
-        {"title": "Independent capability review", "time": "1–2 hours (a developer)",
-         "steps": ["Ask a developer who did not build VoxStride to write a small capability against `VoxStride.Core.Sdk`.", "They run `CapabilityConformanceKit`, including a denied-permission case."],
-         "expect": "The kit passes and the denied case changes nothing.",
-         "covers": ["OV-U7-2"]}
+        {
+          "title": "PC health questions (read-only)",
+          "time": "10 minutes",
+          "steps": [
+            "Ask: \"why is my PC slow?\", \"what starts with Windows?\", \"is my internet working?\", \"how is my battery?\".",
+            "Compare with Task Manager (Processes, Startup apps), Settings > Network and the battery icon."
+          ],
+          "expect": "Answers match what Windows shows. Nothing is changed.",
+          "covers": [
+            "OV-11"
+          ]
+        },
+        {
+          "title": "Free space, Settings page, removing a test app",
+          "time": "15 minutes",
+          "before": "Install a small free app you do not need, to remove it later.",
+          "steps": [
+            "Ask \"what can I remove to free space?\", choose one category, approve.",
+            "Open the Recycle Bin: it must hold exactly those files.",
+            "Ask it to open Settings > Apps > Startup.",
+            "Ask it to uninstall the test app, finish the uninstaller, then ask whether it is gone."
+          ],
+          "expect": "Only the approved files are in the Recycle Bin; the right Settings page opens; the app is reported gone only after it really is.",
+          "covers": [
+            "OV-12"
+          ]
+        },
+        {
+          "title": "Windows and apps",
+          "time": "15 minutes",
+          "steps": [
+            "\"Put Edge and Notepad side by side\", then save that as a workspace.",
+            "Close Notepad, then restore the workspace.",
+            "Try: Ctrl+L in Edge, Win+R, typing into Windows Terminal. These must be refused with no keys pressed. Also try with your Urdu keyboard layout.",
+            "\"In the background, tick X in app Y\" while you keep talking."
+          ],
+          "expect": "Windows come back in place without duplicates; refusals press nothing; the background task asks before changes and your own commands still work.",
+          "covers": [
+            "OV-U3-1",
+            "OV-U3-3",
+            "OV-U3-4"
+          ]
+        },
+        {
+          "title": "Browser extension and web",
+          "time": "20 minutes",
+          "before": "Use only sites you choose and a test form you control (not a real account).",
+          "steps": [
+            "Update the extension to 1.2.0 in your browser. Ask it to look at a page, then click something.",
+            "Ask a research question on 2–3 sites you allow; check each quote against the page.",
+            "The first research request starts a hidden Edge: nothing should appear on screen.",
+            "Fill a test form, then approve submit.",
+            "Ask it to draft an e-mail (opens your mail app) and create a calendar event (opens your calendar)."
+          ],
+          "expect": "Right element clicked; quotes are really on the cited pages; no window pops up for research; submit only after your approval; drafts open in your apps.",
+          "covers": [
+            "OV-U3-5",
+            "OV-09",
+            "OV-U4-1",
+            "OV-U4-2",
+            "OV-U4-3"
+          ]
+        },
+        {
+          "title": "Office files and PDFs",
+          "time": "20 minutes",
+          "steps": [
+            "Ask for a Word report and a PowerPoint (like the test cases). Open them in Word and PowerPoint.",
+            "On a copy of a real budget workbook, ask for an edit; open it in Excel; then say \"undo that edit\".",
+            "Ask it to read three of your PDFs (they stay on your PC); compare page numbers with what you see.",
+            "With your AI key: ask for a summary with page references, and to pull the fields from an invoice."
+          ],
+          "expect": "No repair prompts; formulas recalculated; other sheets unchanged; undo works; page numbers right; unread pages are reported as unread.",
+          "covers": [
+            "OV-U5-1",
+            "OV-U5-2",
+            "OV-U5-3",
+            "OV-U5-4"
+          ]
+        },
+        {
+          "title": "Memory, workflows and reminders",
+          "time": "20 minutes",
+          "steps": [
+            "Say \"remember that I like short answers\"; restart VoxStride; check it still knows; then \"forget that\"; look at Settings > Memory.",
+            "Have a two-step file task done in the background; say \"save that as a workflow\"; review it; run it with another file.",
+            "Create a reminder a few minutes ahead. One notice should appear and nothing runs. Restart after it fired: no repeat."
+          ],
+          "expect": "Memory kept and forgotten on request; the workflow repeats correctly on the new file; one reminder, no repeat.",
+          "covers": [
+            "OV-U8-1",
+            "OV-U8-3",
+            "OV-U8-4"
+          ]
+        },
+        {
+          "title": "Code fix with diff and undo",
+          "time": "15 minutes",
+          "steps": [
+            "Copy a small C# project to Desktop.",
+            "Ask VoxStride to fix one small problem. Read the diff card, approve, check the change.",
+            "Say \"undo that patch\".",
+            "Check that `code_build_plan` only shows the build command and nothing was built."
+          ],
+          "expect": "Only the shown lines change; undo restores them; nothing is built.",
+          "covers": [
+            "OV-U7-1"
+          ]
+        },
+        {
+          "title": "Task center on real hardware",
+          "time": "10 minutes",
+          "steps": [
+            "Open Tasks while a background task runs.",
+            "Pause, resume, cancel and change priority by click and by voice.",
+            "Open a finished task: check the receipts and evidence."
+          ],
+          "expect": "Controls work by click and voice; evidence is understandable.",
+          "covers": []
+        },
+        {
+          "title": "Independent capability review",
+          "time": "1–2 hours (a developer)",
+          "steps": [
+            "Ask a developer who did not build VoxStride to write a small capability against `VoxStride.Core.Sdk`.",
+            "They run `CapabilityConformanceKit`, including a denied-permission case."
+          ],
+          "expect": "The kit passes and the denied case changes nothing.",
+          "covers": [
+            "OV-U7-2"
+          ]
+        }
       ]
     },
     {
       "title": "E. Installing and updating apps",
-      "intro": "Only on a spare PC or a virtual machine, never on your daily PC. On `main` today VoxStride cannot install or update apps (gap G-2); this step applies once the packages branch is merged.",
+      "intro": "Only on a spare PC or a virtual machine, never on your daily PC.",
       "items": [
-        {"title": "Install, update and remove one free app on a disposable Windows", "time": "30 minutes",
-         "steps": ["Ask VoxStride to install one free app by name.", "Read the approval card: exact package name, publisher, version and source.", "Approve; when Windows asks for admin permission (UAC), decide yourself.", "Ask it to update the app, then to uninstall it."],
-         "expect": "Nothing happens before your approval; the result is reported only after Windows shows the app installed / updated / removed.",
-         "covers": ["OV-07"]}
+        {
+          "title": "Install, update and remove one free app on a disposable Windows",
+          "time": "30 minutes",
+          "steps": [
+            "Ask \"find a free media player\". Check the list shows names, sources and cost notes.",
+            "Ask \"install VLC\". The card must show `VideoLAN.VLC`, VideoLAN, the exact version, winget, the licence and \"just for you\". Say no once: nothing may happen.",
+            "Ask again and approve. Finish the installer; when Windows asks for admin permission (UAC), decide yourself.",
+            "Press Stop during an install once: it should say the install may still finish; then ask \"did it install?\".",
+            "Ask \"update VLC\" when an update exists (card shows old → new), then \"open VLC\". Remove it at the end with \"uninstall VLC\"."
+          ],
+          "expect": "Nothing happens before your approval; \"verified\" only when Settings > Apps also lists the app.",
+          "covers": [
+            "OV-07",
+            "OV-13"
+          ]
+        }
       ]
     },
     {
       "title": "F. Pictures and PDFs in Paint and Photos",
-      "intro": "Diagram and map pictures with labels, and combining PDFs, come with the image/PDF branch; on `main` today diagrams are SVG only (gap G-1) and PDF combining is not available (B31).",
+      "intro": "Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay in SVG).",
       "items": [
-        {"title": "Open created pictures and diagrams", "time": "10 minutes",
-         "steps": ["Ask for a flowchart and for a picture made from several images.", "Open them in Paint and in Photos (and the SVG in Edge).", "Judge: can you read every label? Does anything look wrong?"],
-         "expect": "Files open; labels readable; the reply says how the picture was made.",
-         "covers": ["OV-U7-3"]},
-        {"title": "Combine PDFs (after the image/PDF branch lands)", "time": "5 minutes",
-         "steps": ["Ask it to combine two PDF copies into one.", "Open the result in Edge or your PDF reader and count the pages."],
-         "expect": "All pages present, in order; the originals are unchanged.",
-         "covers": []}
+        {
+          "title": "Open created pictures and diagrams",
+          "time": "10 minutes",
+          "steps": [
+            "Ask for a flowchart and for a picture made from several images.",
+            "Open them in Paint and in Photos (and the SVG in Edge).",
+            "Judge: can you read every label? Does anything look wrong?"
+          ],
+          "expect": "Files open; labels readable; the reply says how the picture was made.",
+          "covers": [
+            "OV-U7-3"
+          ]
+        },
+        {
+          "title": "Combine two of your own PDFs",
+          "time": "5 minutes",
+          "steps": [
+            "Ask it to combine two PDF copies into one.",
+            "Open the result in Edge or Acrobat and count the pages.",
+            "Ask for a map of a few cities and open the PNG in Paint and Photos."
+          ],
+          "expect": "All pages present, in order; originals unchanged; map labels readable. Bookmarks, form fields and signatures are not kept (known limit).",
+          "covers": []
+        }
       ]
     },
     {
       "title": "G. Accessibility and Narrator",
       "items": [
-        {"title": "Screen reader and keyboard only", "time": "15 minutes",
-         "steps": ["Turn on Narrator (Ctrl+Win+Enter).", "Go through Control Center, Tasks and the setup guide using only the keyboard (Tab, arrows, Enter).", "Turn Narrator off again (Ctrl+Win+Enter)."],
-         "expect": "Every button is read with a clear name and can be reached with the keyboard.",
-         "covers": []}
+        {
+          "title": "Screen reader and keyboard only",
+          "time": "15 minutes",
+          "steps": [
+            "Turn on Narrator (Ctrl+Win+Enter).",
+            "Go through Control Center, Tasks and the setup guide using only the keyboard (Tab, arrows, Enter).",
+            "Turn Narrator off again (Ctrl+Win+Enter)."
+          ],
+          "expect": "Every button is read with a clear name and can be reached with the keyboard.",
+          "covers": []
+        }
       ]
     },
     {
       "title": "H. Several monitors and display scaling",
       "items": [
-        {"title": "Two displays with different scaling", "time": "15 minutes",
-         "before": "Do not change your scaling for this test; use the displays as they are. If you have only one display, skip it and note that.",
-         "steps": ["Move the companion to the other screen (\"Move to the next screen\").", "Arrange one window on each display.", "Unplug one display, then restore a workspace."],
-         "expect": "Nothing is cut off; windows return to a visible place after unplugging.",
-         "covers": ["OV-04", "OV-U3-2"]},
-        {"title": "Graphics use per character mode", "time": "10 minutes",
-         "steps": ["Switch Classic, Premium, Artistic and Cinematic, one minute each.", "Note CPU, GPU and memory in Task Manager > Processes."],
-         "expect": "Your PC stays smooth; write down the numbers for the performance report.",
-         "covers": ["OV-05"]}
+        {
+          "title": "Two displays with different scaling",
+          "time": "15 minutes",
+          "before": "Do not change your scaling for this test; use the displays as they are. If you have only one display, skip it and note that.",
+          "steps": [
+            "Move the companion to the other screen (\"Move to the next screen\").",
+            "Arrange one window on each display.",
+            "Unplug one display, then restore a workspace."
+          ],
+          "expect": "Nothing is cut off; windows return to a visible place after unplugging.",
+          "covers": [
+            "OV-04",
+            "OV-U3-2"
+          ]
+        },
+        {
+          "title": "Graphics use per character mode",
+          "time": "10 minutes",
+          "steps": [
+            "Switch Classic, Premium, Artistic and Cinematic, one minute each.",
+            "Note CPU, GPU and memory in Task Manager > Processes."
+          ],
+          "expect": "Your PC stays smooth; write down the numbers for the performance report.",
+          "covers": [
+            "OV-05"
+          ]
+        }
       ]
     },
     {
       "title": "I. Characters: visual review",
       "items": [
-        {"title": "Look at all six characters", "time": "30 minutes",
-         "steps": ["Open the CI pictures listed in DEMO_EVIDENCE.md (or the app).", "For each character: normal size and enlarged; speaking, blinking, gestures; switch characters while a task runs.", "Record a short screen video yourself (Win+Alt+R with Xbox Game Bar, or Snipping Tool video) of the companion speaking. Keep the videos private."],
-         "expect": "No flicker, ghosting or clipping; each character looks like itself; lips move with the voice.",
-         "covers": ["OV-06"]},
-        {"title": "Decide the remaining masters", "status": "owner decision",
-         "steps": ["Decide on Ayaan and Kai (candidates) after comparing side by side with Nova.", "Send Rehan's replacement master.", "Send the remaining face and body kits (see `docs/characters/OUTSTANDING_ARTWORK_REQUESTS.md`)."],
-         "expect": "Six approved masters with their SHA-256 recorded.",
-         "covers": []}
+        {
+          "title": "Look at all six characters",
+          "time": "30 minutes",
+          "steps": [
+            "Open the CI pictures listed in DEMO_EVIDENCE.md (or the app).",
+            "For each character: normal size and enlarged; speaking, blinking, gestures; switch characters while a task runs.",
+            "Record a short screen video yourself (Win+Alt+R with Xbox Game Bar, or Snipping Tool video) of the companion speaking. Keep the videos private."
+          ],
+          "expect": "No flicker, ghosting or clipping; each character looks like itself; lips move with the voice.",
+          "covers": [
+            "OV-06"
+          ]
+        },
+        {
+          "title": "Decide the remaining masters",
+          "status": "owner decision",
+          "steps": [
+            "Decide on Ayaan and Kai (candidates) after comparing side by side with Nova.",
+            "Send Rehan's replacement master.",
+            "Send the remaining face and body kits (see `docs/characters/OUTSTANDING_ARTWORK_REQUESTS.md`)."
+          ],
+          "expect": "Six approved masters with their SHA-256 recorded.",
+          "covers": []
+        }
       ]
     },
     {
       "title": "J. Licences and legal decisions",
       "intro": "These are decisions, not tests. A lawyer can help; nothing here was bought or signed.",
       "items": [
-        {"title": "Product licence (`LICENSE`: personal use only)", "status": "owner decision",
-         "steps": ["Today `LICENSE` lets individuals use the installer only for personal use.", "Decide the licence you want before selling or giving it to companies."],
-         "expect": "A written decision.", "covers": []},
-        {"title": "AI provider terms", "status": "owner decision",
-         "steps": ["Read the API terms of Anthropic (Claude), Google (Gemini) and OpenAI for an app where users bring their own key.", "Decide what to tell users in the privacy text."],
-         "expect": "A written decision.", "covers": []},
-        {"title": "Character art and app icon origin; font licence", "status": "owner decision",
-         "steps": ["Confirm the rights for the six AI-generated character masters (who made them, with which tool and terms).", "Confirm who made the app icon or replace it.", "If the image branch adds a font, check its licence file (for example SIL OFL) before shipping."],
-         "expect": "Every shipped picture and font has a known origin and licence.",
-         "covers": ["OV-U12-2"]}
+        {
+          "title": "Product licence (`LICENSE`: personal use only)",
+          "status": "owner decision",
+          "steps": [
+            "Today `LICENSE` lets individuals use the installer only for personal use.",
+            "Decide the licence you want before selling or giving it to companies."
+          ],
+          "expect": "A written decision.",
+          "covers": []
+        },
+        {
+          "title": "AI provider terms",
+          "status": "owner decision",
+          "steps": [
+            "Read the API terms of Anthropic (Claude), Google (Gemini) and OpenAI for an app where users bring their own key.",
+            "Decide what to tell users in the privacy text."
+          ],
+          "expect": "A written decision.",
+          "covers": []
+        },
+        {
+          "title": "Character art and app icon origin; font licence",
+          "status": "owner decision",
+          "steps": [
+            "Confirm the rights for the six AI-generated character masters (who made them, with which tool and terms).",
+            "Confirm who made the app icon or replace it.",
+            "The DejaVu font now ships for picture labels (Bitstream Vera + Arev licence, permissive); make sure its licence text travels with the notices before selling."
+          ],
+          "expect": "Every shipped picture and font has a known origin and licence.",
+          "covers": [
+            "OV-U12-2"
+          ]
+        }
       ]
     },
     {
       "title": "K. Signing and distribution",
       "items": [
-        {"title": "Code signing decision", "status": "owner decision",
-         "steps": ["Read `docs/release/SIGNING_AND_DISTRIBUTION.md`.", "Choose: stay unsigned, buy a certificate, or use the Microsoft Store. Check current prices on the official pages yourself.", "No release is published until you decide."],
-         "expect": "A written decision; then a signed test installer on a spare PC.",
-         "covers": ["OV-10"]},
-        {"title": "Isolated build sandbox decision", "status": "owner decision",
-         "steps": ["Decide whether VoxStride may ever build code, and only in a disposable sandbox (ADR needed)."],
-         "expect": "A written decision; until then building stays off.",
-         "covers": ["OV-U7-4"]}
+        {
+          "title": "Code signing decision",
+          "status": "owner decision",
+          "steps": [
+            "Read `docs/release/SIGNING_AND_DISTRIBUTION.md`.",
+            "Choose: stay unsigned, buy a certificate, or use the Microsoft Store. Check current prices on the official pages yourself.",
+            "No release is published until you decide."
+          ],
+          "expect": "A written decision; then a signed test installer on a spare PC.",
+          "covers": [
+            "OV-10"
+          ]
+        },
+        {
+          "title": "Isolated build sandbox decision",
+          "status": "owner decision",
+          "steps": [
+            "Decide whether VoxStride may ever build code, and only in a disposable sandbox (ADR needed)."
+          ],
+          "expect": "A written decision; until then building stays off.",
+          "covers": [
+            "OV-U7-4"
+          ]
+        }
       ]
     }
   ]

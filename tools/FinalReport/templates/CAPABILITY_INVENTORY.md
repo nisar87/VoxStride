@@ -32,4 +32,4 @@ Data: `docs/final/data/inventory.json`.
 ## Not provided (by design)
 
 No arbitrary shell, PowerShell, registry write, process killing, unrestricted HTTP or script execution tool (CLAUDE.md;
-structural tests in U6/U7). No package install/update tool on `main` yet (G-2). No phone/messaging remote control (G-14).
+structural tests in U6/U7). Package install/update only through winget with an exact id, pinned version and approval, never in background tasks. No phone/messaging remote control (G-14).

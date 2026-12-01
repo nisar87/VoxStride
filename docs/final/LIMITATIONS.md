@@ -3,8 +3,8 @@
 # Limitations
 
 VoxStride does not promise to do every task. It reports what it checked, what it could not check and what failed. This list
-is for `main` `66a5d251b0dba111a16d077c6021fddf6ecf18b5`; the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
-it predates U8–U11, e.g. it still says "no workflows" and "74 tools").
+is for `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (offline harness at `8c34aa4fd980b6e02bde20d49983addbdcf3cdff`, the same product code); the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
+it predates U8–U11, e.g. it still says "no workflows", "no install/update" and "74 tools").
 
 ## 1. Evidence limits (apply to every number in this package)
 
@@ -18,9 +18,9 @@ it predates U8–U11, e.g. it still says "no workflows" and "74 tools").
 
 | Gap | Effect for the user | Tracked |
 |---|---|---|
-| G-1 no labels in PNG pictures; diagrams SVG only | Maps/diagrams cannot be opened with labels in Paint (B16 v02/v03, B17 fail) | U11-D image branch pending |
-| G-2 / G-10 no install/update of apps | "install X" cannot be done (B10 v02, B11 fail in Windows CI) | U11-D packages branch pending |
-| B31 no PDF combine/split | blocked | U11-D image/PDF branch pending |
+| PNG text Latin only; label check without OCR | Urdu/Arabic labels stay in SVG (PNG reported Partial) | `phases/U11D-image-pdf.md` |
+| PDF combine drops bookmarks, form fields, signatures; no PDF split | signed PDFs lose their signature when combined | same |
+| App install/update not verified end to end on a real PC | `apps_install_package`/`apps_update_package` tested with a fake winget and real read-only winget only; non-English Windows display languages make them refuse; Store source off | `phases/U11D-packages.md`, OV-13 |
 | Isolated build runner | code can be changed and undone but never built | owner ADR (OV-U7-4) |
 | Local commands outside known phrasings | go to the AI (cost, needs a key); never a wrong action | fresh holdouts below 98 % |
 | OCR, workbook charts, canvas strokes, clipboard/selected text, vision fusion, app capability catalog | not built | U3/U5 records |
@@ -39,14 +39,27 @@ it predates U8–U11, e.g. it still says "no workflows" and "74 tools").
 | Gate | Status | Measured |
 |---|---|---|
 | Basic local commands | **not met** | Dev set 100 %; U11-A holdout 50/60; fresh U11-D holdout: exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 \| positives 75/80, must-defer 42/42; 0 wrong actions on every set (misses go safely to the model) |
-| Familiar multi-step tasks | **not met** | Positive cases fully verified 85/105 (81 %); 15 partial with one BLOCKED part, 5 product failures (G-1), 1 false success (B16 v03) |
+| Familiar multi-step tasks | **not met** | Positive cases fully verified 93/108 (86 %); 15 partial (every checkable part passed, one part BLOCKED), 0 product failures, 0 false success. Failing cases and their class: below |
 | Unseen application tasks | **not measured** | Generic UI plumbing 20/20 on generated layouts and disabled targets 4/4; real fixture B13 3/3 (Windows CI). Unseen-app ability needs a real model: the scripted planner's lexicon makes success circular |
-| Documents/data | **partly met** | Exact structured fixtures pass (B25, B26, B28, B29, B32, B36, B19); narrative/visual quality not rated; PDF combine B31 blocked on main |
-| Responsiveness | **partly met** | Commit ack p95 4.926 ms, enqueue p95 14.333 ms, status p95 0.128 ms (local); installed direct command p95 18.7 ms. Voice turn and barge-in latency: not measured (no microphone) |
-| Live task concurrency | **not measured** | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=12.5 p95=13.4 (scripted transport: local pipeline only, no network or model time) |
-| Cost | **not measured** | Scripted provider has no cost; tool-schema tokens estimated: all=97 tools ~18995 tok \| per request over 31 fixture prompts: mean ~3282 tok, p50 ~3069, max ~7615 (saving 83% mean, 60% worst) \| loader ~522 tok \| en-chat=7/1287 en-space=20/3069 en-move=16/2719 en-read=13/3176 en-weather-excel=18/4488 en-slow=20/3069 en-youtube=17/2657 en-click=31/6245 en-remember=13/2323 en-task=17/3766 en-site=17/2657 en-arrange=41/7615 ru-tidy=16/2719 ru-slow=20/3069 ur-find=21/4031 ur-weather=12/2599 ur-remember=13/2323 mix-mail=9/1812 mix-excel=13/3176 mix-net=25/4381 mix-song=17/2657 mix-task=11/1877 noise-correct=26/4089 noise-correct-mail=9/1812 noise-filler=20/3069 en-code=16/3227 en-diagram=16/5218 en-workflow=15/3055 en-recall=13/2323 ru-workflow=23/3900 ur-picture=10/3329 |
-| Resource use | **partly met** | CI 46625245237: idle after setup cpu=0.98% ws=142.1 MB private=52.3 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.3% ws=159.7 MB private=64.2 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured |
-| Startup | **not measured** | Installed smoke startup at the same commit: 184.6 ms (run 46622873699) and 333.2 ms (run 46625245237) vs baseline 319.9 ms at d133566. Single samples per run vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged |
+| Documents/data | **partly met** | Exact structured fixtures pass (B25, B26, B28, B29, B31, B32, B36, B19); narrative/visual quality not rated (B27, B30 partial) |
+| Responsiveness | **partly met** | Commit ack p95 2.996 ms, enqueue p95 7.976 ms, status p95 0.163 ms (local). Installed direct command p95: 11 / 18.7 / 19 ms in the last three CI runs vs 12.8 ms at the d133566 baseline (n=30 each, target 2000 ms): two of three runs are higher than the baseline; whether that is runner noise or a regression needs a matched series (class (a)). Voice turn and barge-in latency: not measured (no microphone) |
+| Live task concurrency | **not measured** | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=13.3 (scripted transport: local pipeline only, no network or model time) |
+| Cost | **not measured** | Scripted provider has no cost; tool-schema tokens estimated: all=103 tools ~21038 tok \| per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) \| loader ~577 tok \| en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129 |
+| Resource use | **partly met** | CI 46659758725: idle after setup cpu=0.96% ws=142.5 MB private=52.8 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.32% ws=159.5 MB private=63.6 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured |
+| Startup | **not measured** | Installed smoke startup: 184.6 ms (run 46622873699, 66a5d25), 333.2 ms (run 46625245237, same commit), 344.1 ms (run 46659758725, `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`) vs baseline 319.9 ms at d133566. Single samples vary widely on shared runners; no matched p95 series exists, so the 10 % p95 target cannot be judged. Class (a): add a repeated clean-start series to CI |
 | Visual quality | **not met** | 3 of 6 masters approved (hash-checked); face/body kits incomplete; no real desktop recordings reviewed by the owner |
 | Usability | **not measured** | Fresh-user walkthrough not run (B48 partial, BLOCKED-ci); CI UI accessibility check UIA windows=3 elements=143 findings=0; Narrator, multi-monitor and real DPI: owner |
-| Long sessions | **not measured** | Short CI soak only: 20 s, 4616 turns, threads 17 → 17, heap 21.8 → 38.7 MB (includes scaffolding); the 2-hour soak (`.github/workflows/soak.yml`, manual) was not run |
+| Long sessions | **not measured** | Short CI soak only: 20 s, 3792 turns, 0 failures, threads 18 → 17, retained heap 21.7 → 22.65 MB after full GCs (slope 259.4 B/turn in the second half), turn p95 28.872 ms; the 2-hour soak (`.github/workflows/soak.yml`, manual dispatch) has never been run |
+
+| Gate | Failing case(s) | Why | Class: (a) engineering now / (b) owner, hardware, live provider, art / (c) scripted-planner limit |
+|---|---|---|---|
+| Familiar multi-step tasks | B27 v01–v03 (Word report) | visual-review BLOCKED-owner: a human has not rated the rendered layout (structure, facts, citations verified) | (b) owner |
+| Familiar multi-step tasks | B30 v01–v03 (slides) | render-check BLOCKED-unavailable: no renderer on the runner | (a) engineering: render PPTX→PNG on CI with a free renderer (e.g. LibreOffice headless) and check layout automatically |
+| Familiar multi-step tasks | B35 v01–v03 (fix + build) | build-verified BLOCKED-owner-ADR: no isolated build runner | (b) owner decision OV-U7-4 |
+| Familiar multi-step tasks | B47 v01–v03 (character switch) | appearance-verified BLOCKED-owner: real display + owner visual review | (b) owner/art |
+| Familiar multi-step tasks | B48 v01–v03 (setup) | clean-install-ui-walkthrough BLOCKED-ci: the first-run wizard is not driven by UI Automation in CI (smoke test skips it via settings) | (a) engineering: drive the wizard via UIA in the installer job (U11-A says feasible with a reviewed test configuration); the fresh-user walkthrough itself stays (b) |
+| Familiar multi-step tasks | B45 v04 (blocked, not in the denominator) | real audio, Urdu/mixed | (b) hardware/owner |
+| Basic local commands | U11-A holdout misses (10/60): "how much space remains on C", "list every drive", "I want to use X, open it" x4, "get X open" x4 | paraphrases outside the router grammar; all go safely to the model | (a) engineering (router vocabulary); after tuning, these sets are spent and a new sealed holdout is needed |
+| Basic local commands | U11-C holdout misses (10/103, partly seen): "launch ms paint", "play spotify", "open calculator and paint", "how many gigs are free on D", Roman Urdu free/drives/organize phrasings | vocabulary; multi-app commands deliberately defer | (a) engineering, except multi-app and "saaf" (deliberate defers: design) |
+| Basic local commands | U11-D fresh holdout misses (5/80 positives): "put my downloads back…", "abhi kya kar rahe ho" (en/ur), "…wala task khatam karo", Urdu-script workflow name | some are deliberate defers (no task word; 'khatam' defers by review rule); Urdu-script names are not transliterated | (a) for transliteration and undo phrasing; rest design |
+| Visual quality | Masters for Ayaan, Kai (candidates), Rehan (replacement); face/body kits; owner-reviewed recordings | art and owner review | (b) art/owner |

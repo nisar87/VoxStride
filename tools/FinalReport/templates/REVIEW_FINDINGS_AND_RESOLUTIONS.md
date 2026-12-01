@@ -21,9 +21,8 @@ Reviews written as bullet lists or tables without a "Finding" column are not tab
 
 | Item | Status | Where tracked |
 |---|---|---|
-| G-1 labelled raster pictures (Paint/maps/diagrams) | open on `main`; U11-D image branch pending | `SCORECARD.md` §5, B16/B17 |
-| G-2 / G-10 install and update apps | open on `main`; U11-D packages branch pending | `GAP_REGISTER.md`, B10/B11 |
-| B31 PDF combine | blocked on `main`; U11-D image/PDF branch pending | U5 limits |
+| Real app install/update end to end | blocked-owner (OV-13) | `phases/U11D-packages.md` |
+| DejaVu font licence text must ship with the notices | owner decision before commercial release (like L-1) | `phases/U11D-image-pdf.md` |
 | Isolated build runner | blocked: owner ADR (OV-U7-4) | `phases/U07.md` |
 | "clean up my <folder>" legacy routing | owner decision | `GAP_REGISTER.md` U10+U11 table |
 | Fresh router holdout below 98 % | open (misses are safe model calls) | `SCORECARD.md` §2 |

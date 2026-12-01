@@ -40,3 +40,7 @@ These items cannot be verified in CI or in the development sandbox. They need yo
 | OV-U9-2 | With a background task typing into Notepad, hold a 30-turn live conversation incl. "stop"; note delays (a task step already holding the keyboard > 3 s still makes a command busy) | Owner hardware and live key | U9 | open |
 | OV-U9-3 | Classic mode with Claude/Gemini/OpenAI: "why is my PC slow", "read my latest PDF"; compare the log line `tools offered=…/96 estTokens=…` with the provider's reported input tokens | Provider keys | U9 | open |
 | OV-U9-4 | Set the daily limit just above today's use; confirm the 80 % warning, then that new requests stop with the limit message | Provider keys | U9 | open |
+| OV-13 | On a disposable Windows VM or a PC you accept changes on: "find a free media player", "install VLC" (decline once, then approve; card shows exact id, publisher, version, source, licence), Stop during an install, "update VLC", then uninstall | Real winget installs change the machine; CI only runs winget read-only | U11-D | open |
+| OV-U12-1 | Live mode consent dialog and "microphone on / sending" indicator on an upgraded install (privacy finding P-1) | Real microphone and upgrade path | U12 | open |
+| OV-U12-2 | Licence review: AI-generated character art rights, app icon origin, product licence, provider terms, DejaVu font licence text with the notices (L-1..L-5) | Owner/legal decision | U12 | open (owner decision) |
+| OV-U12-3 | Interactive uninstall: keep/remove data and keys as chosen | Owner PC | U12 | open |

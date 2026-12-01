@@ -238,23 +238,24 @@ Use copies of files, never your only copy. Nothing here changes Windows settings
 
 ## E. Installing and updating apps
 
-Only on a spare PC or a virtual machine, never on your daily PC. On `main` today VoxStride cannot install or update apps (gap G-2); this step applies once the packages branch is merged.
+Only on a spare PC or a virtual machine, never on your daily PC.
 
 ### 19. Install, update and remove one free app on a disposable Windows
 
 - **Status:** open (not done by automation)
 - **Time:** about 30 minutes
 - **Steps:**
-  1. Ask VoxStride to install one free app by name.
-  2. Read the approval card: exact package name, publisher, version and source.
-  3. Approve; when Windows asks for admin permission (UAC), decide yourself.
-  4. Ask it to update the app, then to uninstall it.
-- **Good result:** Nothing happens before your approval; the result is reported only after Windows shows the app installed / updated / removed.
-- **Covers:** OV-07
+  1. Ask "find a free media player". Check the list shows names, sources and cost notes.
+  2. Ask "install VLC". The card must show `VideoLAN.VLC`, VideoLAN, the exact version, winget, the licence and "just for you". Say no once: nothing may happen.
+  3. Ask again and approve. Finish the installer; when Windows asks for admin permission (UAC), decide yourself.
+  4. Press Stop during an install once: it should say the install may still finish; then ask "did it install?".
+  5. Ask "update VLC" when an update exists (card shows old → new), then "open VLC". Remove it at the end with "uninstall VLC".
+- **Good result:** Nothing happens before your approval; "verified" only when Settings > Apps also lists the app.
+- **Covers:** OV-07, OV-13
 
 ## F. Pictures and PDFs in Paint and Photos
 
-Diagram and map pictures with labels, and combining PDFs, come with the image/PDF branch; on `main` today diagrams are SVG only (gap G-1) and PDF combining is not available (B31).
+Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay in SVG).
 
 ### 20. Open created pictures and diagrams
 
@@ -267,14 +268,15 @@ Diagram and map pictures with labels, and combining PDFs, come with the image/PD
 - **Good result:** Files open; labels readable; the reply says how the picture was made.
 - **Covers:** OV-U7-3
 
-### 21. Combine PDFs (after the image/PDF branch lands)
+### 21. Combine two of your own PDFs
 
 - **Status:** open (not done by automation)
 - **Time:** about 5 minutes
 - **Steps:**
   1. Ask it to combine two PDF copies into one.
-  2. Open the result in Edge or your PDF reader and count the pages.
-- **Good result:** All pages present, in order; the originals are unchanged.
+  2. Open the result in Edge or Acrobat and count the pages.
+  3. Ask for a map of a few cities and open the PNG in Paint and Photos.
+- **Good result:** All pages present, in order; originals unchanged; map labels readable. Bookmarks, form fields and signatures are not kept (known limit).
 
 ## G. Accessibility and Narrator
 
@@ -360,7 +362,7 @@ These are decisions, not tests. A lawyer can help; nothing here was bought or si
 - **Steps:**
   1. Confirm the rights for the six AI-generated character masters (who made them, with which tool and terms).
   2. Confirm who made the app icon or replace it.
-  3. If the image branch adds a font, check its licence file (for example SIL OFL) before shipping.
+  3. The DejaVu font now ships for picture labels (Bitstream Vera + Arev licence, permissive); make sure its licence text travels with the notices before selling.
 - **Good result:** Every shipped picture and font has a known origin and licence.
 - **Covers:** OV-U12-2
 
@@ -404,9 +406,10 @@ otherwise).
 | OV-10 | Signing and distribution decision (unsigned installer today) | 30 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U00.md`, `docs/intelligence/phases/U12A.md`, `docs/release/INSTALL_UPGRADE_REVIEW.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SIGNING_AND_DISTRIBUTION.md` |
 | OV-11 | On your PC, ask "why is my PC slow?", "what starts with Windows?", "is my internet working?", "how is my battery?" and compare with Task Manager (Processes, St… | 10 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U06.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
 | OV-12 | Ask "what can I remove to free space?", choose a category, approve, and check the Recycle Bin holds exactly those files; ask it to open Settings › Apps › Start… | 11 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U06.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
-| OV-U12-1 | (proposed in a phase record; not yet in OWNER_VERIFICATION.md) | 4 | `docs/intelligence/phases/U12A.md` |
-| OV-U12-2 | (proposed in a phase record; not yet in OWNER_VERIFICATION.md) | 29 | `docs/intelligence/phases/U12A.md` |
-| OV-U12-3 | (proposed in a phase record; not yet in OWNER_VERIFICATION.md) | 1 | `docs/intelligence/phases/U12A.md` |
+| OV-13 | On a disposable Windows VM or a PC you accept changes on: "find a free media player", "install VLC" (decline once, then approve; card shows exact id, publisher… | 19 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U11D-packages.md` |
+| OV-U12-1 | Live mode consent dialog and "microphone on / sending" indicator on an upgraded install (privacy finding P-1) | 4 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
+| OV-U12-2 | Licence review: AI-generated character art rights, app icon origin, product licence, provider terms, DejaVu font licence text with the notices (L-1..L-5) | 29 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
+| OV-U12-3 | Interactive uninstall: keep/remove data and keys as chosen | 1 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
 | OV-U3-1 | "Put Edge and Notepad side by side", save as a workspace, close Notepad, restore: both windows in place, no duplicates | 12 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U03.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
 | OV-U3-2 | Two displays with different scaling (e.g. 100 % + 150 %): arrange a window onto each display; unplug one and restore a workspace | 23 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U03.md`, `docs/release/KNOWN_LIMITATIONS.md` |
 | OV-U3-3 | A background task that operates an app window ("in the background, tick X in app Y") while you keep talking: confirmation prompts appear; your own UI commands … | 12 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U03.md` |

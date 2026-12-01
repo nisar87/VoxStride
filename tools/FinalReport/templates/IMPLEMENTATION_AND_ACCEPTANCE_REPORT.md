@@ -20,6 +20,14 @@ counted as met.
 
 {{gate_table}}
 
+### Gates not met: failing cases and their class
+
+{{not_met_detail}}
+
+For the gates that are "not measured": unseen apps = (b) live provider + (c) scripted planner (its lexicon makes success
+circular); startup = (a) a matched series of clean CI runs; long sessions = (a) dispatch `soak.yml` (2 h, manual, uses CI
+minutes); live concurrency, cost, voice latency = (b) owner hardware and keys; usability = (b) fresh-user walkthrough.
+
 ## 3. Exit gates per phase
 
 {{phase_details}}
@@ -32,9 +40,7 @@ generic Windows operator, private web reader, document readers/writers, PC diagn
 workflows, tool selection and usage budgets, task center, typed acceptance suite. Already working at the baseline and
 preserved: explicit-commit classic mode, live companion, broker pipeline, file organisation with undo, character modes.
 
-## 5. Branches still to land (this package is refreshed when they do)
+## 5. Integration state
 
-- U11-D packages (winget install/update): closes G-2/G-10 (B10–B12, OV-07) if verified.
-- U11-D image/PDF (PNG pictures, maps, PDF combine): addresses G-1 (B16/B17) and B31.
-
-Until then the numbers above are for `main` `${harness.commit}`.
+All planned branches are on `main` (U11-D local routes, packages, image/PDF). This package was regenerated at `main`
+`96b61ba` merged into `feature/u12b-final-package` (harness commit `${harness.commit}` has the same product code).

@@ -583,6 +583,13 @@ class Model:
         rows = [[g["gate"], f"**{g['status']}**", self.subst(g["measured"])] for g in self.gates["gates"] if g["status"] != "met"]
         return table(["Gate", "Status", "Measured"], rows)
 
+    def b_not_met_detail(self):
+        rows = [[x["gate"], x["case"], x["reason"], x["class"]] for x in self.gates.get("notMet", [])]
+        bad = [g["gate"] for g in self.gates["gates"] if g["status"] == "not met" and g["gate"] not in {x["gate"] for x in self.gates.get("notMet", [])}]
+        if bad:
+            raise ReportError(f"gates.json notMet lacks detail for: {bad}")
+        return table(["Gate", "Failing case(s)", "Why", "Class: (a) engineering now / (b) owner, hardware, live provider, art / (c) scripted-planner limit"], rows)
+
     def b_gate_compact(self):
         rows = [[g["gate"], f"**{g['status']}**", self.subst(g.get("short", g["measured"]))] for g in self.gates["gates"]]
         return table(["Gate", "Status", "Key number (source in MEASUREMENTS.md)"], rows)
@@ -804,7 +811,10 @@ class Model:
                 for r in rs:
                     note = self.trace_extra.get("reconcile", {}).get(r[0], "")
                     rows.append([r[0], r[1], r[2], r[3], r[4], r[5], self.subst(note) or "unchanged"])
+        present = {r[0] for r in rows}
         for r in self.trace_extra["rows"]:
+            if r["req"] in present:
+                continue
             rows.append([r["req"], r["requirement"], r["code"], r["tests"], self.subst(r["evidence"]), r["status"], "added in the final package (not yet in TRACEABILITY.md)"])
         return table(["Req", "Requirement", "Code", "Tests", "Evidence", "Status", "Final-package reconciliation"], rows)
 

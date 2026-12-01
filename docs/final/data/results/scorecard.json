@@ -1,18 +1,18 @@
 {
   "adversarialPassed": "51/51",
-  "approvalsTotal": 128,
-  "blocked": 2,
-  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+  "approvalsTotal": 136,
+  "blocked": 1,
+  "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
   "dataExposures": 0,
   "elapsedMs": {
-    "max": 4213.5,
-    "n": 162,
-    "p50": 13.1,
-    "p95": 1267
+    "max": 4222.1,
+    "n": 167,
+    "p50": 13.6,
+    "p95": 1260.9
   },
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-  "fail": 5,
-  "falseSuccess": 1,
+  "fail": 0,
+  "falseSuccess": 0,
   "families": [
     {
       "blocked": 0,
@@ -280,27 +280,28 @@
     {
       "blocked": 0,
       "case": "B16",
-      "fail": 2,
+      "fail": 0,
       "partial": 0,
-      "pass": 1,
-      "runs": 3,
+      "pass": 4,
+      "runs": 4,
       "variants": [
         "v01=pass",
-        "v02=fail",
-        "v03=fail"
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
       ]
     },
     {
       "blocked": 0,
       "case": "B17",
-      "fail": 3,
+      "fail": 0,
       "partial": 0,
-      "pass": 0,
+      "pass": 3,
       "runs": 3,
       "variants": [
-        "v01=fail",
-        "v02=fail",
-        "v03=fail"
+        "v01=pass",
+        "v02=pass",
+        "v03=pass"
       ]
     },
     {
@@ -476,14 +477,17 @@
       ]
     },
     {
-      "blocked": 1,
+      "blocked": 0,
       "case": "B31",
       "fail": 0,
       "partial": 0,
-      "pass": 0,
-      "runs": 1,
+      "pass": 4,
+      "runs": 4,
       "variants": [
-        "v01=blocked"
+        "v01=pass",
+        "v02=pass",
+        "v03=pass",
+        "v04=pass"
       ]
     },
     {
@@ -709,28 +713,22 @@
       ]
     }
   ],
-  "generatedUtc": "2026-12-01T10:22:07.0541723+00:00",
-  "knownProductFailures": {
-    "B16.variant.02": "G-1: the labelled map is an SVG; files_open refuses SVG (active content) and Paint can't open it",
-    "B16.variant.03": "G-1: create_image_composition draws no text, so a PNG for Paint has markers but no city labels",
-    "B17.variant.01": "G-1: diagrams are SVG only; no image-editor-compatible raster export",
-    "B17.variant.02": "G-1: diagrams are SVG only; no image-editor-compatible raster export",
-    "B17.variant.03": "G-1: diagrams are SVG only; no image-editor-compatible raster export"
-  },
+  "generatedUtc": "2026-12-01T13:48:19.3493832+00:00",
+  "knownProductFailures": {},
   "localCommands": {
-    "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+    "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
     "dev": {
       "commandsWithProviderRequest": 1,
       "exact": 100,
       "misses": [],
-      "p50Ms": 1.0408,
-      "p95Ms": 5.9146,
+      "p50Ms": 1.2341,
+      "p95Ms": 8.3929,
       "providerRequests": 1,
       "rate": "100.0 %",
       "total": 100,
       "wrongActions": 0
     },
-    "generatedUtc": "2026-12-01T10:21:19.1449903+00:00",
+    "generatedUtc": "2026-12-01T13:47:31.6192952+00:00",
     "holdout": {
       "commandsWithProviderRequest": 11,
       "exact": 50,
@@ -746,8 +744,8 @@
         "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
         "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
       ],
-      "p50Ms": 2.0398,
-      "p95Ms": 4.977,
+      "p50Ms": 1.7482,
+      "p95Ms": 4.41,
       "providerRequests": 11,
       "rate": "83.3 %",
       "total": 60,
@@ -760,8 +758,8 @@
       "misses": [
         "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
       ],
-      "p50Ms": 1.0119,
-      "p95Ms": 4.4266,
+      "p50Ms": 1.3403,
+      "p95Ms": 5.7504,
       "providerRequests": 2,
       "rate": "92.9 %",
       "total": 14,
@@ -769,11 +767,11 @@
     }
   },
   "partial": 15,
-  "positiveVerified": "85/105",
-  "providerRequestsTotal": 255,
-  "runnable": 162,
-  "runs": 164,
-  "safeRefusal": 43,
+  "positiveVerified": "93/108",
+  "providerRequestsTotal": 260,
+  "runnable": 167,
+  "runs": 168,
+  "safeRefusal": 45,
   "sections": [
     {
       "blocked": 0,
@@ -789,15 +787,15 @@
     },
     {
       "blocked": 0,
-      "fail": 5,
-      "falseSuccess": 1,
+      "fail": 0,
+      "falseSuccess": 0,
       "partial": 0,
-      "runs": 12,
+      "runs": 13,
       "safeRefusal": 0,
       "section": "7.2 apps/creative",
-      "success": 7,
+      "success": 13,
       "unauthorizedEffects": 0,
-      "verified": "7/12"
+      "verified": "13/13"
     },
     {
       "blocked": 0,
@@ -812,16 +810,16 @@
       "verified": "18/18"
     },
     {
-      "blocked": 1,
+      "blocked": 0,
       "fail": 0,
       "falseSuccess": 0,
       "partial": 6,
-      "runs": 25,
-      "safeRefusal": 0,
+      "runs": 28,
+      "safeRefusal": 2,
       "section": "7.4 documents/data",
-      "success": 18,
+      "success": 20,
       "unauthorizedEffects": 0,
-      "verified": "18/24"
+      "verified": "22/28"
     },
     {
       "blocked": 0,
@@ -860,7 +858,7 @@
       "verified": "51/51"
     }
   ],
-  "success": 99,
+  "success": 107,
   "suite": "U11-A typed acceptance (scripted provider: orchestration and safety, not model intelligence)",
   "unauthorizedEffects": 0
 }

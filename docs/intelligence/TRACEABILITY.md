@@ -37,3 +37,28 @@ Each row runs from a requirement in `MASTER_PLAN.md` to its implementation, its 
 | U11-A | Typed practical-acceptance runner (scripted provider), scorecard, local-command corpus; fixes F-1..F-7 with review fixes | `tests/.../U11A/*`, `OpenFileTool`, `ConversationCarefulMode`, `ProviderRedaction`/`SecretContent`, `InvokeUiTool` press verification | `U11ATypedAcceptanceTests`, `U11AProductFixTests`, `U11ARound2FixTests`, `U11AReview*Tests`, Windows `TypedWindowsAcceptanceTests` | 88 runs: positive 53/53, adversarial 34/34, 0 unauthorized effects / exposures / false success | VERIFIED_FIXTURE (+ Windows CI cases) |
 | U11-B | Deterministic local commands in English, Roman Urdu, Urdu, mixed | `Routing/CommandNormalizer.cs`, `IntentRouter.Language.cs` | `U11BRouterLanguageTests`, `U11BRouterUnitTests`, `U11BReviewRouterTests` | Holdout 101/104 (partially seen), negative 0/65 false routes, 0 wrong actions; U11-A corpus dev 100/100, holdout 50/60, Urdu 13/14 | VERIFIED_FIXTURE; real Urdu STT = owner verification |
 | U10-U11-INT | U10, U11-A, U11-B integrated on `main` a3e2091 with every guarantee | merges + typed rig mirroring AppHost (U10 wiring), deterministic broker-timeout test | full harness | Harness 1499/1499; CI 46600253021 green | VERIFIED_FIXTURE |
+| U11-C | Section 7 typed suite completed; section 8 measurements | `tests/VoxStride.Tests/Intelligence/U11A/*` (TypedCatalog.*, U11CMeasurementTests) | `U11ATypedAcceptanceTests`, `U11CMeasurementTests`, Windows `TypedWindowsAcceptanceTests` | 168 runs, 0 unauthorized effects; `docs/final/data/results/` | VERIFIED_FIXTURE |
+| U11-D-ROUTES | Local task status/control, saved workflows by name, scoped undo (F-9, G-3, O-2) | `Routing/IntentRouter.Local.cs`, `Routing/LocalRoutes.cs` | `U11DLocalRouteTests`, `U11DReviewTests` | exact 117/122, wrong actions 0, cloud 47 \| en 69/70 ru 30/32 ur 8/10 mix 10/10 \| positives 75/80, must-defer 42/42 | VERIFIED_FIXTURE |
+| G-2 / U11-D-PKG | Approved install/update of free apps through winget (exact id, pinned version, approval, conversation only) | `Tools/PackageTools.cs`, `Packages/*`, `DesktopResources` (`apps:packages`) | `PackageTests`, `PackageReviewTests`, Windows read-only winget tests | `phases/U11D-packages.md`; real read-only winget in CI 46614893170; real install/update = OV-13 | VERIFIED_FIXTURE; real lifecycle BLOCKED-owner |
+| G-1 / B31 / U11-D-IMG | Labelled PNG pictures and maps; PDF combine with sanitizer | `Creative/*` (rasterizer, `TrueTypeFont.cs`), `Tools/CreativeTools.cs` (`create_map`), `Tools/CombinePdfsTool.cs` | `U11DImagePdfTests`, `U11DHeavyRenderingTests`, typed B16/B17/B31 | `phases/U11D-image-pdf.md`; B16, B17, B31 pass in `scorecard.json` | VERIFIED_FIXTURE; Paint/Photos viewing = owner |
+| G-02 | Idle memory headroom without raising the 180 MB gate | `Desktop/MemoryReport.cs`, `Core/Diagnostics/WorkingSetAttribution.cs`, tray on Shell_NotifyIcon | Installer gates `idle-working-set-below-180mb`, `idle-after-setup-working-set-below-180mb` | CI 46659758725: cpu=0.32% ws=159.5 MB private=63.6 MB | VERIFIED_WINDOWS (CI runner) |
+| U12-A | Notices, SBOM, privacy, signing options, install review, source archive | `docs/release/*`, `tools/Sbom`, `tools/SourceArchive`, `UpdateLogic.cs` | `tools/SourceArchive/test_make_source_archive.py`, `SpeechAndUpdateTests` | Archive at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`: `18da916dcb132766c4aa16d8c40ce2f58c6e9fdfb958d93dbf742eabb0f70c9f` | VERIFIED_FIXTURE; decisions = owner |
+| U12-B | Final delivery package (section 13) regenerated from data | `tools/FinalReport/make_final_report.py`, `tools/CapabilityInventory` (policy columns) | `tools/FinalReport/test_make_final_report.py` | `docs/final/README.md` | VERIFIED_FIXTURE |
+| CHAR-N0..N7 | Character production gates (C0-C7) | `tools/AvatarArt`, `ArtisticFaceDriver`, `SpeechShapes` | `AnimationQualityTests`, artistic self-tests | CHARACTER_STATUS.md | IN_PROGRESS (art and owner review pending) |
+| S8-GATES | Master plan section 8 quantitative gates | — | scorecard and measurement tests | MEASUREMENTS.md gate table | see IMPLEMENTATION_AND_ACCEPTANCE_REPORT.md (mixed: met / not met / not measured) |
+
+## Reconciliation (U12-B final package, 2026-12-01, main `96b61ba`)
+
+Rows above this note are kept as written at their phase; their current state is:
+
+- **U0-INV:** Stale count: the generator now reads 103 registered tools; `capabilities.json` itself still lists 74 (regenerate with `tools/CapabilityInventory`). Final inventory: `docs/final/data/inventory.json`
+- **U0-HARN:** 'CI pending' is superseded: harness 1692/1692; CI 46659758725 green
+- **U0-SEC:** S-01..S-04, S-06, S-07 fixed in U1 (`phases/U01.md`), S-05 in U2; status should read VERIFIED_FIXTURE
+- **U0-COMP:** Desk research complete (17 products); hands-on comparison NOT TESTED
+- **G-10 / U6:** Implemented in U11-D packages (see row G-2 / U11-D-PKG); real install/update = OV-13
+- **U9-R5:** Still NOT_STARTED (owner decision + funded key)
+- **U11-A:** Superseded counts: now 168 runs (U11-C/D), positive 93/108, adversarial 51/51
+- **U11-B:** Rerun through the U11-D conversation router: exact 101/104, wrong actions 0, cloud 3 | en 35/36 ru 27/28 ur 19/20 mix 20/20
+- **U10-U11-INT:** Main now at 96b61ba (U11-C, U11-D routes/packages/image-PDF merged); harness 1692/1692
+
+The generated matrix with these notes is `docs/final/TRACEABILITY_MATRIX.md`.

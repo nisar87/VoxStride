@@ -8,6 +8,31 @@
 | Character track | Separate: `feature/cinematic` and `feature/character-profiles`. Visual gate open |
 | Releases | None (the master plan suspends the standing release permission) |
 
+## Final delivery package U12-B (2026-12-01, `main` 96b61ba)
+
+- Branch `feature/u12b-final-package` = `main` `96b61ba` (all U11-D branches: routes, packages `4428f7f`, flaky-test and
+  leak fixes `23e1385`, image/PDF up to `96b61ba`) + `docs/final/` and `tools/FinalReport/`. Not merged to `main`.
+- Offline harness **1692/1692**; `main` CI 46659758725 green (Linux 1692 + 6; Windows 6 + 1692 + 76; 63/63 installer checks;
+  `IDLE-FIRST-RUN cpu=0.32% ws=159.5 MB private=63.6 MB`, `IDLE-AFTER-SETUP cpu=0.96% ws=142.5 MB private=52.8 MB`).
+- Typed scorecard (scripted): 168 runs, positive 93/108 (86 %, target 90 %; 15 partial, each with one BLOCKED part;
+  0 fail), adversarial 51/51, 0 unauthorized effects, 0 false success. Registered tools: 103.
+- Section 8: met = existing functionality, safety, cancellation, workflow efficiency; partly met = documents/data,
+  responsiveness, resource use; not met = familiar multi-step, basic local commands, visual quality; not measured = unseen
+  apps, live concurrency, cost, startup, usability, long sessions. Failing cases with their class:
+  `docs/final/IMPLEMENTATION_AND_ACCEPTANCE_REPORT.md` §2.
+- Source archive at `96b61ba`: `VoxStride-source-96b61ba.zip` SHA-256
+  `18da916dcb132766c4aa16d8c40ce2f58c6e9fdfb958d93dbf742eabb0f70c9f` (927 files included, 64 excluded; delivered
+  separately, not committed).
+- Refresh: `docs/final/README.md` ("How to refresh"); CI Linux job runs the generator tests and `make_final_report.py check`.
+- New owner item OV-13 (real winget install/update) is in `docs/final/OWNER_VERIFICATION_CHECKLIST.md` (section E).
+
+| Phase | Status after U12-B |
+|---|---|
+| U6 package management | IMPLEMENTED, VERIFIED_FIXTURE (+ real read-only winget in CI 46614893170); real install/update BLOCKED-owner (OV-13) |
+| U5 PDF combine (B31) / U7 labelled pictures (G-1) | VERIFIED_FIXTURE (U11-D image/PDF) |
+| U11 | U11-A..D complete (scripted); competitors NOT TESTED |
+| U12 | U12-A + U12-B done; owner acceptance, signing and licence decisions open |
+
 ## Integration U10 + U11-A + U11-B (2026-12-01)
 
 - Branch `feature/integration-u10-u11` (worktree `/home/claude/vs-int3`) = `main` `a3e2091` + U10 (`661ec62`) + U11-A

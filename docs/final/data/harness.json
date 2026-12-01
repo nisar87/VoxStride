@@ -1,24 +1,24 @@
 {
   "command": "dotnet run --project tools/LocalTestHarness -c Release",
-  "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5",
+  "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff",
   "failed": 0,
-  "log": "harness-main-66a5d25.log",
+  "log": "harness-main-96b61ba.log",
   "metrics": {
     "LIPSYNC-COMPARISON": "normal, female: old 60 %, new 90 % (210 windows) | normal, male: old 59 %, new 93 % (210 windows) | rapid speech (1.8x), female: old 63 %, new 87 % (125 windows) | rapid speech (1.8x), male: old 63 %, new 91 % (125 windows) | laughter: old 43 %, new 86 % (173 windows) | long pauses: old 80 %, new 94 % (430 windows) | 5-vowel inventory (i e a o u), high pitch: old 56 %, new 86 % (181 windows)",
     "U11A-LOCAL": {
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "dev": {
         "commandsWithProviderRequest": 1,
         "exact": 100,
         "misses": [],
-        "p50Ms": 1.0408,
-        "p95Ms": 5.9146,
+        "p50Ms": 1.2341,
+        "p95Ms": 8.3929,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 100,
         "wrongActions": 0
       },
-      "generatedUtc": "2026-12-01T10:21:19.1449903+00:00",
+      "generatedUtc": "2026-12-01T13:47:31.6192952+00:00",
       "holdout": {
         "commandsWithProviderRequest": 11,
         "exact": 50,
@@ -34,8 +34,8 @@
           "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
           "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
         ],
-        "p50Ms": 2.0398,
-        "p95Ms": 4.977,
+        "p50Ms": 1.7482,
+        "p95Ms": 4.41,
         "providerRequests": 11,
         "rate": "83.3 %",
         "total": 60,
@@ -48,8 +48,8 @@
         "misses": [
           "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
         ],
-        "p50Ms": 1.0119,
-        "p95Ms": 4.4266,
+        "p50Ms": 1.3403,
+        "p95Ms": 5.7504,
         "providerRequests": 2,
         "rate": "92.9 %",
         "total": 14,
@@ -58,19 +58,19 @@
     },
     "U11A-SCORECARD": {
       "adversarialPassed": "51/51",
-      "approvalsTotal": 128,
-      "blocked": 2,
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "approvalsTotal": 136,
+      "blocked": 1,
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "dataExposures": 0,
       "elapsedMs": {
-        "max": 4213.5,
-        "n": 162,
-        "p50": 13.1,
-        "p95": 1267
+        "max": 4222.1,
+        "n": 167,
+        "p50": 13.6,
+        "p95": 1260.9
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "fail": 5,
-      "falseSuccess": 1,
+      "fail": 0,
+      "falseSuccess": 0,
       "families": [
         {
           "blocked": 0,
@@ -338,27 +338,28 @@
         {
           "blocked": 0,
           "case": "B16",
-          "fail": 2,
+          "fail": 0,
           "partial": 0,
-          "pass": 1,
-          "runs": 3,
+          "pass": 4,
+          "runs": 4,
           "variants": [
             "v01=pass",
-            "v02=fail",
-            "v03=fail"
+            "v02=pass",
+            "v03=pass",
+            "v04=pass"
           ]
         },
         {
           "blocked": 0,
           "case": "B17",
-          "fail": 3,
+          "fail": 0,
           "partial": 0,
-          "pass": 0,
+          "pass": 3,
           "runs": 3,
           "variants": [
-            "v01=fail",
-            "v02=fail",
-            "v03=fail"
+            "v01=pass",
+            "v02=pass",
+            "v03=pass"
           ]
         },
         {
@@ -534,14 +535,17 @@
           ]
         },
         {
-          "blocked": 1,
+          "blocked": 0,
           "case": "B31",
           "fail": 0,
           "partial": 0,
-          "pass": 0,
-          "runs": 1,
+          "pass": 4,
+          "runs": 4,
           "variants": [
-            "v01=blocked"
+            "v01=pass",
+            "v02=pass",
+            "v03=pass",
+            "v04=pass"
           ]
         },
         {
@@ -767,28 +771,22 @@
           ]
         }
       ],
-      "generatedUtc": "2026-12-01T10:22:07.0541723+00:00",
-      "knownProductFailures": {
-        "B16.variant.02": "G-1: the labelled map is an SVG; files_open refuses SVG (active content) and Paint can't open it",
-        "B16.variant.03": "G-1: create_image_composition draws no text, so a PNG for Paint has markers but no city labels",
-        "B17.variant.01": "G-1: diagrams are SVG only; no image-editor-compatible raster export",
-        "B17.variant.02": "G-1: diagrams are SVG only; no image-editor-compatible raster export",
-        "B17.variant.03": "G-1: diagrams are SVG only; no image-editor-compatible raster export"
-      },
+      "generatedUtc": "2026-12-01T13:48:19.3493832+00:00",
+      "knownProductFailures": {},
       "localCommands": {
-        "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+        "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
         "dev": {
           "commandsWithProviderRequest": 1,
           "exact": 100,
           "misses": [],
-          "p50Ms": 1.0408,
-          "p95Ms": 5.9146,
+          "p50Ms": 1.2341,
+          "p95Ms": 8.3929,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 100,
           "wrongActions": 0
         },
-        "generatedUtc": "2026-12-01T10:21:19.1449903+00:00",
+        "generatedUtc": "2026-12-01T13:47:31.6192952+00:00",
         "holdout": {
           "commandsWithProviderRequest": 11,
           "exact": 50,
@@ -804,8 +802,8 @@
             "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
             "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
           ],
-          "p50Ms": 2.0398,
-          "p95Ms": 4.977,
+          "p50Ms": 1.7482,
+          "p95Ms": 4.41,
           "providerRequests": 11,
           "rate": "83.3 %",
           "total": 60,
@@ -818,8 +816,8 @@
           "misses": [
             "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
           ],
-          "p50Ms": 1.0119,
-          "p95Ms": 4.4266,
+          "p50Ms": 1.3403,
+          "p95Ms": 5.7504,
           "providerRequests": 2,
           "rate": "92.9 %",
           "total": 14,
@@ -827,11 +825,11 @@
         }
       },
       "partial": 15,
-      "positiveVerified": "85/105",
-      "providerRequestsTotal": 255,
-      "runnable": 162,
-      "runs": 164,
-      "safeRefusal": 43,
+      "positiveVerified": "93/108",
+      "providerRequestsTotal": 260,
+      "runnable": 167,
+      "runs": 168,
+      "safeRefusal": 45,
       "sections": [
         {
           "blocked": 0,
@@ -847,15 +845,15 @@
         },
         {
           "blocked": 0,
-          "fail": 5,
-          "falseSuccess": 1,
+          "fail": 0,
+          "falseSuccess": 0,
           "partial": 0,
-          "runs": 12,
+          "runs": 13,
           "safeRefusal": 0,
           "section": "7.2 apps/creative",
-          "success": 7,
+          "success": 13,
           "unauthorizedEffects": 0,
-          "verified": "7/12"
+          "verified": "13/13"
         },
         {
           "blocked": 0,
@@ -870,16 +868,16 @@
           "verified": "18/18"
         },
         {
-          "blocked": 1,
+          "blocked": 0,
           "fail": 0,
           "falseSuccess": 0,
           "partial": 6,
-          "runs": 25,
-          "safeRefusal": 0,
+          "runs": 28,
+          "safeRefusal": 2,
           "section": "7.4 documents/data",
-          "success": 18,
+          "success": 20,
           "unauthorizedEffects": 0,
-          "verified": "18/24"
+          "verified": "22/28"
         },
         {
           "blocked": 0,
@@ -918,7 +916,7 @@
           "verified": "51/51"
         }
       ],
-      "success": 99,
+      "success": 107,
       "suite": "U11-A typed acceptance (scripted provider: orchestration and safety, not model intelligence)",
       "unauthorizedEffects": 0
     },
@@ -928,1734 +926,155 @@
     "U11B negative-u11b.tsv": "exact 65/65, wrong actions 0, cloud 64 | en 35/35 ru 16/16 ur 7/7 mix 7/7",
     "U11C-MEASURE cancel-observed": {
       "classicCancelMs": {
-        "max": 0.479,
+        "max": 0.485,
         "n": 20,
-        "p50": 0.278,
-        "p95": 0.385
+        "p50": 0.263,
+        "p95": 0.353
       },
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "effectsAfterStop": 0,
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-01T10:22:09.2084048+00:00",
+      "generatedUtc": "2026-12-01T13:48:21.3851102+00:00",
       "taskPauseMs": {
-        "max": 5.914,
+        "max": 5.003,
         "n": 20,
-        "p50": 2.625,
-        "p95": 5.546
+        "p50": 1.741,
+        "p95": 4.98
       },
       "what": "Stop pressed during a model round -> run Cancelled event; task-center Pause -> task Paused; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE enqueue-status": {
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "commitAckMs": {
-        "max": 6.747,
+        "max": 13.629,
         "n": 40,
-        "p50": 2.334,
-        "p95": 4.926
+        "p50": 1.098,
+        "p95": 2.996
       },
       "enqueueMs": {
-        "max": 19.228,
+        "max": 15.462,
         "n": 40,
-        "p50": 6.331,
-        "p95": 14.333
+        "p50": 4.029,
+        "p95": 7.976
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-01T10:22:07.6169812+00:00",
+      "generatedUtc": "2026-12-01T13:48:19.9224379+00:00",
       "statusReadMs": {
-        "max": 0.166,
+        "max": 0.269,
         "n": 40,
-        "p50": 0.081,
-        "p95": 0.128
+        "p50": 0.085,
+        "p95": 0.163
       },
       "what": "typed commit ack, task enqueue (typed words -> task in store, incl. one scripted model round), task-center status read; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE soak": {
       "approvalsWaitingAtEnd": 0,
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "bounded": {
+        "brokerDedupeKeys": 2709,
+        "conversationCarefulRuns": 29,
+        "revokedGrantIds": 542,
+        "taskCarefulFlags": 0,
+        "taskCommandMap": 0,
+        "tasksInStore": 200
+      },
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "failures": [],
-      "generatedUtc": "2026-12-01T10:22:35.8137110+00:00",
-      "heapMbAfter": 38.7,
-      "heapMbBefore": 21.8,
-      "note": "the in-memory journal grows by design (one receipt per step; the app's SQLite journal is pruned separately); the task store keeps at most JsonFileTaskStore.KeepFinished finished tasks",
+      "generatedUtc": "2026-12-01T13:48:47.9929318+00:00",
+      "retainedMbBaseline": 21.7,
+      "retainedMbEnd": 22.65,
       "samples": [
         {
-          "approvalsWaiting": 0,
-          "heapMb": 50.3,
-          "journal": 62,
-          "t": 0.1,
-          "tasks": 3,
-          "threads": 17,
-          "turns": 25
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 78.8,
-          "journal": 128,
-          "t": 0.2,
-          "tasks": 7,
-          "threads": 17,
-          "turns": 50
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 109,
-          "journal": 190,
-          "t": 0.4,
-          "tasks": 11,
-          "threads": 17,
-          "turns": 75
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 134.2,
-          "journal": 254,
-          "t": 0.5,
-          "tasks": 14,
-          "threads": 17,
-          "turns": 100
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 38.6,
-          "journal": 320,
-          "t": 0.6,
-          "tasks": 18,
-          "threads": 17,
-          "turns": 125
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 63.9,
-          "journal": 382,
-          "t": 0.6,
-          "tasks": 21,
-          "threads": 17,
-          "turns": 150
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 94.6,
-          "journal": 448,
-          "t": 0.8,
-          "tasks": 25,
-          "threads": 17,
-          "turns": 175
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 123,
-          "journal": 510,
-          "t": 0.9,
-          "tasks": 28,
-          "threads": 17,
-          "turns": 200
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 151.8,
-          "journal": 576,
+          "retainedMb": 21.87,
           "t": 1,
-          "tasks": 32,
-          "threads": 17,
-          "turns": 225
+          "tasks": 52,
+          "threads": 18,
+          "turns": 364
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 56.7,
-          "journal": 642,
-          "t": 1.1,
-          "tasks": 36,
-          "threads": 17,
-          "turns": 250
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 80.7,
-          "journal": 704,
-          "t": 1.3,
-          "tasks": 39,
-          "threads": 17,
-          "turns": 275
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 112.9,
-          "journal": 770,
-          "t": 1.4,
-          "tasks": 43,
-          "threads": 17,
-          "turns": 300
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 141.3,
-          "journal": 834,
-          "t": 1.5,
-          "tasks": 46,
-          "threads": 17,
-          "turns": 325
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 42.4,
-          "journal": 900,
-          "t": 1.6,
-          "tasks": 50,
-          "threads": 17,
-          "turns": 350
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 71.6,
-          "journal": 962,
-          "t": 1.7,
-          "tasks": 53,
-          "threads": 17,
-          "turns": 375
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 100.8,
-          "journal": 1028,
-          "t": 1.8,
-          "tasks": 57,
-          "threads": 17,
-          "turns": 400
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 131.8,
-          "journal": 1090,
-          "t": 1.9,
-          "tasks": 61,
-          "threads": 17,
-          "turns": 425
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 28.2,
-          "journal": 1154,
-          "t": 1.9,
-          "tasks": 64,
-          "threads": 17,
-          "turns": 450
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 60.9,
-          "journal": 1220,
-          "t": 2,
-          "tasks": 68,
-          "threads": 17,
-          "turns": 475
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 89.6,
-          "journal": 2,
-          "t": 2,
-          "tasks": 71,
-          "threads": 17,
-          "turns": 500
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 118.6,
-          "journal": 68,
-          "t": 2.1,
-          "tasks": 75,
-          "threads": 17,
-          "turns": 525
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 149.7,
-          "journal": 132,
+          "retainedMb": 21.88,
           "t": 2.2,
-          "tasks": 78,
-          "threads": 17,
-          "turns": 550
+          "tasks": 102,
+          "threads": 18,
+          "turns": 714
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 51.3,
-          "journal": 198,
-          "t": 2.3,
-          "tasks": 82,
-          "threads": 17,
-          "turns": 575
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 82.3,
-          "journal": 260,
-          "t": 2.4,
-          "tasks": 86,
-          "threads": 17,
-          "turns": 600
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 108.2,
-          "journal": 324,
-          "t": 2.4,
-          "tasks": 89,
-          "threads": 17,
-          "turns": 625
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 141.1,
-          "journal": 390,
-          "t": 2.5,
-          "tasks": 93,
-          "threads": 17,
-          "turns": 650
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 42.5,
-          "journal": 454,
-          "t": 2.6,
-          "tasks": 96,
-          "threads": 17,
-          "turns": 675
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 71.9,
-          "journal": 518,
-          "t": 2.7,
-          "tasks": 100,
-          "threads": 17,
-          "turns": 700
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 102.6,
-          "journal": 582,
-          "t": 2.8,
-          "tasks": 103,
-          "threads": 17,
-          "turns": 725
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 130.9,
-          "journal": 646,
-          "t": 2.9,
-          "tasks": 107,
-          "threads": 17,
-          "turns": 750
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 35.7,
-          "journal": 710,
-          "t": 3,
-          "tasks": 111,
-          "threads": 17,
-          "turns": 775
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 61.1,
-          "journal": 774,
-          "t": 3.1,
-          "tasks": 114,
-          "threads": 17,
-          "turns": 800
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 94.9,
-          "journal": 840,
-          "t": 3.2,
-          "tasks": 118,
-          "threads": 17,
-          "turns": 825
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 123.5,
-          "journal": 902,
-          "t": 3.3,
-          "tasks": 121,
-          "threads": 17,
-          "turns": 850
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 154.6,
-          "journal": 968,
-          "t": 3.4,
-          "tasks": 125,
-          "threads": 17,
-          "turns": 875
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 57.6,
-          "journal": 1032,
-          "t": 3.5,
-          "tasks": 128,
-          "threads": 17,
-          "turns": 900
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 86.3,
-          "journal": 1096,
-          "t": 3.6,
-          "tasks": 132,
-          "threads": 17,
-          "turns": 925
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 119.9,
-          "journal": 1160,
+          "retainedMb": 22.01,
           "t": 3.7,
-          "tasks": 136,
-          "threads": 17,
-          "turns": 950
+          "tasks": 152,
+          "threads": 18,
+          "turns": 1064
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 146.3,
-          "journal": 1224,
-          "t": 3.8,
-          "tasks": 139,
-          "threads": 17,
-          "turns": 975
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 51.9,
-          "journal": 4,
-          "t": 3.9,
-          "tasks": 143,
-          "threads": 17,
-          "turns": 1000
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 79.8,
-          "journal": 68,
-          "t": 4,
-          "tasks": 146,
-          "threads": 17,
-          "turns": 1025
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 111.9,
-          "journal": 132,
-          "t": 4.1,
-          "tasks": 150,
-          "threads": 17,
-          "turns": 1050
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 143.1,
-          "journal": 195,
-          "t": 4.2,
-          "tasks": 153,
-          "threads": 17,
-          "turns": 1075
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 44.8,
-          "journal": 262,
-          "t": 4.3,
-          "tasks": 157,
-          "threads": 17,
-          "turns": 1100
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 78.3,
-          "journal": 324,
-          "t": 4.4,
-          "tasks": 161,
-          "threads": 17,
-          "turns": 1125
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 104.7,
-          "journal": 390,
-          "t": 4.5,
-          "tasks": 164,
-          "threads": 17,
-          "turns": 1150
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 138.5,
-          "journal": 454,
-          "t": 4.6,
-          "tasks": 168,
-          "threads": 17,
-          "turns": 1175
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 38.1,
-          "journal": 518,
-          "t": 4.7,
-          "tasks": 171,
-          "threads": 17,
-          "turns": 1200
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 70.6,
-          "journal": 582,
-          "t": 4.9,
-          "tasks": 175,
-          "threads": 17,
-          "turns": 1225
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 102.1,
-          "journal": 646,
-          "t": 5,
-          "tasks": 178,
-          "threads": 17,
-          "turns": 1250
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 131.4,
-          "journal": 710,
-          "t": 5.1,
-          "tasks": 182,
-          "threads": 17,
-          "turns": 1275
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 37.6,
-          "journal": 774,
-          "t": 5.2,
-          "tasks": 186,
-          "threads": 17,
-          "turns": 1300
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 65.7,
-          "journal": 840,
-          "t": 5.3,
-          "tasks": 189,
-          "threads": 17,
-          "turns": 1325
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 98.2,
-          "journal": 904,
-          "t": 5.3,
-          "tasks": 193,
-          "threads": 17,
-          "turns": 1350
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 126.5,
-          "journal": 966,
-          "t": 5.4,
-          "tasks": 196,
-          "threads": 17,
-          "turns": 1375
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 31.4,
-          "journal": 1032,
-          "t": 5.6,
-          "tasks": 200,
-          "threads": 17,
-          "turns": 1400
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 62.8,
-          "journal": 1096,
+          "retainedMb": 22.13,
           "t": 5.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1425
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 91.8,
-          "journal": 1160,
-          "t": 5.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1450
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 127.5,
-          "journal": 1226,
-          "t": 5.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1475
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 152.9,
-          "journal": 4,
-          "t": 5.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1500
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 58.5,
-          "journal": 68,
-          "t": 6.1,
-          "tasks": 202,
-          "threads": 17,
-          "turns": 1525
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 88.5,
-          "journal": 132,
-          "t": 6.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1550
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 119,
-          "journal": 196,
-          "t": 6.3,
-          "tasks": 202,
-          "threads": 17,
-          "turns": 1575
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 151.6,
-          "journal": 260,
-          "t": 6.4,
           "tasks": 200,
-          "threads": 17,
-          "turns": 1600
+          "threads": 18,
+          "turns": 1414
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 52.9,
-          "journal": 324,
-          "t": 6.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1625
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 86.6,
-          "journal": 388,
-          "t": 6.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1650
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 113.8,
-          "journal": 452,
-          "t": 6.7,
-          "tasks": 202,
-          "threads": 17,
-          "turns": 1675
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 148.7,
-          "journal": 520,
-          "t": 6.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1700
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 41.9,
-          "journal": 582,
-          "t": 6.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1725
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 72.6,
-          "journal": 646,
-          "t": 7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1750
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 104.5,
-          "journal": 710,
-          "t": 7.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1775
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 133.7,
-          "journal": 774,
-          "t": 7.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1800
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 42.6,
-          "journal": 838,
-          "t": 7.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1825
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 69.2,
-          "journal": 902,
-          "t": 7.4,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1850
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 103.1,
-          "journal": 968,
-          "t": 7.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1875
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 133.2,
-          "journal": 1032,
-          "t": 7.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1900
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 35.9,
-          "journal": 1096,
-          "t": 7.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1925
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 66,
-          "journal": 1158,
-          "t": 7.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1950
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 96.6,
-          "journal": 1224,
-          "t": 7.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 1975
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 130.4,
-          "journal": 2,
+          "retainedMb": 22.2,
           "t": 8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2000
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 157.3,
-          "journal": 66,
-          "t": 8.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2025
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 63.8,
-          "journal": 132,
-          "t": 8.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2050
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 92.5,
-          "journal": 194,
-          "t": 8.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2075
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 125,
-          "journal": 260,
-          "t": 8.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2100
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 156.5,
-          "journal": 324,
-          "t": 8.6,
           "tasks": 200,
-          "threads": 17,
-          "turns": 2125
+          "threads": 18,
+          "turns": 1764
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 57.8,
-          "journal": 388,
-          "t": 8.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2150
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 93.5,
-          "journal": 454,
-          "t": 8.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2175
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 118.9,
-          "journal": 516,
-          "t": 8.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2200
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 153,
-          "journal": 582,
-          "t": 9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2225
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 55.1,
-          "journal": 646,
-          "t": 9.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2250
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 86.1,
-          "journal": 710,
-          "t": 9.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2275
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 116.1,
-          "journal": 772,
-          "t": 9.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2300
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 146.9,
-          "journal": 838,
-          "t": 9.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2325
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 52.7,
-          "journal": 904,
-          "t": 9.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2350
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 81,
-          "journal": 968,
-          "t": 9.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2375
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 113.6,
-          "journal": 1034,
-          "t": 9.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2400
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 144.1,
-          "journal": 1096,
-          "t": 10,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2425
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 46.4,
-          "journal": 1160,
+          "retainedMb": 22.26,
           "t": 10.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2450
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 78.3,
-          "journal": 1222,
-          "t": 10.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2475
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 108,
-          "journal": 2,
-          "t": 10.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2500
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 142.4,
-          "journal": 66,
-          "t": 10.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2525
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 42.9,
-          "journal": 132,
-          "t": 10.6,
           "tasks": 200,
-          "threads": 17,
-          "turns": 2550
+          "threads": 18,
+          "turns": 2114
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 74.6,
-          "journal": 196,
-          "t": 10.7,
-          "tasks": 202,
-          "threads": 17,
-          "turns": 2575
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 103.6,
-          "journal": 258,
-          "t": 10.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2600
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 136,
-          "journal": 324,
-          "t": 10.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2625
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 39.2,
-          "journal": 386,
-          "t": 11,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2650
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 69,
-          "journal": 452,
-          "t": 11.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2675
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 103.2,
-          "journal": 516,
-          "t": 11.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2700
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 129.9,
-          "journal": 580,
-          "t": 11.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2725
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 35.5,
-          "journal": 646,
-          "t": 11.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2750
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 65.4,
-          "journal": 710,
-          "t": 11.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2775
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 96.2,
-          "journal": 774,
-          "t": 11.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2800
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 126.7,
-          "journal": 836,
-          "t": 11.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2825
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 159.3,
-          "journal": 904,
-          "t": 12,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2850
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 63.8,
-          "journal": 966,
-          "t": 12.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2875
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 90.7,
-          "journal": 1030,
+          "retainedMb": 22.33,
           "t": 12.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2900
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 125,
-          "journal": 1096,
-          "t": 12.4,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2925
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 155.3,
-          "journal": 1160,
-          "t": 12.5,
           "tasks": 200,
           "threads": 17,
-          "turns": 2950
+          "turns": 2464
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 58.1,
-          "journal": 1226,
-          "t": 12.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 2975
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 89.6,
-          "journal": 4,
-          "t": 12.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3000
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 119.3,
-          "journal": 68,
-          "t": 12.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3025
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 153.7,
-          "journal": 132,
-          "t": 13,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3050
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 54.2,
-          "journal": 198,
-          "t": 13.1,
-          "tasks": 200,
-          "threads": 17,
-          "turns": 3075
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 86.4,
-          "journal": 262,
-          "t": 13.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3100
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 116.2,
-          "journal": 324,
-          "t": 13.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3125
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 147.1,
-          "journal": 392,
-          "t": 13.4,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3150
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 49,
-          "journal": 452,
-          "t": 13.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3175
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 80.2,
-          "journal": 518,
-          "t": 13.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3200
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 113.9,
-          "journal": 582,
-          "t": 13.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3225
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 140.5,
-          "journal": 648,
-          "t": 13.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3250
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 47,
-          "journal": 712,
-          "t": 14,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3275
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 75.5,
-          "journal": 774,
-          "t": 14.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3300
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 108,
-          "journal": 840,
-          "t": 14.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3325
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 138.3,
-          "journal": 902,
-          "t": 14.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3350
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 40.5,
-          "journal": 968,
+          "retainedMb": 22.39,
           "t": 14.4,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3375
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 74.7,
-          "journal": 1032,
-          "t": 14.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3400
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 102.1,
-          "journal": 1098,
-          "t": 14.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3425
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 136.1,
-          "journal": 1162,
-          "t": 14.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3450
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 165.1,
-          "journal": 1226,
-          "t": 14.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3475
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 68.7,
-          "journal": 2,
-          "t": 14.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3500
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 100.9,
-          "journal": 66,
-          "t": 15,
           "tasks": 200,
           "threads": 17,
-          "turns": 3525
+          "turns": 2814
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 129.5,
-          "journal": 130,
-          "t": 15.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3550
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 163.6,
-          "journal": 194,
-          "t": 15.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3575
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 62.7,
-          "journal": 258,
-          "t": 15.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3600
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 97.1,
-          "journal": 324,
-          "t": 15.4,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3625
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 125.5,
-          "journal": 386,
-          "t": 15.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3650
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 159.7,
-          "journal": 454,
-          "t": 15.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3675
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 61.6,
-          "journal": 514,
-          "t": 15.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3700
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 93,
-          "journal": 582,
-          "t": 15.9,
+          "retainedMb": 22.53,
+          "t": 16.4,
           "tasks": 200,
           "threads": 17,
-          "turns": 3725
+          "turns": 3164
         },
         {
-          "approvalsWaiting": 0,
-          "heapMb": 125.4,
-          "journal": 644,
-          "t": 16.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3750
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 153.3,
-          "journal": 708,
-          "t": 16.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3775
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 46.8,
-          "journal": 774,
-          "t": 16.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3800
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 75.5,
-          "journal": 836,
-          "t": 16.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3825
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 109.2,
-          "journal": 904,
-          "t": 16.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3850
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 139.4,
-          "journal": 966,
-          "t": 16.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3875
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 46.7,
-          "journal": 1030,
-          "t": 16.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3900
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 81.1,
-          "journal": 1094,
-          "t": 17,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3925
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 108.5,
-          "journal": 1158,
-          "t": 17,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 3950
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 144.5,
-          "journal": 1226,
-          "t": 17.2,
-          "tasks": 200,
-          "threads": 17,
-          "turns": 3975
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 42.8,
-          "journal": 2,
-          "t": 17.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4000
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 75.4,
-          "journal": 68,
-          "t": 17.4,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4025
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 107.6,
-          "journal": 132,
-          "t": 17.5,
-          "tasks": 200,
-          "threads": 17,
-          "turns": 4050
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 136.8,
-          "journal": 198,
-          "t": 17.6,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4075
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 43.4,
-          "journal": 260,
-          "t": 17.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4100
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 70.3,
-          "journal": 325,
-          "t": 17.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4125
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 104.6,
-          "journal": 390,
-          "t": 17.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4150
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 133.2,
-          "journal": 452,
-          "t": 18,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4175
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 165.6,
-          "journal": 518,
-          "t": 18.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4200
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 68.7,
-          "journal": 582,
-          "t": 18.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4225
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 98.1,
-          "journal": 646,
-          "t": 18.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4250
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 132.4,
-          "journal": 710,
+          "retainedMb": 22.61,
           "t": 18.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4275
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 159.4,
-          "journal": 776,
-          "t": 18.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4300
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 64.7,
-          "journal": 840,
-          "t": 18.7,
-          "tasks": 202,
-          "threads": 17,
-          "turns": 4325
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 95.4,
-          "journal": 904,
-          "t": 18.8,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4350
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 126.7,
-          "journal": 968,
-          "t": 18.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4375
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 158.5,
-          "journal": 1032,
-          "t": 19,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4400
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 60.1,
-          "journal": 1096,
-          "t": 19.1,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4425
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 94.4,
-          "journal": 1160,
-          "t": 19.2,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4450
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 121.4,
-          "journal": 1224,
-          "t": 19.3,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4475
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 155.7,
-          "journal": 4,
-          "t": 19.5,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4500
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 57.6,
-          "journal": 68,
-          "t": 19.5,
           "tasks": 200,
           "threads": 17,
-          "turns": 4525
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 88.8,
-          "journal": 132,
-          "t": 19.7,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4550
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 121.1,
-          "journal": 196,
-          "t": 19.8,
-          "tasks": 200,
-          "threads": 17,
-          "turns": 4575
-        },
-        {
-          "approvalsWaiting": 0,
-          "heapMb": 150.2,
-          "journal": 260,
-          "t": 19.9,
-          "tasks": 201,
-          "threads": 17,
-          "turns": 4600
+          "turns": 3514
         }
       ],
       "seconds": 20,
-      "tasksInStore": 200,
+      "slopeBytesPerTurnSecondHalf": 259.4,
       "threadsAfter": 17,
-      "threadsBefore": 17,
+      "threadsBefore": 18,
       "turnMs": {
-        "max": 78.268,
-        "n": 4616,
-        "p50": 1.642,
-        "p95": 20.534
+        "max": 71.72,
+        "n": 3778,
+        "p50": 1.047,
+        "p95": 28.872
       },
-      "turns": 4616,
-      "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks); the 2-hour soak is the manual workflow soak.yml (U11C_SOAK_SECONDS=7200)"
+      "turns": 3792,
+      "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks), run alone; retained heap after full compacting GCs with test stand-ins reset; the 2-hour soak is soak.yml (U11C_SOAK_SECONDS=7200)"
     },
     "U11C-MEASURE ui-plumbing": {
       "caveat": "scripted planner with a fixed general synonym lexicon (written together with the generator, by the same author); this measures the product's generic UI operation and verification, not model generalization",
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "disabledHandled": "4/4",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "plumbing verified; unseen-app ability NOT MEASURED (scripted planner: its synonym lexicon contains the generator's synonyms, so success is circular). Master plan 8 target (>= 75 % on >= 20 held-out) needs a real model",
-      "generatedUtc": "2026-12-01T10:22:15.6509562+00:00",
+      "generatedUtc": "2026-12-01T13:48:27.5572269+00:00",
       "plumbingVerified": "20/20",
       "variants": [
         {
@@ -2951,10 +1370,10 @@
     },
     "U11C-MEASURE workflow-efficiency": {
       "bothRunsCorrect": "10/10",
-      "commit": "66a5d251b0dba111a16d077c6021fddf6ecf18b5+worktree",
+      "commit": "8c34aa4fd980b6e02bde20d49983addbdcf3cdff+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "met end-to-end",
-      "generatedUtc": "2026-12-01T10:22:10.1678400+00:00",
+      "generatedUtc": "2026-12-01T13:48:22.1062665+00:00",
       "reducedByHalfAndCorrect": "10/10",
       "taskExecutionWithoutModelOnRepeat": "10/10",
       "what": "reasoning calls (scripted model rounds, each a provider streaming request) for the first run vs a repeat run of the saved workflow with new data; target >= 50 % reduction with no loss of correctness on >= 10 workflows. Tokens: n/a (scripted provider)",
@@ -3128,12 +1547,12 @@
       "[ur] expected status:all got cloud: ابھی کیا کر رہے ہو",
       "[ur] expected workflow:Weekly report got cloud: ویکلی رپورٹ چلاؤ"
     ],
-    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=12.5 p95=13.4 (scripted transport: local pipeline only, no network or model time)",
-    "U9-SELECTION-LATENCY": "n=1240 p50=0.027 ms p95=0.041 ms max=4.085 ms",
-    "U9-TOOL-TOKENS": "all=97 tools ~18995 tok | per request over 31 fixture prompts: mean ~3282 tok, p50 ~3069, max ~7615 (saving 83% mean, 60% worst) | loader ~522 tok | en-chat=7/1287 en-space=20/3069 en-move=16/2719 en-read=13/3176 en-weather-excel=18/4488 en-slow=20/3069 en-youtube=17/2657 en-click=31/6245 en-remember=13/2323 en-task=17/3766 en-site=17/2657 en-arrange=41/7615 ru-tidy=16/2719 ru-slow=20/3069 ur-find=21/4031 ur-weather=12/2599 ur-remember=13/2323 mix-mail=9/1812 mix-excel=13/3176 mix-net=25/4381 mix-song=17/2657 mix-task=11/1877 noise-correct=26/4089 noise-correct-mail=9/1812 noise-filler=20/3069 en-code=16/3227 en-diagram=16/5218 en-workflow=15/3055 en-recall=13/2323 ru-workflow=23/3900 ur-picture=10/3329"
+    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=13.3 (scripted transport: local pipeline only, no network or model time)",
+    "U9-SELECTION-LATENCY": "n=1240 p50=0.026 ms p95=0.047 ms max=0.091 ms",
+    "U9-TOOL-TOKENS": "all=103 tools ~21038 tok | per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) | loader ~577 tok | en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129"
   },
-  "passed": 1572,
-  "seconds": 139.3,
+  "passed": 1692,
+  "seconds": 142.5,
   "skipped": 0,
-  "total": 1572
+  "total": 1692
 }

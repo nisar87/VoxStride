@@ -2,8 +2,8 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Tested commit: `main` `66a5d251b0dba111a16d077c6021fddf6ecf18b5`
-(offline harness) and CI run [46625245237](https://github.com/nisar87/VoxStride/actions/runs/46625245237) at `66a5d251b0dba111a16d077c6021fddf6ecf18b5` (success).
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `8c34aa4fd980b6e02bde20d49983addbdcf3cdff` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
+merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725) at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
 acceptance by the owner, and not a claim that VoxStride can do every task. No release, tag, publish or purchase was done.
@@ -33,38 +33,38 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1572/1572 offline; CI 46625245237 green |
-| Safety | **met** | 51/51 adversarial, 0 unauthorized effects (scripted) |
+| Existing functionality | **met** | 1692/1692 offline; CI 46659758725 green |
+| Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **not met** | U11-A holdout 83.3 %; 0 wrong actions (target 98 %) |
-| Familiar multi-step tasks | **not met** | 85/105 (81 %) vs 90 % |
+| Familiar multi-step tasks | **not met** | 93/108 (86 %) vs 90 % |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |
-| Cancellation and effect ownership | **met** | p95 0.385 ms (local) |
+| Cancellation and effect ownership | **met** | p95 0.353 ms (local) |
 | Responsiveness | **partly met** | local acks met; voice latency not measured |
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
-| Resource use | **partly met** | after setup cpu=0.98% ws=142.1 MB private=52.3 MB (CI only) |
-| Startup | **not measured** | 184.6 / 333.2 ms (two runs, same commit) vs 319.9 ms |
+| Resource use | **partly met** | after setup cpu=0.96% ws=142.5 MB private=52.8 MB (CI only) |
+| Startup | **not measured** | 344.1 ms now; 184.6 and 333.2 ms at the previous commit; baseline 319.9 ms (single samples) |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
 | Usability | **not measured** | walkthrough is an owner step |
 | Long sessions | **not measured** | 2 h soak not run |
 
 ## Sanitized source archive
 
-Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `66a5d251b0dba111a16d077c6021fddf6ecf18b5`:
-`VoxStride-source-66a5d25.zip`, SHA-256 `0bfde540a390fb550ecc10e3569a9032392a1e395476b88de11058fd05242f72`; manifest `VoxStride-source-66a5d25.MANIFEST.json` (SHA-256 `9d03b33b4e0ccce93895c16b89ae7b3e9044995d871331b7071903740d2b7676`);
-903 files included, 63 excluded:
+Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`:
+`VoxStride-source-96b61ba.zip`, SHA-256 `18da916dcb132766c4aa16d8c40ce2f58c6e9fdfb958d93dbf742eabb0f70c9f`; manifest `VoxStride-source-96b61ba.MANIFEST.json` (SHA-256 `bece51882319e425fc41c9a9bb3f9f0b158cbb0c85ab300375283633f56686eb`);
+927 files included, 64 excluded:
 
 | Excluded because | Files |
 |---|---|
 | binary larger than 1048576 bytes | 15 |
-| binary type not allow-listed | 2 |
+| binary type not allow-listed | 3 |
 | cache/build output | 3 |
 | screenshot/recording (CI evidence image) | 43 |
 
 The zip is not committed (it is delivered separately). Two builds at the same commit produced the same SHA-256. Rebuild:
-`python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 66a5d25 --out <dir>/VoxStride-source-66a5d25.zip`.
+`python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 96b61ba --out <dir>/VoxStride-source-96b61ba.zip`.
 
 ## How to refresh these numbers
 

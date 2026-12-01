@@ -54,8 +54,8 @@ not counted as a weakness (`GAP_REGISTER.md` rule).
 
 - VoxStride's own measured properties (scripted): adversarial 51/51, unauthorized effects
   0, approvals bound to exact payloads, careful mode after untrusted content, local acknowledgement
-  p95 4.926 ms.
+  p95 2.996 ms.
 - Where others publish results and VoxStride has none: open-ended computer use with a real model (their benchmark claims vs
-  no real-model run here); app install/update and labelled raster drawing are open gaps on `main` (G-2, G-1).
+  no real-model run here); real app install/update on a PC is not yet verified (OV-13).
 - A fair comparison needs the same fixture tasks run on each product by the owner with lawful access (master plan 9.1),
   at least 3 attempts per case and the same verifier.
