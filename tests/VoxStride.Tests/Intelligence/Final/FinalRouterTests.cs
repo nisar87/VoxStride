@@ -20,11 +20,11 @@ public sealed class FinalRouterTests
         RouterLanguageEval.Write("holdout-final", s, v, includeMisses: true);
         var pos = v.Where(x => x.Sample.Expected != "defer").ToList();
         var def = v.Where(x => x.Sample.Expected == "defer").ToList();
-        Console.WriteLine($"FINAL-ROUTER-HOLDOUT {RouterLanguageEval.Line(s)} | positives {pos.Count(x => x.Exact)}/{pos.Count}, must-defer {def.Count(x => x.Exact)}/{def.Count}");
+        Console.WriteLine($"U12F-ROUTER-HOLDOUT {RouterLanguageEval.Line(s)} | positives {pos.Count(x => x.Exact)}/{pos.Count}, must-defer {def.Count(x => x.Exact)}/{def.Count}");
         foreach (var g in v.GroupBy(x => x.Sample.Lang))
-            Console.WriteLine($"FINAL-ROUTER-HOLDOUT-LANG {g.Key}: positives {g.Count(x => x.Sample.Expected != "defer" && x.Exact)}/{g.Count(x => x.Sample.Expected != "defer")}, must-defer {g.Count(x => x.Sample.Expected == "defer" && x.Exact)}/{g.Count(x => x.Sample.Expected == "defer")}");
+            Console.WriteLine($"U12F-ROUTER-LANG-{g.Key.ToUpperInvariant()} holdout-final.tsv: positives {g.Count(x => x.Sample.Expected != "defer" && x.Exact)}/{g.Count(x => x.Sample.Expected != "defer")}, must-defer {g.Count(x => x.Sample.Expected == "defer" && x.Exact)}/{g.Count(x => x.Sample.Expected == "defer")}");
         if (Environment.GetEnvironmentVariable("FINAL_SHOW_HOLDOUT_MISSES") == "1")
-            foreach (var m in v.Where(x => !x.Exact)) Console.WriteLine($"FINAL-ROUTER-MISS [{m.Sample.Lang}] expected {m.Sample.Expected} got {m.Got}: {m.Sample.Text}");
+            foreach (var m in v.Where(x => !x.Exact)) Console.WriteLine($"U12F-ROUTER-MISS [{m.Sample.Lang}] expected {m.Sample.Expected} got {m.Got}: {m.Sample.Text}");
         Assert.True(v.Count >= 120, "fresh holdout has fewer than 120 phrasings");
         Assert.True(s["wrongActions"]!.GetValue<int>() == 0, "wrong local actions: " + string.Join("; ", v.Where(x => x.WrongAction).Select(x => x.Sample.Text + " -> " + x.Got)));
     }
@@ -34,8 +34,8 @@ public sealed class FinalRouterTests
     {
         var (v, s) = RouterLanguageEval.Run("dev-final.tsv", catalog: new FinalEvalCatalog());
         RouterLanguageEval.Write("dev-final", s, v, includeMisses: true);
-        Console.WriteLine("FINAL-ROUTER-DEV " + RouterLanguageEval.Line(s));
-        foreach (var m in v.Where(x => !x.Exact)) Console.WriteLine($"FINAL-DEV-MISS [{m.Sample.Lang}] expected {m.Sample.Expected} got {m.Got} ({m.Reason}): {m.Sample.Text}");
+        Console.WriteLine("U12F-ROUTER-DEV " + RouterLanguageEval.Line(s));
+        foreach (var m in v.Where(x => !x.Exact)) Console.WriteLine($"U12F-DEV-MISS [{m.Sample.Lang}] expected {m.Sample.Expected} got {m.Got} ({m.Reason}): {m.Sample.Text}");
         Assert.Equal(0, (int)s["wrongActions"]!);
         Assert.All(v, x => Assert.True(x.Exact, $"{x.Sample.Text} expected {x.Sample.Expected} got {x.Got}"));
     }
@@ -52,7 +52,7 @@ public sealed class FinalRouterTests
     {
         // The larger catalog must not turn any earlier phrasing into a wrong action (more apps = more room for a bad match).
         var (v, s) = RouterLanguageEval.Run(file, catalog: new FinalEvalCatalog());
-        Console.WriteLine("FINAL-CATALOG-RERUN " + RouterLanguageEval.Line(s));
+        Console.WriteLine("U12F-CATALOG-RERUN " + RouterLanguageEval.Line(s));
         Assert.Equal(0, (int)s["wrongActions"]!);
     }
 
