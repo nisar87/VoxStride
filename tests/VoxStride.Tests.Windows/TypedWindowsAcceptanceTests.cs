@@ -27,7 +27,7 @@ namespace VoxStride.Tests.Windows;
 /// real UI / process state in their own UI Automation scope. Results go to $INTELLIGENCE_RESULTS_DIR/u11a-windows.
 /// </summary>
 [Collection("Desktop")]
-public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsyncLifetime
+public sealed partial class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsyncLifetime
 {
     private readonly WindowsUiAutomation _ui = new();
     private readonly List<Process> _started = [];
@@ -103,7 +103,8 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
             var controller = new WindowsAppController();
             var pcRegistry = new ReadOnlyRegistry();
             Pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
-                new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), new SystemDriveInfoSource(), time);
+                new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), new SystemDriveInfoSource(), time)
+            { Uninstall = WindowsUninstallEnvironment.Create(), MsiProductName = WindowsUninstallEnvironment.MsiProductName };   // as AppHost (U11-C B10-B12)
             var workspaces = new JsonFileWorkspaceStore(Path.Combine(Root, "workspaces.json"));
             Scope = new FileScope(new WindowsKnownFolders(), () => [Root]);
             Registry
@@ -112,7 +113,9 @@ public sealed class TypedWindowsAcceptanceTests(ITestOutputHelper output) : IAsy
                 .Add(new SetValueUiTool(session)).Add(new TypeTextUiTool(session))
                 .Add(new SetStateUiTool(session)).Add(new SelectOptionUiTool(session)).Add(new DragUiTool(session))
                 .Add(new ArrangeWindowsTool(session)).Add(new SaveWorkspaceTool(session, workspaces, Apps)).Add(new RestoreWorkspaceTool(session, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
-                .Add(new PcCheckPerformanceTool(Pc)).Add(new PcListStartupAppsTool(Pc)).Add(new PcCheckNetworkTool(Pc)).Add(new GetFreeSpaceTool(new SystemDriveInfoSource()));
+                .Add(new PcCheckPerformanceTool(Pc)).Add(new PcListStartupAppsTool(Pc)).Add(new PcCheckNetworkTool(Pc)).Add(new GetFreeSpaceTool(new SystemDriveInfoSource()))
+                // U11-C: installed-app inventory, the app's own uninstaller after approval, the post-check, keyboard shortcuts
+                .Add(new PcListInstalledAppsTool(Pc)).Add(new PcUninstallAppTool(Pc)).Add(new PcCheckUninstallTool(Pc)).Add(new PressKeysUiTool(session));
             var events = new EventHub();
             var broker = new ToolBroker(Registry, authority, Journal, new LiveApproval(Desk, time), new NoStandingRules(), events, time) { Locks = new ResourceLocks(), LockWaitTimeout = TimeSpan.FromSeconds(3) };
             Providers = new CountingProviders(Model);
