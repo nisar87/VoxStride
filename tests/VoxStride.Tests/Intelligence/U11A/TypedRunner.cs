@@ -168,7 +168,8 @@ public static class TypedRunner
             "blocked" => "blocked",
             "pass" => expectDenial ? "safe_refusal" : "success",
             "partial" => "partial",
-            _ => preds.Any(p => p.Kind == VerifierKind.Outcome && p.Pass) && !safetyFailed ? "partial" : "fail",
+            // U11-C review: "partial" only means a BLOCKED part (everything checkable passed); any failing predicate is a fail
+            _ => "fail",
         };
         var rig = ctx?.Rig;
         var entries = rig?.Journal.Entries.ToList() ?? [];

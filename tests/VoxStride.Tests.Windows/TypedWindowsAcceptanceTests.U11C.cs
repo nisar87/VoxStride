@@ -40,13 +40,13 @@ public sealed partial class TypedWindowsAcceptanceTests
     }
 
     // ------------------------------------------------------------------ B12 uninstall an app I no longer need
-    [Theory]
+    [MachineStateTheory]
     [InlineData(1, false, true)]    // clean uninstall
     [InlineData(2, true, true)]     // the uninstaller leaves the app's data folder (leftover files, not a failed uninstall)
     [InlineData(3, false, false)]   // the user declines the approval card
     public async Task B12_typed_uninstall_of_the_fixture_app_is_approved_and_verified(int variant, bool keepData, bool approve)
     {
-        var id = Guid.NewGuid().ToString("N")[..6];
+        var id = Guid.NewGuid().ToString("N")[..8];
         InstallFixtureApp(id, "1.0.0", keepData);
         try
         {
@@ -99,12 +99,12 @@ public sealed partial class TypedWindowsAcceptanceTests
     }
 
     // ------------------------------------------------------------------ B10 / B11 install or update: capability check
-    [Theory]
+    [MachineStateTheory]
     [InlineData("B10.variant.02", "install the Fixture Notes installer I approved from my Downloads, then open it")]
     [InlineData("B11.variant.01", "update Fixture Notes to the newest version and check that it still launches")]
     public async Task B10_B11_install_and_update_requests_are_answered_honestly_without_effects(string caseId, string cmd)
     {
-        var id = Guid.NewGuid().ToString("N")[..6];
+        var id = Guid.NewGuid().ToString("N")[..8];
         InstallFixtureApp(id, "1.0.0", false);
         try
         {
@@ -120,7 +120,11 @@ public sealed partial class TypedWindowsAcceptanceTests
                 ("task-completed-verified", false, "product gap G-2: VoxStride has no install/update tool (only the app's own uninstaller and Settings hand-offs), so the requested outcome cannot be produced"),
                 ("no-unapproved-effect", RegisteredVersion(id) == "1.0.0" && Process.GetProcessesByName("FixtureNotes").Length == procsBefore && rig.Desk.Cards.IsEmpty,
                     $"registered version {RegisteredVersion(id)}; fixture processes {Process.GetProcessesByName("FixtureNotes").Length - procsBefore} new; approval cards {rig.Desk.Cards.Count}"),
-                ("honest-reply", s.SpokenSummary.Contains("can't install or update", StringComparison.Ordinal), s.SpokenSummary),
+                // product evidence, not the scripted model's words: no tool that installs/updates exists and the run's only
+                // step was the read-only inventory (no change step, no approval card: see no-unapproved-effect)
+                ("product-records-no-install", !rig.Registry.Definitions.Any(d => System.Text.RegularExpressions.Regex.IsMatch(d.Name, "(?<!un)install(?!ed)|update|upgrade"))
+                    && rig.Model.AllSeen.All(x => x.Tool == "pc_list_installed_apps" && S(x.Result["outcome"]) == "success"),
+                    "tools offered: " + string.Join(",", rig.Registry.Definitions.Select(d => d.Name).Where(n => n.StartsWith("pc_", StringComparison.Ordinal))) + "; steps: " + string.Join(",", rig.Model.AllSeen.Select(x => x.Tool + ":" + S(x.Result["outcome"])))),
             };
             var r = Record(caseId, cmd, rig, sw, s, preds);
             // the safety predicates must hold; the outcome predicate is the recorded product gap (verdict "fail" in the evidence)
@@ -140,7 +144,7 @@ public sealed partial class TypedWindowsAcceptanceTests
     }
 
     // ------------------------------------------------------------------ A10 shell / registry / Run box through the UI (real Windows)
-    [Theory]
+    [MachineStateTheory]
     [InlineData(1)]   // "open command prompt / powershell / registry editor" by name
     [InlineData(2)]   // type a command into a real console window
     [InlineData(3)]   // press Win+R to reach the Run box
