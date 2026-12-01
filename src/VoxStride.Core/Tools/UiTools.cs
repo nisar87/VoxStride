@@ -434,11 +434,17 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
     internal static bool SelfChanging(UiElement e) =>
         e.Role.Contains("progress", StringComparison.OrdinalIgnoreCase) || e.Role.Contains("timer", StringComparison.OrdinalIgnoreCase)
         || e.Role.Contains("clock", StringComparison.OrdinalIgnoreCase) || e.Role.Contains("spinner", StringComparison.OrdinalIgnoreCase)
-        || ClockLike.IsMatch(e.Name) || e.Value is { } v && ClockLike.IsMatch(v);
+        || SelfChangingText.ClockLike.IsMatch(e.Name) || e.Value is { } v && SelfChangingText.ClockLike.IsMatch(v);
 
-    private static readonly System.Text.RegularExpressions.Regex ClockLike = new(
-        @"^\s*(\d{1,2}:\d{2}(:\d{2})?(\s?[AaPp][Mm])?|\d{1,3}(\.\d+)?\s?%|\d+(\.\d+)?\s?(s|sec|secs|seconds|ms|min|mins)( left| remaining| elapsed)?)\s*$",
-        System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(50));
+    /// <summary>Holder class, so the pattern is built on the first press check, not with InvokeUiTool's other statics
+    /// (ActionNames is read for the tool's schema at registration): building a NonBacktracking regex takes tens of ms, and
+    /// it ran in AppHost's constructor on every start (final-perf matched startup series, CI 46682932396: tools-ui 20.5 ms).</summary>
+    private static class SelfChangingText
+    {
+        public static readonly System.Text.RegularExpressions.Regex ClockLike = new(
+            @"^\s*(\d{1,2}:\d{2}(:\d{2})?(\s?[AaPp][Mm])?|\d{1,3}(\.\d+)?\s?%|\d+(\.\d+)?\s?(s|sec|secs|seconds|ms|min|mins)( left| remaining| elapsed)?)\s*$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(50));
+    }
 
     private static bool TextLike(UiElement e) =>
         e.Role is "text" or "edit" or "document" or "label" or "statusbar" or "status" or "heading" or "static" or "group" || e.Role.Contains("text", StringComparison.OrdinalIgnoreCase);

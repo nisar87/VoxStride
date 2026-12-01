@@ -136,6 +136,9 @@ public sealed class ToolSelector
         return (latinRx, scriptRx);
     }
 
+    /// <summary>For tests: have the keyword patterns been built (they are built on the first selection only)?</summary>
+    internal bool PatternsBuilt => _patterns.IsValueCreated;
+
     public IReadOnlyList<ToolFamily> Families => _families;
 
     /// <summary>The family a tool belongs to, or null (then it is always offered).</summary>
