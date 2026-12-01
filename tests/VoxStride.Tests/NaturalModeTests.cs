@@ -127,7 +127,8 @@ public sealed class NaturalModeRunTests : IDisposable
             _ => [new ToolCallCompletedEvent("c1", "desktop_preview_organization", "{\"folder\":\"desktop\"}"), new CompletedEvent("tool_use")],
             _ => [new ToolCallCompletedEvent("c2", "desktop_apply_organization", "{\"manifestId\":\"m-000000000000\"}"), new CompletedEvent("tool_use")],
             _ => [new TextDeltaEvent("Say VoxStride, execute to confirm."), new CompletedEvent("end_turn")]);
-        await Make(p).RunAsync(Natural("please tidy the desktop files into folders"), CancellationToken.None);
+        // U11-B: "tidy the desktop files into folders" now routes locally (correctly); "sensibly" keeps this on the model path.
+        await Make(p).RunAsync(Natural("please tidy the desktop files sensibly"), CancellationToken.None);
         Assert.Empty(_h.Approvals.Requests);
         Assert.Contains(p.ToolResults.SelectMany(x => x), o => o.Name == "desktop_apply_organization" && o.Result.ToJsonString().Contains("tool_not_allowed", StringComparison.Ordinal));
         Assert.True(File.Exists(Path.Combine(_h.Desktop.Path, "a.pdf")));

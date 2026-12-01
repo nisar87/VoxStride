@@ -31,16 +31,30 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
 
     public RouteDecision Route(string transcript)
     {
-        var text = NormalizeText(transcript);
+        var text = NormalizeText(CommandNormalizer.Canonicalize(transcript ?? ""));
         if (text.Length == 0) return RouteDecision.Clarify("I didn't get an instruction. What would you like me to do?");
         if (CorrectionMarker().IsMatch(text)) return RouteDecision.Cloud("contains a correction");
-        if (text.Contains('"', StringComparison.Ordinal) || text.Contains('\'', StringComparison.Ordinal) && QuotedContent().IsMatch(transcript)) return RouteDecision.Cloud("contains quoted content");
+        if (text.Contains('"', StringComparison.Ordinal) || text.Contains('\'', StringComparison.Ordinal) && QuotedContent().IsMatch(transcript ?? "")) return RouteDecision.Cloud("contains quoted content");
+
+        if (HardStop(text) is { } stop) return RouteDecision.Cloud(stop);
 
         var clauses = SplitClauses(text);
         var recipes = new List<DirectRecipe>();
         foreach (var clause in clauses)
         {
-            var r = MatchClause(clause, recipes);
+            var r = MatchClause(clause, recipes) ?? MatchLanguageClause(clause);
+            if (r is null && SplitConjunction(clause) is { Count: > 1 } parts)
+            {
+                // A bare "and"/"aur"/comma joins two commands only when EVERY part is fully understood on its own.
+                var sub = new List<DirectRecipe>();
+                foreach (var part in parts)
+                {
+                    var pr = MatchClause(part, recipes) ?? MatchLanguageClause(part);
+                    if (pr is null or ClarifyMarker) { sub = null; break; }
+                    if (pr is not NoopRecipe) sub.Add(pr);
+                }
+                if (sub is { Count: > 0 }) { recipes.AddRange(sub); continue; }
+            }
             if (r is null) return RouteDecision.Cloud($"clause not in direct grammar: '{clause}'");
             if (r is ClarifyMarker c) return RouteDecision.Clarify(c.Question);
             if (r is not NoopRecipe) recipes.Add(r);
@@ -52,7 +66,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
     }
 
     private sealed record NoopRecipe : DirectRecipe;
-    private sealed record ClarifyMarker(string Question) : DirectRecipe;
+    internal sealed record ClarifyMarker(string Question) : DirectRecipe;
 
     private DirectRecipe? MatchClause(string c, List<DirectRecipe> previous)
     {
@@ -117,7 +131,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
     }
 
     internal static IReadOnlyList<string> SplitClauses(string t) =>
-        ClauseSplit().Split(t).Select(s => s.Trim(' ', '.', ',')).Where(s => s.Length > 0).ToList();
+        ClauseSplit().Split(SequenceLead().Replace(t, "")).Select(s => s.Trim(' ', '.', ',')).Where(s => s.Length > 0).ToList();
 
     internal static string? DriveLetter(string spoken)
     {
@@ -138,7 +152,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
     private static partial Regex CorrectionMarker();
     [GeneratedRegex(@"'[^']{2,}'")]
     private static partial Regex QuotedContent();
-    [GeneratedRegex(@"\s*(?:\.|,?\s+and then\s+|,?\s+then\s+|,?\s+and also\s+|,?\s+also\s+|,?\s+plus\s+)\s*", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\s*(?:\.|,?\s+and then\s+|,?\s+then\s+|,?\s+and also\s+|,?\s+also\s+|,?\s+plus\s+|,?\s+(?:aur )?phir\s+|,?\s+(?:aur )?(?:us ?ke|is ?ke) baad\s+|,?\s+after that\s+)\s*", RegexOptions.IgnoreCase)]
     private static partial Regex ClauseSplit();
     [GeneratedRegex(@"^(?:(?:ok|okay|so|please|hey|um|uh|and|also|plus|can you|could you|would you|i want you to|i'd like you to|tell me|let me know)\b\s*,?\s*)+", RegexOptions.IgnoreCase)]
     private static partial Regex LeadingFiller();

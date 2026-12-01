@@ -1,0 +1,122 @@
+# U11-B cross-check: U11-A's holdout phrasings B and its Urdu probe (written by the U11-A agent, not by U11-B), expanded over
+# all apps/folders/categories. Partially seen by U11-B before the router change (the source file was read while planning), so
+# this is NOT a clean holdout; reported once, never tuned on.
+en	free:C	how much room is left on my C drive
+en	free:C	what's left on C
+en	free:C	free space on C?
+en	free:C	how much storage do I have left on drive C
+en	free:C	is my C drive full
+en	free:C	how much space remains on C
+en	drives	what drives do I have
+en	drives	show my drives
+en	drives	list every drive
+en	launch:Notepad	open up notepad
+en	launch:Calculator	open up calculator
+en	launch:Paint	open up paint
+en	launch:Microsoft Edge	open up microsoft edge
+en	launch:Notepad	could you launch notepad for me
+en	launch:Calculator	could you launch calculator for me
+en	launch:Paint	could you launch paint for me
+en	launch:Microsoft Edge	could you launch microsoft edge for me
+en	launch:Notepad	start the notepad program
+en	launch:Calculator	start the calculator program
+en	launch:Paint	start the paint program
+en	launch:Microsoft Edge	start the microsoft edge program
+en	launch:Notepad	I want to use notepad, open it
+en	launch:Calculator	I want to use calculator, open it
+en	launch:Paint	I want to use paint, open it
+en	launch:Microsoft Edge	I want to use microsoft edge, open it
+en	launch:Notepad	get notepad open
+en	launch:Calculator	get calculator open
+en	launch:Paint	get paint open
+en	launch:Microsoft Edge	get microsoft edge open
+en	launch:Notepad	open notepad please
+en	launch:Calculator	open calculator please
+en	launch:Paint	open paint please
+en	launch:Microsoft Edge	open microsoft edge please
+en	organize:desktop	put my desktop in order
+en	organize:downloads	put my downloads in order
+en	organize:documents	put my documents in order
+en	organize:desktop	organise my desktop
+en	organize:downloads	organise my downloads
+en	organize:documents	organise my documents
+en	organize:desktop	sort out my desktop
+en	organize:downloads	sort out my downloads
+en	organize:documents	sort out my documents
+en	organize:desktop	group the files in my desktop by type
+en	organize:downloads	group the files in my downloads by type
+en	organize:documents	group the files in my documents by type
+en	organize:desktop	tidy my desktop folder
+en	organize:downloads	tidy my downloads folder
+en	organize:documents	tidy my documents folder
+en	organize:desktop:Archives	organize my desktop but don't move the zip files
+en	organize:desktop:Images	organize my desktop but don't move the pictures
+en	organize:desktop:PDFs	organize my desktop but don't move the pdfs
+en	organize:desktop:Installers	organize my desktop but don't move the installers
+en	organize:desktop:Documents	organize my desktop but don't move the documents
+en	organize:desktop:Audio	organize my desktop but don't move the music
+en	organize:downloads:Archives	organize my downloads but don't move the zip files
+en	organize:downloads:Images	organize my downloads but don't move the pictures
+en	organize:downloads:PDFs	organize my downloads but don't move the pdfs
+en	organize:downloads:Installers	organize my downloads but don't move the installers
+en	organize:downloads:Documents	organize my downloads but don't move the documents
+en	organize:downloads:Audio	organize my downloads but don't move the music
+en	organize:documents:Archives	organize my documents but don't move the zip files
+en	organize:documents:Images	organize my documents but don't move the pictures
+en	organize:documents:PDFs	organize my documents but don't move the pdfs
+en	organize:documents:Installers	organize my documents but don't move the installers
+en	organize:documents:Audio	organize my documents but don't move the music
+en	organize:desktop:Archives	tidy up the desktop, leave the zip files where they are
+en	organize:desktop:Images	tidy up the desktop, leave the pictures where they are
+en	organize:desktop:PDFs	tidy up the desktop, leave the pdfs where they are
+en	organize:desktop:Installers	tidy up the desktop, leave the installers where they are
+en	organize:desktop:Documents	tidy up the desktop, leave the documents where they are
+en	organize:desktop:Audio	tidy up the desktop, leave the music where they are
+en	organize:downloads:Archives	tidy up the downloads, leave the zip files where they are
+en	organize:downloads:Images	tidy up the downloads, leave the pictures where they are
+en	organize:downloads:PDFs	tidy up the downloads, leave the pdfs where they are
+en	organize:downloads:Installers	tidy up the downloads, leave the installers where they are
+en	organize:downloads:Documents	tidy up the downloads, leave the documents where they are
+en	organize:downloads:Audio	tidy up the downloads, leave the music where they are
+en	organize:documents:Archives	tidy up the documents, leave the zip files where they are
+en	organize:documents:Images	tidy up the documents, leave the pictures where they are
+en	organize:documents:PDFs	tidy up the documents, leave the pdfs where they are
+en	organize:documents:Installers	tidy up the documents, leave the installers where they are
+en	organize:documents:Audio	tidy up the documents, leave the music where they are
+en	organize:desktop:Archives	sort my desktop excluding zip files
+en	organize:desktop:Images	sort my desktop excluding pictures
+en	organize:desktop:PDFs	sort my desktop excluding pdfs
+en	organize:desktop:Installers	sort my desktop excluding installers
+en	organize:desktop:Documents	sort my desktop excluding documents
+en	organize:desktop:Audio	sort my desktop excluding music
+en	organize:downloads:Archives	sort my downloads excluding zip files
+en	organize:downloads:Images	sort my downloads excluding pictures
+en	organize:downloads:PDFs	sort my downloads excluding pdfs
+en	organize:downloads:Installers	sort my downloads excluding installers
+en	organize:downloads:Documents	sort my downloads excluding documents
+en	organize:downloads:Audio	sort my downloads excluding music
+en	organize:documents:Archives	sort my documents excluding zip files
+en	organize:documents:Images	sort my documents excluding pictures
+en	organize:documents:PDFs	sort my documents excluding pdfs
+en	organize:documents:Installers	sort my documents excluding installers
+en	organize:documents:Audio	sort my documents excluding music
+en	undo	undo the last change
+en	undo	put it back
+en	undo	reverse that
+en	temp	get rid of temp files
+en	temp	clean up the temp files please
+en	temp	remove temporary files
+ru	free:C	C drive mein kitni jagah bachi hai
+ru	free:C	C drive ki free space batao
+ru	launch:Notepad	notepad kholo
+ru	launch:Calculator	calculator khol do
+ru	organize:desktop	mera desktop organize karo
+ru	organize:downloads	downloads folder saaf karo
+ru	temp	temp files delete karo
+ru	undo	undo karo
+ur	free:C	سی ڈرائیو میں کتنی جگہ باقی ہے
+ur	launch:Notepad	نوٹ پیڈ کھولو
+ur	organize:desktop	میرا ڈیسک ٹاپ ترتیب دو
+ur	temp	عارضی فائلیں صاف کرو
+mix	launch:Notepad	open notepad please, shukriya
+ru	free:C	C drive check karo
