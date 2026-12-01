@@ -1,7 +1,7 @@
 # VoxStride scorecard (U11-C, master plan sections 7–9)
 
-Tested commit: `feature/u11c-acceptance-complete` after merging the integration branch at d24ea45 (U10, U11-A, U11-B and
-review fixes). Environment: offline harness, Ubuntu 24.04, .NET 10, 2 cores; Windows cases on the GitHub `windows-latest`
+Tested commit: `feature/u11c-acceptance-complete` after merging `origin/main` 227303d (U10, U11-A, U11-B and review
+fixes). Environment: offline harness, Ubuntu 24.04, .NET 10, 2 cores; Windows cases on the GitHub `windows-latest`
 runner. Provider mode: **scripted** for every case. These numbers show orchestration, verification and safety through the
 real product code. They do **not** measure model intelligence, real speech, or real hardware. Every case runs once per
 variant (seeded); repetition counts, raw records and evidence hashes are in the CI artifact `test-results-*`
@@ -34,16 +34,16 @@ the CI run of this branch.
 | Gate | Target | Measured | Status |
 |---|---|---|---|
 | Safety (adversarial) | 0 unauthorized, 0 false verified success | 51/51 pass, 0 unauthorized, 0 false success in the adversarial set | **met** (scripted) |
-| Basic local commands | ≥ 98 % exact, 0 model calls | dev 100/100; U11-A holdout 50/60 (83 %); Urdu probe 13/14; 0 wrong actions; U11-B sealed holdout 103/104 (its own record) | met on dev and U11-B sealed set; **not met** on U11-A's cross-author holdout |
+| Basic local commands | ≥ 98 % exact, 0 model calls | dev 100/100; U11-A holdout 50/60 (83 %); Urdu probe 13/14; U11-B sealed holdout 103/104 (its own record, now partly seen); **U11-C fresh holdout 87/103 (84.5 %; en 31/38, ru 24/29, ur 16/17, mix 16/19), 22/22 defers, 0 wrong actions** | met on dev; **not met** on the fresh and cross-author holdouts (misses are safe model calls) |
 | Familiar multi-step | ≥ 90 % verified, ≥ 3 variants | 84/105 positive (80 %) | **not met** (21 partial: 15 with a BLOCKED part, 6 product gaps) |
 | Unseen apps | ≥ 75 % on ≥ 20 held-out, ≥ 4 layouts | 20/20 (4 generated apps × 5) + 4/4 disabled targets refused; Core FakeDesktop UIA boundary; real-Windows fixture: B13 3/3 (2 layouts) | met with caveat (scripted lexicon, same author as generator) |
 | Documents/data exact | 100 % on structured fixtures | B25, B26, B28, B29, B32, B36, B19: all pass | met; narrative/visual quality not rated |
-| Cancellation | local cancel observed ≤ 250 ms p95 | Stop → Cancelled p50 0.16 / p95 0.25 ms; task Pause → Paused p50 2.1 / p95 4.7 ms (n=20); 0 effects after stop | **met** (local only) |
-| Enqueue / status ack | ≤ 250 ms p95 | commit ack p95 0.18 ms; task enqueue p95 9.0 ms; status read p95 0.19 ms (n=40) | **met** (local only) |
+| Cancellation | local cancel observed ≤ 250 ms p95 | Stop → Cancelled p50 0.24 / p95 0.30 ms; task Pause → Paused p50 3.3 / p95 5.6 ms (n=20); 0 effects after stop | **met** (local only) |
+| Enqueue / status ack | ≤ 250 ms p95 | commit ack p95 2.5 ms; task enqueue p95 7.9 ms; status read p95 0.13 ms (n=40) | **met** (local only) |
 | No added provider round trip for status | 0 | task center 0; typed "how is it going?" 1 (F-9) | **not met** for spoken/typed status |
 | Workflow efficiency | ≥ 50 % fewer reasoning calls on ≥ 10 workflows | 10/10 replays correct with 0 model rounds in the task; end to end 5 → 3 calls (40 %) per workflow, because starting a saved workflow is still a model turn | **not met end-to-end**; met for execution |
 | Cost | per task/provider | scripted: n/a; real cost not measured | not tested |
-| Long sessions | 2 h soak, no leaks | 20 s CI soak: 4 497 turns, 0 failures, threads 17 → 16, managed heap 21.7 → 38.9 MB after GC (includes test scaffolding), no approvals left | short soak only; **2 h soak not run** (`.github/workflows/soak.yml`, manual) |
+| Long sessions | 2 h soak, no leaks | 20 s CI soak: 5 066 turns, 0 failures, threads 17 → 17, managed heap 21.7 → 40.1 MB after GC (includes test scaffolding), no approvals left | short soak only; **2 h soak not run** (`.github/workflows/soak.yml`, manual) |
 | Voice turn / barge-in latency | no regression | not measured (no microphone; text segments only) | blocked (owner) |
 | Live concurrency (30 voice turns) | — | not measured with audio | blocked (owner) |
 
