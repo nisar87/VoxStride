@@ -25,6 +25,28 @@ public sealed class FileToolTests : IDisposable
         return (p, a);
     }
 
+    /// <summary>The screenshot mode draws the approval card from <c>ApplyOrganizationTool.ApprovalFor</c>; it must be exactly
+    /// what the real tool asks for the same manifest.</summary>
+    [Fact]
+    public async Task Organize_approval_card_helper_matches_the_real_request()
+    {
+        var d = _h.Desktop;
+        d.File("Quarterly report.docx");
+        d.File("Invoice 1041.pdf");
+        d.File("Holiday photo.jpg");
+        d.Dir("Projects");
+        var manifest = _h.Files.Planner.Preview(d.Path, new OrganizeOptions(), _h.Files.PolicyFor(d.Path));
+        await Organize();
+        var real = Assert.Single(_h.Approvals.Requests);
+        var card = VoxStride.Core.Tools.ApplyOrganizationTool.ApprovalFor(manifest, real.RunId);
+        Assert.Equal(real.Title, card.Title);
+        Assert.Equal(string.Join("\n", real.Lines), string.Join("\n", card.Lines));
+        Assert.Equal((real.ToolName, real.Operation, real.ManifestDigest, real.Risk, real.Scope), (card.ToolName, card.Operation, card.ManifestDigest, card.Risk, card.Scope));
+        Assert.Equal("Move 3 file(s) into category folders", card.Title);
+        Assert.Contains(card.Lines, l => l.Contains("Quarterly report.docx", StringComparison.Ordinal) && l.Contains("Documents", StringComparison.Ordinal));
+        Assert.Equal("Nothing is overwritten. You can undo afterwards.", card.Lines[^1]);
+    }
+
     [Fact]
     public async Task F01_MixedDesktopIsOrganizedWithSkipsAndNoOverwrite()
     {

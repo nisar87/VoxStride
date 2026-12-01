@@ -78,14 +78,21 @@ public sealed class ApplyOrganizationTool(FileToolServices s) : ToolBase
         var m = s.Manifests.GetOrganization(Str(args, "manifestId"));
         if (m is null) return ValueTask.FromResult(ToolValidation.Invalid("manifest_unknown", "Preview expired or unknown. Preview again."));
         if (m.Items.Count == 0) return ValueTask.FromResult(ToolValidation.Invalid("nothing_to_do", "The preview contains no moves."));
+        return ValueTask.FromResult(ToolValidation.NeedsApproval(ApprovalFor(m, ctx.Auth.RunId)));
+    }
+
+    /// <summary>The approval card for an organization manifest: the folder, the count per category and the exact moves.
+    /// Also used by the app's screenshot mode with a sample manifest, so the picture shows the real wording.</summary>
+    public static ApprovalRequest ApprovalFor(OrganizationManifest m, Guid runId)
+    {
         var lines = new List<string> { $"Folder: {m.Root}" };
         lines.AddRange(m.Items.GroupBy(i => i.Category).Select(g => $"{g.Count()} → {g.Key}"));
         if (m.Skipped.Count > 0) lines.Add($"{m.Skipped.Count} item(s) left untouched (folders, shortcuts, hidden, excluded)");
         lines.AddRange(m.Items.Take(25).Select(i => $"  {Path.GetFileName(i.SourcePath)} → {Path.GetRelativePath(m.Root, i.DestinationPath)}"));
         if (m.Items.Count > 25) lines.Add($"  …and {m.Items.Count - 25} more");
         lines.Add("Nothing is overwritten. You can undo afterwards.");
-        return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, StandingRuleOperations.ReversibleSameRootMove,
-            m.Digest, $"Move {m.Items.Count} file(s) into category folders", lines, RiskTier.Moderate, Scope: m.Root)));
+        return new ApprovalRequest(runId, "desktop_apply_organization", StandingRuleOperations.ReversibleSameRootMove,
+            m.Digest, $"Move {m.Items.Count} file(s) into category folders", lines, RiskTier.Moderate, Scope: m.Root);
     }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
