@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,7 +18,7 @@ namespace VoxStride.Desktop;
 /// talking: the headset lights, the face (leaning in, looking up, moving its mouth with its own voice) and the status
 /// line all follow the live conversation.
 /// </summary>
-public partial class CompanionWindow : Window
+public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueView
 {
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
@@ -84,9 +85,10 @@ public partial class CompanionWindow : Window
         if (picture is not null) { DropCinematic(); DropArtistic(); PictureImage.Source = picture; return; }
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
-        var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.ReducedMotion ? 0.6 : 1);
+        var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.EffectiveReducedMotion ? 0.6 : 1);
         _motion.Style = c.Style with { Energy = c.Style.Energy * intensity };
-        _motion.ReducedMotion = s.ReducedMotion;
+        _motion.ReducedMotion = s.EffectiveReducedMotion;
+        Topmost = s.CompanionAlwaysOnTop;   // U10: user-controlled always-on-top
         _speakerName = c.Name;
         if (s.CharacterMode == "artistic")
         {
@@ -250,9 +252,12 @@ public partial class CompanionWindow : Window
             _companion.Activity -= OnActivity;
             _companion.ToolFinished -= OnToolFinished;
             _companion.TaskResult -= OnTaskResult;
+            _companion.AudioPathChanged -= OnAudioPath;
         }
         _companion = companion;
+        Dispatcher.BeginInvoke(UpdateLiveAudio);
         if (companion is null) { ShowUnavailable(); return; }
+        companion.AudioPathChanged += OnAudioPath;
         companion.StateChanged += OnState;
         companion.Caption += OnCaption;
         companion.Activity += OnActivity;
@@ -283,6 +288,41 @@ public partial class CompanionWindow : Window
     }
 
     private void OnState(CompanionState s) => Dispatcher.BeginInvoke(() => ApplyState(s));
+
+    // ---------------- U10: live-audio indicator and background cues ----------------
+
+    private void OnAudioPath() => Dispatcher.BeginInvoke(UpdateLiveAudio);
+
+    /// <summary>Privacy indicator from the live session's real state: visible whenever the microphone is open for Google
+    /// Gemini, red "sending" while an utterance is actually being sent. Never hidden by reduced motion or quiet rules.</summary>
+    internal void UpdateLiveAudio()
+    {
+        var c = _companion;
+        var i = VoxStride.Core.Ux.LivePrivacy.Indicator(c?.MicOpenForService == true, c?.SendingAudio == true);
+        LiveAudioBadge.Visibility = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? Visibility.Collapsed : Visibility.Visible;
+        LiveAudioText.Text = VoxStride.Core.Ux.LivePrivacy.IndicatorText(i);
+        LiveAudioDot.Fill = i == VoxStride.Core.Ux.LiveAudioIndicator.Sending ? new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)) : new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B));
+        System.Windows.Automation.AutomationProperties.SetName(LiveAudioBadge, LiveAudioText.Text);
+        _app.OnLiveAudioIndicator(i);
+    }
+
+    /// <summary>Background work (tasks): status text only, no gesture, no speech (doesn't distract while the user works).</summary>
+    public void ShowBackground(VoxStride.Core.Ux.BackgroundCue cue)
+    {
+        BackgroundText.Text = cue.Text;
+        BackgroundText.Visibility = cue.Kind == VoxStride.Core.Ux.BackgroundCueKind.None ? Visibility.Collapsed : Visibility.Visible;
+        BackgroundText.Foreground = cue.Kind switch
+        {
+            VoxStride.Core.Ux.BackgroundCueKind.AwaitingApproval or VoxStride.Core.Ux.BackgroundCueKind.Partial => new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B)),
+            VoxStride.Core.Ux.BackgroundCueKind.Error => new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)),
+            _ => (Brush)FindResource("Vx.SubtleText"),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(BackgroundText, cue.Text);
+    }
+
+    private DateTime _lastRealEvent = DateTime.UtcNow;
+
+    private void BackgroundText_Click(object sender, MouseButtonEventArgs e) { _app.ShowMain(Pages.Tasks); _app.DismissTaskCue(); }
     private void OnActivity(string what, bool started) => Dispatcher.BeginInvoke(() => { if (started) { StatusText.Text = what + "…"; _motion.OnToolStarted(Now); WakeAnimation(); } });
     private void OnToolFinished(string tool, bool ok, bool changed) => Dispatcher.BeginInvoke(() => { _motion.OnToolFinished(ok, changed, Now); WakeAnimation(); });
 
@@ -302,6 +342,7 @@ public partial class CompanionWindow : Window
 
     private void OnCaption(CompanionCaption c) => Dispatcher.BeginInvoke(() =>
     {
+        _lastRealEvent = DateTime.UtcNow;
         switch (c.Speaker)
         {
             case CaptionSpeaker.User:
@@ -386,6 +427,7 @@ public partial class CompanionWindow : Window
     {
         var from = _state;
         _state = s;
+        _lastRealEvent = DateTime.UtcNow;
         if (Bubble.Visibility == Visibility.Visible && CaptionPolicy.HideOnState(_bubbleKind, from, s)) HideBubble();
         _motion.OnState(s, Now);
         if (s is CompanionState.Hearing) _userSoFar = "";
@@ -430,7 +472,7 @@ public partial class CompanionWindow : Window
     /// <summary>Slides the caption surface in (unless reduced motion is on).</summary>
     private void RevealBubble()
     {
-        _bubbleShownAt = _app.Settings.ReducedMotion ? -10 : Now;
+        _bubbleShownAt = _app.Settings.EffectiveReducedMotion ? -10 : Now;
         WakeAnimation();
     }
 
@@ -559,6 +601,13 @@ public partial class CompanionWindow : Window
     {
         if (!IsVisible) return;
         var t = Now;
+        // U10: no endless fake thinking — after a while without any real event, stop the dots and say what's happening
+        if (_state is CompanionState.Thinking && ThinkDots.Visibility == Visibility.Visible
+            && VoxStride.Core.Ux.CompanionCues.ThinkingIsStale(_lastRealEvent, DateTime.UtcNow))
+        {
+            ThinkDots.Visibility = Visibility.Collapsed;
+            StatusText.Text = "Still waiting for the AI service…";
+        }
         var classicTalking = _companion is null && _app.Host?.Speech?.IsSpeaking == true; // classic mode: the Windows voice is talking
         var busy = _motion.IsAnimating(t) || classicTalking || _state is CompanionState.Connecting or CompanionState.Reconnecting || t - _lastTyping < 2
             || _art?.WantsSmoothFrames(t) == true; // 2.5D: speed up just before a blink or glance, rest in between
@@ -743,6 +792,12 @@ public partial class CompanionWindow : Window
         chars.Items.Add(pic);
         menu.Items.Add(chars);
         menu.Items.Add(new Separator());
+        Add(_app.Settings.CompanionAlwaysOnTop ? "✓ Keep on top of other windows" : "Keep on top of other windows", () =>
+        {
+            _app.Settings.CompanionAlwaysOnTop = !_app.Settings.CompanionAlwaysOnTop; _app.Settings.Save();
+            Topmost = _app.Settings.CompanionAlwaysOnTop;
+        });
+        if (MonitorWorkAreas().Count > 1) Add("Move to the next screen", MoveToNextScreen);
         Add("Bigger", () => ApplyScale(_app.Settings.CompanionScale + 0.15, save: true));
         Add("Smaller", () => ApplyScale(_app.Settings.CompanionScale - 0.15, save: true));
         Add("Companion Studio", () => _app.ShowMain(Pages.Studio));
@@ -800,16 +855,49 @@ public partial class CompanionWindow : Window
         if (save) _app.Settings.Save();
     }
 
+    /// <summary>U10: keeps the saved position only if enough of the window is on a monitor that exists now (monitors get
+    /// unplugged or rearranged), pulled fully inside it; otherwise bottom-right of the primary work area.</summary>
     private void PlaceWindow()
     {
         var area = SystemParameters.WorkArea;
-        var s = _app.Settings;
-        if (s.CompanionLeft is { } l && s.CompanionTop is { } t && double.IsFinite(l) && double.IsFinite(t)
-            && l > SystemParameters.VirtualScreenLeft - 50 && l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80
-            && t > SystemParameters.VirtualScreenTop - 50 && t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 80)
-        { Left = l; Top = t; return; }
-        Left = area.Right - Width - 12;
-        Top = area.Bottom - Height;
+        var primary = new VoxStride.Core.Ux.ScreenRect(area.Left, area.Top, area.Width, area.Height);
+        var areas = MonitorWorkAreas();
+        var (left, top) = VoxStride.Core.Ux.WindowPlacement.Place(_app.Settings.CompanionLeft, _app.Settings.CompanionTop, Width, Height, areas.Count > 0 ? areas : [primary], primary);
+        Left = left; Top = top;
+    }
+
+    private void MoveToNextScreen()
+    {
+        if (VoxStride.Core.Ux.WindowPlacement.NextMonitor(new VoxStride.Core.Ux.ScreenRect(Left, Top, Width, Height), MonitorWorkAreas()) is not { } p) return;
+        Left = p.Left; Top = p.Top;
+        _app.Settings.CompanionLeft = Left; _app.Settings.CompanionTop = Top; _app.Settings.Save();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+    private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, IntPtr rect, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc callback, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    /// <summary>Work areas of all monitors, in this window's device-independent units (pixels / this window's DPI scale;
+    /// approximate across monitors with different scales, which the clamp tolerates).</summary>
+    private List<VoxStride.Core.Ux.ScreenRect> MonitorWorkAreas()
+    {
+        var list = new List<VoxStride.Core.Ux.ScreenRect>();
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (scale <= 0) scale = 1;
+        try
+        {
+            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, _, _, _) =>
+            {
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (GetMonitorInfo(m, ref info))
+                    list.Add(new VoxStride.Core.Ux.ScreenRect(info.rcWork.Left / scale, info.rcWork.Top / scale, (info.rcWork.Right - info.rcWork.Left) / scale, (info.rcWork.Bottom - info.rcWork.Top) / scale));
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        return list;
     }
 
     protected override void OnClosed(EventArgs e)

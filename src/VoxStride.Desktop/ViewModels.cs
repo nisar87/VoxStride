@@ -26,6 +26,8 @@ public sealed class ActivityItem
     public required string Time { get; init; }
     public required string Text { get; init; }
     public required string Icon { get; init; }
+    /// <summary>U10: what screen readers announce for an activity row (the list item's automation name).</summary>
+    public override string ToString() => $"{Time} {Text}";
 }
 
 /// <summary>Shared state for the overlay and the main window. Updated only on the UI dispatcher.</summary>

@@ -9,6 +9,7 @@ using VoxStride.Contracts;
 using VoxStride.Core.Files;
 using VoxStride.Core.Policy;
 using VoxStride.Core.Tools;
+using VoxStride.Core.Ux;
 using VoxStride.Providers;
 using VoxStride.Speech;
 
@@ -47,6 +48,13 @@ public partial class SetupWizard : Window
         ScreenBox.IsChecked = s.ScreenCapture == ScreenCapturePolicy.Never;
         StartupBox.IsChecked = s.LaunchAtLogon;
         LogTextBox.IsChecked = s.LogConversationText;
+        // U10: separate live-audio consent (off unless the user agreed before), BYOK guide and permission tutorial
+        LiveConsentText.Text = LivePrivacy.ConsentText;
+        LiveAudioConsentBox.Content = LivePrivacy.ConsentCheckbox;
+        LiveAudioConsentBox.IsChecked = LivePrivacy.MayStream(s.LiveAudioConsentVersion);
+        WhatIsKeyText.Text = ProviderGuide.WhatIsAKey;
+        TutorialText.Text = ProviderGuide.PermissionTutorial;
+        BuildKeyHelp();
         Log.Info("ui", "setup wizard opened");
         Show(1);
     }
@@ -65,6 +73,9 @@ public partial class SetupWizard : Window
         NextButton.Content = step == Steps ? "Finish" : "Next";
         Log.Info("ui", $"setup step {step}: {Titles[step - 1]}");
     }
+
+    /// <summary>U10 UI check: shows a step without saving anything.</summary>
+    internal void GoTo(int step) => Show(Math.Clamp(step, 1, Steps));
 
     private void Back_Click(object sender, RoutedEventArgs e) { if (_step > 1) Show(_step - 1); }
 
@@ -93,6 +104,15 @@ public partial class SetupWizard : Window
         s.FirstRunCompleted = true;
         s.PrivacyConsent = true;
         s.MicrophoneConsent = MicConsentBox.IsChecked == true;
+        var liveConsent = LiveAudioConsentBox.IsChecked == true;
+        if (liveConsent != LivePrivacy.MayStream(s.LiveAudioConsentVersion)) Log.Info("live", $"live-audio consent {(liveConsent ? "given" : "not given")} in setup");
+        s.LiveAudioConsentVersion = liveConsent ? LivePrivacy.ConsentVersion : 0;
+        s.LiveAudioConsentAsked = true;   // the setup screen showed the choice
+        if (!liveConsent && _app.Companion is { IsOn: true } live)                // withdrawn here: stop sending at once, like the Voice page
+        {
+            live.ConsentChanged();
+            _ = _app.StopCompanionAsync("live-audio consent withdrawn in setup");
+        }
         s.MicrophoneName = SelectedMic;
         s.DisabledKnownFolders = _folders.Where(p => p.Value.IsChecked != true).Select(p => p.Key.ToString()).ToList();
         s.WakeWordEnabled = WakeBox.IsChecked == true;
@@ -158,6 +178,7 @@ public partial class SetupWizard : Window
         if (key.Length == 0) { Step2Result.Text = "Paste your API key first."; return; }
         TestKeyButton.IsEnabled = false;
         Step2Result.Text = "Testing…";
+        Step2Fix.Text = "";
         try
         {
             var host = _app.Host!;
@@ -175,10 +196,58 @@ public partial class SetupWizard : Window
                 _app.RefreshProviderLabel();
                 Step2Result.Text = $"✔ {r.Message} {kind} is now your active provider.";
             }
-            else Step2Result.Text = "✖ " + r.Message;
+            else { Step2Result.Text = "✖ " + r.Message; Step2Fix.Text = ProviderGuide.Explain(kind, r.Error); }
         }
         catch (Exception ex) { Step2Result.Text = "✖ " + ex.Message; Log.Error("ui", "setup key test failed", ex); }
         finally { TestKeyButton.IsEnabled = true; }
+    }
+
+    // ---------- Step 2 guide (U10, B48) ----------
+    private void ProviderBox_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (GuidePanel is null) return;
+        GuidePanel.Children.Clear();
+        if (ProviderBox.SelectedItem is not ComboBoxItem { Tag: string tag } || tag.Length == 0) { GuidePanel.Visibility = Visibility.Collapsed; return; }
+        var kind = Enum.Parse<ProviderKind>(tag);
+        var g = ProviderGuide.For(kind);
+        GuidePanel.Visibility = Visibility.Visible;
+        GuidePanel.Children.Add(new TextBlock { Text = g.WhatItDoes, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        for (var i = 0; i < g.Steps.Count; i++) GuidePanel.Children.Add(new TextBlock { Text = $"{i + 1}. {g.Steps[i]}", TextWrapping = TextWrapping.Wrap });
+        var links = new WrapPanel { Margin = new Thickness(0, 6, 0, 6) };
+        links.Children.Add(LinkButton("Open the API key page", g.KeyUrl));
+        if (g.BillingUrl.Length > 0) links.Children.Add(LinkButton("Billing", g.BillingUrl));
+        if (g.LimitsUrl.Length > 0) links.Children.Add(LinkButton("Spending limit", g.LimitsUrl));
+        if (g.UsageUrl.Length > 0) links.Children.Add(LinkButton("Usage", g.UsageUrl));
+        GuidePanel.Children.Add(links);
+        GuidePanel.Children.Add(new TextBlock { Text = g.BillingNote, TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Caption") });
+        GuidePanel.Children.Add(new TextBlock { Text = "Models VoxStride offers for it: " + string.Join(", ", ProviderFactory.SuggestedModels(kind)) + $" (default {ProviderFactory.DefaultModel(kind)}; change it later under AI models & providers).", TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Caption"), Margin = new Thickness(0, 4, 0, 0) });
+    }
+
+    /// <summary>Opens an official provider page in the default browser (the user's click; nothing is sent from here).</summary>
+    private Button LinkButton(string text, string url)
+    {
+        var b = new Button { Content = text, Style = (Style)FindResource("PlainButton"), Margin = new Thickness(0, 0, 8, 6), ToolTip = url };
+        System.Windows.Automation.AutomationProperties.SetHelpText(b, "Opens " + url + " in your browser");
+        b.Click += (_, _) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); Log.Info("ui", "setup opened a provider page"); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Step2Result.Text = "Couldn't open the browser. The address is " + url; }
+        };
+        return b;
+    }
+
+    private void BuildKeyHelp()
+    {
+        TextBlock P(string t, bool bold = false) => new() { Text = t, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
+        KeyHelpPanel.Children.Add(P("Where your key is kept", true));
+        KeyHelpPanel.Children.Add(P(ProviderGuide.KeyStorage));
+        KeyHelpPanel.Children.Add(P(ProviderGuide.NeverShare));
+        KeyHelpPanel.Children.Add(P("Costs and limits", true));
+        KeyHelpPanel.Children.Add(P(ProviderGuide.BudgetExplained));
+        KeyHelpPanel.Children.Add(P("If the test fails", true));
+        foreach (var (problem, fix) in ProviderGuide.CommonFailures) KeyHelpPanel.Children.Add(P(problem + ": " + fix));
+        KeyHelpPanel.Children.Add(P("Without a key", true));
+        KeyHelpPanel.Children.Add(P(ProviderGuide.LocalFallback));
     }
 
     // ---------- Step 4 ----------

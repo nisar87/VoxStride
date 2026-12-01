@@ -54,6 +54,65 @@ public partial class App
 
     public LiveCompanion? Companion { get; private set; }
 
+    /// <summary>U10: asks for the live-audio consent if it isn't current. True = consent given (now or before).</summary>
+    private bool EnsureLiveAudioConsent(VoxStride.Core.Ux.LiveTrigger trigger)
+    {
+        var decision = VoxStride.Core.Ux.LivePrivacy.Decide(trigger, Settings.LiveAudioConsentVersion, Settings.LiveAudioConsentAsked);
+        if (decision == VoxStride.Core.Ux.LiveStart.Start) return true;
+        if (decision != VoxStride.Core.Ux.LiveStart.Ask)
+        {
+            Log.Info("live", $"not starting live mode ({trigger}): no live-audio consent");
+            _companionWindow?.ShowClassic(AgentState.Standby, null);
+            return false;
+        }
+        var yes = AskTopmost(VoxStride.Core.Ux.LivePrivacy.ConsentText + "\n\nStart live conversation and send microphone audio to Google Gemini while I'm listening?",
+            "VoxStride — live conversation and your microphone");
+        Settings.LiveAudioConsentAsked = true;
+        if (yes) Settings.LiveAudioConsentVersion = VoxStride.Core.Ux.LivePrivacy.ConsentVersion;
+        Settings.Save();
+        Log.Info("live", $"live-audio consent {(yes ? "given" : "declined")} (version {VoxStride.Core.Ux.LivePrivacy.ConsentVersion})");
+        if (!yes) _vm.AddActivity("OK — live conversation stays off and no audio is sent to Google. Classic voice still works. You can agree later under Voice & conversation.");
+        return yes;
+    }
+
+    /// <summary>A Yes/No question in front of everything (the always-on-top companion, full-screen apps): a tiny topmost,
+    /// activated owner window, so the dialog can't open behind them. Default answer: No.</summary>
+    private static bool AskTopmost(string text, string title)
+    {
+        var owner = new Window { Width = 1, Height = 1, WindowStyle = WindowStyle.None, ShowInTaskbar = false, Topmost = true, ShowActivated = true,
+            Left = SystemParameters.WorkArea.Left + SystemParameters.WorkArea.Width / 2, Top = SystemParameters.WorkArea.Top + SystemParameters.WorkArea.Height / 3, Opacity = 0, AllowsTransparency = true };
+        owner.Show();
+        owner.Activate();
+        try { return MessageBox.Show(owner, text, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes; }
+        finally { owner.Close(); }
+    }
+
+    /// <summary>The user has seen background-task news (opened Tasks, clicked the cue, started a new turn).</summary>
+    public void DismissTaskCue() => _presenter?.Dismiss();
+
+    /// <summary>Re-reads the "show task titles on the companion" setting.</summary>
+    public void RefreshTaskCue() => _presenter?.Refresh();
+
+    /// <summary>U10: the tray tooltip mirrors the live-audio indicator, so it's visible even when the companion is hidden.</summary>
+    public void OnLiveAudioIndicator(VoxStride.Core.Ux.LiveAudioIndicator i)
+    {
+        if (_tray is null) return;
+        var baseText = _muted ? "VoxStride (muted)" : "VoxStride";
+        _tray.Text = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? baseText : baseText + " — " + VoxStride.Core.Ux.LivePrivacy.IndicatorText(i);
+    }
+
+    private VoxStride.Core.Ux.CompanionPresenter? _presenter;
+
+    /// <summary>U10: background-task cues for the companion. One subscription for the app's lifetime; switching character
+    /// only redraws (B47).</summary>
+    private void AttachPresenter()
+    {
+        if (Host is null || _companionWindow is null) return;
+        _presenter ??= new VoxStride.Core.Ux.CompanionPresenter(Host.Tasks, Host.ActiveSteps, Host.PendingApprovals, TimeProvider.System,
+            a => Dispatcher.BeginInvoke(a), Host.TaskRunner.TaskOfRun, () => Settings.CompanionShowsTaskTitles);
+        _presenter.Attach(_companionWindow);
+    }
+
     /// <summary>Called once the host has started.</summary>
     private void SetUpCompanion()
     {
@@ -64,12 +123,19 @@ public partial class App
         h.Conversation.StateChanged += s => Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassic(s, s == AgentState.Speaking ? lastReply : null); });
         h.Conversation.TranscriptChanged += (f, i) => Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassicHeard((f + " " + i).Trim()); });
         h.Events.Published += ev => { if (ev.State == AgentState.Speaking && ev.Message is { Length: > 0 } m && ev.Phase is not ("draft" or "waiting")) { lastReply = m; Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassic(AgentState.Speaking, m); }); } };
+        h.Conversation.StateChanged += s => { if (s == AgentState.Committed) Dispatcher.BeginInvoke(DismissTaskCue); };   // a new turn: old task news is seen
         h.LiveApprovals.Asking += q => Dispatcher.BeginInvoke(() => _companionWindow?.ShowQuestion(q.Title + " Say yes or no."));
         h.LiveApprovals.Answered += _ => Dispatcher.BeginInvoke(() => _companionWindow?.ClearQuestion());
         if (!Settings.LiveMode) { Log.Info("live", "live mode is off in settings"); return; }
         h.WakeToLive = said =>
         {
             if (!Settings.LiveMode || !h.CanTalkLive) return false;
+            // review fix 1: a wake word never opens the consent dialog; without consent the classic pipeline takes the words
+            if (VoxStride.Core.Ux.LivePrivacy.Decide(VoxStride.Core.Ux.LiveTrigger.WakeWord, Settings.LiveAudioConsentVersion, Settings.LiveAudioConsentAsked) != VoxStride.Core.Ux.LiveStart.Start)
+            {
+                if (!_liveConsentHintShown) { _liveConsentHintShown = true; Dispatcher.BeginInvoke(() => _vm.AddActivity("Live conversation is off until you agree to send microphone audio to Google Gemini (click the mic, or Voice & conversation). I'm using classic voice for now.")); }
+                return false;
+            }
             Dispatcher.BeginInvoke(async () => { await StartCompanionAsync(); if (said is { Length: > 2 } && Companion is { IsOn: true } c) await c.SendTextAsync(said); });
             return true;
         };
@@ -86,6 +152,7 @@ public partial class App
     }
 
     private bool _companionAfterSetup;
+    private bool _liveConsentHintShown;
 
     /// <summary>Builds the companion window (shown if visible in settings) and starts talking if the settings say so.</summary>
     private void OpenCompanionAtStart()
@@ -93,7 +160,8 @@ public partial class App
         var h = Host!;
         _companionWindow ??= new CompanionWindow(this);
         if (Settings.CompanionVisible) _companionWindow.Show();
-        if (h.CanTalkLive && Settings.LiveStartListening && Settings.MicrophoneConsent && !_muted) _ = StartCompanionAsync();
+        AttachPresenter();
+        if (h.CanTalkLive && Settings.LiveStartListening && Settings.MicrophoneConsent && !_muted) _ = StartCompanionAsync(automatic: true);
         else if (!h.CanTalkLive && Settings.ActiveProvider is not null) _companionWindow.ShowClassic(_muted ? AgentState.Muted : AgentState.Standby, null);
     }
 
@@ -111,11 +179,19 @@ public partial class App
         catch (Exception ex) { Log.Error("live", "showing the companion after setup failed", ex); }
     }
 
-    public async Task StartCompanionAsync()
+    public Task StartCompanionAsync() => StartCompanionAsync(automatic: false);
+
+    /// <summary>
+    /// Starts the live conversation. U10 privacy gate (owner decision 2026-12-01): live mode streams microphone audio to
+    /// Google Gemini, so it never starts without the user's separate, current live-audio consent. If it is missing the user
+    /// is asked once in a trusted dialog; an automatic start (at sign-in, after unlocking) doesn't ask again after a "no".
+    /// </summary>
+    public async Task StartCompanionAsync(bool automatic)
     {
         if (Host is null || _liveStarting || Companion is { IsOn: true }) return;
         if (!Host.CanTalkLive) { ShowMain(Pages.Providers); _vm.AddActivity("Add a Gemini key under Reasoning providers to talk with me in real time."); return; }
         if (!Settings.MicrophoneConsent) { ShowMain(Pages.Privacy); _vm.AddActivity("Enable the microphone under Privacy first."); return; }
+        if (!EnsureLiveAudioConsent(automatic ? VoxStride.Core.Ux.LiveTrigger.Automatic : VoxStride.Core.Ux.LiveTrigger.Explicit)) return;
         _liveStarting = true;
         try
         {
@@ -125,7 +201,7 @@ public partial class App
                 Log.Info("live", $"not starting: daily limit reached used={usage.Used}");
                 return;
             }
-            if (_companionWindow is null) { _companionWindow = new CompanionWindow(this); }
+            if (_companionWindow is null) { _companionWindow = new CompanionWindow(this); AttachPresenter(); }
             if (!_companionWindow.IsVisible) { Settings.CompanionVisible = true; _companionWindow.Show(); }
             if (Companion is not null) { await Companion.DisposeAsync(); Companion = null; }
             var c = Host.CreateCompanion();
@@ -247,7 +323,11 @@ public partial class App
         Settings.Save();
         Log.Info("live", $"character changed to {ch.Name} (voice {ch.Voice})");
         _companionWindow?.ApplyLook();
-        if (Companion is { IsOn: true })
+        // B47: never interrupt running work or a sentence; the new voice then starts with the next conversation
+        var plan = VoxStride.Core.Ux.CharacterSwitchPolicy.Plan(Companion is { IsOn: true }, _presenter?.BackgroundWorkActive == true,
+            Companion is { State: CompanionState.Hearing or CompanionState.Thinking or CompanionState.Speaking or CompanionState.Working or CompanionState.AwaitingYes });
+        if (plan.VoiceDeferred) { _vm.AddActivity(plan.Note!); Log.Info("live", "character voice change deferred (work running or mid-conversation)"); }
+        if (plan.RestartVoiceNow)
         {
             await RestartCompanionAsync(); // new voice and personality
             // The new character says hello in its own voice, so the switch feels like meeting someone (no tools, no authority).
@@ -286,6 +366,7 @@ public partial class App
     {
         Settings.CompanionVisible = true; Settings.Save();
         _companionWindow ??= new CompanionWindow(this);
+        AttachPresenter();
         _companionWindow.Show();
         if (Companion is not null) _companionWindow.Attach(Companion);
     }

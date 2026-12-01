@@ -41,6 +41,10 @@ public sealed record LiveOptions
     public TimeSpan AnswerSettle { get; init; } = TimeSpan.FromMilliseconds(700);
     /// <summary>How many user turns stay "careful" after untrusted content (screen, web page, file list, chat) was read.</summary>
     public int CarefulTurns { get; init; } = 2;
+    /// <summary>U10 privacy (owner decision 2026-12-01): may microphone audio be sent to the live service? Checked when the
+    /// session starts and for every microphone frame, so no audio leaves the PC before the user's separate live-audio
+    /// consent. Null = no gate (tests and the scripted self-test).</summary>
+    public Func<bool>? MayStreamAudio { get; init; }
 }
 
 /// <summary>
@@ -119,6 +123,21 @@ public sealed class LiveCompanion : IAsyncDisposable
     public CompanionState State { get; private set; } = CompanionState.Off;
     public bool IsOn => State is not (CompanionState.Off or CompanionState.Error);
     public bool MicMuted { get; private set; }
+    /// <summary>U10: the microphone is open for this live session (unmuted): speech above the noise floor goes to the service.</summary>
+    public bool MicOpenForService => _lease is not null && !MicMuted && IsOn && Consented;
+    private bool Consented => _options.MayStreamAudio?.Invoke() ?? true;
+    private bool _consentSeen = true;
+
+    /// <summary>Call after the consent setting changed: the indicator updates even while the microphone is silent.</summary>
+    public void ConsentChanged()
+    {
+        if (!Consented && _speechActive) { _speechActive = false; _outbox.Writer.TryWrite(null); }
+        RaiseAudioPath();
+    }
+    /// <summary>U10: an utterance is being sent to the live service right now (real send state, not an animation).</summary>
+    public bool SendingAudio => _speechActive && MicOpenForService;
+    /// <summary>U10: raised whenever <see cref="MicOpenForService"/> or <see cref="SendingAudio"/> may have changed.</summary>
+    public event Action? AudioPathChanged;
     public string? Model { get; private set; }
     /// <summary>Loudness of the user's voice right now (0..1), for the "I'm listening" animation.</summary>
     public double InputLevel { get; private set; }
@@ -196,6 +215,11 @@ public sealed class LiveCompanion : IAsyncDisposable
     public async Task StartAsync(CancellationToken ct = default)
     {
         if (IsOn) return;
+        if (_options.MayStreamAudio is { } may && !may())
+        {
+            Log.Info("live", "not starting: the user hasn't agreed to send microphone audio to the live service");
+            return;
+        }
         _cts = new CancellationTokenSource();
         _sessionId = Guid.NewGuid();
         _reconnects = 0;
@@ -207,6 +231,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         if (State == CompanionState.Error) return;
         _lease = _mic.Acquire("live");
         _lease.Data += OnMic;
+        RaiseAudioPath();
         Log.Info("live", $"companion started session={_sessionId.ToString("N")[..8]} model={Model} halfDuplex={_options.HalfDuplex}");
     }
 
@@ -216,6 +241,8 @@ public sealed class LiveCompanion : IAsyncDisposable
         Log.Info("live", $"companion stopping: {reason}");
         _cts?.Cancel();
         if (_lease is not null) { _lease.Data -= OnMic; _lease.Dispose(); _lease = null; }
+        _speechActive = false;
+        RaiseAudioPath();
         _speaker.Clear();
         lock (_gate) { foreach (var c in _runningTools.Values) c.Cancel(); _runningTools.Clear(); if (_turnAuth is { } ta) { _authority.Revoke(ta.RunId); _approval?.Forget(ta.RunId); _turnAuth = null; } }
         _approval?.AnswerByVoice(false);
@@ -231,6 +258,12 @@ public sealed class LiveCompanion : IAsyncDisposable
         MicMuted = muted;
         Log.Info("live", "microphone " + (muted ? "muted" : "unmuted"));
         if (muted && _speechActive) { _speechActive = false; _outbox.Writer.TryWrite(null); }
+        RaiseAudioPath();
+    }
+
+    private void RaiseAudioPath()
+    {
+        try { AudioPathChanged?.Invoke(); } catch (Exception ex) { Log.Warn("live", "an audio-path listener failed", ex); }
     }
 
     /// <summary>Stop talking now and cancel anything running (the Stop hotkey). The conversation stays open.</summary>
@@ -381,6 +414,13 @@ public sealed class LiveCompanion : IAsyncDisposable
         var rms = UtteranceSegmenter.Rms(pcm);
         InputLevel = Math.Min(1, rms / 6000);
         if (MicMuted || _transport is not { IsOpen: true }) return;
+        var consented = Consented;
+        if (consented != _consentSeen) { _consentSeen = consented; RaiseAudioPath(); }
+        if (!consented)                                                         // consent withdrawn: nothing more is sent
+        {
+            if (_speechActive) { _speechActive = false; _outbox.Writer.TryWrite(null); RaiseAudioPath(); }
+            return;
+        }
         if (_options.HalfDuplex && _speaker.IsPlaying)
         {
             // Speakers mode: the mic hears VoxStride's own voice. Learn how loud that echo is and only let the user
@@ -411,6 +451,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             while (_preRollBytes > limit && _preRoll.Count > 1) _preRollBytes -= _preRoll.Dequeue().Length;
             if (!loud) return;
             _speechActive = true;
+            RaiseAudioPath();
             if (State is CompanionState.Listening) SetState(CompanionState.Hearing, "speech");
             while (_preRoll.Count > 0) _outbox.Writer.TryWrite(_preRoll.Dequeue());
             _preRollBytes = 0;
@@ -421,6 +462,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         if (!loud && now - _lastSpeech > _options.Hangover)
         {
             _speechActive = false;
+            RaiseAudioPath();
             _outbox.Writer.TryWrite(null); // end of the stream for this utterance
             MarkUserEnd();
             if (State is CompanionState.Hearing) SetState(CompanionState.Thinking, "pause");
@@ -435,6 +477,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             {
                 var t = _transport;
                 if (t is not { IsOpen: true }) continue;
+                if (chunk is not null && !Consented) continue;                  // frames queued before consent was withdrawn are dropped
                 try
                 {
                     if (chunk is null) await t.SendAudioStreamEndAsync(ct).ConfigureAwait(false);
@@ -894,6 +937,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         Log.Debug("live", $"state {State} -> {s} ({why})");
         State = s;
         StateChanged?.Invoke(s);
+        RaiseAudioPath();
     }
 
     private void Say(CaptionSpeaker who, string text, bool ended) { if (text.Length > 0) Caption?.Invoke(new CompanionCaption(who, text, ended)); }

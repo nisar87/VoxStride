@@ -231,7 +231,7 @@ public partial class App
             main.Show();
             await Task.Delay(300);
             var pageShots = new List<BitmapSource>();
-            var pageNames = new[] { "Overview", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics" };
+            var pageNames = new[] { "Overview", "Tasks", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics" };
             for (var i = 0; i < pageNames.Length; i++)
             {
                 main.ShowPage(i);
@@ -264,7 +264,7 @@ public partial class App
                 contrast.Add($"{file} text {Contrast(C("Vx.SubtleText"), C("Vx.Surface")):0.0}");
             }
             Check("contrast", contrast.All(c => double.Parse(c.Split(' ')[^1], System.Globalization.CultureInfo.InvariantCulture) >= 4.5), string.Join(", ", contrast));
-            Check("control-center", pageShots.Count == 10 && themeShots.Count == 8, "10 sections and 4 themes rendered");
+            Check("control-center", pageShots.Count == 11 && themeShots.Count == 8, "11 sections and 4 themes rendered");
             main.Hide();
 
             // 2) A scripted conversation through the real app.

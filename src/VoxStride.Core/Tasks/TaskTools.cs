@@ -22,6 +22,8 @@ public sealed class TaskToolServices(TaskService tasks, TaskGrantIssuer grants, 
     public RunAuthority TurnAuthority { get; } = turnAuthority;
     public Func<IReadOnlyList<string>> DefaultWriteRoots { get; } = defaultWriteRoots;
     public Func<string, string?> ResolveFolder { get; } = resolveFolder;
+    /// <summary>U10: pause/cancel/priority shared with the task center's buttons (one implementation, no new authority).</summary>
+    public VoxStride.Core.Ux.TaskCommands Commands { get; } = new(tasks, runner.Interrupt);
     public static readonly TimeSpan GrantLifetime = TimeSpan.FromHours(4);
 
     public TaskGrant GrantFor(Guid taskId, CommandEnvelope userWords, RunAuthorization turn, IEnumerable<string>? folders)
@@ -114,10 +116,13 @@ public sealed class TaskControlTool(TaskToolServices s) : TaskToolBase(s)
         switch (action)
         {
             case "pause":
-                if (!S.Tasks.Pause(t.Id, "Paused at your request.")) return ToolResult.Fail("not_pausable", $"That task is {t.State.ToString().ToLowerInvariant()}, so it can't be paused.");
-                S.Runner.Interrupt(t.Id);
-                expect = TaskState.Paused; msg = "Paused. What's done so far is kept.";
+            {
+                // U10: the same implementation the task center's Pause button uses
+                var r = S.Commands.Pause(t.Id);
+                if (!r.Ok) return ToolResult.Fail(r.Code ?? "not_pausable", r.Message);
+                expect = TaskState.Paused; msg = r.Message;
                 break;
+            }
             case "resume":
                 if (UserWords(ctx) is not { } words) return ToolResult.Fail("no_user_words", "Resuming needs your OK in your own words.");
                 if (t.State == TaskState.Paused && S.Tasks.Resume(t.Id)) { expect = TaskState.Queued; msg = "Resumed."; break; }
@@ -130,13 +135,18 @@ public sealed class TaskControlTool(TaskToolServices s) : TaskToolBase(s)
                 }
                 return ToolResult.Fail("not_resumable", $"That task is {t.State.ToString().ToLowerInvariant()}.");
             case "cancel":
-                if (!S.Tasks.Cancel(t.Id, "Cancelled at your request.")) return ToolResult.Fail("not_cancellable", "That task has already finished.");
-                S.Runner.Interrupt(t.Id);
-                expect = TaskState.Cancelled; msg = "Cancelled. Anything already done stays done; nothing else will run.";
+            {
+                var r = S.Commands.Cancel(t.Id);
+                if (!r.Ok) return ToolResult.Fail(r.Code ?? "not_cancellable", r.Message);
+                expect = TaskState.Cancelled; msg = r.Message;
                 break;
+            }
             default:
-                if (!S.Tasks.SetPriority(t.Id, Int(args, "priority", 0))) return ToolResult.Fail("not_changeable", "That task has already finished.");
-                return ToolResult.Ok(new JsonObject { ["taskId"] = TaskToolServices.ShortId(t) }, "Priority changed.", S.Tasks.Get(t.Id)?.Priority == Math.Clamp(Int(args, "priority", 0), -10, 10));
+            {
+                var r = S.Commands.SetPriority(t.Id, Int(args, "priority", 0));
+                if (!r.Ok) return ToolResult.Fail(r.Code ?? "not_changeable", r.Message);
+                return ToolResult.Ok(new JsonObject { ["taskId"] = TaskToolServices.ShortId(t) }, r.Message, r.Verified);
+            }
         }
         var now = S.Tasks.Get(t.Id)?.State;
         // read back: a resumed task may already be running or even finished by now; it only must have left Paused/waiting

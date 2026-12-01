@@ -30,7 +30,7 @@ public partial class MainWindow : Window
         _vm = vm;
         InitializeComponent();
         DataContext = vm;
-        _pages = [HomePage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
+        _pages = [HomePage, TasksPage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) { HideStudio(); return; }
@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         if (_pages is null) return;
         for (var i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
+        if (Nav.SelectedIndex == Pages.Tasks) { EnsureTaskCenter(); _app.DismissTaskCue(); }   // the user is looking at the task news
         if (Nav.SelectedIndex == Pages.Studio) ShowStudio(); else HideStudio();
         if (Nav.SelectedIndex == Pages.History) _ = RefreshHistoryAsync();
         if (Nav.SelectedIndex == Pages.Providers) _ = RefreshUsageAsync();
@@ -64,6 +65,23 @@ public partial class MainWindow : Window
     }
 
     public void ShowPage(int index) { Nav.SelectedIndex = index; }
+
+    private TaskCenterView? _taskCenter;
+
+    /// <summary>U10: builds the task center the first time the Tasks section is opened (never at startup, G-02).</summary>
+    public TaskCenterView EnsureTaskCenter()
+    {
+        if (_taskCenter is not null) return _taskCenter;
+        var h = _app.Host!;
+        var commands = new VoxStride.Core.Ux.TaskCommands(h.Tasks, h.TaskRunner.Interrupt, h.Conversation.SubmitTyped);
+        var model = new VoxStride.Core.Ux.TaskCenterModel(h.Tasks, h.ActiveSteps, commands, h.PendingApprovals, h.Usage, h.Workflows,
+            () => new VoxStride.Core.Usage.BudgetLimits(_app.Settings.DailyTokenBudget, _app.Settings.MaxTokensPerRun),
+            tool => h.Registry.TryGet(tool, out var t) && t!.Definition.Mutates, h.TaskRunner.TaskOfRun);
+        _taskCenter = new TaskCenterView(model, h.Conversation.SubmitTyped,
+            question => MessageBox.Show(this, question, "VoxStride", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+        TasksPage.Content = _taskCenter;
+        return _taskCenter;
+    }
 
     /// <summary>Re-reads settings into every page (after the setup wizard).</summary>
     public void ReloadSettings() => LoadSettingsIntoUi();
@@ -119,7 +137,11 @@ public partial class MainWindow : Window
     private void Proceed_Click(object sender, RoutedEventArgs e) { Log.Info("ui", "Proceed button"); _app.Host?.Conversation.PressProceed(); }
 
     // ---------- History ----------
-    public sealed record HistoryRow(string Badge, string When, string Meta, string Title, string Summary, string Steps);
+    public sealed record HistoryRow(string Badge, string When, string Meta, string Title, string Summary, string Steps)
+    {
+        /// <summary>U10: the list item's automation name (a record would otherwise announce its type and fields).</summary>
+        public override string ToString() => $"{When}. {Title}. {Summary}";
+    }
 
     private async Task RefreshHistoryAsync()
     {
@@ -223,6 +245,7 @@ public partial class MainWindow : Window
         BlockedAppsBox.Text = string.Join(Environment.NewLine, s.BlockedApps);
         BlockedSitesBox.Text = string.Join(Environment.NewLine, s.BlockedSites);
         ScreenPolicyBox.SelectedItem = ScreenPolicyBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.ScreenCapture.ToString()) ?? ScreenPolicyBox.Items[0];
+        LiveAudioConsentBox.IsChecked = VoxStride.Core.Ux.LivePrivacy.MayStream(s.LiveAudioConsentVersion);
         LiveModeBox.IsChecked = s.LiveMode; LiveStartBox.IsChecked = s.LiveStartListening; LiveSpeakersBox.IsChecked = s.LiveUsingSpeakers; LiveScreenBox.IsChecked = s.LiveScreenComments;
         TwitchBox.IsChecked = s.TwitchCoHost; TwitchChannelBox.Text = s.TwitchChannel ?? "";
         UserNameBox.Text = s.UserName ?? ""; PersonalityBox.Text = s.CompanionPersonality ?? "";
@@ -282,6 +305,8 @@ public partial class MainWindow : Window
             var key = new PasswordBox { Margin = new Thickness(0, 2, 0, 2) };
             var address = new TextBox { Margin = new Thickness(0, 2, 0, 2), Text = local ? (_app.Host!.Secrets.Load(ProviderSelector.SecretName(kind)) ?? OllamaProvider.DefaultBase.TrimEnd('/')) : "" };
             AutomationPropertiesHelper.SetName(key, kind + " API key");
+            AutomationPropertiesHelper.SetName(model, kind + " model");
+            AutomationPropertiesHelper.SetName(address, "Ollama server address");
             Control keyBox = local ? address : key;
             Grid.SetRow(keyBox, 1); Grid.SetColumn(keyBox, 1); grid.Children.Add(keyBox);
             panel.Children.Add(grid);
@@ -369,6 +394,12 @@ public partial class MainWindow : Window
         s.TwitchCoHost = TwitchBox.IsChecked == true;
         s.TwitchChannel = channel.Length > 0 ? VoxStride.Core.Live.TwitchIrc.NormalizeChannel(channel) : null;
         s.LiveScreenComments = LiveScreenBox.IsChecked == true;
+        // U10 privacy: the separate live-audio consent; withdrawing it stops any audio going to Gemini right away
+        var consentBefore = VoxStride.Core.Ux.LivePrivacy.MayStream(s.LiveAudioConsentVersion);
+        var consentNow = LiveAudioConsentBox.IsChecked == true;
+        s.LiveAudioConsentVersion = consentNow ? VoxStride.Core.Ux.LivePrivacy.ConsentVersion : 0;
+        if (consentNow != consentBefore) { s.LiveAudioConsentAsked = true; Log.Info("live", $"live-audio consent {(consentNow ? "given" : "withdrawn")} in Voice settings"); }
+        if (consentBefore && !consentNow && _app.Companion is { IsOn: true } live) { live.ConsentChanged(); await _app.StopCompanionAsync("live-audio consent withdrawn"); }
         s.LiveMode = LiveModeBox.IsChecked == true; s.LiveStartListening = LiveStartBox.IsChecked == true; s.LiveUsingSpeakers = LiveSpeakersBox.IsChecked == true;
         s.UserName = UserNameBox.Text.Trim() is { Length: > 0 } un ? un : null;
         s.CompanionPersonality = PersonalityBox.Text.Trim() is { Length: > 0 } pe ? pe : null;

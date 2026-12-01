@@ -61,6 +61,12 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
+        if (e.Args.Contains("--ui-check"))
+        {
+            var code = await RunUiCheckAsync(e.Args);   // U10 accessibility/DPI check (Windows CI)
+            Shutdown(code);
+            return;
+        }
         if (e.Args.Contains("--smoke-test"))
         {
             var code = await SmokeTest.RunAsync(e.Args);
@@ -493,7 +499,7 @@ public partial class App : Application
         else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
         {
             Host?.Conversation.SetSessionLocked(false);
-            if (_resumeLiveAfterUnlock) { _resumeLiveAfterUnlock = false; _ = Dispatcher.BeginInvoke(StartCompanionAsync); }
+            if (_resumeLiveAfterUnlock) { _resumeLiveAfterUnlock = false; _ = Dispatcher.BeginInvoke(() => StartCompanionAsync(automatic: true)); }
         }
     }
 

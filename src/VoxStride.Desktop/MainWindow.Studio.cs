@@ -13,7 +13,7 @@ namespace VoxStride.Desktop;
 /// <summary>Control Center sections, in navigation order.</summary>
 public static class Pages
 {
-    public const int Overview = 0, Studio = 1, Providers = 2, Voice = 3, History = 4, Memory = 5, Integrations = 6, Privacy = 7, Appearance = 8, System = 9;
+    public const int Overview = 0, Tasks = 1, Studio = 2, Providers = 3, Voice = 4, History = 5, Memory = 6, Integrations = 7, Privacy = 8, Appearance = 9, System = 10;
 }
 
 /// <summary>Companion Studio, the Overview card and Appearance: animated previews and theme choice. Previews never run commands.</summary>
@@ -260,11 +260,14 @@ public partial class MainWindow
         var s = _app.Settings;
         s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
         s.ReducedMotion = ReducedMotionBox.IsChecked == true;
+        s.CompanionAlwaysOnTop = OnTopBox.IsChecked == true;
+        s.CompanionShowsTaskTitles = TaskTitlesBox.IsChecked == true;
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.CharacterMode = ModeArtistic.IsChecked == true ? "artistic" : ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
+        _app.RefreshTaskCue();
         ModeStatus.Text = _app.CinematicStatusText();
         _vm.AddActivity("Appearance saved.");
     }
@@ -277,6 +280,11 @@ public partial class MainWindow
         StudioOpacitySlider.Value = s.CompanionOpacity;
         IntensitySlider.Value = s.AnimationIntensity;
         ReducedMotionBox.IsChecked = s.ReducedMotion;
+        OnTopBox.IsChecked = s.CompanionAlwaysOnTop;
+        TaskTitlesBox.IsChecked = s.CompanionShowsTaskTitles;
+        OsMotionText.Text = SystemParameters.ClientAreaAnimation
+            ? "Windows animations are on."
+            : "Windows animations are off (Settings › Accessibility › Visual effects), so VoxStride already uses reduced motion.";
         ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium" or "artistic");
         ModeArtistic.IsChecked = s.CharacterMode == "artistic";
         ModePremium.IsChecked = s.CharacterMode == "premium";
