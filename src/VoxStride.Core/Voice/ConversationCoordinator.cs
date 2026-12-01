@@ -351,7 +351,22 @@ public sealed class ConversationCoordinator : IAsyncDisposable
     /// voice-only user had no way to stop a classic run except the Stop button or the hotkey).
     /// </summary>
     private bool IsStopPhrase(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && _control.Classify(text) is { Kind: ControlKind.Stop or ControlKind.Cancel };
+        !string.IsNullOrWhiteSpace(text) && (_control.Classify(text) is { Kind: ControlKind.Stop or ControlKind.Cancel } || IsUrduStop(text));
+
+    /// <summary>The owner's languages (integration review, F-5): "ruko", "bas", "band karo" and their Urdu-script forms
+    /// stop an active run only as the WHOLE utterance (punctuation and "VoxStride" ignored), never inside a sentence
+    /// ("bas stop pe utar do" is not a stop).</summary>
+    internal static bool IsUrduStop(string text)
+    {
+        var words = new string(text.Select(ch => char.IsLetter(ch) || char.IsWhiteSpace(ch) ? char.ToLowerInvariant(ch) : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w is not ("voxstride" or "vox" or "stride")).ToArray();
+        return words.Length is > 0 and <= 3 && UrduStops.Contains(string.Join(' ', words));
+    }
+
+    private static readonly HashSet<string> UrduStops = new(StringComparer.Ordinal)
+    {
+        "ruko", "ruk jao", "bas", "bas karo", "band karo", "رکو", "رک جاؤ", "بس", "بس کرو", "بند کرو",
+    };
 
     private async Task StopRunAsync(string why)
     {
