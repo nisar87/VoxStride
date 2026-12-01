@@ -14,8 +14,11 @@ namespace VoxStride.Tests.Intelligence.U11A;
 /// and were not edited afterwards. The router was not changed in U11-A. Two sets:
 ///  - dev: phrasings A, seed 11 (fixture values and app/folder choices vary per seed);
 ///  - holdout: phrasings B (different wording, written at the same time, never used during development), seed 29.
-/// A third probe set (Roman Urdu / Urdu script) measures whether the owner's languages stay local; the router has no Urdu
-/// grammar, so these are reported separately as a gap, not counted as eligible.
+/// A third probe set (Roman Urdu / Urdu script) measures whether the owner's languages stay local. It is reported separately,
+/// not counted as eligible. Integration U10+U11 (after U11-B added Urdu/Roman-Urdu grammar): the probe texts are unchanged,
+/// but each now carries the intent of its English equivalent in this corpus ("saaf karo" = "clean up my {0}" = organize,
+/// "check karo" = "check the C drive" = free space), so a probe that acts is judged by the same exact/wrong predicates as
+/// English instead of "any change is wrong" (which counted a correct temp cleanup as a wrong action).
 /// </summary>
 public static class LocalCommandCorpus
 {
@@ -51,6 +54,15 @@ public static class LocalCommandCorpus
     static readonly string[] Urdu = ["C drive mein kitni jagah bachi hai", "C drive ki free space batao", "notepad kholo", "calculator khol do", "mera desktop organize karo",
         "downloads folder saaf karo", "temp files delete karo", "undo karo", "سی ڈرائیو میں کتنی جگہ باقی ہے", "نوٹ پیڈ کھولو", "میرا ڈیسک ٹاپ ترتیب دو", "عارضی فائلیں صاف کرو",
         "open notepad please, shukriya", "C drive check karo"];
+    /// <summary>The probe texts (unchanged) with the intent of their English equivalent, judged like English samples.</summary>
+    public static List<Sample> UrduProbes() =>
+    [
+        new("urdu-probe", "free", Urdu[0]), new("urdu-probe", "free", Urdu[1]), new("urdu-probe", "launch", Urdu[2], App: "Notepad"),
+        new("urdu-probe", "launch", Urdu[3], App: "Calculator"), new("urdu-probe", "organize", Urdu[4], Folder: "desktop"),
+        new("urdu-probe", "organize", Urdu[5], Folder: "downloads"), new("urdu-probe", "temp", Urdu[6]), new("urdu-probe", "undo", Urdu[7], Folder: "desktop"),
+        new("urdu-probe", "free", Urdu[8]), new("urdu-probe", "launch", Urdu[9], App: "Notepad"), new("urdu-probe", "organize", Urdu[10], Folder: "desktop"),
+        new("urdu-probe", "temp", Urdu[11]), new("urdu-probe", "launch", Urdu[12], App: "Notepad"), new("urdu-probe", "free", Urdu[13]),
+    ];
 
     static readonly (string Spoken, string Category)[] Excludable = [("zip files", "Archives"), ("pictures", "Images"), ("pdfs", "PDFs"), ("installers", "Installers"), ("documents", "Documents"), ("music", "Audio")];
 
@@ -115,7 +127,7 @@ public static class LocalCommandCorpus
         TurnOutcome t;
         if (s.Intent == "undo")
         {
-            await rig.TypeAsync("organize my " + s.Folder);               // the change being undone (not scored)
+            await rig.TypeAsync("organize my " + s.Folder);               // (English setup step for every set, probes included)               // the change being undone (not scored)
             var providersBefore = rig.Providers.Calls;
             t = await rig.TypeAsync(s.Text);
             var after = TypedRunner.Snap(rig.Folders.Root);
@@ -215,7 +227,7 @@ public static class LocalCommandCorpus
             sets[set] = list;
         }
         var urdu = new List<Verdict>();
-        foreach (var u in Urdu) urdu.Add(await RunAsync(new Sample("urdu-probe", "probe", u), 5));
+        foreach (var u in UrduProbes()) urdu.Add(await RunAsync(u, 5));
         sets["urdu-probe"] = urdu;
         var summary = new JsonObject
         {
