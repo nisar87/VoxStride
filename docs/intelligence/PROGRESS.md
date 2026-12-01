@@ -77,3 +77,10 @@ Run 46532701463 at `35f7363` (push to `feature/integration-u7-u9`): **all jobs g
 4. **U11 independent benchmarking**: run the runnable smoke set on Windows CI with recorded results; owner/independent runs of the competitor comparison (`competitive-matrix.md`) — no superiority claims without evidence.
 5. **U12 commercial readiness**: signing and distribution (OV-10, purchase decision), installer/update hardening, privacy documentation for memory and workflows. No releases until the owner restores the release permission.
 6. **Open slices**: U3 canvas/clipboard/OCR (B09, B16, B18); U5 PDF writer (B31), OCR, charts, B32; U6 winget (G-10); U7 isolated build runner, Roslyn, PNG diagrams; U8 teaching mode; U9 OpenAI realtime.
+
+## Checkpoint 2026-12-01 04:50 PKT (main = ffb57ab)
+In flight (not on main yet):
+- U10 task UX/accessibility + owner decision P-1 (keep Live streaming; correct "audio never leaves the PC" wording; separate Live consent incl. upgrade path; always-visible listening indicator) — branch feature/u10-task-ux.
+- U11-A typed acceptance runner — branch feature/u11a-typed-acceptance (merge main, enable B33/B37/B43/B44).
+- U12-A readiness — branch feature/u12a-readiness (578b266, CI 46536314480 green): needs independent review, then merge. Open findings: L-1..L-5, IU-02/04–07, upgrade test, small privacy items (see docs/intelligence/phases/U12A.md on that branch).
+Resume: review + merge each branch in one batch, then U11 full suite/scorecard, then U12 final package (§13). A scheduled resume fires at 09:00 PKT.
