@@ -239,31 +239,28 @@ public sealed class AppHost : IAsyncDisposable
         Registry.Add(new ReadDocumentTool(Scope)).Add(new CompareDocumentsTool(Scope)).Add(new EditWorkbookTool(Scope, documentBackups)).Add(new UndoDocumentEditTool(Scope, documentBackups));
         StartupMark("documents");
         // U6: PC diagnosis (read-only, runs only when asked), Recycle-Bin-only cleanup and user hand-offs (Settings, uninstallers)
-        var pcRegistry = new ReadOnlyRegistry();
-        var pc = new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
-            new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time)
-        { Uninstall = WindowsUninstallEnvironment.Create(), MsiProductName = WindowsUninstallEnvironment.MsiProductName };
-        Registry
-            .Add(new PcCheckPerformanceTool(pc)).Add(new PcFolderSizesTool(Scope, time)).Add(new PcListStartupAppsTool(pc)).Add(new PcListInstalledAppsTool(pc))
-            .Add(new PcCheckNetworkTool(pc)).Add(new PcPowerStatusTool(pc))
-            .Add(new PcCleanupPreviewTool(pc, Scope, new WindowsKnownFolders(), new VoxStride.Core.Diagnostics.PcCleanupPlanner(new TempCleaner(time), time))).Add(new PcCleanupApplyTool(pc, Scope, new WindowsFileRemover()))
-            .Add(new PcOpenSettingsPageTool(pc)).Add(new PcUninstallAppTool(pc)).Add(new PcCheckUninstallTool(pc));
+        // Final-perf: the PC, package and code/creative families are built on first use (deferred groups, same names and
+        // order); the matched startup series attributed ~5-9 ms of this constructor to building them on every start.
+        var pc = new Lazy<PcServices>(() =>
+        {
+            var pcRegistry = new ReadOnlyRegistry();
+            return new PcServices(new WindowsPerformanceSource(), new WindowsStartupInventory(pcRegistry), new WindowsInstalledAppInventory(pcRegistry), new WindowsNetworkProbe(),
+                new WindowsPowerStatusSource(), new WindowsRecycleBinInfo(), new WindowsSettingsLauncher(), new WindowsUninstallLauncher(), drives, time)
+            { Uninstall = WindowsUninstallEnvironment.Create(), MsiProductName = WindowsUninstallEnvironment.MsiProductName };
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
+        Registry.AddDeferred(DeferredToolGroups.PcNames, () => DeferredToolGroups.Pc(() => pc.Value, Scope, new WindowsKnownFolders(), new WindowsFileRemover(), time));
         StartupMark("pc");
         // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
-        var packages = new PackageServices(new WindowsWingetHost(), pc.Apps, time)
-        { Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) };
-        Registry.Add(new AppsSearchPackagesTool(packages)).Add(new AppsInstallPackageTool(packages)).Add(new AppsUpdatePackageTool(packages)).Add(new AppsCheckPackageTool(packages));
+        Registry.AddDeferred(DeferredToolGroups.PackageNames, () => DeferredToolGroups.Packages(() => new PackageServices(new WindowsWingetHost(), pc.Value.Apps, time)
+        { Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) }));
 
         StartupMark("packages");
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated
-        // runner (none is available yet: builds are handed to the user), creative files, and the bundled SDK template capability
+        // runner (none is available yet: builds are handed to the user), creative files, labelled maps (B16), PDF combine (B31)
         var vxData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride");
-        var code = new CodeServices(Scope, new VoxStride.Core.Developer.PatchProposals(time), new VoxStride.Core.Developer.PatchBackups(Path.Combine(vxData, "patch-backups"), time),
-            new VoxStride.Core.Developer.UnavailableBuildRunner(), time, Path.Combine(vxData, "build-sandbox"));
-        Registry.Add(new CodeListFilesTool(code)).Add(new CodeReadFileTool(code)).Add(new CodeSearchTool(code)).Add(new CodeFindBuildErrorsTool(code))
-            .Add(new CodeProposePatchTool(code)).Add(new CodeApplyPatchTool(code)).Add(new CodeUndoPatchTool(code)).Add(new CodeBuildPlanTool(code)).Add(new CodeBuildCheckTool(code))
-            .Add(new CreateDiagramTool(Scope)).Add(new CreateImageCompositionTool(Scope));
-        Registry.Add(new CreateMapTool(Scope)).Add(new CombinePdfsTool(Scope));   // U11-D: labelled maps (B16), PDF combine (B31)
+        Registry.AddDeferred(DeferredToolGroups.CodeNames, () => DeferredToolGroups.Code(() => new CodeServices(Scope, new VoxStride.Core.Developer.PatchProposals(time),
+            new VoxStride.Core.Developer.PatchBackups(Path.Combine(vxData, "patch-backups"), time), new VoxStride.Core.Developer.UnavailableBuildRunner(), time, Path.Combine(vxData, "build-sandbox")), Scope));
+        // the bundled SDK template capability (registered by the capability host, eager)
         new VoxStride.Core.Sdk.CapabilityHost(Registry, Scope).Register(new TemplateCapability());
 
         StartupMark("code-sdk");

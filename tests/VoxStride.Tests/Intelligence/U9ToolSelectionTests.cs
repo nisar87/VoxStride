@@ -116,6 +116,14 @@ public sealed class U9ToolSelectionTests
     public void CatalogMatchesTheAppRegistrations()
     {
         var host = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Desktop", "AppHost.cs"));
+        // final-perf: families AppHost registers as deferred groups are constructed in DeferredToolGroups (only the groups it uses)
+        var groups = File.ReadAllText(Path.Combine(Benchmark.RepoRoot, "src", "VoxStride.Core", "Tools", "DeferredToolGroups.cs"));
+        foreach (Match g in Regex.Matches(host, @"DeferredToolGroups\.(\w+)\("))
+        {
+            var body = Regex.Match(groups, @"public static IReadOnlyList<ITool> " + g.Groups[1].Value + @"\(.*?\n    \}", RegexOptions.Singleline);
+            Assert.True(body.Success, "AppHost uses DeferredToolGroups." + g.Groups[1].Value + ", which was not found");
+            host += "\n" + body.Value;
+        }
         // namespace-qualified registrations (new VoxStride.Core.Workflows.SaveWorkflowTool(...)) count too, and every SDK
         // capability registered through CapabilityHost appears as its adapter type (integration U7-U9)
         var registered = Regex.Matches(host, @"new (?:\w+\.)*(\w+Tool)\(").Select(m => m.Groups[1].Value)

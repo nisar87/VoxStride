@@ -49,19 +49,61 @@ public interface ITool
 
 public sealed class ToolRegistry
 {
-    private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);
+    private static readonly System.Text.RegularExpressions.Regex ValidName = new("^[a-z][a-z0-9_]{2,63}$");
+    // insertion order is registration order (deferred entries keep their place)
+    private readonly Dictionary<string, Lazy<ITool>> _tools = new(StringComparer.Ordinal);
 
     public ToolRegistry Add(ITool tool)
     {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(tool.Definition.Name, "^[a-z][a-z0-9_]{2,63}$"))
-            throw new ArgumentException($"Invalid tool name '{tool.Definition.Name}'.");
-        if (tool.Definition.Risk == RiskTier.Prohibited) throw new ArgumentException("Prohibited tools cannot be registered.");
-        _tools.Add(tool.Definition.Name, tool);
+        Check(tool);
+        _tools.Add(tool.Definition.Name, new Lazy<ITool>(tool));
         return this;
     }
 
-    public bool TryGet(string name, out ITool tool) => _tools.TryGetValue(name, out tool!);
-    public IReadOnlyList<ToolDefinition> Definitions => _tools.Values.Select(t => t.Definition).ToList();
+    /// <summary>
+    /// Final-perf (startup): registers a group of tools under fixed names whose services and tool objects are built the
+    /// first time any of them is needed (a dispatch, or a listing of definitions), not while the app starts. The names are
+    /// declared up front so routing, tool selection and allow-lists see them at once; when the group is built, its tools
+    /// must have exactly these names and pass the same checks as <see cref="Add"/>, or nothing in it can be used.
+    /// </summary>
+    public ToolRegistry AddDeferred(IReadOnlyList<string> names, Func<IReadOnlyList<ITool>> create)
+    {
+        foreach (var n in names)
+            if (!ValidName.IsMatch(n)) throw new ArgumentException($"Invalid tool name '{n}'.");
+        var group = new Lazy<IReadOnlyDictionary<string, ITool>>(() =>
+        {
+            var built = create();
+            foreach (var t in built) Check(t);
+            var byName = built.ToDictionary(t => t.Definition.Name, StringComparer.Ordinal);
+            if (byName.Count != built.Count || !names.All(byName.ContainsKey) || byName.Count != names.Count)
+                throw new InvalidOperationException($"Deferred tool group built [{string.Join(", ", built.Select(t => t.Definition.Name))}], declared [{string.Join(", ", names)}].");
+            return byName;
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
+        foreach (var n in names) _tools.Add(n, new Lazy<ITool>(() => group.Value[n], LazyThreadSafetyMode.ExecutionAndPublication));
+        return this;
+    }
+
+    private static void Check(ITool tool)
+    {
+        if (!ValidName.IsMatch(tool.Definition.Name))
+            throw new ArgumentException($"Invalid tool name '{tool.Definition.Name}'.");
+        if (tool.Definition.Risk == RiskTier.Prohibited) throw new ArgumentException("Prohibited tools cannot be registered.");
+    }
+
+    public bool TryGet(string name, out ITool tool)
+    {
+        if (_tools.TryGetValue(name, out var t)) { tool = t.Value; return true; }
+        tool = null!;
+        return false;
+    }
+
+    /// <summary>Registered names in registration order, without building deferred tools.</summary>
+    public IReadOnlyList<string> Names => _tools.Keys.ToList();
+
+    /// <summary>For tests: has this tool been built?</summary>
+    internal bool IsBuilt(string name) => _tools.TryGetValue(name, out var t) && t.IsValueCreated;
+
+    public IReadOnlyList<ToolDefinition> Definitions => _tools.Values.Select(t => t.Value.Definition).ToList();
     public IReadOnlyList<ToolDefinition> Select(IEnumerable<string> names) =>
-        names.Where(_tools.ContainsKey).Select(n => _tools[n].Definition).ToList();
+        names.Where(_tools.ContainsKey).Select(n => _tools[n].Value.Definition).ToList();
 }

@@ -175,7 +175,7 @@ public sealed class RunCoordinator(
         catch (Exception ex) { Log.Error("route", "router threw; sending to the AI instead", ex); route = RouteDecision.Cloud("router error"); }
         lat.Mark("t_route");
         var provider = route.Kind == RouteKind.Cloud ? providers.Current() : null;
-        var allowed = route.Kind == RouteKind.Direct ? ToolsFor(route.Recipes) : registry.Definitions.Select(d => d.Name).ToList();
+        var allowed = route.Kind == RouteKind.Direct ? ToolsFor(route.Recipes) : registry.Names.ToList();
         var readOnly = command.InputMode == InputMode.VoiceNatural;
         if (readOnly)
         {
