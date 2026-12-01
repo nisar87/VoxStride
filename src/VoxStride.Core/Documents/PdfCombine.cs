@@ -97,9 +97,21 @@ public sealed partial class PdfTextExtractor
 /// Combines PDFs page by page, in the order given, into a NEW classic PDF (U11-D, B31): every page and everything it
 /// refers to (contents, fonts, images, resources) is copied with new object numbers; stream bytes are copied exactly
 /// (never decoded or re-encoded); the result has a fresh catalogue, page tree and cross-reference table. Document-level
-/// extras (outlines, form fields, tags, signatures, JavaScript, open actions) are NOT carried over, so nothing active from
-/// a source runs in the copy. Bounded: files, pages, objects and output size; encrypted or damaged inputs are refused.
+/// extras (outlines, form fields, tags, signatures, JavaScript, open actions, embedded files) are NOT carried over.
+/// Everything copied is sanitized by an allow-list (U11-D review, critical): annotations only of the subtypes in
+/// <see cref="SafeAnnotations"/>; actions only GoTo and URI with an http, https or mailto address (anything else, e.g.
+/// JavaScript, Launch, ImportData, GoToE/GoToR, Submit/ResetForm, Hide, Rendition, Sound, Movie, becomes null); every
+/// additional-action (/AA), JavaScript, embedded-file, XFA, form and name-tree key is removed wherever it appears; streams
+/// typed as embedded files or JavaScript are not copied. So nothing active from a source runs in the copy.
+/// Bounded: files, pages, objects and output size; encrypted or damaged inputs are refused.
 /// </summary>
+/// <summary>A combine refused because of one input (its 0-based index), with the reader's code (encrypted, corrupt, …).</summary>
+public sealed class PdfInputRejectedException(int input, string code, string message) : Exception(message)
+{
+    public int Input { get; } = input;
+    public string Code { get; } = code;
+}
+
 public static class PdfCombiner
 {
     public const int MaxFiles = 20;
@@ -107,8 +119,39 @@ public static class PdfCombiner
     /// <summary>Page keys that tie a page to its source document's structure or run something; not copied.</summary>
     private static readonly HashSet<string> DroppedPageKeys = new(StringComparer.Ordinal) { "Parent", "B", "StructParents", "AA", "PieceInfo", "Thumb", "Metadata" };
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    /// <summary>Annotation subtypes that are copied (markup and links); everything else (Widget, FileAttachment, Screen,
+    /// Movie, Sound, RichMedia, 3D, …) is dropped.</summary>
+    public static readonly IReadOnlySet<string> SafeAnnotations = new HashSet<string>(StringComparer.Ordinal)
+        { "Link", "Text", "Highlight", "Underline", "StrikeOut", "Squiggly", "Square", "Circle", "Line", "Polygon", "PolyLine", "Ink", "FreeText", "Popup" };
+    /// <summary>Keys removed from every dictionary that is copied.</summary>
+    private static readonly HashSet<string> DroppedKeys = new(StringComparer.Ordinal)
+        { "AA", "OpenAction", "JS", "JavaScript", "EmbeddedFiles", "EF", "RF", "XFA", "AcroForm", "Names", "Next", "RichMediaContent", "RichMediaSettings", "3DD" };
+    /// <summary>Every action type of ISO 32000-2 (so an /S that names one marks the dictionary as an action).</summary>
+    private static readonly HashSet<string> ActionTypes = new(StringComparer.Ordinal)
+        { "GoTo", "GoToR", "GoToE", "GoToDp", "Launch", "Thread", "URI", "Sound", "Movie", "Hide", "Named", "SubmitForm", "ResetForm", "ImportData", "JavaScript", "SetOCGState", "Rendition", "Trans", "GoTo3DView", "RichMediaExecute" };
 
-    public sealed record Result(byte[] Bytes, int Pages, IReadOnlyList<int> PagesPerFile, bool DroppedExtras);
+    /// <summary>Counts what the sanitizer removed (reported to the user).</summary>
+    public sealed class Removed { public int Items; }
+
+    /// <summary>True for a dictionary that must not be copied: a non-allow-listed annotation, an action other than GoTo
+    /// or a web/mail URI, or an embedded-file / JavaScript object.</summary>
+    internal static bool Unsafe(PdfTextExtractor.PdfDict d)
+    {
+        var type = (d.GetValueOrDefault("Type") as PdfTextExtractor.PdfName)?.Value;
+        var sub = (d.GetValueOrDefault("Subtype") as PdfTextExtractor.PdfName)?.Value;
+        if (type is "EmbeddedFile" or "Filespec" || sub is "JavaScript") return true;
+        if ((type == "Annot" || d.ContainsKey("Rect")) && sub is not null && !SafeAnnotations.Contains(sub)) return true;
+        if (d.GetValueOrDefault("S") is PdfTextExtractor.PdfName { Value: var s } && (type == "Action" || ActionTypes.Contains(s)))
+        {
+            if (s == "GoTo") return false;
+            if (s != "URI" || d.GetValueOrDefault("URI") is not byte[] uri) return true;
+            var u = Encoding.Latin1.GetString(uri).Trim();
+            return !(u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
+        }
+        return false;
+    }
+
+    public sealed record Result(byte[] Bytes, int Pages, IReadOnlyList<int> PagesPerFile, bool DroppedExtras, int RemovedActiveItems = 0);
 
     public static Result Combine(IReadOnlyList<byte[]> inputs, DocumentLimits limits, CancellationToken ct)
     {
@@ -119,10 +162,13 @@ public static class PdfCombiner
         var pageNums = new List<int>();
         var perFile = new List<int>();
         var dropped = false;
+        var removed = new Removed();
         long size = 0;
-        foreach (var bytes in inputs)
+        for (var fi = 0; fi < inputs.Count; fi++)
         {
-            var (pdf, pages) = PdfTextExtractor.OpenPages(bytes, budget);
+          try
+          {
+            var (pdf, pages) = PdfTextExtractor.OpenPages(inputs[fi], budget);
             if (pageNums.Count + pages.Count > limits.MaxPdfPages) throw new DocumentRejectedException("too_large", $"Together the PDFs have more than {limits.MaxPdfPages} pages.");
             var map = new Dictionary<int, int>();
             var queue = new Queue<int>();
@@ -152,9 +198,16 @@ public static class PdfCombiner
                 foreach (var (k, v) in page)
                     if (!DroppedPageKeys.Contains(k)) copy[k] = v;
                     else if (k != "Parent") dropped = true;
+                // annotations: only allow-listed ones are referenced from the copy at all (the others are never copied)
+                if (pdf.Resolve(copy.GetValueOrDefault("Annots")) is List<object?> annots)
+                {
+                    var keep = annots.Where(a => pdf.Resolve(a) is PdfTextExtractor.PdfDict ad && !Unsafe(ad)).ToList();
+                    removed.Items += annots.Count - keep.Count;
+                    if (keep.Count > 0) copy["Annots"] = keep; else copy.Remove("Annots");
+                }
                 copy["Parent"] = new PdfTextExtractor.PdfRef(2, 0);
                 var sb = new StringBuilder();
-                Write(sb, copy, Map);
+                Write(sb, copy, Map, removed);
                 objects[slots[pi] - 1] = Encoding.Latin1.GetBytes(sb.ToString());
                 pageNums.Add(slots[pi]);
                 // drain the objects this page needs before the next page (keeps object order close to page order)
@@ -167,12 +220,16 @@ public static class PdfCombiner
                     byte[]? stream = null;
                     switch (obj)
                     {
+                        case PdfTextExtractor.PdfStream s when Unsafe(s.Dict):
+                            removed.Items++;
+                            body.Append("null");      // an embedded file or script stream: its bytes are not copied
+                            break;
                         case PdfTextExtractor.PdfStream s:
                             stream = pdf.StreamBytes(s);
                             var d = new PdfTextExtractor.PdfDict();
                             foreach (var (k, v) in s.Dict) if (k != "Length") d[k] = v;
                             d["Length"] = (double)stream.Length;
-                            Write(body, d, Map);
+                            Write(body, d, Map, removed);
                             break;
                         case null when !pdf.Exists(src):
                             throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (a part is missing).");
@@ -180,7 +237,7 @@ public static class PdfCombiner
                             // a present object that doesn't parse: damaged, unless it really is the null object
                             throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (a part couldn't be read).");
                         default:
-                            Write(body, obj, Map);
+                            Write(body, obj, Map, removed);
                             break;
                     }
                     var head = Encoding.Latin1.GetBytes(body.ToString());
@@ -190,11 +247,14 @@ public static class PdfCombiner
                 }
             }
             perFile.Add(pages.Count);
+          }
+          // the input that failed is named by its index (one pass, one shared budget; nothing is re-read to find it)
+          catch (DocumentRejectedException ex) { throw new PdfInputRejectedException(fi, ex.Code, ex.Message); }
         }
         objects[0] = Encoding.ASCII.GetBytes("<< /Type /Catalog /Pages 2 0 R >>");
         objects[1] = Encoding.ASCII.GetBytes($"<< /Type /Pages /Kids [{string.Join(" ", pageNums.Select(n => n.ToString(Inv) + " 0 R"))}] /Count {pageNums.Count.ToString(Inv)} >>");
         using var ms = new MemoryStream();
-        ms.Write("%PDF-1.7\n%âãÏÓ\n"u8.Length > 0 ? Encoding.Latin1.GetBytes("%PDF-1.7\n%âãÏÓ\n") : []);
+        ms.Write(Encoding.Latin1.GetBytes("%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n"));
         var offsets = new long[objects.Count];
         for (var i = 0; i < objects.Count; i++)
         {
@@ -210,11 +270,11 @@ public static class PdfCombiner
         var id = Convert.ToHexString(SHA256.HashData(ms.GetBuffer().AsSpan(0, (int)ms.Length)))[..32];
         x.Append($"trailer\n<< /Size {(objects.Count + 1).ToString(Inv)} /Root 1 0 R /ID [<{id}> <{id}>] >>\nstartxref\n{xref.ToString(Inv)}\n%%EOF\n");
         ms.Write(Encoding.ASCII.GetBytes(x.ToString()));
-        return new Result(ms.ToArray(), pageNums.Count, perFile, dropped);
+        return new Result(ms.ToArray(), pageNums.Count, perFile, dropped, removed.Items);
     }
 
     /// <summary>Serializes a parsed value; references are renumbered through <paramref name="map"/>.</summary>
-    private static void Write(StringBuilder sb, object? v, Func<int, int> map, int depth = 0)
+    private static void Write(StringBuilder sb, object? v, Func<int, int> map, Removed removed, int depth = 0)
     {
         if (depth > 64) throw new DocumentRejectedException("corrupt", "One of the PDFs is damaged (nested too deeply).");
         switch (v)
@@ -241,12 +301,17 @@ public static class PdfCombiner
             case PdfTextExtractor.PdfRef r: sb.Append(map(r.Num).ToString(Inv)).Append(" 0 R"); break;
             case List<object?> list:
                 sb.Append('[');
-                for (var i = 0; i < list.Count; i++) { if (i > 0) sb.Append(' '); Write(sb, list[i], map, depth + 1); }
+                for (var i = 0; i < list.Count; i++) { if (i > 0) sb.Append(' '); Write(sb, list[i], map, removed, depth + 1); }
                 sb.Append(']');
                 break;
             case PdfTextExtractor.PdfDict dict:
+                if (Unsafe(dict)) { removed.Items++; sb.Append("null"); break; }
                 sb.Append("<<");
-                foreach (var (k, val) in dict) { sb.Append(' '); Write(sb, new PdfTextExtractor.PdfName(k), map, depth + 1); sb.Append(' '); Write(sb, val, map, depth + 1); }
+                foreach (var (k, val) in dict)
+                {
+                    if (DroppedKeys.Contains(k)) { removed.Items++; continue; }
+                    sb.Append(' '); Write(sb, new PdfTextExtractor.PdfName(k), map, removed, depth + 1); sb.Append(' '); Write(sb, val, map, removed, depth + 1);
+                }
                 sb.Append(" >>");
                 break;
             default:

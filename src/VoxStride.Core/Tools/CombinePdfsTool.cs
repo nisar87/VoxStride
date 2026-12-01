@@ -20,7 +20,8 @@ public sealed class CombinePdfsTool(FileScope scope, DocumentLimits? limits = nu
 
     public override ToolDefinition Definition { get; } = new(
         "files_combine_pdfs",
-        "Combine 2 to 20 PDF files, in the order given, into a NEW PDF file (a copy; the originals are not changed). Pages are copied as they are; bookmarks, form fields and signatures are not carried over. " +
+        "Combine 2 to 20 PDF files, in the order given, into a NEW PDF file (a copy; the originals are not changed). Page content is copied as it is; links inside the document and to web/mail addresses are kept; " +
+        "scripts, launch actions, attachments, form fields, media, bookmarks and signatures are removed. " +
         "Password-protected or damaged PDFs are refused. Use files_search to find the files and put them in the order the user wants. Never overwrites.",
         Schema.Object(
             ("files", Schema.Array("The PDFs in the order their pages should appear", Schema.Str("A PDF file, e.g. 'Documents\\\\Scans\\\\part 1.pdf'", null, 400), PdfCombiner.MaxFiles), true),
@@ -54,24 +55,12 @@ public sealed class CombinePdfsTool(FileScope scope, DocumentLimits? limits = nu
             ctx.Items["target"] = target; ctx.Items["bytes"] = r.Bytes; ctx.Items["result"] = r; ctx.Items["expected"] = expected;
             ctx.Items["sources"] = paths; ctx.Items["hashes"] = hashes;
         }
-        catch (DocumentRejectedException ex)
+        catch (PdfInputRejectedException ex)
         {
-            var which = WhichFails(inputs, paths, ct);
-            return ToolValidation.Invalid(ex.Code, (which is null ? "" : which + ": ") + ex.Message + " Nothing was saved.");
+            return ToolValidation.Invalid(ex.Code, Path.GetFileName(paths[ex.Input]) + ": " + ex.Message + " Nothing was saved.");
         }
+        catch (DocumentRejectedException ex) { return ToolValidation.Invalid(ex.Code, ex.Message + " Nothing was saved."); }
         return ToolValidation.Valid();
-    }
-
-    /// <summary>Names the first input the reader refuses on its own (for a clear message).</summary>
-    private string? WhichFails(List<byte[]> inputs, List<string> paths, CancellationToken ct)
-    {
-        for (var i = 0; i < inputs.Count; i++)
-        {
-            // the full copy of that one file (with itself) runs every check the combine runs
-            try { PdfCombiner.Combine([inputs[i], inputs[i]], _limits, ct); }
-            catch (DocumentRejectedException) { return Path.GetFileName(paths[i]); }
-        }
-        return null;
     }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
@@ -85,7 +74,9 @@ public sealed class CombinePdfsTool(FileScope scope, DocumentLimits? limits = nu
         {
             ["path"] = target, ["pages"] = r.Pages,
             ["order"] = new JsonArray(sources.Select((s, i) => (JsonNode)new JsonObject { ["file"] = Path.GetFileName(s), ["pages"] = r.PagesPerFile[i] }).ToArray()),
-            ["note"] = "Pages copied as they are; bookmarks, form fields, signatures and document scripts were not carried over." + (r.DroppedExtras ? " Some page extras (thumbnails, page actions) were left out." : ""),
+            ["removedActiveItems"] = r.RemovedActiveItems,
+            ["note"] = "Page content copied as it is; links inside the document and to web/mail addresses kept. Bookmarks, form fields, signatures, scripts, launch actions, attachments and media were not carried over." +
+                (r.RemovedActiveItems > 0 ? $" {r.RemovedActiveItems} active or embedded item(s) were removed from the pages." : "") + (r.DroppedExtras ? " Some page extras (thumbnails, page actions) were left out." : ""),
         };
         return ToolResult.Ok(state, $"I combined {sources.Count} PDFs ({r.Pages} pages) into {Path.GetFileName(target)}.", false, [target]);
     }
