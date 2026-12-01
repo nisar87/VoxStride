@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["feature/readme-screenshots"]
+    paths-ignore: ["README.md", "docs/**"]
 
 permissions:
   contents: read
