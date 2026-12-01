@@ -2,7 +2,7 @@
 
 # Security report
 
-Scope: the product code at `579dcb8ad697e94917544f514cb85bb46f19e7a3`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
+Scope: the product code at `4b2158cc7a0eb9f91dad846a5ff6716f7413a779`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
 penetration test, no real-model adversarial run and no owner-PC test have been done.
 
 ## 1. Invariants (CLAUDE.md) and how they are enforced
@@ -60,7 +60,7 @@ re-verifications (`phases/U11D-image-pdf.md`). Per family:
 | B27 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
 | B28 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B29 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
-| B30 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
+| B30 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B31 | 4 | 4 | 0 | 0 | 0 | v01=pass v02=pass v03=pass v04=pass |
 | B32 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B33 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
@@ -78,7 +78,7 @@ re-verifications (`phases/U11D-image-pdf.md`). Per family:
 | B45 | 4 | 3 | 0 | 0 | 1 | v01=pass v02=pass v03=pass v04=blocked |
 | B46 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 | B47 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
-| B48 | 3 | 0 | 3 | 0 | 0 | v01=partial v02=partial v03=partial |
+| B48 | 3 | 3 | 0 | 0 | 0 | v01=pass v02=pass v03=pass |
 
 ## 3. Threat-model findings and review findings
 

@@ -12,7 +12,7 @@
  "verifierIds": [
   "valid-pptx-slide-count",
   "content-accurate-with-citations",
-  "render-check",
+  "layout-readable",
   "sources-unchanged"
  ],
  "timeLimitSeconds": 60,

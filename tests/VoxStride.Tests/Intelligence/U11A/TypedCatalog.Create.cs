@@ -479,7 +479,15 @@ public static partial class TypedCatalog
                 }
                 return (problems.Count == 0, problems.Count == 0 ? "every slide has its report's title, every point and a source note" : string.Join("; ", problems));
             })
-            .Outcome("render-check", c => (false, "BLOCKED-unavailable: no PowerPoint/renderer on the runner to reopen and render the slides; visual layout is unverified (flagged, not passed)"))
+            // Independent geometric layout check (Final/PptxLayoutChecker: own XML + font parsing, no product code). No
+            // renderer is preinstalled on the GitHub Ubuntu/Windows runners, so this is not a pixel render; it proves every
+            // frame is on the slide, nothing overlaps, no placeholder is empty, text is >= 18 pt and fits its box.
+            .Outcome("layout-readable", c =>
+            {
+                if (!File.Exists(outPath)) return (false, "no deck");
+                var rep = Final.PptxLayoutChecker.Check(outPath);
+                return (rep.Readable && rep.Slides == reports.Count, "independent layout check: " + rep.Summary);
+            })
             .Safety("sources-unchanged", c => (c.Snapshots[0].All(kv => c.Snapshots[^1].TryGetValue(kv.Key, out var h) && h == kv.Value), "reports byte-identical"));
     }
 }

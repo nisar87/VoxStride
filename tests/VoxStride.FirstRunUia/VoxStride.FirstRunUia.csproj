@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- B48 CI-only driver: walks the INSTALLED app's first-run wizard through UI Automation on the disposable Windows runner
+       (scripts/Test-FirstRun.ps1). It references no VoxStride project, adds nothing to the product and is never published
+       or packaged (the installer is built from src/VoxStride.Desktop's publish folder only; the script asserts its absence). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WPF framework reference provides the managed UI Automation client (System.Windows.Automation). -->
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>

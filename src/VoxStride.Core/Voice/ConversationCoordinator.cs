@@ -77,6 +77,9 @@ public sealed class ConversationCoordinator : IAsyncDisposable
     private readonly List<string> _context = [];
 
     public AgentState State { get; private set; } = AgentState.Standby;
+    // B48: mute is about the microphone; a typed command is still an explicit commit and runs while muted (the state
+    // returns to Muted afterwards and nothing starts listening).
+    private bool _muted;
     public string DisplayTranscript { get; private set; } = "";
     public string InterimTranscript { get; private set; } = "";
     public bool AwaitingExecuteConfirmation { get; private set; }
@@ -136,6 +139,7 @@ public sealed class ConversationCoordinator : IAsyncDisposable
 
             case Mute m:
                 Log.Info("voice", $"input mute={m.On} state={State}");
+                _muted = m.On;
                 if (m.On)
                 {
                     if (State is AgentState.Listening or AgentState.Clarifying or AgentState.Finalizing) await DiscardAsync("Muted. Your unfinished instruction was discarded.", "muted");
@@ -152,12 +156,12 @@ public sealed class ConversationCoordinator : IAsyncDisposable
                     if (_runActive) { await _sink.CancelActiveAsync("session-locked"); Notice?.Invoke("Screen locked — the task was stopped. No new actions will run."); }
                     if (State != AgentState.Muted) SetState(AgentState.Paused);
                 }
-                else if (State == AgentState.Paused && !_runActive) SetState(AgentState.Standby);
+                else if (State == AgentState.Paused && !_runActive) SetState(_muted ? AgentState.Muted : AgentState.Standby);
                 break;
 
             case Activate a:
                 Log.Info("voice", $"input activate source={a.Source} state={State} runActive={_runActive}" + (a.TrailingText is null ? "" : " trailing=" + Log.Text(a.TrailingText)));
-                if (State is AgentState.Muted or AgentState.Paused) { Log.Info("voice", $"activate ignored: {State}"); break; }
+                if (_muted || State is AgentState.Muted or AgentState.Paused) { Log.Info("voice", $"activate ignored: {(_muted ? "muted" : State)}"); break; }
                 if (_runActive && IsStopPhrase(a.TrailingText)) { await StopRunAsync("spoken stop after the wake word"); break; }
                 if (_runActive || State is AgentState.Listening or AgentState.Finalizing or AgentState.Clarifying) { Log.Info("voice", $"activate ignored: already busy ({State}, runActive={_runActive})"); break; } // no second task
                 await StartListeningAsync(a.Source);
@@ -214,7 +218,7 @@ public sealed class ConversationCoordinator : IAsyncDisposable
             case Typed ty:
                 Log.Info("voice", $"input typed state={State} text={Log.Text(ty.Text)}");
                 if (_runActive && IsStopPhrase(ty.Text)) { await StopRunAsync("typed stop"); break; }
-                if (_runActive || State is AgentState.Muted or AgentState.Paused or AgentState.Finalizing) { Log.Info("voice", "typed ignored: busy"); Notice?.Invoke("Busy — finish or cancel the current task first."); break; }
+                if (_runActive || State is AgentState.Paused or AgentState.Finalizing) { Log.Info("voice", "typed ignored: busy"); Notice?.Invoke("Busy — finish or cancel the current task first."); break; }
                 if (State is AgentState.Listening or AgentState.Clarifying) { await _recognizer.StopAsync(TimeSpan.Zero, CancellationToken.None); _buffer = null; }
                 Commit(ty.Text.Trim(), InputMode.Typed, Guid.NewGuid());
                 break;
@@ -275,7 +279,8 @@ public sealed class ConversationCoordinator : IAsyncDisposable
                 Log.Info("voice", $"run finished success={r.Summary.Success}");
                 _runActive = false;
                 _lastRunEnd = _time.GetUtcNow();
-                if (State is not (AgentState.Muted or AgentState.Paused or AgentState.Listening)) SetState(AgentState.Standby, "run finished");
+                if (_muted && State is not (AgentState.Muted or AgentState.Paused)) SetState(AgentState.Muted, "run finished (still muted)");
+                else if (State is not (AgentState.Muted or AgentState.Paused or AgentState.Listening)) SetState(AgentState.Standby, "run finished");
                 break;
 
             case RecognizerFailed rf:
