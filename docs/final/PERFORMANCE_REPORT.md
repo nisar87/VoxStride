@@ -19,6 +19,9 @@ Gates (unchanged, never raised): working set < 180 MB and CPU < 2 % before and a
 | 46673282556 | `92d06bd` | cpu=0.27% ws=159.7 MB private=64.3 MB | cpu=0.88% ws=144.2 MB private=55.6 MB | cpu=0.49% ws=129.1MB private=50.5MB | cpu=0.66% ws=135.4MB private=56.7MB | cpu=10.62% ws=235.8MB private=148.9MB | cpu=3.14% ws=264.2MB private=188MB |
 | 46687152572 | `73b7a0e` | cpu=0.3% ws=152.9 MB private=59.7 MB | cpu=0.96% ws=139.4 MB private=51.5 MB | cpu=0.51% ws=126.8MB private=48.3MB | cpu=0.49% ws=129.5MB private=49.9MB | cpu=10.52% ws=230.5MB private=145MB | cpu=3.1% ws=259.3MB private=183.5MB |
 | 46694862458 | `8e02b87` | cpu=0.26% ws=153.7 MB private=60 MB | cpu=0.97% ws=139.4 MB private=51.4 MB | cpu=0.46% ws=127.9MB private=49.4MB | cpu=0.57% ws=134.6MB private=55.6MB | cpu=9.97% ws=222.4MB private=136.4MB | cpu=2.68% ws=259MB private=182.2MB |
+| 46708082475 | `90217ad` | cpu=0.33% ws=153.6 MB private=60 MB | cpu=1% ws=139 MB private=51.3 MB | cpu=0.35% ws=125.7MB private=46.8MB | cpu=0.53% ws=129.8MB private=50.2MB | cpu=10.04% ws=222.4MB private=136.1MB | cpu=3.07% ws=259.1MB private=183.3MB |
+| 46714318215 | `064135b` | cpu=0.32% ws=152.8 MB private=59.4 MB | cpu=0.95% ws=138.3 MB private=51.4 MB | cpu=0.46% ws=125MB private=46MB | cpu=0.69% ws=129.5MB private=51.4MB | cpu=10.74% ws=221.2MB private=135.2MB | cpu=3.36% ws=258.7MB private=183.1MB |
+| 46718706116 | `94a3683` | cpu=0.22% ws=152.8 MB private=59.2 MB | cpu=0.9% ws=139.2 MB private=51.7 MB | cpu=0.46% ws=124.4MB private=46.3MB | cpu=0.39% ws=130.5MB private=53.3MB | cpu=8.05% ws=231.6MB private=145.5MB | cpu=2.47% ws=258.1MB private=183.3MB |
 | 46424666391 | `d133566` | cpu=1.05% ws=177.6 MB (default idle gate) | — | 0.29% / 129.1 MB / 46.7 MB | 0.69% / 144.3 MB / 63.1 MB | 9.79% / 224.8 MB / 134.3 MB | 3.07% / 260.2 MB / 180.8 MB |
 | 46530535446 | `8304157` | cpu=0.25% ws=148.5 MB private=55.8 MB | cpu=0.81% ws=137.3 MB private=50.6 MB | 0.42% / 128.9 / 54.0 | 0.61% / 133.1 / 55.5 | 8.40% / 230.0 / 145.4 | 2.71% / 256.4 / 182.2 |
 | 46600253021 | `d24ea45` | cpu=0.21% ws=160 MB private=64.3 MB | cpu=0.87% ws=142.8 MB private=54.6 MB | — | — | — | — |
@@ -36,6 +39,9 @@ Start state of the first gate: `FirstRunCompleted=False CharacterMode=classic Co
 | 46673282556 | `92d06bd` | 435.2 | 97.3 | 52.3 / 220.5 (n=30) | 0.3 | 428, 440, 495 | 11 states; frame time at 360x450: median 117.0 ms, p95 146.0 ms (software WARP, no GPU); 8 states; frame time at 360x450: median 4.9 ms, p95 5.4 ms (software WARP, no GPU) |
 | 46687152572 | `73b7a0e` | 257.6 | 81.9 | 8.9 / 11.7 (n=30) | 0.3 | 386, 411, 514 | 11 states; frame time at 360x450: median 92.9 ms, p95 106.4 ms (software WARP, no GPU); 8 states; frame time at 360x450: median 5.0 ms, p95 6.6 ms (software WARP, no GPU) |
 | 46694862458 | `8e02b87` | 282.0 | 86.3 | 12.9 / 16.6 (n=30) | 0.3 | 391, 396, 452 | 11 states; frame time at 360x450: median 86.4 ms, p95 99.8 ms (software WARP, no GPU); 8 states; frame time at 360x450: median 4.8 ms, p95 5.4 ms (software WARP, no GPU) |
+| 46708082475 | `90217ad` | 330.9 | 85.8 | 8.6 / 12.9 (n=30) | 0.5 | 410, 413, 490 | 11 states; frame time at 360x450: median 97.3 ms, p95 132.6 ms (software WARP, no GPU); 8 states; frame time at 360x450: median 6.3 ms, p95 7.1 ms (software WARP, no GPU) |
+| 46714318215 | `064135b` | 278.5 | 85.3 | 10.7 / 17.1 (n=30) | 0.3 | 385, 387, 517 | 11 states; frame time at 360x450: median 88.0 ms, p95 103.0 ms (software WARP, no GPU); 8 states; frame time at 360x450: median 4.9 ms, p95 6.5 ms (software WARP, no GPU) |
+| 46718706116 | `94a3683` | 211.4 | 85.4 | 8.8 / 23.9 (n=30) | 0.3 | 302, 313, 384 | 11 states; frame time at 360x450: median 71.9 ms, p95 81.4 ms (software WARP, no GPU); 8 states; frame time at 360x450: median 4.0 ms, p95 4.2 ms (software WARP, no GPU) |
 
 Two runs of the same commit differ a lot (startup 184.6 vs 333.2 ms;
 direct command p95 11 vs 18.7 ms): this is
@@ -55,12 +61,15 @@ Baseline `d133566` (run 46424666391): startup 319.9 ms, direct command p50 9.5 /
 | 46673282556 | 63 | passed 63 | none | UIA windows=3 elements=143 findings=0 |
 | 46687152572 | 63 | passed 63 | none | UIA windows=3 elements=143 findings=0 |
 | 46694862458 | 63 | passed 63 | none | UIA windows=3 elements=143 findings=0 |
+| 46708082475 | 63 | passed 63 | none | UIA windows=3 elements=143 findings=0 |
+| 46714318215 | 63 | passed 63 | none | UIA windows=3 elements=143 findings=0 |
+| 46718706116 | 63 | passed 63 | none | UIA windows=3 elements=143 findings=0 |
 
 ## 4. Local orchestration latency
 
-Commit ack p95 2.773 ms, task enqueue p95 6.952 ms, status
-read p95 0.124 ms, Stop → Cancelled p95 0.318 ms
-(`MEASUREMENTS.md` §3). Tool selection: n=1240 p50=0.026 ms p95=0.037 ms max=0.085 ms.
+Commit ack p95 2.06 ms, task enqueue p95 7.138 ms, status
+read p95 0.141 ms, Stop → Cancelled p95 0.327 ms
+(`MEASUREMENTS.md` §3). Tool selection: n=1240 p50=0.026 ms p95=0.045 ms max=0.232 ms.
 
 ## 5. Not measured
 
@@ -78,6 +87,9 @@ startup series (only single samples exist).
 | [46673282556](https://github.com/nisar87/VoxStride/actions/runs/46673282556) | `92d06bd` | feature/final-perf | success | VoxStride.Tests.dll 1696/1696; VoxStride.Tests.Persistence.dll 6/6; windows-run-1 6/6; windows-run-2 1696/1696; windows-run-3 76/76 |  |
 | [46687152572](https://github.com/nisar87/VoxStride/actions/runs/46687152572) | `73b7a0e` | feature/final-perf | success | VoxStride.Tests.dll 1697/1697; VoxStride.Tests.Persistence.dll 6/6; windows-run-1 6/6; windows-run-2 1697/1697; windows-run-3 76/76 |  |
 | [46694862458](https://github.com/nisar87/VoxStride/actions/runs/46694862458) | `8e02b87` | feature/final-perf | success | VoxStride.Tests.dll 1800/1800; VoxStride.Tests.Persistence.dll 6/6; windows-run-1 6/6; windows-run-2 1800/1800; windows-run-3 76/76 |  |
+| [46708082475](https://github.com/nisar87/VoxStride/actions/runs/46708082475) | `90217ad` | feature/final-perf | failure | windows-run-1 6/6; windows-run-2 1820/1820; windows-run-3 76/76 |  |
+| [46714318215](https://github.com/nisar87/VoxStride/actions/runs/46714318215) | `064135b` | feature/final-perf | success | VoxStride.Tests.dll 1824/1824; VoxStride.Tests.Persistence.dll 6/6; windows-run-1 6/6; windows-run-2 1824/1824; windows-run-3 76/76 |  |
+| [46718706116](https://github.com/nisar87/VoxStride/actions/runs/46718706116) | `94a3683` | feature/final-perf | success | VoxStride.Tests.dll 1825/1825; VoxStride.Tests.Persistence.dll 6/6; windows-run-1 6/6; windows-run-2 1825/1825; windows-run-3 76/76 |  |
 | [46424666391](https://github.com/nisar87/VoxStride/actions/runs/46424666391) | `d133566` | main | success | Core 577/577, persistence 5/5, Windows integration 35/35 | U0 performance baseline (`PERFORMANCE_BASELINE.md`) (recorded from the phase record; log not re-parsed) |
 | [46530535446](https://github.com/nisar87/VoxStride/actions/runs/46530535446) | `8304157` | main | success | see run | baseline used by SCORECARD.md section 3 (recorded from the phase record; log not re-parsed) |
 | [46600253021](https://github.com/nisar87/VoxStride/actions/runs/46600253021) | `d24ea45` | feature/integration-u10-u11 | success | Windows 6 + 1499 + 63 | U10 + U11-A + U11-B integration (`PROGRESS.md`) (recorded from the phase record; log not re-parsed) |

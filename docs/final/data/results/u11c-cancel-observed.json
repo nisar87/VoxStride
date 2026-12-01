@@ -1,25 +1,25 @@
 {
   "classicCancelMs": {
-    "max": 0.448,
+    "max": 0.802,
     "n": 20,
-    "p50": 0.201,
-    "p95": 0.318
+    "p50": 0.198,
+    "p95": 0.327
   },
-  "commit": "1f633cbb4420f0c26fd80438850529c11344e089+worktree",
+  "commit": "94a3683e6212d8c0b8f27eea86eb34491ac3437c+worktree",
   "effectsAfterStop": 0,
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-  "generatedUtc": "2026-12-01T18:23:08.8731080+00:00",
+  "generatedUtc": "2026-12-01T18:48:44.7291022+00:00",
   "taskPauseDurableMs": {
-    "max": 3.37,
+    "max": 3.292,
     "n": 20,
-    "p50": 0.891,
-    "p95": 3.049
+    "p50": 0.838,
+    "p95": 1.401
   },
   "taskPauseMs": {
-    "max": 4.176,
+    "max": 1.978,
     "n": 20,
-    "p50": 0.916,
-    "p95": 2.301
+    "p50": 0.825,
+    "p95": 1.96
   },
   "what": "Stop pressed during a model round -> run Cancelled event; task-center Pause -> the task attempt's in-flight model round observes the stop (taskPauseMs); target <= 250 ms p95 (master plan 8: local cancel signal observed by scheduler/broker). taskPauseDurableMs: until Pause returned with the task Paused and written + flushed to disk (reported, not the section 8 quantity)"
 }

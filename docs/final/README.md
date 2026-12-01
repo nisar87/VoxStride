@@ -2,7 +2,7 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `1f633cbb4420f0c26fd80438850529c11344e089` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `94a3683e6212d8c0b8f27eea86eb34491ac3437c` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
 merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725) at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
@@ -33,19 +33,19 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1824/1824 offline; CI 46659758725 green |
+| Existing functionality | **met** | 1825/1825 offline; CI 46659758725 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **partly met** | final holdout 104/106 positives (98.1 %, then spent), 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |
-| Cancellation and effect ownership | **met** | Stop p95 0.318 ms, task Pause observed p95 2.301 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
+| Cancellation and effect ownership | **met** | Stop p95 0.327 ms, task Pause observed p95 1.96 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
 | Responsiveness | **partly met** | local acks met; voice latency not measured |
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
 | Resource use | **partly met** | after setup cpu=0.96% ws=142.5 MB private=52.8 MB (CI only) |
-| Startup | **not met** | p95 +18.1 % vs d133566 (matched series, n=24); target ≤ 10 % |
+| Startup | **partly met** | p95 +10.9 % / +0.7 % vs d133566 in two matched series (target ≤ 10 %) |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
 | Usability | **partly met** | wizard walked through by UIA in CI; person + real key: owner |
 | Long sessions | **not measured** | 2 h soak not run |

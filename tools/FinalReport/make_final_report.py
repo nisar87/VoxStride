@@ -245,6 +245,10 @@ def ingest_ci(log_path, run, sha, branch, conclusion, jobs_path, artifacts_path,
     for m in re.finditer(r"DIRECT-COMMAND-SERIES (\w+) n=(\d+) per-run p95: median=([\d.]+) ms p95=([\d.]+) ms; per-run p50 median=([\d.]+) ms", text):
         series.setdefault(m.group(1), {}).update({"directRuns": int(m.group(2)), "directP95MedianMs": float(m.group(3)),
                                                   "directP95P95Ms": float(m.group(4)), "directP50MedianMs": float(m.group(5))})
+    for m in re.finditer(r"STARTUP-SPLIT (\w+) median ms: logger=([\d.]+) host=([\d.]+) catalog=([\d.]+)", text):
+        series.setdefault(m.group(1), {})["splitMedianMs"] = {"loggerMs": float(m.group(2)), "hostMs": float(m.group(3)), "catalogMs": float(m.group(4))}
+    for m in re.finditer(r"STARTUP-PHASES (\w+) median ms: ([^\n]*)", text):
+        series.setdefault(m.group(1), {})["phaseMedianMs"] = {k: float(v) for k, v in re.findall(r"([\w:-]+)=([\d.]+)", m.group(2))}
     mm = re.search(r"STARTUP-MATCHED (\w+) vs (\w+): startup p95 ([+-][\d.]+) %, p50 ([+-][\d.]+) %; direct per-run p95 \(p95 of runs\) ([+-][\d.]+) %", text)
     if mm:
         series["matched"] = {"current": mm.group(1), "baseline": mm.group(2), "startupP95ChangePct": float(mm.group(3)),

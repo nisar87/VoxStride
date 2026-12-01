@@ -53,7 +53,7 @@
     {
       "gate": "Responsiveness",
       "status": "partly met",
-      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local). Installed direct command (matched series, run 46694862458, 24 runs x 30 commands per build): per-run p95 median ${ci.46694862458.startupSeries.current.directP95MedianMs} ms vs ${ci.46694862458.startupSeries.baseline.directP95MedianMs} ms at d133566, p95 of runs ${ci.46694862458.startupSeries.current.directP95P95Ms} vs ${ci.46694862458.startupSeries.baseline.directP95P95Ms} ms; per-run p50 median ${ci.46694862458.startupSeries.current.directP50MedianMs} vs ${ci.46694862458.startupSeries.baseline.directP50MedianMs} ms (target 2000 ms). Typical latency is unchanged; the tail differs by run (one earlier run had a 206 ms outlier run), so no regression is shown at the median. Voice turn and barge-in latency: not measured (no microphone)",
+      "measured": "Commit ack p95 ${res.enqueue-status.commitAckMs.p95} ms, enqueue p95 ${res.enqueue-status.enqueueMs.p95} ms, status p95 ${res.enqueue-status.statusReadMs.p95} ms (local). Installed direct command (matched series, 24 runs x 30 commands per build): per-run p95 median ${ci.46718706116.startupSeries.current.directP95MedianMs} vs ${ci.46718706116.startupSeries.baseline.directP95MedianMs} ms at d133566, p95 of runs ${ci.46718706116.startupSeries.current.directP95P95Ms} vs ${ci.46718706116.startupSeries.baseline.directP95P95Ms} ms (run 46718706116); ${ci.46714318215.startupSeries.current.directP95MedianMs} vs ${ci.46714318215.startupSeries.baseline.directP95MedianMs} ms, ${ci.46714318215.startupSeries.current.directP95P95Ms} vs ${ci.46714318215.startupSeries.baseline.directP95P95Ms} ms (run 46714318215); target 2000 ms. Medians are within ~2 ms of the baseline; tails vary by run. Voice turn and barge-in latency: not measured (no microphone)",
       "short": "local acks met; voice latency not measured",
       "source": "`u11c-enqueue-status.json`; CI ${ci.primary.run} smoke"
     },
@@ -87,10 +87,10 @@
     },
     {
       "gate": "Startup",
-      "status": "not met",
-      "measured": "Matched clean-start series (CI job startup-series: baseline d133566 and this commit built and installed on the same runner, interleaved, 2 x 12 cold `--smoke-test` starts each, same method as the 319.9 ms baseline): baseline p50 ${ci.46694862458.startupSeries.baseline.startupP50Ms} / p95 ${ci.46694862458.startupSeries.baseline.startupP95Ms} ms, current p50 ${ci.46694862458.startupSeries.current.startupP50Ms} / p95 ${ci.46694862458.startupSeries.current.startupP95Ms} ms (n=${ci.46694862458.startupSeries.current.n}): p95 +${ci.46694862458.startupSeries.matched.startupP95ChangePct} %, over the 10 % target (run 46694862458). Before the final-perf fixes: +28.0 % p95 (run 46673282556). Phase timings attributed two constructor costs, now lazy: ToolSelector's compiled keyword regexes (~10 ms) and a NonBacktracking regex in InvokeUiTool's statics (tools-ui 20.5 → 0.2 ms). The rest is spread over subsystems added since the baseline (each 1-6 ms: tasks/workflows, PC diagnostics, usage ledger, code/SDK, web reader); app catalogue ~100 ms is unchanged code",
-      "short": "p95 +${ci.46694862458.startupSeries.matched.startupP95ChangePct} % vs d133566 (matched series, n=24); target ≤ 10 %",
-      "source": "CI 46694862458 STARTUP-SERIES / STARTUP-PHASES; `scripts/Measure-StartupSeries.ps1`"
+      "status": "partly met",
+      "measured": "Matched clean-start series (CI job startup-series: baseline d133566, patched only to report its startup split, and this branch built and installed on the same runner, interleaved, 2 x 12 cold `--smoke-test` starts each, the method of the 319.9 ms baseline). After the final-perf deferrals: p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} % (run 46714318215) and +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % (run 46718706116); p50 +${ci.46714318215.startupSeries.matched.startupP50ChangePct} % / +${ci.46718706116.startupSeries.matched.startupP50ChangePct} %. One of two runs is within the 10 % p95 target. Before: +28.0 % p95 (run 46673282556). Made lazy: ToolSelector's compiled keyword regexes, a NonBacktracking regex in InvokeUiTool's statics, SafeHttp's load of System.Net.Http, and the PC, package and code/creative tool families (ToolRegistry.AddDeferred). Still in the difference (run 46718706116 medians): AppHost ${ci.46718706116.startupSeries.baseline.splitMedianMs.hostMs} → ${ci.46718706116.startupSeries.current.splitMedianMs.hostMs} ms (tasks/workflows ${ci.46718706116.startupSeries.current.phaseMedianMs.host:tasks-workflows} ms, broker/usage ${ci.46718706116.startupSeries.current.phaseMedianMs.host:broker-usage} ms, SDK capability ${ci.46718706116.startupSeries.current.phaseMedianMs.host:code-sdk} ms, web reader ${ci.46718706116.startupSeries.current.phaseMedianMs.host:web} ms, the rest spread), app catalogue ${ci.46718706116.startupSeries.baseline.splitMedianMs.catalogMs} → ${ci.46718706116.startupSeries.current.splitMedianMs.catalogMs} ms (AppLaunchPolicy checks per Start-menu shortcut). Idle after setup ${ci.46718706116.idleAfterSetup} (gate 180 MB)",
+      "short": "p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} % / +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % vs d133566 in two matched series (target ≤ 10 %)",
+      "source": "CI 46714318215, 46718706116 STARTUP-SERIES / STARTUP-SPLIT / STARTUP-PHASES; `scripts/Measure-StartupSeries.ps1`"
     },
     {
       "gate": "Visual quality",
@@ -165,9 +165,9 @@
     },
     {
       "gate": "Startup",
-      "case": "Matched clean-start series, CI 46694862458 (installed smoke, d133566 vs this commit)",
-      "reason": "startup p95 +${ci.46694862458.startupSeries.matched.startupP95ChangePct} % (target ≤ 10 %) after the two concentrated costs were made lazy; remaining cost is spread over subsystems added since the baseline",
-      "class": "(a) engineering: defer construction of rarely used services (PC diagnostics, packages, code/SDK, workflows) until first use, re-measure with the same series"
+      "case": "Matched clean-start series, CI 46714318215 and 46718706116 (installed smoke, d133566 vs this branch)",
+      "reason": "startup p95 +${ci.46714318215.startupSeries.matched.startupP95ChangePct} % and +${ci.46718706116.startupSeries.matched.startupP95ChangePct} % (target ≤ 10 %): within target in one of two runs; p50 about +9 % in both",
+      "class": "(a) engineering: remaining cost is spread (tasks/workflows, usage ledger, SDK capability registration, web reader, app-launch policy in the catalogue); defer task/workflow construction until the first task or workflow request, and re-measure"
     }
   ]
 }

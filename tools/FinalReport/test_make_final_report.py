@@ -72,6 +72,8 @@ class GeneratorTests(unittest.TestCase):
                "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z DIRECT-COMMAND-SERIES baseline n=24 per-run p95: median=12.1 ms p95=19.5 ms; per-run p50 median=9.1 ms (30 commands per run)\n"
                "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-SERIES current n=23 failed=1 p50=310 ms p95=370.5 ms min=290 max=371 (installed smoke startup, cold process each)\n"
                "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z DIRECT-COMMAND-SERIES current n=23 per-run p95: median=12.5 ms p95=20.1 ms; per-run p50 median=9.3 ms (30 commands per run)\n"
+               "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-SPLIT current median ms: logger=10.45 host=54.17 catalog=130.38\n"
+               "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-PHASES current median ms: logger=10.45 host:tasks-workflows=4.26 app-catalog=130.38\n"
                "startup-series\tInterleaved\t2026-12-01T15:00:00.0Z STARTUP-MATCHED current vs baseline: startup p95 +4.1 %, p50 +2.9 %; direct per-run p95 (p95 of runs) +3.1 % (section 8 target: <= +10 % p95)\n")
         with tempfile.TemporaryDirectory() as d:
             lp = os.path.join(d, "ci.log")
@@ -88,6 +90,8 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(e["current"]["startupP95Ms"], 370.5)
         self.assertEqual(e["current"]["failed"], 1)
         self.assertEqual(e["baseline"]["directP95P95Ms"], 19.5)
+        self.assertEqual(e["current"]["splitMedianMs"], {"loggerMs": 10.45, "hostMs": 54.17, "catalogMs": 130.38})
+        self.assertEqual(e["current"]["phaseMedianMs"]["host:tasks-workflows"], 4.26)
         self.assertEqual(e["matched"], {"current": "current", "baseline": "baseline", "startupP95ChangePct": 4.1, "startupP50ChangePct": 2.9, "directP95ChangePct": 3.1})
 
 
