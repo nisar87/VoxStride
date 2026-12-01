@@ -57,12 +57,13 @@ public static class Program
     {
         var temp = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "fixturenotes-uninstall-" + Guid.NewGuid().ToString("N")[..8])).FullName;
         foreach (var f in Directory.GetFiles(AppContext.BaseDirectory, "FixtureNotes*")) File.Copy(f, Path.Combine(temp, Path.GetFileName(f)), true);
-        Process.Start(new ProcessStartInfo(Path.Combine(temp, "FixtureNotes.exe"), $"/finish-uninstall {id} {Environment.ProcessId}") { UseShellExecute = false, CreateNoWindow = true });
+        Process.Start(new ProcessStartInfo(Path.Combine(temp, "FixtureNotes.exe"), $"/finish-uninstall {id} {Environment.ProcessId}") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = temp });
         return 0;
     }
 
     private static int FinishUninstall(string id, int parentPid)
     {
+        Directory.SetCurrentDirectory(Path.GetTempPath());     // a current directory inside the app folder would keep it from being deleted
         try { Process.GetProcessById(parentPid).WaitForExit(15000); } catch (ArgumentException) { }
         var dir = InstallDir(id);
         var keep = File.Exists(Path.Combine(dir, "keepdata.flag"));
