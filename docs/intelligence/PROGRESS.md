@@ -8,6 +8,29 @@
 | Character track | Separate: `feature/cinematic` and `feature/character-profiles`. Visual gate open |
 | Releases | None (the master plan suspends the standing release permission) |
 
+## Integration U10 + U11-A + U11-B (2026-12-01)
+
+- Branch `feature/integration-u10-u11` (worktree `/home/claude/vs-int3`) = `main` `a3e2091` + U10 (`661ec62`) + U11-A
+  (`0ad1730`) + U11-B (`2531d9d`), merge commits in that order, then fixes. Not merged to `main`.
+- Merges: no textual conflicts. Semantic: the U11-A typed rig now mirrors the merged AppHost (U10 `PendingApprovals` under
+  `LiveApproval`, `ActiveSteps` from the task broker's `Started`/`Completed`, Live consent gate); `files_open` has a task
+  center label; its family (`files`), claim (`ui:foreground`) and task decision (`NeverInTasks`) came with U11-A.
+- `DocumentReviewTests.F2` made deterministic (broker timeout on its `TimeProvider`; parse held mid-way while the test
+  fires it). Independent review of U11-A and U11-B: 13 items fixed with mutation-checked tests (details `phases/U11A.md`,
+  `phases/U11B.md`; decisions in `GAP_REGISTER.md`).
+- Local commands with U11-B's router: dev 100/100, holdout 50/60 (83 %), Urdu probe 13/14, 0 wrong actions. Router sets:
+  holdout 101/104 (partially seen after the review), negative 0/65 false routes. Typed acceptance: positive 53/53,
+  adversarial 34/34, 0 unauthorized effects, exposures, false success.
+- Offline harness: **1499/1499**. CI 46600253021 green (below).
+
+## Integration CI U10–U11
+
+Run 46600253021 at `d24ea45` (code; docs-only commit follows): **all jobs green on the first attempt** — secret scan
+(full history, gitleaks v8.28.0, after the owner deleted the old `feature/u11a-typed-acceptance` branch), Linux core +
+persistence, cinematic prototypes, Windows build/tests/installer (Windows tests 6 + 1499 + 63 passed; all U11-A Windows
+typed cases incl. B13 ×3 with the stricter press verification). Idle memory (limit 180 MB, unchanged):
+`IDLE-FIRST-RUN cpu=0.21% ws=160 MB private=64.3 MB`, `IDLE-AFTER-SETUP cpu=0.87% ws=142.8 MB private=54.6 MB`.
+
 ## Integration U7–U9 (2026-12-01)
 
 - Merges: U7 clean. U8 conflicts: `AppHost.TaskWritePaths` → `Scope.PathsIn` (no JsonNode re-parenting: `new[] { v }` / `a.ToList()`); `DesktopResources` = U7 code/create/SDK claims + U8 `memory_export`/`workflow_*` claims + `main`'s `OpensApp`; benchmark case list union (44 cases). U9 conflict: `AppHost` task `RunOptions` (U9 selection/usage) followed by U8 workflow construction and `PlannerFor`. Auto-merged `ToolBroker`, `RunCoordinator`, `LiveCompanion` (U8 `TrustedOutput` + U9 answer settle), `TaskRunner` checked line by line.
@@ -33,7 +56,9 @@ Run 46532701463 at `35f7363` (push to `feature/integration-u7-u9`): **all jobs g
 | U7 Creative / developer / SDK | COMPLETE (engine; build sandbox BLOCKED; owner verification open) | `phases/U07.md`; integrated on `feature/integration-u7-u9`. 12 tools (9 `code_*`, `create_diagram`, `create_image_composition`, `create_from_template` via the SDK host); B17, B34, B35.01–02, B38, A10, A14 runnable: pass | Owner: OV-U7-1..4. Next: isolated build runner ADR, Roslyn, PNG diagram rendering, B36 |
 | U8 Workflows and memory | COMPLETE (engine; teaching mode NOT_STARTED; owner verification open) | `phases/U08.md`; integrated. Memory v2 (6 `memory_*` tools), workflows (6 `workflow_*` tools) replayed as tasks without the AI, opt-in reminders; B33, B37, B43, B44 runnable: pass | Owner: OV-U8-1..4. Next: teaching mode, ≥ 10-workflow efficiency measurement |
 | U9 Voice and cost | COMPLETE (engine; owner verification open; OpenAI realtime NOT_STARTED) | `phases/U09.md`; integrated. Answer settle, Urdu yes/no, `ConversationPriority`, usage ledger and budgets, tool selection by family (−76 % mean tool tokens on fixtures before U7/U8 families) | Owner: OV-U9-1..4 |
-| U10–U12 | NOT_STARTED | — | See "Next steps" |
+| U10 Premium task UX | COMPLETE (engine + UI; owner verification open; character art gate separate) | `phases/U10.md`; integrated on `feature/integration-u10-u11`. Task center, B46–B48, accessibility, Live consent P-1 | Owner: real UI walkthrough |
+| U11 Independent benchmarking | PARTIAL: U11-A (typed acceptance) and U11-B (router languages) integrated | `phases/U11A.md`, `phases/U11B.md` | Remaining §7 cases, adversarial gaps, scorecard (see "What is left") |
+| U12 Commercial readiness | PARTIAL: U12-A readiness documents on `main` | `phases/U12A.md` | Final report package §13 |
 | Character gate (U10) | BLOCKED on owner decision + art (five premium masters received as candidates 2026-11-30) | `docs/VoxStride_Character_Production_Benchmark.md` | Batch tool ready (`charkit batch`) |
 
 ## Restart checklist (for a new session)
@@ -78,7 +103,18 @@ Run 46532701463 at `35f7363` (push to `feature/integration-u7-u9`): **all jobs g
 5. **U12 commercial readiness**: signing and distribution (OV-10, purchase decision), installer/update hardening, privacy documentation for memory and workflows. No releases until the owner restores the release permission.
 6. **Open slices**: U3 canvas/clipboard/OCR (B09, B16, B18); U5 PDF writer (B31), OCR, charts, B32; U6 winget (G-10); U7 isolated build runner, Roslyn, PNG diagrams; U8 teaching mode; U9 OpenAI realtime.
 
-## Checkpoint 2026-12-01 04:50 PKT (main = ffb57ab)
+## What is left (after U10 + U11-A + U11-B)
+
+1. **U11 rest.** Remaining master plan §7 cases not yet run: B10–B12 (package management, G-10), B16–B24 where not covered by
+   U3/U4 fixtures, B27, B30, B31 (PDF writer), B34, B35, B38, B39, B45 (owner audio), B47, B48 (U10 fixtures exist; add the
+   typed/scorecard runs), B16–B18 (canvas/clipboard/OCR). Adversarial A04, A08, A10, A15, A16 where not covered (A04 has
+   Windows CI cases; A10 needs package management). Final **scorecard** with p50/p95 per family and the competitor
+   comparison split into *measured* vs *not tested* (no superiority claims without evidence). A fresh sealed router holdout.
+2. **U12 rest.** Final report package (master plan §13): evidence index, owner-verification list, known limits, signing and
+   distribution decision (OV-10). No releases until the owner restores the release permission.
+3. Owner decisions from this integration: organize rule after preview (F-2), legacy "clean up my <folder>" routing.
+
+## Checkpoint 2026-12-01 04:50 PKT (main = ffb57ab) — superseded by the integration above
 In flight (not on main yet):
 - U10 task UX/accessibility + owner decision P-1 (keep Live streaming; correct "audio never leaves the PC" wording; separate Live consent incl. upgrade path; always-visible listening indicator) — branch feature/u10-task-ux.
 - U11-A typed acceptance runner — branch feature/u11a-typed-acceptance (merge main, enable B33/B37/B43/B44).
