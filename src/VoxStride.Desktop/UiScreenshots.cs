@@ -203,6 +203,9 @@ public partial class App
         w.UpdateLayout();
         foreach (var sv in Descendants(w).OfType<ScrollViewer>()) if (sv.IsVisible) sv.ScrollToTop();
         w.UpdateLayout();
+        // Fluent windows without their own background get the system backdrop on screen; the picture uses the theme's
+        // window background so the text stays readable (RenderTargetBitmap can't draw the backdrop)
+        if (w.Background is null or SolidColorBrush { Color.A: < 255 }) w.Background = (Brush)FindResource("Vx.WindowBackground");
         try { Save(Render(w, 1.0), Path.Combine(dir, name)); log.Add(name); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException) { log.Add($"{name}: failed ({ex.GetType().Name}: {ex.Message})"); }
     }
