@@ -49,9 +49,9 @@ Baseline `d133566` (run 46424666391): startup 319.9 ms, direct command p50 9.5 /
 
 ## 4. Local orchestration latency
 
-Commit ack p95 2.741 ms, task enqueue p95 8.159 ms, status
-read p95 1.59 ms, Stop → Cancelled p95 0.403 ms
-(`MEASUREMENTS.md` §3). Tool selection: n=1240 p50=0.029 ms p95=0.048 ms max=0.614 ms.
+Commit ack p95 2.734 ms, task enqueue p95 7.649 ms, status
+read p95 0.15 ms, Stop → Cancelled p95 0.337 ms
+(`MEASUREMENTS.md` §3). Tool selection: n=1240 p50=0.026 ms p95=0.039 ms max=1.671 ms.
 
 ## 5. Not measured
 

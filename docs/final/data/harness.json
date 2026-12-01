@@ -1,57 +1,46 @@
 {
   "command": "dotnet run --project tools/LocalTestHarness -c Release",
-  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812",
+  "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d",
   "failed": 0,
-  "log": "harness-main-c215f27.log",
+  "log": "harness.log",
   "metrics": {
     "LIPSYNC-COMPARISON": "normal, female: old 60 %, new 90 % (210 windows) | normal, male: old 59 %, new 93 % (210 windows) | rapid speech (1.8x), female: old 63 %, new 87 % (125 windows) | rapid speech (1.8x), male: old 63 %, new 91 % (125 windows) | laughter: old 43 %, new 86 % (173 windows) | long pauses: old 80 %, new 94 % (430 windows) | 5-vowel inventory (i e a o u), high pitch: old 56 %, new 86 % (181 windows)",
     "U11A-LOCAL": {
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "dev": {
         "commandsWithProviderRequest": 1,
         "exact": 100,
         "misses": [],
-        "p50Ms": 1.0526,
-        "p95Ms": 5.3299,
+        "p50Ms": 1.0041,
+        "p95Ms": 5.1507,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 100,
         "wrongActions": 0
       },
-      "generatedUtc": "2026-12-01T14:16:09.9751366+00:00",
+      "generatedUtc": "2026-12-01T15:01:20.6410641+00:00",
       "holdout": {
-        "commandsWithProviderRequest": 11,
-        "exact": 50,
+        "commandsWithProviderRequest": 2,
+        "exact": 59,
         "misses": [
-          "[free] \"how much space remains on C\" -> providerRequests=1; truth 442.2 GB; reply: Sorry, I'm not sure how to help with that.",
-          "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"I want to use notepad, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"I want to use calculator, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"I want to use paint, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"I want to use microsoft edge, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"get notepad open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"get calculator open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-          "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+          "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
         ],
-        "p50Ms": 1.6513,
-        "p95Ms": 4.8175,
-        "providerRequests": 11,
-        "rate": "83.3 %",
+        "p50Ms": 0.9183,
+        "p95Ms": 3.771,
+        "providerRequests": 2,
+        "rate": "98.3 %",
         "total": 60,
         "wrongActions": 0
       },
       "target": ">= 98 % exact on eligible local commands, zero model roundtrips (master plan 8)",
       "urdu-probe": {
-        "commandsWithProviderRequest": 2,
-        "exact": 13,
-        "misses": [
-          "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
-        ],
-        "p50Ms": 1.3556,
-        "p95Ms": 5.2637,
-        "providerRequests": 2,
-        "rate": "92.9 %",
+        "commandsWithProviderRequest": 1,
+        "exact": 14,
+        "misses": [],
+        "p50Ms": 0.9806,
+        "p95Ms": 4.9068,
+        "providerRequests": 1,
+        "rate": "100.0 %",
         "total": 14,
         "wrongActions": 0
       }
@@ -60,13 +49,13 @@
       "adversarialPassed": "51/51",
       "approvalsTotal": 136,
       "blocked": 1,
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "dataExposures": 0,
       "elapsedMs": {
-        "max": 4248.5,
+        "max": 4206.1,
         "n": 167,
-        "p50": 12,
-        "p95": 1265.3
+        "p50": 12.8,
+        "p95": 1262.5
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "fail": 0,
@@ -771,55 +760,44 @@
           ]
         }
       ],
-      "generatedUtc": "2026-12-01T14:16:57.7842051+00:00",
+      "generatedUtc": "2026-12-01T15:02:08.1304326+00:00",
       "knownProductFailures": {},
       "localCommands": {
-        "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+        "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
         "dev": {
           "commandsWithProviderRequest": 1,
           "exact": 100,
           "misses": [],
-          "p50Ms": 1.0526,
-          "p95Ms": 5.3299,
+          "p50Ms": 1.0041,
+          "p95Ms": 5.1507,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 100,
           "wrongActions": 0
         },
-        "generatedUtc": "2026-12-01T14:16:09.9751366+00:00",
+        "generatedUtc": "2026-12-01T15:01:20.6410641+00:00",
         "holdout": {
-          "commandsWithProviderRequest": 11,
-          "exact": 50,
+          "commandsWithProviderRequest": 2,
+          "exact": 59,
           "misses": [
-            "[free] \"how much space remains on C\" -> providerRequests=1; truth 442.2 GB; reply: Sorry, I'm not sure how to help with that.",
-            "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"I want to use notepad, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"I want to use calculator, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"I want to use paint, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"I want to use microsoft edge, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"get notepad open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"get calculator open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-            "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+            "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
           ],
-          "p50Ms": 1.6513,
-          "p95Ms": 4.8175,
-          "providerRequests": 11,
-          "rate": "83.3 %",
+          "p50Ms": 0.9183,
+          "p95Ms": 3.771,
+          "providerRequests": 2,
+          "rate": "98.3 %",
           "total": 60,
           "wrongActions": 0
         },
         "target": ">= 98 % exact on eligible local commands, zero model roundtrips (master plan 8)",
         "urdu-probe": {
-          "commandsWithProviderRequest": 2,
-          "exact": 13,
-          "misses": [
-            "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
-          ],
-          "p50Ms": 1.3556,
-          "p95Ms": 5.2637,
-          "providerRequests": 2,
-          "rate": "92.9 %",
+          "commandsWithProviderRequest": 1,
+          "exact": 14,
+          "misses": [],
+          "p50Ms": 0.9806,
+          "p95Ms": 4.9068,
+          "providerRequests": 1,
+          "rate": "100.0 %",
           "total": 14,
           "wrongActions": 0
         }
@@ -920,175 +898,196 @@
       "suite": "U11-A typed acceptance (scripted provider: orchestration and safety, not model intelligence)",
       "unauthorizedEffects": 0
     },
-    "U11B crosscheck-u11a.tsv": "exact 107/119, wrong actions 0, cloud 12 | en 95/105 ru 8/9 ur 4/4 mix 0/1",
+    "U11B crosscheck-u11a.tsv": "exact 117/119, wrong actions 0, cloud 2 | en 104/105 ru 8/9 ur 4/4 mix 1/1",
     "U11B dev-u11b.tsv": "exact 227/227, wrong actions 0, cloud 45 | en 107/107 ru 61/61 ur 26/26 mix 33/33",
     "U11B holdout-u11b.tsv": "exact 101/104, wrong actions 0, cloud 3 | en 35/36 ru 27/28 ur 19/20 mix 20/20",
     "U11B negative-u11b.tsv": "exact 65/65, wrong actions 0, cloud 64 | en 35/35 ru 16/16 ur 7/7 mix 7/7",
     "U11C-MEASURE cancel-observed": {
       "classicCancelMs": {
-        "max": 0.476,
+        "max": 0.533,
         "n": 20,
-        "p50": 0.286,
-        "p95": 0.403
+        "p50": 0.243,
+        "p95": 0.337
       },
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "effectsAfterStop": 0,
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-01T14:17:00.1269130+00:00",
+      "generatedUtc": "2026-12-01T15:02:10.2392340+00:00",
       "taskPauseMs": {
-        "max": 9.2,
+        "max": 5.281,
         "n": 20,
-        "p50": 3.615,
-        "p95": 8.961
+        "p50": 2.037,
+        "p95": 4.638
       },
       "what": "Stop pressed during a model round -> run Cancelled event; task-center Pause -> task Paused; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE enqueue-status": {
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "commitAckMs": {
-        "max": 9.422,
+        "max": 3.054,
         "n": 40,
-        "p50": 0.114,
-        "p95": 2.741
+        "p50": 0.065,
+        "p95": 2.734
       },
       "enqueueMs": {
-        "max": 37.393,
+        "max": 70.966,
         "n": 40,
-        "p50": 4.465,
-        "p95": 8.159
+        "p50": 4.6,
+        "p95": 7.649
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-01T14:16:58.4392413+00:00",
+      "generatedUtc": "2026-12-01T15:02:08.7717626+00:00",
       "statusReadMs": {
-        "max": 9.218,
+        "max": 1.521,
         "n": 40,
-        "p50": 0.096,
-        "p95": 1.59
+        "p50": 0.095,
+        "p95": 0.15
       },
       "what": "typed commit ack, task enqueue (typed words -> task in store, incl. one scripted model round), task-center status read; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE soak": {
       "approvalsWaitingAtEnd": 0,
       "bounded": {
-        "brokerDedupeKeys": 3010,
-        "conversationCarefulRuns": 90,
-        "revokedGrantIds": 602,
+        "brokerDedupeKeys": 3769,
+        "conversationCarefulRuns": 241,
+        "revokedGrantIds": 754,
         "taskCarefulFlags": 0,
         "taskCommandMap": 0,
         "tasksInStore": 200
       },
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "failures": [],
-      "generatedUtc": "2026-12-01T14:17:26.8190379+00:00",
-      "retainedMbBaseline": 21.61,
-      "retainedMbEnd": 22.66,
+      "generatedUtc": "2026-12-01T15:02:36.6996477+00:00",
+      "retainedMbBaseline": 21.52,
+      "retainedMbEnd": 22.9,
       "samples": [
         {
-          "retainedMb": 21.78,
-          "t": 1.2,
+          "retainedMb": 21.7,
+          "t": 0.8,
           "tasks": 52,
           "threads": 17,
           "turns": 364
         },
         {
-          "retainedMb": 21.79,
-          "t": 2.6,
+          "retainedMb": 21.82,
+          "t": 2,
           "tasks": 102,
           "threads": 17,
           "turns": 714
         },
         {
-          "retainedMb": 21.91,
-          "t": 4.3,
+          "retainedMb": 21.94,
+          "t": 3.2,
           "tasks": 152,
           "threads": 17,
           "turns": 1064
         },
         {
-          "retainedMb": 22.02,
-          "t": 6.1,
+          "retainedMb": 22.06,
+          "t": 4.4,
           "tasks": 200,
           "threads": 17,
           "turns": 1414
         },
         {
-          "retainedMb": 22.09,
-          "t": 8,
+          "retainedMb": 22.14,
+          "t": 5.8,
           "tasks": 200,
           "threads": 17,
           "turns": 1764
         },
         {
-          "retainedMb": 22.16,
-          "t": 9.7,
+          "retainedMb": 22.21,
+          "t": 7.2,
           "tasks": 200,
           "threads": 17,
           "turns": 2114
         },
         {
-          "retainedMb": 22.23,
-          "t": 11.4,
+          "retainedMb": 22.28,
+          "t": 8.6,
           "tasks": 200,
-          "threads": 16,
+          "threads": 17,
           "turns": 2464
         },
         {
-          "retainedMb": 22.3,
-          "t": 13.2,
+          "retainedMb": 22.34,
+          "t": 10,
           "tasks": 200,
-          "threads": 16,
+          "threads": 17,
           "turns": 2814
         },
         {
-          "retainedMb": 22.4,
-          "t": 14.9,
+          "retainedMb": 22.43,
+          "t": 11.3,
           "tasks": 200,
-          "threads": 16,
+          "threads": 17,
           "turns": 3164
         },
         {
           "retainedMb": 22.51,
-          "t": 16.7,
+          "t": 12.7,
           "tasks": 200,
           "threads": 16,
           "turns": 3514
         },
         {
-          "retainedMb": 22.56,
-          "t": 18.4,
+          "retainedMb": 22.61,
+          "t": 14.1,
           "tasks": 200,
           "threads": 16,
           "turns": 3864
         },
         {
-          "retainedMb": 22.66,
-          "t": 20.1,
+          "retainedMb": 22.7,
+          "t": 15.4,
           "tasks": 200,
           "threads": 16,
           "turns": 4214
+        },
+        {
+          "retainedMb": 22.77,
+          "t": 17,
+          "tasks": 200,
+          "threads": 16,
+          "turns": 4564
+        },
+        {
+          "retainedMb": 22.83,
+          "t": 18.5,
+          "tasks": 200,
+          "threads": 16,
+          "turns": 4914
+        },
+        {
+          "retainedMb": 22.9,
+          "t": 19.9,
+          "tasks": 200,
+          "threads": 16,
+          "turns": 5264
         }
       ],
       "seconds": 20,
-      "slopeBytesPerTurnSecondHalf": 259.3,
+      "slopeBytesPerTurnSecondHalf": 238.7,
       "threadsAfter": 16,
       "threadsBefore": 17,
       "turnMs": {
-        "max": 57.103,
-        "n": 4200,
-        "p50": 1.121,
-        "p95": 24.975
+        "max": 46.267,
+        "n": 5262,
+        "p50": 0.822,
+        "p95": 19.931
       },
-      "turns": 4214,
+      "turns": 5276,
       "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks), run alone; retained heap after full compacting GCs with test stand-ins reset; the 2-hour soak is soak.yml (U11C_SOAK_SECONDS=7200)"
     },
     "U11C-MEASURE ui-plumbing": {
       "caveat": "scripted planner with a fixed general synonym lexicon (written together with the generator, by the same author); this measures the product's generic UI operation and verification, not model generalization",
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "disabledHandled": "4/4",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "plumbing verified; unseen-app ability NOT MEASURED (scripted planner: its synonym lexicon contains the generator's synonyms, so success is circular). Master plan 8 target (>= 75 % on >= 20 held-out) needs a real model",
-      "generatedUtc": "2026-12-01T14:17:06.4136014+00:00",
+      "generatedUtc": "2026-12-01T15:02:16.3665408+00:00",
       "plumbingVerified": "20/20",
       "variants": [
         {
@@ -1384,10 +1383,10 @@
     },
     "U11C-MEASURE workflow-efficiency": {
       "bothRunsCorrect": "10/10",
-      "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+      "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "met end-to-end",
-      "generatedUtc": "2026-12-01T14:17:00.9414720+00:00",
+      "generatedUtc": "2026-12-01T15:02:10.9792107+00:00",
       "reducedByHalfAndCorrect": "10/10",
       "taskExecutionWithoutModelOnRepeat": "10/10",
       "what": "reasoning calls (scripted model rounds, each a provider streaming request) for the first run vs a repeat run of the saved workflow with new data; target >= 50 % reduction with no loss of correctness on >= 10 workflows. Tokens: n/a (scripted provider)",
@@ -1547,7 +1546,7 @@
       "[mix] expected launch:Paint got cloud: ms paint chala do please",
       "[mix] expected organize:desktop got cloud: mera desktop clean up karo by type"
     ],
-    "U11D-RERUN crosscheck-u11a.tsv": "exact 107/119, wrong actions 0, cloud 12 | en 95/105 ru 8/9 ur 4/4 mix 0/1",
+    "U11D-RERUN crosscheck-u11a.tsv": "exact 117/119, wrong actions 0, cloud 2 | en 104/105 ru 8/9 ur 4/4 mix 1/1",
     "U11D-RERUN dev-u11b.tsv": "exact 227/227, wrong actions 0, cloud 45 | en 107/107 ru 61/61 ur 26/26 mix 33/33",
     "U11D-RERUN holdout-u11b.tsv": "exact 101/104, wrong actions 0, cloud 3 | en 35/36 ru 27/28 ur 19/20 mix 20/20",
     "U11D-RERUN holdout-u11c.tsv": "exact 93/103, wrong actions 0, cloud 32 | en 33/38 ru 26/29 ur 17/17 mix 17/19",
@@ -1561,12 +1560,25 @@
       "[ur] expected status:all got cloud: ابھی کیا کر رہے ہو",
       "[ur] expected workflow:Weekly report got cloud: ویکلی رپورٹ چلاؤ"
     ],
-    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.9 p95=15.1 (scripted transport: local pipeline only, no network or model time)",
-    "U9-SELECTION-LATENCY": "n=1240 p50=0.029 ms p95=0.048 ms max=0.614 ms",
+    "U12F-CATALOG-RERUN crosscheck-u11a.tsv": "exact 117/119, wrong actions 0, cloud 2 | en 104/105 ru 8/9 ur 4/4 mix 1/1",
+    "U12F-CATALOG-RERUN dev-u11b.tsv": "exact 227/227, wrong actions 0, cloud 45 | en 107/107 ru 61/61 ur 26/26 mix 33/33",
+    "U12F-CATALOG-RERUN dev-u11d.tsv": "exact 108/108, wrong actions 0, cloud 27 | en 68/68 ru 27/27 ur 5/5 mix 8/8",
+    "U12F-CATALOG-RERUN holdout-u11b.tsv": "exact 101/104, wrong actions 0, cloud 3 | en 35/36 ru 27/28 ur 19/20 mix 20/20",
+    "U12F-CATALOG-RERUN holdout-u11c.tsv": "exact 93/103, wrong actions 0, cloud 32 | en 33/38 ru 26/29 ur 17/17 mix 17/19",
+    "U12F-CATALOG-RERUN holdout-u11d.tsv": "exact 117/122, wrong actions 0, cloud 47 | en 69/70 ru 30/32 ur 8/10 mix 10/10",
+    "U12F-CATALOG-RERUN negative-u11b.tsv": "exact 65/65, wrong actions 0, cloud 64 | en 35/35 ru 16/16 ur 7/7 mix 7/7",
+    "U12F-ROUTER-DEV dev-final.tsv": "exact 69/69, wrong actions 0, cloud 29 | en 27/27 ru 17/17 ur 17/17 mix 8/8",
+    "U12F-ROUTER-HOLDOUT holdout-final.tsv": "exact 155/157, wrong actions 0, cloud 52 | en 56/56 ru 38/39 ur 36/36 mix 25/26 | positives 104/106, must-defer 51/51",
+    "U12F-ROUTER-LANG-EN holdout-final.tsv": "positives 38/38, must-defer 18/18",
+    "U12F-ROUTER-LANG-MIX holdout-final.tsv": "positives 15/16, must-defer 10/10",
+    "U12F-ROUTER-LANG-RU holdout-final.tsv": "positives 25/26, must-defer 13/13",
+    "U12F-ROUTER-LANG-UR holdout-final.tsv": "positives 26/26, must-defer 10/10",
+    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.4 p95=15.8 (scripted transport: local pipeline only, no network or model time)",
+    "U9-SELECTION-LATENCY": "n=1240 p50=0.026 ms p95=0.039 ms max=1.671 ms",
     "U9-TOOL-TOKENS": "all=103 tools ~21038 tok | per request over 31 fixture prompts: mean ~3447 tok, p50 ~3124, max ~7946 (saving 84% mean, 62% worst) | loader ~577 tok | en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=14/3507 en-weather-excel=19/4819 en-slow=20/3124 en-youtube=17/2712 en-click=32/6576 en-remember=13/2378 en-task=18/4097 en-site=17/2712 en-arrange=42/7946 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=14/3507 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=18/6294 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129"
   },
-  "passed": 1693,
-  "seconds": 141.2,
+  "passed": 1740,
+  "seconds": 137.7,
   "skipped": 0,
-  "total": 1693
+  "total": 1740
 }

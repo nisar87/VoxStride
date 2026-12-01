@@ -2,7 +2,7 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `10a148f5a71342ec2d8571f6f80d783bcb8e8812` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `9bc763fe6f57f933939b6909727165d2ec37d92d` (this branch: `main` `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4`
 merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46659758725](https://github.com/nisar87/VoxStride/actions/runs/46659758725) at `96b61ba4f65433cc3e3ea88583ea19ac0db03ba4` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
@@ -33,9 +33,9 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1693/1693 offline; CI 46659758725 green |
+| Existing functionality | **met** | 1740/1740 offline; CI 46659758725 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
-| Basic local commands | **not met** | U11-A holdout 83.3 %; 0 wrong actions (target 98 %) |
+| Basic local commands | **partly met** | fresh holdout 104/106 positives (98.1 %), 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **not met** | 93/108 (86 %) vs 90 % |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |

@@ -1,19 +1,19 @@
 {
   "classicCancelMs": {
-    "max": 0.476,
+    "max": 0.533,
     "n": 20,
-    "p50": 0.286,
-    "p95": 0.403
+    "p50": 0.243,
+    "p95": 0.337
   },
-  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+  "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
   "effectsAfterStop": 0,
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-  "generatedUtc": "2026-12-01T14:17:00.1269130+00:00",
+  "generatedUtc": "2026-12-01T15:02:10.2392340+00:00",
   "taskPauseMs": {
-    "max": 9.2,
+    "max": 5.281,
     "n": 20,
-    "p50": 3.615,
-    "p95": 8.961
+    "p50": 2.037,
+    "p95": 4.638
   },
   "what": "Stop pressed during a model round -> run Cancelled event; task-center Pause -> task Paused; target <= 250 ms p95 (master plan 8)"
 }

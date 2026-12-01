@@ -17,10 +17,10 @@
     },
     {
       "gate": "Basic local commands",
-      "status": "not met",
-      "measured": "Dev set 100 %; U11-A holdout ${sc.localCommands.holdout.exact}/${sc.localCommands.holdout.total}; fresh U11-D holdout: ${harness.metrics.U11D-ROUTER-HOLDOUT holdout-u11d.tsv}; 0 wrong actions on every set (misses go safely to the model)",
-      "short": "U11-A holdout ${sc.localCommands.holdout.rate}; 0 wrong actions (target 98 %)",
-      "source": "harness lines `U11A-LOCAL`, `U11D-ROUTER-HOLDOUT`"
+      "status": "partly met",
+      "measured": "Fresh sealed final holdout (157 rows, written and hashed before any router change, scored once): ${harness.metrics.U12F-ROUTER-HOLDOUT holdout-final.tsv}; per language: en ${harness.metrics.U12F-ROUTER-LANG-EN holdout-final.tsv}, ru ${harness.metrics.U12F-ROUTER-LANG-RU holdout-final.tsv}, ur ${harness.metrics.U12F-ROUTER-LANG-UR holdout-final.tsv}, mix ${harness.metrics.U12F-ROUTER-LANG-MIX holdout-final.tsv}. Spent sets (indicative only): U11-A end-to-end holdout ${sc.localCommands.holdout.exact}/${sc.localCommands.holdout.total}, Urdu probe ${sc.localCommands.urdu-probe.exact}/${sc.localCommands.urdu-probe.total}; ${harness.metrics.U12F-CATALOG-RERUN holdout-u11c.tsv}; ${harness.metrics.U12F-CATALOG-RERUN holdout-u11d.tsv}; ${harness.metrics.U12F-CATALOG-RERUN crosscheck-u11a.tsv}; negative ${harness.metrics.U12F-CATALOG-RERUN negative-u11b.tsv}. 0 wrong actions on every set; misses go safely to the model. Partly: the fresh holdout meets 98 % but has the grammar's author; spent U11-C/U11-D holdouts stay below 98 %; real Windows STT output not sampled",
+      "short": "fresh holdout 104/106 positives (98.1 %), 0 wrong actions; spent sets below 98 %",
+      "source": "harness lines `U12F-ROUTER-HOLDOUT`, `U12F-ROUTER-LANG-*`, `U12F-CATALOG-RERUN`, `U11A-LOCAL`"
     },
     {
       "gate": "Familiar multi-step tasks",
@@ -153,21 +153,21 @@
     },
     {
       "gate": "Basic local commands",
-      "case": "U11-A holdout misses (10/60): \"how much space remains on C\", \"list every drive\", \"I want to use X, open it\" x4, \"get X open\" x4",
-      "reason": "paraphrases outside the router grammar; all go safely to the model",
-      "class": "(a) engineering (router vocabulary); after tuning, these sets are spent and a new sealed holdout is needed"
+      "case": "Final fresh holdout misses (2/106 positives): \"spotify pe gaane sunne hain\" (listen-to-songs phrasing), \"zara teams open karna\" (infinitive-as-request)",
+      "reason": "phrasings outside the router vocabulary; both go safely to the model; the set is now spent",
+      "class": "(a) engineering (vocabulary); needs a holdout from another author"
     },
     {
       "gate": "Basic local commands",
-      "case": "U11-C holdout misses (10/103, partly seen): \"launch ms paint\", \"play spotify\", \"open calculator and paint\", \"how many gigs are free on D\", Roman Urdu free/drives/organize phrasings",
-      "reason": "vocabulary; multi-app commands deliberately defer",
-      "class": "(a) engineering, except multi-app and \"saaf\" (deliberate defers: design)"
+      "case": "Spent sets: U11-C holdout misses (\"launch ms paint\", \"play spotify\", \"open calculator and paint\", \"how many gigs are free on D\", Roman Urdu free/drives/organize phrasings); U11-D holdout (task phrasings without a task word, Urdu-script workflow name); U11-A \"list every drive\"",
+      "reason": "vocabulary; multi-app commands and \"saaf\" deliberately defer; not tuned on (spent sets)",
+      "class": "(a) engineering, except multi-app and \"saaf\" (design)"
     },
     {
       "gate": "Basic local commands",
-      "case": "U11-D fresh holdout misses (5/80 positives): \"put my downloads back…\", \"abhi kya kar rahe ho\" (en/ur), \"…wala task khatam karo\", Urdu-script workflow name",
-      "reason": "some are deliberate defers (no task word; 'khatam' defers by review rule); Urdu-script names are not transliterated",
-      "class": "(a) for transliteration and undo phrasing; rest design"
+      "case": "Real Windows speech-to-text output (en/ur) and an independent-author holdout",
+      "reason": "every router set is typed text by VoxStride agents",
+      "class": "(b) owner"
     },
     {
       "gate": "Visual quality",

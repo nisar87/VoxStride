@@ -1,50 +1,39 @@
 {
-  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+  "commit": "9bc763fe6f57f933939b6909727165d2ec37d92d+worktree",
   "dev": {
     "commandsWithProviderRequest": 1,
     "exact": 100,
     "misses": [],
-    "p50Ms": 1.0526,
-    "p95Ms": 5.3299,
+    "p50Ms": 1.0041,
+    "p95Ms": 5.1507,
     "providerRequests": 1,
     "rate": "100.0 %",
     "total": 100,
     "wrongActions": 0
   },
-  "generatedUtc": "2026-12-01T14:16:09.9751366+00:00",
+  "generatedUtc": "2026-12-01T15:01:20.6410641+00:00",
   "holdout": {
-    "commandsWithProviderRequest": 11,
-    "exact": 50,
+    "commandsWithProviderRequest": 2,
+    "exact": 59,
     "misses": [
-      "[free] \"how much space remains on C\" -> providerRequests=1; truth 442.2 GB; reply: Sorry, I'm not sure how to help with that.",
-      "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"I want to use notepad, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"I want to use calculator, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"I want to use paint, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"I want to use microsoft edge, open it\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"get notepad open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"get calculator open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
-      "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
+      "[drives] \"list every drive\" -> providerRequests=1; ; reply: Sorry, I'm not sure how to help with that."
     ],
-    "p50Ms": 1.6513,
-    "p95Ms": 4.8175,
-    "providerRequests": 11,
-    "rate": "83.3 %",
+    "p50Ms": 0.9183,
+    "p95Ms": 3.771,
+    "providerRequests": 2,
+    "rate": "98.3 %",
     "total": 60,
     "wrongActions": 0
   },
   "target": ">= 98 % exact on eligible local commands, zero model roundtrips (master plan 8)",
   "urdu-probe": {
-    "commandsWithProviderRequest": 2,
-    "exact": 13,
-    "misses": [
-      "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
-    ],
-    "p50Ms": 1.3556,
-    "p95Ms": 5.2637,
-    "providerRequests": 2,
-    "rate": "92.9 %",
+    "commandsWithProviderRequest": 1,
+    "exact": 14,
+    "misses": [],
+    "p50Ms": 0.9806,
+    "p95Ms": 4.9068,
+    "providerRequests": 1,
+    "rate": "100.0 %",
     "total": 14,
     "wrongActions": 0
   }
