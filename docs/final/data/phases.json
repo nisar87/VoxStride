@@ -177,7 +177,7 @@
         {
           "criterion": "Valid DOCX and PPTX",
           "status": "partly met",
-          "evidence": "B27/B30 structure verified; visual render BLOCKED (no Office/renderer on CI), OV-U5-1"
+          "evidence": "B27/B30 structure verified; B30 slide layout passes an independent geometric checker (no renderer is preinstalled on the CI images, so not a pixel render); B27 visual review OV-U5-1"
         },
         {
           "criterion": "Corruption, password, archive bomb, malicious formula, race, cancel, conflicts",
@@ -317,7 +317,7 @@
         {
           "criterion": "Task UX: start, stop, understand and inspect a task without developer tools",
           "status": "partly met",
-          "evidence": "B46 pass; B48 partial (clean-install walkthrough BLOCKED-ci)"
+          "evidence": "B46 pass; B48 pass ×3 (installed wizard walked through by UI Automation on clean CI installs, run 46680997618); fresh-user walkthrough by a person and the real-key path: owner"
         },
         {
           "criterion": "Keyboard/accessibility, multi-monitor, DPI",

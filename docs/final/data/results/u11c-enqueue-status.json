@@ -1,24 +1,24 @@
 {
-  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+  "commit": "859055daef190f822d0a41b489eabdf761efb46d+worktree",
   "commitAckMs": {
-    "max": 9.422,
+    "max": 2.774,
     "n": 40,
-    "p50": 0.114,
-    "p95": 2.741
+    "p50": 0.037,
+    "p95": 2.592
   },
   "enqueueMs": {
-    "max": 37.393,
+    "max": 9.164,
     "n": 40,
-    "p50": 4.465,
-    "p95": 8.159
+    "p50": 3.846,
+    "p95": 6.644
   },
   "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-  "generatedUtc": "2026-12-01T14:16:58.4392413+00:00",
+  "generatedUtc": "2026-12-01T16:01:36.1109842+00:00",
   "statusReadMs": {
-    "max": 9.218,
+    "max": 0.544,
     "n": 40,
-    "p50": 0.096,
-    "p95": 1.59
+    "p50": 0.075,
+    "p95": 0.154
   },
   "what": "typed commit ack, task enqueue (typed words -> task in store, incl. one scripted model round), task-center status read; target <= 250 ms p95 (master plan 8)"
 }

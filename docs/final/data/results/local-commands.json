@@ -1,17 +1,17 @@
 {
-  "commit": "10a148f5a71342ec2d8571f6f80d783bcb8e8812+worktree",
+  "commit": "859055daef190f822d0a41b489eabdf761efb46d+worktree",
   "dev": {
     "commandsWithProviderRequest": 1,
     "exact": 100,
     "misses": [],
-    "p50Ms": 1.0526,
-    "p95Ms": 5.3299,
+    "p50Ms": 1.1027,
+    "p95Ms": 4.9642,
     "providerRequests": 1,
     "rate": "100.0 %",
     "total": 100,
     "wrongActions": 0
   },
-  "generatedUtc": "2026-12-01T14:16:09.9751366+00:00",
+  "generatedUtc": "2026-12-01T16:00:48.2155120+00:00",
   "holdout": {
     "commandsWithProviderRequest": 11,
     "exact": 50,
@@ -27,8 +27,8 @@
       "[launch] \"get paint open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that.",
       "[launch] \"get microsoft edge open\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
     ],
-    "p50Ms": 1.6513,
-    "p95Ms": 4.8175,
+    "p50Ms": 1.6662,
+    "p95Ms": 4.6296,
     "providerRequests": 11,
     "rate": "83.3 %",
     "total": 60,
@@ -41,8 +41,8 @@
     "misses": [
       "[launch] \"open notepad please, shukriya\" -> providerRequests=1; launched: ; reply: Sorry, I'm not sure how to help with that."
     ],
-    "p50Ms": 1.3556,
-    "p95Ms": 5.2637,
+    "p50Ms": 1.2474,
+    "p95Ms": 5.3466,
     "providerRequests": 2,
     "rate": "92.9 %",
     "total": 14,
