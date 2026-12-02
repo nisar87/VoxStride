@@ -66,6 +66,11 @@ namespace Xunit
             try { a(); } catch (Exception ex) when (ex.GetType() == typeof(T)) { return (T)ex; } catch (Exception ex) { throw new AssertException($"Expected {typeof(T).Name}, got {ex.GetType().Name}"); }
             throw new AssertException($"Expected {typeof(T).Name}, nothing thrown");
         }
+        public static T ThrowsAny<T>(Action a) where T : Exception
+        {
+            try { a(); } catch (T e) { return e; }
+            throw new AssertException($"Expected {typeof(T).Name} or a subclass");
+        }
         public static async Task<T> ThrowsAsync<T>(Func<Task> a) where T : Exception
         {
             try { await a(); } catch (Exception ex) when (ex.GetType() == typeof(T)) { return (T)ex; } catch (Exception ex) { throw new AssertException($"Expected {typeof(T).Name}, got {ex.GetType().Name}"); }

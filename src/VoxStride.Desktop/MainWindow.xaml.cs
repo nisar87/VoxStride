@@ -592,10 +592,26 @@ public partial class MainWindow : Window
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{DiagnosticsLog.Folder}\"") { UseShellExecute = true });
     }
 
+    // ---------- Character credits and licences (Assets/Credits/credits.json) ----------
+    internal static string CreditsDescription()
+    {
+        try
+        {
+            var text = VoxStride.Core.Avatar.CharacterCredits.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Credits", "credits.json")).Describe();
+            return text.Length > 0 ? text : "No third-party characters or animations are included.";
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsLog.Write("credits: credits.json could not be read: " + ex.Message);
+            return "The credits list could not be read. It is in the app folder: Assets\\Credits\\credits.json.";
+        }
+    }
+
     // ---------- Updates ----------
     private void RefreshUpdateUi()
     {
         VersionText.Text = $"VoxStride {UpdateService.CurrentVersion.ToString(3)}";
+        if (string.IsNullOrEmpty(CreditsText.Text)) CreditsText.Text = CreditsDescription();
         if (_app.UpdateProgress is { } progress)
         {
             UpdateText.Text = progress;

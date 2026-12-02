@@ -1,0 +1,36 @@
+{
+ "format": "voxstride-credits",
+ "version": 1,
+ "entries": [
+  {
+   "id": "quaternius-ual-standard",
+   "kind": "animation",
+   "displayName": null,
+   "original": "Universal Animation Library [Standard]",
+   "creator": "Quaternius",
+   "licence": "CC0 1.0 Universal (public domain dedication)",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "credit": "Animations: Universal Animation Library by Quaternius (CC0)",
+   "creditRequired": false,
+   "source": "https://quaternius.com/packs/universalanimationlibrary.html (archive obtained from the GitHub mirror MightyBubble/Ludots-Assets, animations/Quaternius-Universal-Animation-Library-Standard.zip)",
+   "sha256": "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724",
+   "shipped": true,
+   "notes": "11 clips retargeted to VRM humanoid rotations by VoxStride (Assets/Animations/ual_standard.vxanim.json.gz). Credit is not required by CC0 and is given as thanks."
+  },
+  {
+   "id": "orion-seed-san",
+   "kind": "character",
+   "displayName": "Orion",
+   "original": "Seed-san",
+   "creator": "VirtualCast, Inc.",
+   "licence": "VRM Public License 1.0",
+   "licenceUrl": "https://vrm.dev/licenses/1.0/",
+   "credit": "\"Seed-san\" © VirtualCast, Inc. — VRM Public License 1.0",
+   "creditRequired": true,
+   "source": "https://github.com/vrm-c/vrm-specification/blob/master/samples/Seed-san/vrm/Seed-san.vrm (commit 94e82dd)",
+   "sha256": "624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23",
+   "shipped": false,
+   "notes": "Technical validation character; not bundled yet and not artistically approved."
+  }
+ ]
+}
