@@ -380,7 +380,7 @@ public static class WingetParsers
 
     private static readonly Regex FoundLine = new(@"\A\S+\s+(?<name>.*?)\s*\[(?<id>[^\[\]\s]+)\]\z", RegexOptions.CultureInvariant);
 
-    /// <summary>Parses <c>winget show</c> (English key names; other display languages give a manifest with only the id).</summary>
+    /// <summary>Parses <c>winget show</c> in English or any display language winget is translated into (<see cref="WingetLabels"/>).</summary>
     public static PackageManifest? Show(string output)
     {
         var parsed = WingetText.Lines(output);
@@ -402,9 +402,9 @@ public static class WingetParsers
             var indented = line.StartsWith(' ');
             if (!indented)
             {
-                var colon = line.IndexOf(':');
+                var colon = WingetLabels.LabelColon(line);
                 if (colon <= 0) { section = null; continue; }
-                var key = line[..colon].Trim();
+                var key = WingetLabels.Canonical(line[..colon]);
                 var value = line[(colon + 1)..].Trim();
                 if (top.ContainsKey(key) || sections.ContainsKey(key)) return null;   // duplicate key: ambiguous, refuse
                 if (value.Length == 0) { section = key; sections[key] = []; }
@@ -413,6 +413,9 @@ public static class WingetParsers
             else if (section is not null)
             {
                 var item = line.Trim();
+                // translated labels inside the Installer section become the English ones ("Installer Type: …")
+                if (section.Equals("Installer", StringComparison.OrdinalIgnoreCase) && WingetLabels.LabelColon(item) is > 0 and var ic)
+                    item = WingetLabels.Canonical(item[..ic]) + ":" + item[(ic + 1)..];
                 // a key inside a section (Installer Url, Pricing, …) may appear only once
                 var c = item.IndexOf(':');
                 if (c > 0 && !section.Equals("Tags", StringComparison.OrdinalIgnoreCase) && !section.Equals("Dependencies", StringComparison.OrdinalIgnoreCase)

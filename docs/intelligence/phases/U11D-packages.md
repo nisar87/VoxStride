@@ -104,8 +104,10 @@ VoxStride can't read reliably); architecture/locale selection is winget's defaul
   `get.videolan.org`/host, scope "just for you"; decline once (nothing happens); approve, finish the installer (UAC if asked)
   → "verified" only when Settings › Apps also lists it; 3) press Stop during an install → "may still finish"; ask "did it
   install?"; 4) "update VLC" when an update exists → old → new card, then "open VLC". 5) Uninstall with `pc_uninstall_app`.
-- Non-English Windows display languages: `show` keys are English; the parser then finds no version and the tools refuse to
-  ask for approval (safe, not useful). Download size is not reported by winget. msstore: no version pinning (off by default).
+- Non-English Windows display languages: since handoff item 4 (2026-12-02) `show` labels are read in all 10 languages winget
+  is translated into (`WingetLabels`, from winget's own resources; Chinese full-width colon handled); other languages still
+  give no version and the tools refuse to ask for approval (safe). Korean "Homepage" and French "Publisher Url" have no colon
+  in winget's translation, so those optional fields stay empty there. Download size is not reported by winget. msstore: no version pinning (off by default).
 - No deterministic `IntentRouter` route (deliberately; avoided per coordination).
 
 ## For the coordinator
