@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
 using VoxStride.Core.Documents;
-using VoxStride.Windows;
+using VoxStride.Ocr;
 using Xunit;
 
 namespace VoxStride.Tests.Windows;

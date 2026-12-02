@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using VoxStride.Contracts;
+using VoxStride.Core.Documents;
 
 namespace VoxStride.Desktop;
 
@@ -20,6 +21,9 @@ public static class SmokeTest
     {
         public Task<Approval?> RequestAsync(ApprovalRequest request, CancellationToken ct) => Task.FromResult<Approval?>(null);
     }
+
+    /// <summary>A 16x16 white PNG (no text), for the OCR component check.</summary>
+    private static readonly byte[] WhitePng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFElEQVR42mP4TyJgGNUwqmH4agAAr639H23ooMoAAAAASUVORK5CYII=");
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -99,6 +103,19 @@ public static class SmokeTest
             ok &= logOk;
             using var proc = Process.GetCurrentProcess();
             proc.Refresh();
+            var workingSetMb = proc.WorkingSet64 / 1048576.0;   // before the OCR check below loads its component
+            // the OCR component loads from the installed "ocr" folder on first use (not at startup) and reads a picture
+            var ocrAtReady = assembliesAtReady.Any(n => n is "Microsoft.Windows.SDK.NET" or "WinRT.Runtime" or "VoxStride.Ocr");
+            string ocrCheck;
+            try
+            {
+                var page = await new OcrComponent().RecognizeImageAsync(WhitePng, CancellationToken.None);
+                ocrCheck = page.Problem is null ? "loaded" : "loaded; picture problem: " + page.Problem;
+            }
+            catch (OcrUnavailableException ex) when (!ex.Message.Contains("Reinstalling", StringComparison.Ordinal)) { ocrCheck = "no OCR language on this PC"; }
+            catch (Exception ex) { ocrCheck = "failed: " + ex.GetType().Name + ": " + ex.Message; }
+            var ocrOk = !ocrAtReady && !ocrCheck.StartsWith("failed", StringComparison.Ordinal) && !ocrCheck.Contains("problem", StringComparison.Ordinal);
+            ok &= ocrOk;
             var evidence = new
             {
                 caseId = "SMOKE-01",
@@ -108,7 +125,8 @@ public static class SmokeTest
                 startupPhases = phases,
                 startupSplit,
                 assembliesAtReady,
-                workingSetMb = proc.WorkingSet64 / 1048576.0,
+                workingSetMb,
+                ocr = new { loadedAtStartup = ocrAtReady, check = ocrCheck, passed = ocrOk },
                 apps = host.Apps.Snapshot().Count,
                 hasNotepad = host.Apps.Resolve("notepad").App is not null,
                 results,

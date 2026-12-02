@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows' built-in OCR (Windows.Media.Ocr) and PDF page rendering (Windows.Data.Pdf). Kept out of the app's own
+       dependency graph on purpose: the Desktop build copies this assembly and the Windows SDK projection into an "ocr"
+       subfolder, and OcrComponent loads them in their own load context on the first OCR request. If they sat next to the
+       app, Microsoft.Data.Sqlite would load the 25 MB projection at startup (it probes Windows.Storage.ApplicationData). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>VoxStride.Ocr</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VoxStride.Core\VoxStride.Core.csproj" Private="false" />
+  </ItemGroup>
+  <!-- the projection is a framework reference, never copied for a library: copy the two assemblies the component needs -->
+  <Target Name="CopyWindowsProjection" AfterTargets="Build">
+    <ItemGroup>
+      <_VxProjection Include="@(ReferencePath)" Condition="'%(Filename)' == 'Microsoft.Windows.SDK.NET' or '%(Filename)' == 'WinRT.Runtime'" />
+    </ItemGroup>
+    <Error Condition="'@(_VxProjection)' == ''" Text="Windows SDK projection assemblies not found in ReferencePath." />
+    <Copy SourceFiles="@(_VxProjection)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

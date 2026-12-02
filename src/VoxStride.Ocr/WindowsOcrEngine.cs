@@ -2,7 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using VoxStride.Contracts;
 using VoxStride.Core.Documents;
 
-namespace VoxStride.Windows;
+namespace VoxStride.Ocr;
 
 /// <summary>
 /// OCR with the text recognizer built into Windows (Windows.Media.Ocr): offline and free. Scanned PDF pages are rendered
@@ -31,7 +31,7 @@ public sealed class WindowsOcrEngine : IOcrEngine
         catch (Exception ex) when (ex is not (OperationCanceledException or OcrUnavailableException))
         {
             Log.Warn("ocr", $"picture decode failed: {ex.GetType().Name} 0x{ex.HResult:X8}");
-            return new OcrText(1, "", null, ex is System.IO.InvalidDataException ? ex.Message : "the picture format isn't supported or the file is damaged");
+            return new OcrText(1, "", null, ex is InvalidDataException ? ex.Message : "the picture format isn't supported or the file is damaged");
         }
         using (bmp) return new OcrText(1, await Recognize(engine, bmp, ct).ConfigureAwait(false), engine.RecognizerLanguage.LanguageTag);
     }
@@ -106,8 +106,8 @@ public sealed class WindowsOcrEngine : IOcrEngine
         var decoder = await global::Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream).AsTask(ct).ConfigureAwait(false);
         var w = decoder.OrientedPixelWidth;
         var h = decoder.OrientedPixelHeight;
-        if (w == 0 || h == 0) throw new System.IO.InvalidDataException("the picture is empty");
-        if ((ulong)w * h > MaxPixels) throw new System.IO.InvalidDataException("the picture is too large to read");
+        if (w == 0 || h == 0) throw new InvalidDataException("the picture is empty");
+        if ((ulong)w * h > MaxPixels) throw new InvalidDataException("the picture is too large to read");
         // the recognizer refuses pictures wider or taller than MaxImageDimension, so larger ones are scaled down
         var max = global::Windows.Media.Ocr.OcrEngine.MaxImageDimension;
         var scale = Math.Min(1.0, (double)max / Math.Max(w, h));

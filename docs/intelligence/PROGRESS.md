@@ -156,11 +156,15 @@ All master-plan phases U0–U12 implemented and integrated, each with independen
 Single-thread round: gap register refreshed; slide pagination; native Excel charts. New session starts from docs/intelligence/HANDOFF.md (goal, rules, decisions, state, ordered remaining work, final-report commands).
 
 ## Checkpoint 2026-12-02 (single thread, handoff items 1, 2 and part of 4)
-- **OCR** (item 1): `IOcrEngine` + `DocumentOcr` in Core; `WindowsOcrEngine` (Windows.Media.Ocr, Windows.Data.Pdf render).
+- **OCR** (item 1): `IOcrEngine` + `DocumentOcr` in Core; `WindowsOcrEngine` (Windows.Media.Ocr, Windows.Data.Pdf render) in
+  its own project `src/VoxStride.Ocr`, copied to an `ocr` subfolder and loaded by `OcrComponent` (own load context) on the
+  first OCR request. Why: with the projection next to the app, Microsoft.Data.Sqlite loaded it at startup (run
+  46771911617: Microsoft.Windows.SDK.NET + WinRT.Runtime loaded at ready, host 57 → 93 ms, p50 +18 %). The app stays
+  `net10.0-windows`; the installed smoke test now checks the component is NOT loaded at startup and does load and read a picture.
   `files_read_document` reads pictures (png/jpg/bmp/gif/tif) and scanned PDF pages (≤ 20 per read), text marked
-  "ocr-text", page status `ocr` ("text from OCR, may contain errors"), still untrusted. Windows/Desktop/Tests.Windows TFM
-  `net10.0-windows10.0.19041.0`. That TFM made Playwright ship Node.js for every OS (installer 89 → 220 MB, run
-  46768170360); fixed by pinning `PlaywrightPlatform=win` in Desktop; the SDK projection is also kept out of ReadyToRun (~5 MB).
+  "ocr-text", page status `ocr` ("text from OCR, may contain errors"), still untrusted. An earlier attempt moved the
+  whole app to `net10.0-windows10.0.19041.0`: Playwright then shipped Node.js for every OS (installer 89 → 220 MB, run
+  46768170360) and startup regressed; both are gone with the component design (`PlaywrightPlatform=win` is now pinned).
   Evidence: 12 core tests (scripted engine); 4 Windows CI tests with real Windows OCR (rendered PDF page, PNG, damaged
   picture, truly scanned PDF end to end) — run 46768170360. The plan said "scanned OCR opt-in": implemented as "only when
   the user asks to read that file, on the PC" (no setting) — owner may want a setting; ask.
