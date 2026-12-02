@@ -99,7 +99,7 @@ Details: [docs/release/PRIVACY_AND_DATA_FLOWS.md](docs/release/PRIVACY_AND_DATA_
 
 **Shortcuts:** Ctrl+Alt+V talk, Ctrl+Alt+X stop, Ctrl+Alt+M mute.
 
-**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.11.0**.
+**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.12.0**.
 
 ## System requirements
 
@@ -128,7 +128,7 @@ VoxStride does not do every task. These are the main limits today:
 - Task results in the test reports come from a **scripted AI**. They prove the safety checks and the verification, not how well a real AI plans.
 - Many things still need a check on a real PC with a real microphone and key: voice speed, live conversation, app install/update and multi-monitor.
 - OCR reads documents and pictures you ask about, not the screen. Pages that only work with JavaScript are not read. There is no automatic web search API.
-- Startup is still up to about 10 % slower than the earlier baseline in some measurements.
+- Startup is now about 15 % faster than the earlier baseline on the GitHub Windows runner (CI 46815568431); it is not yet measured on a real home PC.
 - The characters' new artwork is not finished (3 of 6 approved).
 - After a restart, "undo that" can't undo earlier changes.
 - The installer is not signed.

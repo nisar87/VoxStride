@@ -204,3 +204,8 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
   OV-STORE-1.
 - **Audit:** `docs/final/PRODUCT_AUDIT.md` generated from committed evidence (phases, cases, gates, R-* requirements,
   105 tools in 13 groups, workflows, remaining work). README brought up to date.
+- **Finding 5 / release:** final main 21f28a2, CI 46815568431 complete and uncancelled, all 5 jobs green including the
+  matched startup series (p95 −15.1 %, p50 −15.2 %, catalogue 141 → 103 ms; 2 extra framework assemblies from Parallel.For,
+  accepted). Release **0.12.0** published from it (release run 46818470766; installer, SHA256SUMS, SBOM). Final report
+  re-rendered with that run (primary), harness 1885/1885 and source archive VoxStride-source-21f28a2.zip
+  (sha256 7ad5c623…, 1035 files).

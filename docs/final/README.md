@@ -2,8 +2,8 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `be30bbdc05ecf534e975f9634f0a23e096ec3788` (this branch: `main` `22325c1e6c731127226310e98f8ad64d8cb099c3`
-merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46795249170](https://github.com/nisar87/VoxStride/actions/runs/46795249170) at `22325c1e6c731127226310e98f8ad64d8cb099c3` (success).
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `be30bbdc05ecf534e975f9634f0a23e096ec3788` (this branch: `main` `21f28a2e96789651ada5ae01bcd2d01c04b4c41a`
+merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46815568431](https://github.com/nisar87/VoxStride/actions/runs/46815568431) at `21f28a2e96789651ada5ae01bcd2d01c04b4c41a` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
 acceptance by the owner, and not a claim that VoxStride can do every task. No release, tag, publish or purchase was done.
@@ -34,7 +34,7 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1885/1885 offline; CI 46795249170 green |
+| Existing functionality | **met** | 1885/1885 offline; CI 46815568431 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **partly met** | final holdout 104/106 and item-3 holdout 74/79 positives, 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
@@ -45,17 +45,17 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
-| Resource use | **partly met** | after setup cpu=0.98% ws=138.6 MB private=50.1 MB (CI only) |
-| Startup | **partly met** | p95 -2.7 % at main 22325c1 (run 46795249170); earlier series +3.6 to +10.4 %; p50 +4 to +10 % (target ≤ 10 %) |
+| Resource use | **partly met** | after setup cpu=0.96% ws=139.2 MB private=52.3 MB (CI only) |
+| Startup | **met** | p95 -15.1 %, p50 -15.2 % vs d133566 at final main 21f28a2 (run 46815568431); earlier series +3.6 to +10.4 % (target ≤ +10 %) |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
 | Usability | **partly met** | wizard walked through by UIA in CI; person + real key: owner |
 | Long sessions | **met** | met (Linux CI 2 h soak, scripted provider; owner-PC soak still owner verification) |
 
 ## Sanitized source archive
 
-Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `8028d382b890953b252c4511c5c837bf708169d1`:
-`VoxStride-source-8028d38.zip`, SHA-256 `005c1b6e7e68b779ee1122c5dafb7417595acc4cdf0cbfad95227d46f2a07176`; manifest `VoxStride-source-8028d38.MANIFEST.json` (SHA-256 `6f2f7eb42f01a1823fb70769f23dc6b4cbe87895f8f64664a7341803cc246b8d`);
-1023 files included, 77 excluded:
+Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `21f28a2e96789651ada5ae01bcd2d01c04b4c41a`:
+`VoxStride-source-21f28a2.zip`, SHA-256 `7ad5c6233712cf46bbfa62b0717b05dcc7caf7ed188eabbf5f48c96f780b5534`; manifest `VoxStride-source-21f28a2.MANIFEST.json` (SHA-256 `4d6a0008b5a26cb626398f5aaa5865370bcf8158b26bf9e9347c7b38640ca214`);
+1035 files included, 77 excluded:
 
 | Excluded because | Files |
 |---|---|
@@ -65,7 +65,7 @@ Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `8
 | screenshot/recording (CI evidence image) | 56 |
 
 The zip is not committed (it is delivered separately). Two builds at the same commit produced the same SHA-256. Rebuild:
-`python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 8028d38 --out <dir>/VoxStride-source-8028d38.zip`.
+`python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 21f28a2 --out <dir>/VoxStride-source-21f28a2.zip`.
 
 ## How to refresh these numbers
 
