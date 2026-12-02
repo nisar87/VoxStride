@@ -82,9 +82,9 @@ public sealed class ArtisticFaceDriver
     public float this[string channel] => _values[Array.IndexOf(Channels, channel)];
 
     /// <summary>Pendant (or any hanging accessory a package binds to <c>pendantSwing</c>): a short-chain pendulum, about
-    /// 1.4 Hz and lightly damped, excited by the chest's sideways acceleration. Degrees; a still body leaves it hanging.</summary>
+    /// 1.4 Hz and lightly damped, lagging the chest's sideways movement. Degrees relative to the chest; a still body leaves it hanging.</summary>
     public const float PendantHz = 1.4f, PendantDamping = 0.12f, PendantMax = 15f;
-    private float _pend, _pendV, _leanPrev, _leanVel; private bool _leanInit;
+    private float _pend, _pendV, _leanPrev; private bool _leanInit;
     public ReadOnlySpan<float> Values => _values;
 
     /// <summary>Weights (0..1) of each painted mouth shape for a viseme class. Closed classes have none.</summary>
@@ -288,18 +288,21 @@ public sealed class ArtisticFaceDriver
 
     private float StepPendant(float lean, float dt)
     {
-        if (!_leanInit || dt <= 0) { _leanPrev = lean; _leanVel = 0; _leanInit = true; return _pend; }
-        var vel = (lean - _leanPrev) / dt;
-        var acc = Math.Clamp((vel - _leanVel) / dt, -3000f, 3000f);   // a dropped frame must not kick it
-        _leanPrev = lean; _leanVel = vel;
-        var w = 2 * MathF.PI * PendantHz; var steps = Math.Max(1, (int)MathF.Ceiling(dt / 0.008f)); var h = dt / steps;
-        for (var i = 0; i < steps; i++)
-        {   // semi-implicit Euler in small steps: stable for any frame time
-            _pendV += (-w * w * _pend - 2 * PendantDamping * w * _pendV - acc) * h;
+        // The pendant's own (absolute) angle u is pulled towards the chest's angle by gravity and damped; what the rig shows
+        // is u relative to the chest. Only positions are used (the chest's lean, interpolated across small sub-steps), so
+        // the swing is the same at any frame rate and a dropped frame cannot kick it.
+        if (!_leanInit || dt <= 0) { _leanPrev = lean; _pend = lean; _pendV = 0; _leanInit = true; return 0; }
+        var w = 2 * MathF.PI * PendantHz; var steps = Math.Max(1, (int)MathF.Ceiling(dt / 0.004f)); var h = dt / steps;
+        for (var i = 1; i <= steps; i++)
+        {
+            var chest = _leanPrev + (lean - _leanPrev) * i / steps;
+            _pendV += (-w * w * (_pend - chest) - 2 * PendantDamping * w * _pendV) * h;
             _pend += _pendV * h;
         }
-        if (MathF.Abs(_pend) > PendantMax) { _pend = Math.Clamp(_pend, -PendantMax, PendantMax); _pendV *= 0.5f; }
-        return _pend;
+        _leanPrev = lean;
+        var rel = _pend - lean;
+        if (MathF.Abs(rel) > PendantMax) { _pend = lean + Math.Clamp(rel, -PendantMax, PendantMax); _pendV *= 0.5f; rel = _pend - lean; }
+        return rel;
     }
 
     private void Set(string name, float v) => _values[Array.IndexOf(Channels, name)] = v;
