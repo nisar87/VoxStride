@@ -171,8 +171,8 @@
         },
         {
           "criterion": "Edit workbook preserving sheets/formulas; chart values match ground truth",
-          "status": "partly met",
-          "evidence": "B29, B28 values verified; no chart part written"
+          "status": "met (fixture)",
+          "evidence": "B29, B28 values verified; native charts written and verified by independent chart read-back (2026-12-02)"
         },
         {
           "criterion": "Valid DOCX and PPTX",
@@ -186,8 +186,8 @@
         },
         {
           "criterion": "PDF merge/split",
-          "status": "partly met",
-          "evidence": "Combine: B31 passes (fixture, independent re-read); split not built"
+          "status": "met (fixture)",
+          "evidence": "Combine: B31 passes (fixture, independent re-read); split `files_split_pdf` (SplitPdfTests); bookmarks kept (PdfBookmarkTests), 2026-12-02"
         }
       ]
     },

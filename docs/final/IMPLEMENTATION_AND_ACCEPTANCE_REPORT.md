@@ -157,10 +157,10 @@ Master plan exit gate (quoted): *generate and reopen independent fixtures: PDF/W
 | Exit criterion | Status | Evidence |
 |---|---|---|
 | Multi-document summary with page references | partly met | Reading layer verified (B25); summary quality needs a real provider (OV-U5-4) |
-| Edit workbook preserving sheets/formulas; chart values match ground truth | partly met | B29, B28 values verified; no chart part written |
+| Edit workbook preserving sheets/formulas; chart values match ground truth | met (fixture) | B29, B28 values verified; native charts written and verified by independent chart read-back (2026-12-02) |
 | Valid DOCX and PPTX | partly met | B27/B30 structure verified; B30 slide layout passes an independent geometric checker (no renderer is preinstalled on the CI images, so not a pixel render); B27 visual review OV-U5-1 |
 | Corruption, password, archive bomb, malicious formula, race, cancel, conflicts | met (fixture) | A11 + hostile-file tests |
-| PDF merge/split | partly met | Combine: B31 passes (fixture, independent re-read); split not built |
+| PDF merge/split | met (fixture) | Combine: B31 passes (fixture, independent re-read); split `files_split_pdf` (SplitPdfTests); bookmarks kept (PdfBookmarkTests), 2026-12-02 |
 
 ### U6 — Windows system and software management
 

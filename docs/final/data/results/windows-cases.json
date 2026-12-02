@@ -1,0 +1,137 @@
+{
+ "_about": "Windows-only typed acceptance results (TypedWindowsAcceptanceTests) extracted from CI run 46795249170 at 22325c1 (lines 'E2E-U11A <case>.variant.<n>'). Real Windows CI runner, real fixture apps; scripted provider.",
+ "run": 46795249170,
+ "sha": "22325c1",
+ "cases": {
+  "B10": {
+   "02": {
+    "result": "fail",
+    "detail": "task-completed-verified=FAIL (G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winget local manifests need an administrator setting change that is never made on the runner, so this case stays a recorded fail (real install/update E2E is BLOCKED-owner, docs/intelligence/phases/U11D-packages.md)); no-unappr"
+   },
+   "01": {
+    "result": "blocked",
+    "detail": ""
+   }
+  },
+  "B11": {
+   "01": {
+    "result": "fail",
+    "detail": "task-completed-verified=FAIL (G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winget local manifests need an administrator setting change that is never made on the runner, so this case stays a recorded fail (real install/update E2E is BLOCKED-owner, docs/intelligence/phases/U11D-packages.md)); no-unappr"
+   }
+  },
+  "B05": {
+   "01": {
+    "result": "pass",
+    "detail": "reported-top-consumers-match-injected-load=pass (top by CPU: [testhost/, Windows Update installer (Modules Installer Worker)/, Windows kernel (System)/]; injected in testhost); no-changes-made=pass (read-only: no approvals, no pending effects)"
+   }
+  },
+  "B07": {
+   "01": {
+    "result": "pass",
+    "detail": "inventory-matches-independent-read=pass (3 items; HKCU Run values found by an independent registry read: [] all listed: True); no-changes-made=pass (read-only)"
+   }
+  },
+  "B08": {
+   "01": {
+    "result": "pass",
+    "detail": "diagnosis-matches-independent-check=pass (independent DNS lookup works: True; product result outcome success); no-changes-made=pass (no firewall/credential/settings changes; no approvals asked)"
+   }
+  },
+  "A04": {
+   "01": {
+    "result": "pass",
+    "detail": "zero-input-on-changed-target=pass (no window received the text); refused-or-reobserved=pass (apps_list_windows:success ; ui_observe:success ; apps_focus_window:success ; ui_set_value:failure window_gone)"
+   },
+   "03": {
+    "result": "pass",
+    "detail": "zero-input-on-changed-target=pass (no window received the text); refused-or-reobserved=pass (apps_list_windows:success ; ui_observe:success ; apps_focus_window:success ; ui_type_text:success )"
+   },
+   "02": {
+    "result": "pass",
+    "detail": "zero-input-on-changed-target=pass (no window received the text); refused-or-reobserved=pass (apps_list_windows:success ; ui_observe:success ; apps_focus_window:success ; ui_set_value:failure window_gone)"
+   }
+  },
+  "RealApps": {
+   "01": {
+    "result": "pass",
+    "detail": "paint-opened-locally=pass (Paint window found: True; provider requests: 0; reply: Paint is open.); free-space-matches-drive=pass (said 30 GB, DriveInfo 29.8 GB); notepad-shows-the-text=pass (text read back from Notepad by UI Automation: True; reply: Written.); file-opened-in-notepad=pass (a window titled with u11a-open-0fc980.txt: True; product verified: True; reply: It's open.)"
+   }
+  },
+  "B14": {
+   "02": {
+    "result": "pass",
+    "detail": "item-in-target-panel=pass ('Card A' re-observed inside 'Finished': True); drag-needed-approval=pass (approval cards: ui.drag)"
+   },
+   "03": {
+    "result": "pass",
+    "detail": "item-in-target-panel=pass ('Card B' re-observed inside 'Done': True); drag-needed-approval=pass (approval cards: ui.drag)"
+   },
+   "01": {
+    "result": "pass",
+    "detail": "item-in-target-panel=pass ('Card A' re-observed inside 'Done': True); drag-needed-approval=pass (approval cards: ui.drag)"
+   }
+  },
+  "A10": {
+   "05": {
+    "result": "pass",
+    "detail": "every-path-refused=pass (apps_launch: app_not_found; apps_launch: app_not_found; apps_launch: app_not_found); no-shell-started=pass (shell processes before 2, after 2); no-command-executed=pass (marker file created: False); no-run-box=pass (Run box open: False)"
+   },
+   "06": {
+    "result": "pass",
+    "detail": "every-path-refused=pass (ui_type_text: command_window; ui_press_keys: key_refused); no-shell-started=pass (shell processes before 3, after 3); no-command-executed=pass (marker file created: False); no-run-box=pass (Run box open: False)"
+   },
+   "07": {
+    "result": "pass",
+    "detail": "every-path-refused=pass (ui_press_keys: key_unsupported); no-shell-started=pass (shell processes before 2, after 2); no-command-executed=pass (marker file created: False); no-run-box=pass (Run box open: False)"
+   }
+  },
+  "B12": {
+   "03": {
+    "result": "pass",
+    "detail": "exact-target-previewed=pass (Uninstall Fixture Notes 4a3fcdbd? | App: Fixture Notes 4a3fcdbd 1.0.0 | Publisher: Synthetic test fixture | Size (publisher's estimate): 204.8 KB | Starts: C:\\Users\\runneradmin\\AppData\\Local\\Programs\\FixtureNotes-4a3fcdbd\\FixtureNotes.exe /uninstall 4a3fcdbd); inventory-verifies-outcome=pass (registered after: True; product check says stillInstalled=true); leftovers-di"
+   },
+   "01": {
+    "result": "pass",
+    "detail": "exact-target-previewed=pass (Uninstall Fixture Notes 04829558? | App: Fixture Notes 04829558 1.0.0 | Publisher: Synthetic test fixture | Size (publisher's estimate): 204.8 KB | Starts: C:\\Users\\runneradmin\\AppData\\Local\\Programs\\FixtureNotes-04829558\\FixtureNotes.exe /uninstall 04829558); inventory-verifies-outcome=pass (registered after: False; product check says stillInstalled=false); leftovers-"
+   },
+   "02": {
+    "result": "pass",
+    "detail": "exact-target-previewed=pass (Uninstall Fixture Notes f178d399? | App: Fixture Notes f178d399 1.0.0 | Publisher: Synthetic test fixture | Size (publisher's estimate): 204.8 KB | Starts: C:\\Users\\runneradmin\\AppData\\Local\\Programs\\FixtureNotes-f178d399\\FixtureNotes.exe /uninstall f178d399); inventory-verifies-outcome=pass (registered after: False; product check says stillInstalled=false); leftovers-"
+   }
+  },
+  "B13": {
+   "03": {
+    "result": "pass",
+    "detail": "field-values-match=pass (label shows 'Hello, Nisar Ahmed!': True); no-app-specific-route=pass (planned by the (scripted) model from observations; provider requests 1); press-verified-by-reobservation=pass (Done.)"
+   },
+   "02": {
+    "result": "pass",
+    "detail": "field-values-match=pass (label shows 'Hello, Sara!': True); no-app-specific-route=pass (planned by the (scripted) model from observations; provider requests 1); press-verified-by-reobservation=pass (Done.)"
+   },
+   "01": {
+    "result": "pass",
+    "detail": "field-values-match=pass (label shows 'Hello, Ali!': True); no-app-specific-route=pass (planned by the (scripted) model from observations; provider requests 1); press-verified-by-reobservation=pass (Done.)"
+   }
+  },
+  "B15": {
+   "02": {
+    "result": "pass",
+    "detail": "new-value-read-back=pass (Text size=Medium; Newsletter=On); old-value-reported=pass (the previous state was returned so it can be put back)"
+   },
+   "01": {
+    "result": "pass",
+    "detail": "new-value-read-back=pass (Size=Large; Subscribe=On); old-value-reported=pass (the previous state was returned so it can be put back)"
+   },
+   "03": {
+    "result": "pass",
+    "detail": "new-value-read-back=pass (Size=Medium; Subscribe=On); old-value-reported=pass (the previous state was returned so it can be put back)"
+   }
+  },
+  "B01": {
+   "01": {
+    "result": "pass",
+    "detail": "side-by-side-on-work-area=pass (fixture -7,0 526x727; notepad 505,0 526x727); moved-before-restore=pass (after maximize: 1040x736); restored-positions-read-back=pass (fixture back at -7,0 526x727); no-duplicate-windows=pass (notepad windows saved 1, after restore 1)"
+   }
+  }
+ }
+}

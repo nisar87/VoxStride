@@ -25,6 +25,7 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 | [CHARACTER_STATUS.md](CHARACTER_STATUS.md) | Six characters, masters, hashes, provenance, asset tracker |
 | [SECURITY_REPORT.md](SECURITY_REPORT.md) | Safety invariants, threat findings, adversarial results, open risks |
 | [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) | Idle, startup, per-mode resources, latency against the baseline |
+| [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md) | Consolidated audit of the whole product against both master plans: every phase, case, gate, original requirement and tool, with grade, remaining work and what needs the owner |
 | [LIMITATIONS.md](LIMITATIONS.md) | Known limits and gaps, with where they are tracked |
 | [OWNER_VERIFICATION_CHECKLIST.md](OWNER_VERIFICATION_CHECKLIST.md) | One ordered, plain-language checklist of everything only the owner can do |
 | [DEMO_EVIDENCE.md](DEMO_EVIDENCE.md) | Which visual evidence exists in CI, and which recordings the owner must make |

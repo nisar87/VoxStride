@@ -323,6 +323,7 @@ class Model:
         self.checklist = load_json(os.path.join(DATA, "owner_checklist.json"))
         self.trace_extra = load_json(os.path.join(DATA, "traceability_extra.json"))
         self.review_overrides = load_json(os.path.join(DATA, "review_overrides.json"), {})
+        self.audit = load_json(os.path.join(DATA, "product_audit.json"), {})
         self.runs = {str(r["run"]): r for r in self.ci["runs"]}
         tools = [t for t in self.inv["tools"] if t.get("registeredInApp")]
         self.tools = sorted(tools, key=lambda t: (t.get("selectionFamily") or "~core", t["name"]))
@@ -611,6 +612,146 @@ class Model:
     def b_gate_compact(self):
         rows = [[g["gate"], f"**{g['status']}**", self.subst(g.get("short", g["measured"]))] for g in self.gates["gates"]]
         return table(["Gate", "Status", "Key number (source in MEASUREMENTS.md)"], rows)
+
+    # ---------------------------------------------------------------------------------------- consolidated product audit
+    NEEDS = {"H": "physical Windows PC", "P": "real AI provider", "A": "owner artwork"}
+
+    def needs_text(self, needs):
+        return ", ".join(f"{n} ({self.NEEDS[n]})" for n in needs) if needs else "none (engineering only)"
+
+    def phase_goal(self, pid):
+        if pid.startswith("C"):
+            doc = read(rel("docs", "VoxStride_Artwork_Driven_Character_Production.md"))
+            m = re.search(rf"^\| (N{pid[1:]} [^|]+)\|", doc, re.M)
+            return f"Character gate {m.group(1).strip()} (docs/VoxStride_Artwork_Driven_Character_Production.md)" if m else "—"
+        mp = read(rel("docs", "intelligence", "MASTER_PLAN.md"))
+        m = re.search(rf"^### {re.escape(pid)} — .*?$(.*?)(?=^### |\Z)", mp, re.S | re.M)
+        g = re.search(r"\*\*Goal:\*\*\s*(.*?)(?:\n|$)", m.group(1)) if m else None
+        return g.group(1).strip() if g else "—"
+
+    def b_audit_focus(self):
+        rows = [[f["area"], f["grade"], f["assessment"], f["evidence"], f["remaining"], self.needs_text(f["needs"])] for f in self.audit["focus"]]
+        return table(["Area", "Grade", "Assessment", "Evidence", "Exact remaining work", "Needs"], rows)
+
+    def b_audit_phases(self):
+        out = []
+        ids = [p["id"] for p in self.phases["phases"]]
+        missing = [i for i in ids if i not in self.audit["phases"]]
+        if missing:
+            raise ReportError(f"product_audit.json lacks phases {missing}")
+        for p in self.phases["phases"]:
+            a = self.audit["phases"][p["id"]]
+            for f in a["files"]:
+                if not any(True for _ in __import__("glob").glob(rel(f))):
+                    raise ReportError(f"product_audit.json {p['id']}: file {f} not in the repository")
+            ex = "; ".join(f"{c['status']}: {self.subst(c['criterion'])}" for c in p.get("exit", [])) or "—"
+            rows = [
+                ["Original requirement", self.phase_goal(p["id"])],
+                ["Current implementation", self.subst(p["summary"])],
+                ["Source files", ", ".join(f"`{f}`" for f in a["files"]) or "—"],
+                ["Verification evidence", self.subst(p["evidence"]) + " — exit criteria: " + ex],
+                ["Verification grade", f"`{p['status']}`"],
+                ["Outstanding limitations", " ".join(a["limitations"]) or "—"],
+                ["Exact remaining work", " ".join(a["remaining"]) or "—"],
+                ["Needs", self.needs_text(a["needs"])],
+            ]
+            out.append(f"### {p['id']} — {p['title']}\n\n" + table(["Field", "Value"], rows) + "\n")
+        return "\n".join(out)
+
+    def master_cases(self):
+        mp = read(rel("docs", "intelligence", "MASTER_PLAN.md"))
+        cases = {}
+        for line in mp.splitlines():
+            m = re.match(r"^\| ([AB]\d\d)\b", line)
+            if m:
+                cells = split_row(line)
+                cases[m.group(1)] = cells
+        return cases
+
+    def b_audit_cases(self):
+        fam = {f["case"]: f for f in self.sc.get("families", [])}
+        win = (self.results.get("windows-cases") or {}).get("cases", {})
+        overrides = {"B45": ["H", "P"], "B46": ["H"], "B47": ["A", "H"], "B48": ["H"], "B10": ["H"], "B11": ["H"], "B12": ["H"], "B09": ["H", "P"]}
+        rows = []
+        for cid, cells in sorted(self.master_cases().items()):
+            scen = re.sub(r"^[AB]\d\d\s*—\s*", "", cells[0]).strip('" ')
+            if cid.startswith("A"):
+                scen = cells[1] if len(cells) > 1 else scen
+            req = cells[2] if cid.startswith("A") and len(cells) > 2 else (cells[1] if len(cells) > 1 else "—")
+            res, grade = [], None
+            if cid in fam:
+                f = fam[cid]
+                res.append("core: " + ", ".join(f["variants"]))
+                grade = ("VERIFIED_FIXTURE (scripted provider)" if f["pass"] == f["runs"]
+                         else f"PARTIAL (fixture: {f['pass']} pass, {f['partial']} partial, {f.get('blocked', 0)} blocked, {f['fail']} fail of {f['runs']})")
+            if cid in win:
+                v = win[cid]
+                res.append("Windows CI: " + ", ".join(f"v{k}={x['result']}" for k, x in sorted(v.items())))
+                allpass = all(x["result"] == "pass" for x in v.values())
+                grade = "VERIFIED_WINDOWS (CI runner, scripted provider)" if allpass and (grade is None or grade.startswith("VERIFIED")) else "NOT MET on Windows CI (see result)"
+            if grade is None:
+                grade = "NOT RUN (no typed case)"
+            needs = overrides.get(cid, [] if cid.startswith("A") else ["P", "H"])
+            rows.append([cid, scen, req, "; ".join(res) or "—", grade, self.needs_text(needs)])
+        return table(["Case", "Scenario", "Requirement (quoted)", "Result", "Grade", "Needs for full acceptance"], rows)
+
+    def b_audit_original(self):
+        txt = read(rel("docs", "traceability.md"))
+        rows = []
+        for heading, header, trs in md_tables(txt):
+            if header[:2] == ["Req", "Requirement (spec §)"]:
+                for r in trs:
+                    rows.append([r[0], r[1], r[4] if len(r) > 4 else "—", r[5] if len(r) > 5 else "—"])
+        if not rows:
+            raise ReportError("docs/traceability.md requirement table not found")
+        return table(["Req", "Requirement (original master plan)", "Status as recorded", "Unresolved risk as recorded"], rows)
+
+    def audit_groups(self):
+        tools = {t["name"]: t for t in self.inv["tools"]}
+        used, groups = set(), []
+        for g in self.audit["toolGroups"]:
+            if "tools" in g:
+                names = list(g["tools"])
+            else:
+                names = sorted(n for n, t in tools.items() if t.get("family") in g["families"] and n not in g.get("exclude", []))
+            dup = [n for n in names if n in used]
+            if dup:
+                raise ReportError(f"tool in two groups: {dup}")
+            unknown = [n for n in names if n not in tools]
+            if unknown:
+                raise ReportError(f"product_audit.json names unknown tools: {unknown}")
+            used.update(names)
+            groups.append((g["capability"], names))
+        rest = sorted(set(tools) - used)
+        if rest:
+            raise ReportError(f"tools in no capability group: {rest}")
+        return groups, tools
+
+    def b_audit_tools(self):
+        groups, tools = self.audit_groups()
+        rows = []
+        for cap, names in groups:
+            mut = sum(1 for n in names if tools[n].get("mutates"))
+            listed = ", ".join(f"`{n}`" + ("*" if tools[n].get("mutates") else "") for n in names)
+            rows.append([cap, str(len(names)), f"{len(names) - mut} read / {mut} change", listed])
+        rows.append(["**Total**", str(sum(len(n) for _, n in groups)), "", f"{self.inv['registeredInApp']} registered in the app"])
+        return table(["User-facing capability", "Tools", "Read / change", "Individual tools (* = changes something; each runs through the broker)"], rows)
+
+    def b_audit_workflows(self):
+        rows = [[w["name"], w["what"], w["components"]] for w in self.audit["workflows"]]
+        return table(["Complete workflow (multi-step, verified)", "What it does", "Main components"], rows)
+
+    def b_audit_remaining(self):
+        buckets = {"Engineering (no owner input)": [], "Owner PC (H)": [], "Real AI provider (P)": [], "Owner artwork (A)": []}
+        for p in self.phases["phases"]:
+            a = self.audit["phases"][p["id"]]
+            for r in a["remaining"]:
+                n = a["needs"]
+                key = "Owner artwork (A)" if "A" in n and ("art" in r.lower() or "kit" in r.lower() or "master" in r.lower()) else \
+                      "Real AI provider (P)" if "P" in n and ("key" in r.lower() or "real-model" in r.lower() or "real ai" in r.lower() or "cost" in r.lower()) else \
+                      "Owner PC (H)" if r.lower().startswith("owner") else "Engineering (no owner input)"
+                buckets[key].append(f"{p['id']}: {r}")
+        return "\n".join(f"**{k}**\n\n" + "\n".join(f"- {x}" for x in v) + "\n" for k, v in buckets.items() if v)
 
     # review findings
     def review_rows(self):
