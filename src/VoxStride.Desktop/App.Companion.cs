@@ -184,6 +184,35 @@ public partial class App
     public Task StartCompanionAsync() => StartCompanionAsync(automatic: false);
 
     /// <summary>
+    /// The mic button and the talk hotkey (owner correction 2026-12-02, P1): one decision for every state
+    /// (<see cref="VoxStride.Core.Ux.MicButtonPolicy"/>). In the Error state a click replaces the failed companion with a new
+    /// one; while a start is under way the click is answered on screen instead of being ignored. One diagnostic line per
+    /// press (states and the classified reason only: no key, no conversation text).
+    /// </summary>
+    public void MicPressed(string from)
+    {
+        var action = VoxStride.Core.Ux.MicButtonPolicy.Decide(Host?.CanTalkLive == true, Settings.ActiveProvider is not null, Companion?.State, _liveStarting);
+        Log.Info("live", $"mic pressed from={from} action={action} state={Companion?.State.ToString() ?? "none"} starting={_liveStarting} lastFailure={Companion?.LastFailure?.Kind.ToString() ?? "none"} micLeases={Host?.Microphone.LeaseCount} muted={_muted}");
+        switch (action)
+        {
+            case VoxStride.Core.Ux.MicAction.OpenProviders: ShowMain(Pages.Providers); break;
+            case VoxStride.Core.Ux.MicAction.ClassicTalk: ClassicTalk(); break;
+            case VoxStride.Core.Ux.MicAction.StillConnecting: _companionWindow?.ShowStatusNotice("Still connecting… one moment"); break;
+            case VoxStride.Core.Ux.MicAction.ToggleMute: ToggleCompanionMute(); break;
+            default: _ = StartCompanionAsync(); break;
+        }
+    }
+
+    /// <summary>A reason the live conversation didn't start, on the character as well as in the activity list (the main
+    /// window is often closed, so these used to be invisible and the mic looked broken).</summary>
+    private void LiveNotStarted(string status, string activity, string mark = "")
+    {
+        _vm.AddActivity(activity, mark);
+        _companionWindow?.ShowStatusNotice(status);
+        Log.Info("live", "not started: " + status);
+    }
+
+    /// <summary>
     /// Starts the live conversation. U10 privacy gate (owner decision 2026-12-01): live mode streams microphone audio to
     /// Google Gemini, so it never starts without the user's separate, current live-audio consent. If it is missing the user
     /// is asked once in a trusted dialog; an automatic start (at sign-in, after unlocking) doesn't ask again after a "no".
@@ -191,23 +220,32 @@ public partial class App
     public async Task StartCompanionAsync(bool automatic)
     {
         if (Host is null || _liveStarting || Companion is { IsOn: true }) return;
-        if (!Host.CanTalkLive) { ShowMain(Pages.Providers); _vm.AddActivity("Add a Gemini key under Reasoning providers to talk with me in real time."); return; }
-        if (!Settings.MicrophoneConsent) { ShowMain(Pages.Privacy); _vm.AddActivity("Enable the microphone under Privacy first."); return; }
+        if (!Host.CanTalkLive) { ShowMain(Pages.Providers); LiveNotStarted("Add a Gemini key to talk", "Add a Gemini key under Reasoning providers to talk with me in real time."); return; }
+        if (!Settings.MicrophoneConsent) { ShowMain(Pages.Privacy); LiveNotStarted("Microphone is off in Privacy", "Enable the microphone under Privacy first."); return; }
         if (!EnsureLiveAudioConsent(automatic ? VoxStride.Core.Ux.LiveTrigger.Automatic : VoxStride.Core.Ux.LiveTrigger.Explicit)) return;
         _liveStarting = true;
         try
         {
             if (await LiveUsageTodayAsync() is { Over: true } usage)
             {
-                _vm.AddActivity($"Today's usage limit ({Settings.DailyTokenBudget:N0} tokens) is reached, so I won't start the live conversation. Raise it in Settings › Reasoning providers.", "!");
+                LiveNotStarted("Today's usage limit is reached", $"Today's usage limit ({Settings.DailyTokenBudget:N0} tokens) is reached, so I won't start the live conversation. Raise it in Settings › Reasoning providers.", "!");
                 Log.Info("live", $"not starting: daily limit reached used={usage.Used}");
                 return;
             }
             if (_companionWindow is null) { _companionWindow = new CompanionWindow(this); AttachPresenter(); }
             if (!_companionWindow.IsVisible) { Settings.CompanionVisible = true; _companionWindow.Show(); }
             if (Companion is not null) { await Companion.DisposeAsync(); Companion = null; }
-            var c = Host.CreateCompanion();
-            if (c is null) return;
+            LiveCompanion? c;
+            try { c = Host.CreateCompanion(); }
+            catch (Exception ex) { Log.Error("live", "creating the companion failed", ex); c = null; }
+            if (c is null)
+            {
+                // P1: the speaker output (or the key) couldn't be opened: say so instead of leaving the old error on screen
+                _companionWindow.Attach(null);
+                var f = new LiveFailure(LiveFailureKind.SpeakerUnavailable, "");
+                LiveNotStarted(f.StatusText, f.Explanation, "!");
+                return;
+            }
             Companion = c;
             await Task.Run(() => Host.Usage.Prime("GeminiLive"));   // U9 review 5 (off the UI thread): seed today's stored live usage before this session writes any
             c.Usage += (input, output) => _ = Host.Store.RecordUsageAsync("GeminiLive", c.Model, input, output, DateTimeOffset.UtcNow, CancellationToken.None);
@@ -221,7 +259,8 @@ public partial class App
             if (c.State == CompanionState.Error)
             {
                 Host.LiveActive = false;
-                _ = Host.StartWakeAsync();
+                if (!_muted) _ = Host.StartWakeAsync();
+                if (c.LastFailure is { } why) _vm.AddActivity(why.Explanation, "!");   // also in the activity list, with the reason
             }
             else
             {
@@ -230,7 +269,11 @@ public partial class App
                 WatchLive(c);
             }
         }
-        catch (Exception ex) { Log.Error("live", "starting the companion failed", ex); }
+        catch (Exception ex)
+        {
+            Log.Error("live", "starting the companion failed", ex);
+            _companionWindow?.ShowStatusNotice("Couldn't start — click the mic to retry");
+        }
         finally { _liveStarting = false; }
     }
 
@@ -380,8 +423,7 @@ public partial class App
         switch (id)
         {
             case HK_TALK:
-                if (Companion is not { IsOn: true }) _ = StartCompanionAsync();
-                else ToggleCompanionMute();
+                MicPressed("hotkey");
                 return true;
             case HK_STOP:
                 if (Companion is { IsOn: true } c) { c.Hush(); return true; }

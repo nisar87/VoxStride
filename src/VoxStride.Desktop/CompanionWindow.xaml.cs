@@ -449,7 +449,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             CompanionState.Speaking => ("Talking — just speak to interrupt", Color.FromRgb(0x4F, 0x9B, 0xFF)),
             CompanionState.Working => ("Working on it…", Color.FromRgb(0xA0, 0x7C, 0xFF)),
             CompanionState.AwaitingYes => ("Say \"yes\" or \"no\"", Color.FromRgb(0xF5, 0xB7, 0x3B)),
-            CompanionState.Error => ("Couldn't connect — click the mic to retry", Color.FromRgb(0xE5, 0x48, 0x4D)),
+            CompanionState.Error => (_companion?.LastFailure?.StatusText ?? "Couldn't connect — click the mic to retry", Color.FromRgb(0xE5, 0x48, 0x4D)), // P1: the real reason
             _ => (_app.Host?.CanTalkLive == true ? "Click the mic to talk" : "Add a Gemini key to talk (click the mic)", Color.FromRgb(0x80, 0x80, 0x90)),
         };
         StatusText.Text = text;
@@ -812,16 +812,13 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         menu.IsOpen = true;
     }
 
-    private void Mic_Click(object sender, RoutedEventArgs e)
+    private void Mic_Click(object sender, RoutedEventArgs e) => _app.MicPressed("companion");
+
+    /// <summary>P1: a short line in the status bar (a start in progress, why a start can't happen).</summary>
+    public void ShowStatusNotice(string text)
     {
-        if (_app.Host?.CanTalkLive != true)
-        {
-            if (_app.Settings.ActiveProvider is null) { _app.ShowMain(Pages.Providers); return; } // nothing to talk to yet
-            _app.ClassicTalk();                                                     // offline / classic voice mode
-            return;
-        }
-        if (_companion?.IsOn == true) _app.ToggleCompanionMute();
-        else _ = _app.StartCompanionAsync();
+        StatusText.Text = text;
+        StatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B));
     }
 
     private void Send_Click(object sender, RoutedEventArgs e) => SendTyped();

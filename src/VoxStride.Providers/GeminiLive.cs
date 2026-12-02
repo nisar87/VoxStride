@@ -190,17 +190,25 @@ public sealed class GeminiLiveTransport(string apiKey, IReadOnlyList<string>? mo
     public async Task ConnectAsync(LiveSetup setup, CancellationToken ct)
     {
         var order = _workingModel is { } wm ? new[] { wm }.Concat(_models.Where(m => m != wm)).ToList() : _models.ToList();
-        var errors = new List<string>();
+        var failures = new List<LiveFailure>();
         foreach (var model in order)
+        {
             foreach (var schema in _workingSchema == "json" ? new[] { "json", "openapi" } : ["openapi", "json"])
             {
                 var (ok, error, retryOtherSchema) = await TryConnectAsync(model, schema, setup, ct).ConfigureAwait(false);
                 if (ok) { _workingModel = model; _workingSchema = schema; return; }
-                errors.Add($"{model}/{schema}: {error}");
-                Log.Warn("live", $"Gemini Live setup failed for {model} ({schema} tools): {error}");
+                var f = LiveFailures.Classify(error);
+                failures.Add(f);
+                Log.Warn("live", $"Gemini Live setup failed for {model} ({schema} tools): {f.Kind}: {f.Detail}");
                 if (!retryOtherSchema) break; // a model problem: try the next model
             }
-        throw new InvalidOperationException(errors.Count > 0 ? errors[^1] : "no live model available");
+            // Owner correction 2026-12-02 (P1): a rejected key, a used-up quota or no network fails the same way for every
+            // model, so trying the others only adds waiting (up to 15 s each) and API calls.
+            if (failures.Count > 0 && failures[^1].Kind is LiveFailureKind.KeyRejected or LiveFailureKind.QuotaReached or LiveFailureKind.Network) break;
+        }
+        var worst = LiveFailures.MostInformative(failures);
+        Log.Warn("live", $"Gemini Live: no model connected ({failures.Count} attempts); reason {worst.Kind}: {worst.Detail}");
+        throw new LiveConnectException(failures.Count > 0 ? worst : new LiveFailure(LiveFailureKind.ModelUnavailable, "no live model available"));
     }
 
     private async Task<(bool Ok, string? Error, bool TrySchema)> TryConnectAsync(string model, string schema, LiveSetup setup, CancellationToken ct)
@@ -278,7 +286,12 @@ public sealed class GeminiLiveTransport(string apiKey, IReadOnlyList<string>? mo
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-        catch (Exception ex) when (ex is WebSocketException or InvalidDataException) { closeReason = "connection lost"; detail = ex.Message; error = true; }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // P1: every other failure (not only WebSocketException) must report a close, or the companion keeps showing
+            // "Listening" over a dead connection that never reconnects.
+            closeReason = "connection lost"; detail = LiveFailures.SafeDetail(ex.GetType().Name + ": " + ex.Message); error = true;
+        }
         Log.Info("live", $"Gemini Live connection ended: {closeReason} {detail} (sent {_sentAudioBytes / 32000.0:0.0}s audio, received {_receivedAudioBytes / 48000.0:0.0}s)");
         Received?.Invoke(new LiveClosed(closeReason, error));
     }

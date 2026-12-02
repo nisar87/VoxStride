@@ -19,7 +19,12 @@ public sealed class FakeTransports : IEnumerable<FakeLiveTransport>
 {
     private readonly List<FakeLiveTransport> _list = [];
     private readonly Lock _gate = new();
-    public FakeLiveTransport Create() { var t = new FakeLiveTransport(); lock (_gate) _list.Add(t); return t; }
+    /// <summary>P1 tests: decides, per connection attempt (0-based) and its setup, whether ConnectAsync fails and how.</summary>
+    public Func<int, LiveSetup, Exception?>? Fail { get; set; }
+    public FakeLiveTransport Create()
+    {
+        lock (_gate) { var n = _list.Count; var t = new FakeLiveTransport { Fail = Fail is { } f ? s => f(n, s) : null }; _list.Add(t); return t; }
+    }
     public int Count { get { lock (_gate) return _list.Count; } }
     public FakeLiveTransport this[Index i] { get { lock (_gate) return _list[i]; } }
     public IEnumerator<FakeLiveTransport> GetEnumerator() { List<FakeLiveTransport> copy; lock (_gate) copy = [.. _list]; return copy.GetEnumerator(); }
@@ -35,14 +40,21 @@ public sealed class FakeLiveTransport : ILiveTransport
     public List<LiveToolResponse> ToolResponses { get; } = [];
     public int AudioChunks, StreamEnds, Images;
     public event Action<LiveServerEvent>? Received;
-    public Task ConnectAsync(LiveSetup setup, CancellationToken ct) { Setup = setup; IsOpen = true; return Task.CompletedTask; }
+    public Func<LiveSetup, Exception?>? Fail { get; init; }
+    public bool Disposed { get; private set; }
+    public Task ConnectAsync(LiveSetup setup, CancellationToken ct)
+    {
+        Setup = setup;
+        if (Fail?.Invoke(setup) is { } ex) return Task.FromException(ex);
+        IsOpen = true; return Task.CompletedTask;
+    }
     public Task SendAudioAsync(ReadOnlyMemory<byte> pcm16k, CancellationToken ct) { lock (Sent) { AudioChunks++; Sent.Add("audio"); } return Task.CompletedTask; }
     public Task SendAudioStreamEndAsync(CancellationToken ct) { lock (Sent) { StreamEnds++; Sent.Add("end"); } return Task.CompletedTask; }
     public Task SendImageAsync(byte[] image, string mimeType, CancellationToken ct) { lock (Sent) { Images++; Sent.Add("image:" + mimeType); } return Task.CompletedTask; }
     public Task SendTextAsync(string text, CancellationToken ct) { lock (Sent) Sent.Add("text:" + text); return Task.CompletedTask; }
     public Task SendToolResponseAsync(IReadOnlyList<LiveToolResponse> responses, CancellationToken ct) { lock (Sent) { ToolResponses.AddRange(responses); Sent.Add("tool-response"); } return Task.CompletedTask; }
     public void Raise(LiveServerEvent e) => Received?.Invoke(e);
-    public ValueTask DisposeAsync() { IsOpen = false; return ValueTask.CompletedTask; }
+    public ValueTask DisposeAsync() { IsOpen = false; Disposed = true; return ValueTask.CompletedTask; }
 }
 
 public sealed class FakeSpeaker : ILiveAudioOut

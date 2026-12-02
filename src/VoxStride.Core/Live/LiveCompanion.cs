@@ -21,6 +21,8 @@ public sealed record LiveOptions
     /// <summary>How long to wait for the transcription of the user's words before acting on a tool call.</summary>
     public TimeSpan TranscriptGrace { get; init; } = TimeSpan.FromMilliseconds(1500);
     public int MaxReconnects { get; init; } = 5;
+    /// <summary>Wait before reconnect attempt n is n × this (400 ms, 800 ms, …).</summary>
+    public TimeSpan ReconnectBackoff { get; init; } = TimeSpan.FromMilliseconds(400);
     public string? UserName { get; init; }
     /// <summary>The character's name ("Nova", "Ayaan"…); it is still VoxStride.</summary>
     public string? AssistantName { get; init; }
@@ -170,6 +172,11 @@ public sealed class LiveCompanion : IAsyncDisposable
     /// <summary>U10: raised whenever <see cref="MicOpenForService"/> or <see cref="SendingAudio"/> may have changed.</summary>
     public event Action? AudioPathChanged;
     public string? Model { get; private set; }
+
+    /// <summary>Why the last connection attempt failed (null after a successful connect). P1 2026-12-02: the window shows
+    /// this instead of one generic "Couldn't connect", so a rejected key, a used-up quota, no network and a missing
+    /// microphone are told apart.</summary>
+    public LiveFailure? LastFailure { get; private set; }
     /// <summary>Loudness of the user's voice right now (0..1), for the "I'm listening" animation.</summary>
     public double InputLevel { get; private set; }
     public double OutputLevel => _speaker.Level;
@@ -258,9 +265,16 @@ public sealed class LiveCompanion : IAsyncDisposable
         _loop = Task.Run(() => LoopAsync(_cts.Token));
         _sender = Task.Run(() => SendLoopAsync(_cts.Token));
         if (_options.ScreenForComments is not null) _ = Task.Run(() => ScreenCommentLoopAsync(_cts.Token));
-        await ConnectAsync(resume: false, ct).ConfigureAwait(false);
-        if (State == CompanionState.Error) return;
-        _lease = _mic.Acquire("live");
+        if (!await TryConnectAsync(resume: false, ct).ConfigureAwait(false)) { await EnterErrorAsync(LastFailure!).ConfigureAwait(false); return; }
+        try { _lease = _mic.Acquire("live"); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // P1: a microphone that can't be opened (unplugged, disabled, blocked by Windows privacy) used to escape as an
+            // exception after the connection was up, leaving "Listening" on screen over a dead mic and an open session.
+            Log.Warn("live", "the microphone could not be opened: " + LiveFailures.SafeDetail(ex.GetType().Name + ": " + ex.Message));
+            await EnterErrorAsync(new LiveFailure(LiveFailureKind.MicrophoneUnavailable, LiveFailures.SafeDetail(ex.Message))).ConfigureAwait(false);
+            return;
+        }
         _lease.Data += OnMic;
         RaiseAudioPath();
         Log.Info("live", $"companion started session={_sessionId.ToString("N")[..8]} model={Model} halfDuplex={_options.HalfDuplex}");
@@ -270,15 +284,7 @@ public sealed class LiveCompanion : IAsyncDisposable
     {
         if (State == CompanionState.Off) return;
         Log.Info("live", $"companion stopping: {reason}");
-        StopLocalVoice();
-        _cts?.Cancel();
-        if (_lease is not null) { _lease.Data -= OnMic; _lease.Dispose(); _lease = null; }
-        _speechActive = false;
-        RaiseAudioPath();
-        _speaker.Clear();
-        lock (_gate) { foreach (var c in _runningTools.Values) c.Cancel(); _runningTools.Clear(); if (_turnAuth is { } ta) { _authority.Revoke(ta.RunId); _approval?.Forget(ta.RunId); _turnAuth = null; } }
-        _approval?.AnswerByVoice(false);
-        if (_transport is not null) { try { await _transport.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "transport dispose: " + ex.Message); } _transport = null; }
+        await ReleaseSessionAsync().ConfigureAwait(false);
         try { if (_loop is not null) await _loop.ConfigureAwait(false); } catch (OperationCanceledException) { }
         try { if (_sender is not null) await _sender.ConfigureAwait(false); } catch (OperationCanceledException) { }
         SetState(CompanionState.Off, reason);
@@ -378,27 +384,72 @@ public sealed class LiveCompanion : IAsyncDisposable
 
     // ---------------- connection ----------------
 
-    private async Task ConnectAsync(bool resume, CancellationToken ct, bool quiet = false)
+    /// <summary>
+    /// One connection attempt. On failure it records <see cref="LastFailure"/> and returns false; it never sets the Error
+    /// state itself, so a reconnect can try again (fresh instead of resume, after a back-off) before giving up.
+    /// </summary>
+    private async Task<bool> TryConnectAsync(bool resume, CancellationToken ct, bool quiet = false)
     {
         if (!quiet) SetState(resume ? CompanionState.Reconnecting : CompanionState.Connecting, resume ? "resuming" : "connecting");
         var t = _transportFactory();
         t.Received += e => _inbox.Writer.TryWrite(e);
         var tools = _registry.Definitions.ToList();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             await t.ConnectAsync(new LiveSetup(BuildInstruction(_options), tools, _options.Voice, _options.WebSearch, resume ? _resumeHandle : null, _options.ScreenForComments is not null), ct).ConfigureAwait(false);
             _transport = t;
             Model = t.Name;
             _connectedAt = _time.GetUtcNow();
+            LastFailure = null;
             if (!quiet || State is CompanionState.Reconnecting or CompanionState.Connecting) SetState(CompanionState.Listening, "connected");
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            Log.Error("live", "could not start the live conversation", ex);
-            await t.DisposeAsync().ConfigureAwait(false);
-            SetState(CompanionState.Error, ex.Message);
-            Say(CaptionSpeaker.System, "I couldn't connect to Gemini Live: " + ex.Message, true);
+            try { await t.DisposeAsync().ConfigureAwait(false); } catch (Exception dex) { Log.Debug("live", "failed transport dispose: " + dex.Message); }
+            var f = ex is LiveConnectException lc ? lc.Failure : LiveFailures.Classify(ex.GetType().Name + ": " + ex.Message);
+            if (resume && f.Kind is not (LiveFailureKind.KeyRejected or LiveFailureKind.QuotaReached or LiveFailureKind.Network))
+            {
+                // A resume handle is only valid for a while (it expires after sleep or a long pause); keeping it made every
+                // following attempt fail the same way. The next attempt starts a fresh session.
+                _resumeHandle = null;
+                if (f.Kind is LiveFailureKind.Unknown or LiveFailureKind.ModelUnavailable) f = f with { Kind = LiveFailureKind.ResumeExpired };
+            }
+            LastFailure = f;
+            // Diagnostics without secrets or conversation content: what was tried, how long it took and the classified reason.
+            Log.Warn("live", $"connect attempt failed session={_sessionId.ToString("N")[..8]} resume={resume} after={sw.ElapsedMilliseconds}ms kind={f.Kind} detail={f.Detail}");
+            return false;
         }
+    }
+
+    /// <summary>
+    /// Gives up for now: the Error state with the reason, and every session resource released (microphone lease, loops,
+    /// running tools, a pending question), so nothing stays open behind "Couldn't connect" and the mic button's retry
+    /// starts from a clean companion.
+    /// </summary>
+    private async Task EnterErrorAsync(LiveFailure failure)
+    {
+        LastFailure = failure;
+        await ReleaseSessionAsync().ConfigureAwait(false);
+        SetState(CompanionState.Error, failure.Kind.ToString());
+        Say(CaptionSpeaker.System, failure.Explanation, true);
+        Log.Warn("live", $"live conversation stopped: {failure.Kind} ({failure.Detail})");
+    }
+
+    /// <summary>Releases what a session holds. Safe to call twice (Error, then Stop when the companion is disposed).</summary>
+    private async Task ReleaseSessionAsync()
+    {
+        StopLocalVoice();
+        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        if (_lease is not null) { _lease.Data -= OnMic; _lease.Dispose(); _lease = null; }
+        _speechActive = false;
+        RaiseAudioPath();
+        _speaker.Clear();
+        lock (_gate) { foreach (var c in _runningTools.Values) c.Cancel(); _runningTools.Clear(); if (_turnAuth is { } ta) { _authority.Revoke(ta.RunId); _approval?.Forget(ta.RunId); _turnAuth = null; } }
+        _approval?.AnswerByVoice(false);
+        var t = _transport; _transport = null;
+        if (t is not null) { try { await t.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "transport dispose: " + ex.Message); } }
     }
 
     /// <summary>
@@ -414,6 +465,7 @@ public sealed class LiveCompanion : IAsyncDisposable
     private async Task ReconnectAsync(string why)
     {
         if (_cts is null || _cts.IsCancellationRequested) return;
+        var ct = _cts.Token;
         var expected = ExpectedClose(why);
         // A connection that worked for a while starts a fresh count: only drops in quick succession mean trouble.
         if (expected || _time.GetUtcNow() - _connectedAt > TimeSpan.FromSeconds(60)) _reconnects = 0;
@@ -422,21 +474,33 @@ public sealed class LiveCompanion : IAsyncDisposable
             Log.Info("live", $"the service closed an idle session ({why}); resuming quietly");
             var prev = _transport; _transport = null;
             if (prev is not null) { try { await prev.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "old transport dispose: " + ex.Message); } }
-            await ConnectAsync(resume: _resumeHandle is not null, _cts.Token, quiet: true).ConfigureAwait(false);
-            return;
+            if (await TryConnectAsync(resume: _resumeHandle is not null, ct, quiet: true).ConfigureAwait(false)) return;
+            if (ct.IsCancellationRequested) return;
+            // P1: a failed quiet resume used to end in Error at once (one attempt, an expired handle kept): the mic went
+            // dead after the service closed a muted, silent session. Now it falls through to the normal retries.
+            Log.Warn("live", $"quiet resume failed ({LastFailure?.Kind}); retrying");
         }
-        if (++_reconnects > _options.MaxReconnects)
+        // P1: each drop gets up to MaxReconnects attempts with a back-off (it used to be one attempt, then Error).
+        while (!ct.IsCancellationRequested)
         {
-            SetState(CompanionState.Error, "too many reconnects");
-            Say(CaptionSpeaker.System, "The connection keeps dropping. Click the mic to try again.", true);
-            return;
+            if (++_reconnects > _options.MaxReconnects)
+            {
+                var last = LastFailure;
+                await EnterErrorAsync(last is { Retryable: false } ? last : new LiveFailure(LiveFailureKind.KeepsDropping, last?.Detail ?? why)).ConfigureAwait(false);
+                return;
+            }
+            Log.Warn("live", $"reconnecting ({_reconnects}/{_options.MaxReconnects}) because {LiveFailures.SafeDetail(why)}; resume={_resumeHandle is not null}");
+            var old = _transport; _transport = null;
+            if (old is not null) { try { await old.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "old transport dispose: " + ex.Message); } }
+            _speaker.Clear();
+            try { await Task.Delay(_options.ReconnectBackoff * _reconnects, ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+            if (await TryConnectAsync(resume: _resumeHandle is not null, ct).ConfigureAwait(false)) return;
+            if (ct.IsCancellationRequested) return;
+            // A rejected key, a used-up quota or a missing model fails the same way every time: stop instead of spending calls.
+            if (LastFailure is { Retryable: false } stop) { await EnterErrorAsync(stop).ConfigureAwait(false); return; }
+            why = LastFailure?.Detail ?? why;
         }
-        Log.Warn("live", $"reconnecting ({_reconnects}/{_options.MaxReconnects}) because {why}; resume={_resumeHandle is not null}");
-        var old = _transport; _transport = null;
-        if (old is not null) { try { await old.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "old transport dispose: " + ex.Message); } }
-        _speaker.Clear();
-        await Task.Delay(TimeSpan.FromMilliseconds(400 * _reconnects), _cts.Token).ConfigureAwait(false);
-        await ConnectAsync(resume: _resumeHandle is not null, _cts.Token).ConfigureAwait(false);
     }
 
     // ---------------- microphone ----------------
