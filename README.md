@@ -20,7 +20,7 @@ It checks every change after it makes it. It tells you honestly when it could no
 
 **Files and documents**
 - Organize a folder by file type, move, copy and rename files, and undo it afterwards.
-- Read PDF, Word, Excel, PowerPoint, CSV and text files.
+- Read PDF, Word, Excel, PowerPoint, CSV and text files, and text in pictures and scanned PDF pages (Windows' own OCR, on your PC, only when you ask; it can make mistakes and has no Urdu).
 - Create Word, Excel and PowerPoint files, then read them back to check them.
 - Edit a spreadsheet on a copy, or in place with your OK, a backup and undo.
 
@@ -30,10 +30,11 @@ It checks every change after it makes it. It tells you honestly when it could no
 - Download a file after you approve it.
 
 **Install and update apps**
+- Microsoft Store: a **hand-off only**, off by default. When you switch it on (Settings › Permissions), VoxStride opens the Store at a search and you install the app yourself; it never installs or buys from the Store.
 - Find, install and update apps with the Windows Package Manager (winget). Every install or update shows you the exact app, publisher and version first, and Windows asks again. VoxStride never answers the Windows administrator prompt for you.
 
 **Pictures, maps and PDFs**
-- Make simple pictures, diagrams and maps, and combine PDF files.
+- Make simple pictures, diagrams and maps. Combine PDFs, or split one into page ranges; bookmarks to their own pages are kept.
 
 **Background tasks**
 - Give it a longer job and keep talking. Ask "How's the report going?", "pause it" or "cancel it". You can do the same on the Tasks page.
@@ -47,7 +48,7 @@ It checks every change after it makes it. It tells you honestly when it could no
 
 Simple commands (drive space, opening apps, organizing folders, cleanup, undo) run on your PC without any AI. For example: "C drive mein kitni jagah hai", "excel pe kaam karna hai", "پاورپوائنٹ کھولو".
 
-The full list of the 103 tools, with the risk level of each one, is in [docs/final/CAPABILITY_INVENTORY.md](docs/final/CAPABILITY_INVENTORY.md).
+The full list of the 105 tools, with the risk level of each one, is in [docs/final/CAPABILITY_INVENTORY.md](docs/final/CAPABILITY_INVENTORY.md). A complete audit of what is built, how it was verified and what is still missing is in [docs/final/PRODUCT_AUDIT.md](docs/final/PRODUCT_AUDIT.md).
 
 ## Screenshots
 
@@ -98,7 +99,7 @@ Details: [docs/release/PRIVACY_AND_DATA_FLOWS.md](docs/release/PRIVACY_AND_DATA_
 
 **Shortcuts:** Ctrl+Alt+V talk, Ctrl+Alt+X stop, Ctrl+Alt+M mute.
 
-**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.10.0**. Background tasks, workflows, documents, research and app install/update were added on `main` after 0.10.0. They will reach the update button with the next release.
+**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.11.0**.
 
 ## System requirements
 
@@ -126,7 +127,9 @@ VoxStride does not do every task. These are the main limits today:
 
 - Task results in the test reports come from a **scripted AI**. They prove the safety checks and the verification, not how well a real AI plans.
 - Many things still need a check on a real PC with a real microphone and key: voice speed, live conversation, app install/update and multi-monitor.
-- No OCR yet. Pages that only work with JavaScript are not read. There is no automatic web search API.
+- OCR reads documents and pictures you ask about, not the screen. Pages that only work with JavaScript are not read. There is no automatic web search API.
+- Startup is still up to about 10 % slower than the earlier baseline in some measurements.
+- The characters' new artwork is not finished (3 of 6 approved).
 - After a restart, "undo that" can't undo earlier changes.
 - The installer is not signed.
 
