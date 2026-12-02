@@ -52,3 +52,9 @@ NVIDIA GPU (24 GB / 8 GB): `BLOCKED_ENVIRONMENT` unless the owner has one. Hunyu
    that the ceiling is likely "clean generic", not premium.
 
 D2 (full Nova art) does not start until one of these is chosen.
+
+## Owner decision (2026-12-03 ~01:50 PKT)
+D0/D1 kept and merged (main `0ba193f`). Nova's artistic gate is **not** passed. No more procedural eye fixes or iterations of
+the generic face. Next input: an **externally generated** high-quality head (owner evaluating GPUs and TRELLIS.2) transferred
+onto this rig. Requirements and verified transfer pipeline: `EXTERNAL_HEAD_INTAKE.md`. Other characters wait for a premium Nova.
+

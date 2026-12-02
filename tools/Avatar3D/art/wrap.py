@@ -77,7 +77,10 @@ def target_landmarks(verts, eyeL, eyeR, mouthL, mouthR, upper, lower, earL=None,
         xn = band[:, 0].min(); earR = band[band[:, 0] < xn + 0.012].mean(0)
     return dict(eyeL=eyeL, eyeR=eyeR, earL=earL, earR=earR, nose=nose, upper=upper, lower=lower, mouthL=mouthL, mouthR=mouthR, chin=chin, top=top, back=back)
 
-def wrap_head(ch, tverts, tbvh, tlm, strength=1.0, project=0.85, relax_iters=4, neck_band=(0.0, 0.06)):
+def wrap_head(ch, tverts, tbvh, tlm, strength=1.0, project=0.85, relax_iters=4, neck_band=(0.0, 0.06), hold=None, eye_scale=True):
+    """hold: body vertex indices that follow the warp but are not projected onto the target (eye sockets of a
+    scanned/generated head whose eyes are painted on a closed surface)."""
+    hold = hold or set()
     b = ch.body; mlm = mh_landmarks(ch)
     keys = ['eyeL', 'eyeR', 'earL', 'earR', 'nose', 'upper', 'lower', 'mouthL', 'mouthR', 'chin', 'top', 'back']
     M = np.array([np.asarray(mlm[k], float) for k in keys]); T = np.array([np.asarray(tlm[k], float) for k in keys])
@@ -102,6 +105,7 @@ def wrap_head(ch, tverts, tbvh, tlm, strength=1.0, project=0.85, relax_iters=4, 
         for i in sel:
             loc, nrm, _, d = tbvh.find_nearest(Vector(inv(warped[i])))
             if loc is None: continue
+            if i in hold: continue
             k = project * (0.4 if i in eye_mouth else 1.0)
             warped[i] = warped[i] * (1 - k) + fwd(loc[:]) * k
         if it < relax_iters:
@@ -109,7 +113,7 @@ def wrap_head(ch, tverts, tbvh, tlm, strength=1.0, project=0.85, relax_iters=4, 
             for i in sel:
                 if nbr[i]: nw[i] = warped[i] * 0.5 + warped[nbr[i]].mean(0) * 0.5
             warped = nw
-    fe = FaceEdit(ch)
+    fe = FaceEdit(ch, eye_scale=eye_scale)
     for i in sel:
         d = (warped[i] - co[i]) * w[i] * strength
         fe.delta[i] += Vector(d)

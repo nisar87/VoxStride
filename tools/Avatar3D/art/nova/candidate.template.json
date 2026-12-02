@@ -1,0 +1,19 @@
+{
+ "_doc": "Template for transfer.py apply. Copy next to the candidate file. landmarks2d are pixels in candidate-front.png (from 'transfer.py prepare'); use landmarks3d instead if exact surface points are known. See docs/characters/production-pack-3d/progress/EXTERNAL_HEAD_INTAKE.md.",
+ "path": "nova_candidate.glb",
+ "rotate_z": 0.0,
+ "camera_file": "candidate-front-camera.json",
+ "landmarks2d": {
+  "eyeL": [0, 0], "eyeR": [0, 0],
+  "mouthL": [0, 0], "mouthR": [0, 0],
+  "upper": [0, 0], "lower": [0, 0],
+  "nose": [0, 0], "chin": [0, 0]
+ },
+ "strength": 1.0,
+ "project": 0.85,
+ "relax": 4,
+ "eye_hold": 1.6,
+ "hold_mouth": true,
+ "bake_size": 2048,
+ "provenance": {"tool": "", "tool_version": "", "weights": "", "resolution": "", "seed": null, "input_image_sha256": "", "gpu": "", "date": "", "licence_decision": ""}
+}

@@ -89,13 +89,15 @@ owner for that document if needed.
   Goal: one premium rigged, naturally animated 3D Nova in the real app, then Zara to prove the data-driven pipeline,
   then Ayaan, Kai, Sage, Rehan. Phases D0–D7 in order. No subagents, no purchases or paid credits, **no automatic
   release** for this programme (the pack overrides the release-after-fix rule here: CI test artifact only).
-  **D0 done, D1 route A trial done (2026-12-03 ~01:15 PKT)** on `feature/3d-d0-d1`: main fast-forwarded to 94387b9
-  (CI 46953021360 green). New `tools/Avatar3D/art/fit.py` + `nova/fit2d.json` (calibrated landmark fit on the rigged
-  CC0 base; error 0.144 → 0.031 IPD, no folds). Honest verdict: proportions match, face still generic (self ~2/5).
-  Records: `docs/characters/production-pack-3d/progress/D0_INVENTORY.md`, `D1_DECISION.md`. **Waiting for the owner**
-  to pick a D1 unblock option (owner sculpt / GPU check / licensed head / one more eye-area step) before D2.
-  Sandbox setup: `uv venv -p 3.13 /tmp/bl53 && uv pip install bpy==5.3.0 pillow numpy`; MPFB2 at d9648f3 in /tmp/mpfb2;
-  `base.blend` decoded from the log of character-build run 46268333154.
+  **D0 + D1 done and on main (`0ba193f`)**; Nova's art gate NOT passed (D1 fit: proportions right, face generic).
+  Owner decision 2026-12-03: no more procedural face iterations; the next face comes from an **external** high-quality
+  candidate (owner evaluating GPUs + TRELLIS.2). Ready: `tools/Avatar3D/art/transfer.py` (GLB/OBJ/PLY → rig: rig, UVs,
+  weights, 67 shape deltas bit-exact; colour baked into rig UVs; synthetic test 0.33 mm / 2D-picked 1.49 mm surface error).
+  Spec for the owner: `docs/characters/production-pack-3d/progress/EXTERNAL_HEAD_INTAKE.md`. **TRELLIS.2 depends on
+  nvdiffrast (non-commercial licence) → owner licence decision before any output ships.** Waiting for a candidate.
+  Sandbox: `uv venv -p 3.13 /tmp/bl53 && uv pip install bpy==5.3.0 pillow numpy`; MPFB2 d9648f3 in /tmp/mpfb2;
+  `base.blend` decoded from the log of character-build run 46268333154; fitted rig = `fit.py` v4 settings
+  (FIT_SIGMA=0.035 FIT_SMOOTH=0.2, --iters 5).
 
 ## 6. What is left
 

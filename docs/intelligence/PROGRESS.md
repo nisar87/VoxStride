@@ -271,3 +271,14 @@ the 18 skipped images to their identical/JPEG repo copies). No 3D work started; 
   Found and fixed a compounding eye-shrink when `FaceEdit` is applied repeatedly (`eye_scale=False`). Self-review:
   proportions right, identity still generic. Route budget used; owner decision needed before D2 (`D1_DECISION.md`).
 
+## 2026-12-03 02:20 PKT — external head intake prepared
+
+- Owner authorised the D0/D1 merge: CI 46963338982 green (5 jobs), main fast-forwarded to 0ba193f. Test fixes only add
+  waits/folder creation; assertions unchanged.
+- New `tools/Avatar3D/art/transfer.py` (+ `wrap.py` hold/eye-scale options, defaults unchanged): imports a GLB/OBJ/PLY
+  head, landmarks from a calibrated front render, wraps the rig onto it through FaceEdit, bakes its colour into the rig
+  UVs, and checks invariants. Synthetic fixture (`tests/make_test_candidate.py`): rig/UV/weights/bones/67 shape deltas
+  identical; surface error 3.44 → 0.33 mm (exact landmarks), 1.49 mm (picked on the front render); animation works.
+- Intake spec for TRELLIS.2/hand sculpt: `docs/characters/production-pack-3d/progress/EXTERNAL_HEAD_INTAKE.md`.
+  Licence flag: nvdiffrast (TRELLIS.2 dependency) is research/evaluation only. Nova gate not passed; no release.
+
