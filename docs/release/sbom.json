@@ -1236,7 +1236,7 @@
    "type": "file",
    "bom-ref": "art-nova-review-build",
    "name": "Nova 2.5D review package",
-   "scope": "excluded",
+   "scope": "required",
    "licenses": [
     {
      "license": {
@@ -1263,13 +1263,13 @@
     },
     {
      "name": "voxstride:status",
-     "value": "review build, not shipped (CI copies it into the user folder for self-tests only)"
+     "value": "bundled in the app as Assets/Characters2D/nova.vxart since Artistic 2.5D M1 (approved master and blink; mouth shapes are development assets until the owner accepts them)"
     }
    ],
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "671eb267cf22a32580ffa5ec810d2da1231df28cf311f3f59e7c584495266194"
+     "content": "05b4048d4c673b6c4dec683e55978f83b966f64720f0ec4997e4844bc64ee6c1"
     }
    ]
   },

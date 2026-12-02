@@ -300,3 +300,11 @@ each; Rehan new master; Ayaan/Kai masters pending). Plan with capability matrix,
 - Lip sync: `LipSyncTiming` (lag by correlation); unit tests on the real face driver at 30/60 fps; CI demo reports it.
 - `composite.py` + test (shift 3,-2 px, colour drift, opaque background → kit_check OK). Batch A/B request ZIPs generated.
 
+
+## 2026-12-03 04:30 PKT — M1 merged, review fix
+
+- `feature/25d-m1` fast-forwarded to main after CI 46987851125 (all five jobs green).
+- Review of Nova's shipped package (rendered with `preview2d.py`; the CI recording could not be downloaded here): dark jaw
+  notches under the E/O/F/smile-open mouths. Root cause: the master's jaw line passes inside the mouth box's lower corners,
+  where the existing rules still took the edit's redrawn jaw shadow. Mouth layers are now limited to an oval around the lips
+  below the mouth centre. Package rebuilt; `test_mouth_jaw.py` added; existing kit/body/composite/batch tests pass.

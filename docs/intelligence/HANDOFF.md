@@ -93,7 +93,13 @@ owner for that document if needed.
   bytes. Also: no-repeat weighted idle (+ face-only smile/curious idles), `pendantSwing` pendulum channel (driver) + pendant
   layer on its own channel with torso repaint from `<id>_pendant_removed.png` (body_build), lip-sync delay measured
   (`LipSyncTiming`, gate 80 ms; demo.json `lipSync`), `tools/AvatarArt/composite.py` (raw ChatGPT edit → exact kit file),
-  `make_request_batches.py` (Nova Batch A/B ZIPs sent to the owner). Waiting for Batch A/B art.
+  `make_request_batches.py` (Nova Batch A/B ZIPs sent to the owner). M1 fast-forwarded to main (CI 46987851125 green).
+  **M1 review (2026-12-03 ~04:30 PKT, `feature/25d-m1b`):** CI artifact blobs are blocked by the session proxy, so Nova was
+  reviewed with `preview2d.py` (same rules as the runtime) from the shipped package. Defect fixed: E/O/F/smile-open carried
+  the edit's redrawn jaw shadow in the mouth box's lower corners (dark notches, worst when the closing squash dragged them
+  up). `kit_build` now limits mouth layers below the mouth centre to an oval around the lips; package rebuilt
+  (sha 05b4048d…), regression test `tools/AvatarArt/test_mouth_jaw.py` (old package: 24 failures; new: 0). Build README
+  and SBOM no longer say "not shipped". Waiting for Batch A/B art.
 
 ## 6. What is left
 

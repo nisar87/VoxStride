@@ -311,6 +311,14 @@ def build(kit, landmarks, out, height=None, preview=None, provenance_note=None, 
                 side = np.clip(np.maximum(mb[0] - 8 - xs_, xs_ - (mb[2] + 8)) / 10, 0, 1)
                 below = np.clip((ys_ - (mb[3] + 2)) / 10, 0, 1)
                 mk = mk * (1 - side * below)
+                # the master's jaw line passes INSIDE the mouth box's lower corners, so the two rules above leave the edit's
+                # redrawn jaw shadow there (dark notches under F / smile-open, dragged up by the closing squash). Below
+                # the mouth centre the layer is limited to an oval around the lips (box + 8 px, 6 px soft edge): it
+                # holds the widest lower lip at the centre and excludes the box corners, where only chin and jaw are.
+                hx, hy = (mb[2] - mb[0]) / 2 + 8, (mb[3] - mb[1]) / 2 + 8
+                r = np.sqrt(((xs_ - mcx) / hx) ** 2 + ((ys_ - mcy) / hy) ** 2)
+                oval = np.clip((1 - r) * hy / 6, 0, 1)
+                mk = mk * np.where(ys_ > mcy, oval, 1.0)
         patch = e2.copy(); patch[..., 3] = patch[..., 3] * mk
         if patch[..., 3].max() < 1:
             continue

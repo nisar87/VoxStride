@@ -325,10 +325,13 @@
       "path": "art/characters/nova/build/nova_review.vxart",
       "name": "Nova 2.5D review package",
       "licence": "LicenseRef-AI-Output-Terms",
-      "shipped": false,
+      "shipped": true,
       "provenance": "derived-from-recorded",
-      "status": "review build, not shipped (CI copies it into the user folder for self-tests only)",
-      "evidence": "art/characters/nova/build/README.md"
+      "status": "bundled in the app as Assets/Characters2D/nova.vxart since Artistic 2.5D M1 (approved master and blink; mouth shapes are development assets until the owner accepts them)",
+      "evidence": "art/characters/nova/build/README.md",
+      "files": [
+        "Assets/Characters2D/nova.vxart"
+      ]
     },
     {
       "ref": "art-zara-master",
