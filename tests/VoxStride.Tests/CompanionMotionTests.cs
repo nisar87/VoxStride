@@ -288,4 +288,37 @@ public sealed class MotionStyleTests
         }
         Assert.True(Peak(1.3) > Peak(0.7));
     }
+    [Fact] // owner 2026-12-03: idle behaviour must be natural and never visibly repeat
+    public void IdleBehaviourNeverRepeatsOneOfTheLastTwoAndIsVaried()
+    {
+        var m = new CompanionMotion(seed: 3);
+        m.OnState(CompanionState.Listening, 0);
+        Run(m, 0, 40 * 60);                                   // 40 minutes of a quiet, open conversation
+        var h = m.IdleHistory;
+        Assert.True(h.Count >= 12, $"only {h.Count} idle behaviours");
+        for (var i = 1; i < h.Count; i++)
+        {
+            Assert.NotEqual(h[i - 1], h[i]);
+            if (i >= 2) Assert.NotEqual(h[i - 2], h[i]);
+        }
+        Assert.True(h.Distinct().Count() >= 5, "idle behaviours: " + string.Join(",", h));
+    }
+
+    [Fact]
+    public void FaceOnlyIdleBehavioursChangeTheExpressionWithoutAGesture()
+    {
+        var seen = new HashSet<Mood>();
+        for (var seed = 1; seed <= 12; seed++)
+        {
+            var m = new CompanionMotion(seed);
+            m.OnState(CompanionState.Listening, 0);
+            for (var t = 0.0; t <= 600; t += 0.04)
+            {
+                m.Update(t, 0, 0);
+                if (m.CurrentGesture(t) == Gesture.None && m.IdleHistory.Count > 0 && m.IdleHistory[^1] is "smile" or "curious") seen.Add(m.CurrentMood(t));
+            }
+        }
+        Assert.Contains(Mood.Happy, seen);
+        Assert.Contains(Mood.Curious, seen);
+    }
 }

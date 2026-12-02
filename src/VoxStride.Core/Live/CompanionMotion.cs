@@ -90,6 +90,9 @@ public sealed class CompanionMotion
     private string? _fx;
     private double _fxStart, _fxEnd;
     private double _nextIdle = 12;
+    private readonly List<string> _idleHistory = [];     // newest last; the picker never repeats one of the last two
+    /// <summary>The idle behaviours chosen so far (newest last, at most 16): for tests and diagnostics.</summary>
+    public IReadOnlyList<string> IdleHistory => _idleHistory;
     private double _lastUserActivity;
     private double _heardSince = -1, _lastLoud = -1, _lastNod = -10;
     private double _typingUntil = -1;
@@ -218,13 +221,7 @@ public sealed class CompanionMotion
         var asleep = _state is CompanionState.Off && t - _stateSince > 60;
         if (_state is CompanionState.Listening && !ReducedMotion && g == Gesture.None && t >= _nextIdle) // only while a conversation is on: when off it rests (and the CPU too)
         {
-            var quiet = t - _lastUserActivity;
-            var pick = _rng.NextDouble();
-            if (quiet > 90 && pick < 0.35) Play(Gesture.Yawn, t, 2.2);
-            else if (pick < 0.4) Play(Style.IdleHabit, t, Style.IdleHabit == Gesture.Stretch ? 1.8 : 1.6); // the character's own habit
-            else if (pick < 0.55) Play(Gesture.Glance, t, 1.6);
-            else if (pick < 0.75) Play(Gesture.Stretch, t, 1.8);
-            else Play(Gesture.Nod, t, 0.6);
+            PlayIdle(t, t - _lastUserActivity);
             _nextIdle = t + 9 + _rng.NextDouble() * 12;
             g = CurrentGesture(t); gp = 0;
         }
@@ -409,6 +406,36 @@ public sealed class CompanionMotion
 
     /// <summary>Gesture priorities, cooldowns and state rules (see <see cref="GesturePolicy"/>).</summary>
     public GesturePolicy Policy { get; } = new();
+    /// <summary>One idle behaviour, weighted, never one of the last two (so nothing visibly loops). Face-only behaviours (a soft
+    /// smile, a curious tilt) need no arm art, so every character and every mode gets variety.</summary>
+    private void PlayIdle(double t, double quiet)
+    {
+        var habit = Style.IdleHabit;
+        (string Name, double Weight)[] options =
+        [
+            ("habit", 0.22), ("glance", 0.18), ("stretch", 0.14), ("nod", 0.10), ("smile", 0.18), ("curious", 0.18),
+            ("yawn", quiet > 90 ? 0.30 : 0),
+        ];
+        var recent = _idleHistory.Skip(Math.Max(0, _idleHistory.Count - 2)).ToHashSet();
+        var allowed = options.Where(o => o.Weight > 0 && !recent.Contains(o.Name) && !(o.Name == "habit" && recent.Contains(HabitName(habit)))).ToArray();
+        var pick = _rng.NextDouble() * allowed.Sum(o => o.Weight); var name = allowed[^1].Name;
+        foreach (var o in allowed) { if ((pick -= o.Weight) <= 0) { name = o.Name; break; } }
+        switch (name)
+        {
+            case "habit": Play(habit, t, habit == Gesture.Stretch ? 1.8 : 1.6); name = HabitName(habit); break;   // the character's own habit
+            case "glance": Play(Gesture.Glance, t, 1.6); break;
+            case "stretch": Play(Gesture.Stretch, t, 1.8); break;
+            case "nod": Play(Gesture.Nod, t, 0.6); break;
+            case "yawn": Play(Gesture.Yawn, t, 2.2); break;
+            case "smile": SetMood(Mood.Happy, t, 2.2 + _rng.NextDouble()); break;                                   // a quiet, content smile
+            case "curious": SetMood(Mood.Curious, t, 1.6 + _rng.NextDouble()); break;                               // a small thoughtful tilt
+        }
+        _idleHistory.Add(name);
+        if (_idleHistory.Count > 16) _idleHistory.RemoveAt(0);
+    }
+
+    private static string HabitName(Gesture g) => g switch { Gesture.Glance => "glance", Gesture.Stretch => "stretch", Gesture.Nod => "nod", Gesture.Yawn => "yawn", _ => "habit" };
+
     private void SetMood(Mood m, double t, double seconds) { _mood = m; _moodUntil = t + seconds; }
     private void Effect(string fx, double t, double seconds) { _fx = fx; _fxStart = t; _fxEnd = t + seconds; }
 

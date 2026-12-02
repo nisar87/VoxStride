@@ -26,7 +26,7 @@ public sealed class ArtisticFaceDriver
         "browRaiseL", "browRaiseR", "confusion", "smile", "surprise", "eyeSquint", "shoulderLift", "mouthOpen", "jawOpen", "mouthA", "mouthE", "mouthO", "mouthF", "mouthM", "mouthSmileOpen",
         // body (for the body kit): arm angles in degrees exactly as CompanionMotion solves them for every gesture, hair sway
         // and body lean in degrees, body rise in drawing units, and one weight per painted hand shape
-        "shoulderL", "elbowL", "shoulderR", "elbowR", "hairSway", "bodyLean", "bodyY",
+        "shoulderL", "elbowL", "shoulderR", "elbowR", "hairSway", "bodyLean", "bodyY", "pendantSwing",
         "handL.relaxed", "handL.open", "handL.thumb", "handL.point", "handL.fist",
         "handR.relaxed", "handR.open", "handR.thumb", "handR.point", "handR.fist",
     ];
@@ -80,6 +80,11 @@ public sealed class ArtisticFaceDriver
     public bool WantsSmoothFrames(double t) => _natural.WantsSmoothFrames(t);
 
     public float this[string channel] => _values[Array.IndexOf(Channels, channel)];
+
+    /// <summary>Pendant (or any hanging accessory a package binds to <c>pendantSwing</c>): a short-chain pendulum, about
+    /// 1.4 Hz and lightly damped, excited by the chest's sideways acceleration. Degrees; a still body leaves it hanging.</summary>
+    public const float PendantHz = 1.4f, PendantDamping = 0.12f, PendantMax = 15f;
+    private float _pend, _pendV, _leanPrev, _leanVel; private bool _leanInit;
     public ReadOnlySpan<float> Values => _values;
 
     /// <summary>Weights (0..1) of each painted mouth shape for a viseme class. Closed classes have none.</summary>
@@ -246,7 +251,9 @@ public sealed class ArtisticFaceDriver
             }
         }
         Set("shoulderL", solved[0]); Set("elbowL", solved[1]); Set("shoulderR", solved[2]); Set("elbowR", solved[3]);
-        Set("hairSway", (float)p.HairSway * intensity); Set("bodyLean", (float)p.BodyLean * intensity + _expr.Current.Lean * 4f); Set("bodyY", (float)p.BodyY * intensity);
+        var lean = (float)p.BodyLean * intensity + _expr.Current.Lean * 4f;
+        Set("hairSway", (float)p.HairSway * intensity); Set("bodyLean", lean); Set("bodyY", (float)p.BodyY * intensity);
+        Set("pendantSwing", StepPendant(lean, dt));
         _handL.Update(p.HandL, t, dt); _handR.Update(p.HandR, t, dt);
         for (var i = 0; i < HandShapes.Length; i++)
         {
@@ -277,6 +284,22 @@ public sealed class ArtisticFaceDriver
     {
         var a = MathF.Abs(v);
         return a <= 0.7f ? v : MathF.Sign(v) * (0.7f + 0.3f * MathF.Tanh((a - 0.7f) / 0.3f));
+    }
+
+    private float StepPendant(float lean, float dt)
+    {
+        if (!_leanInit || dt <= 0) { _leanPrev = lean; _leanVel = 0; _leanInit = true; return _pend; }
+        var vel = (lean - _leanPrev) / dt;
+        var acc = Math.Clamp((vel - _leanVel) / dt, -3000f, 3000f);   // a dropped frame must not kick it
+        _leanPrev = lean; _leanVel = vel;
+        var w = 2 * MathF.PI * PendantHz; var steps = Math.Max(1, (int)MathF.Ceiling(dt / 0.008f)); var h = dt / steps;
+        for (var i = 0; i < steps; i++)
+        {   // semi-implicit Euler in small steps: stable for any frame time
+            _pendV += (-w * w * _pend - 2 * PendantDamping * w * _pendV - acc) * h;
+            _pend += _pendV * h;
+        }
+        if (MathF.Abs(_pend) > PendantMax) { _pend = Math.Clamp(_pend, -PendantMax, PendantMax); _pendV *= 0.5f; }
+        return _pend;
     }
 
     private void Set(string name, float v) => _values[Array.IndexOf(Channels, name)] = v;

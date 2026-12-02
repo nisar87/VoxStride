@@ -48,6 +48,7 @@ def main():
     figure().save(os.path.join(kit, "nova_master_neutral.png"))
     figure(arms=False).save(os.path.join(kit, "nova_arms_removed.png"))
     figure(hair_only=True).save(os.path.join(kit, "nova_hair_back.png"))
+    figure(pendant=False).save(os.path.join(kit, "nova_pendant_removed.png"))   # torso under the pendant
     figure(right=WAVE, hand_r="open").save(os.path.join(kit, "nova_wave.png"))
     figure(right=THUMB, hand_r="thumb").save(os.path.join(kit, "nova_thumbs_up.png"))
     lm = {"face_center": [512, 455], "nose": [512, 515], "head_radius": 200,
@@ -67,6 +68,10 @@ def main():
     if rep["neutral"]["meanDiff"] > 0.6: failures.append(f"rest pose differs from the master: {rep['neutral']}")
     m, atlas = rigkit.load_package(out)
     if "Wave" not in m.get("armRig", {}).get("poses", {}): failures.append("no Wave calibration")
+    # pendant: its own pendulum channel, and no painted copy left on the torso when it swings
+    pend = [b for b in m.get("bones", m.get("armRig", {}).get("bones", [])) if b.get("id") == "accessory.pendant"]
+    if not pend or pend[0].get("param") != "pendantSwing": failures.append(f"pendant bone not on pendantSwing: {pend}")
+    if rep.get("pendant", {}).get("filledFrom") != "pendant_removed": failures.append(f"torso under the pendant not repainted: {rep.get('pendant')}")
     from preview2d import Renderer2D
     r = Renderer2D(m, atlas, W, H)
     def arm_mask(img):   # sleeve/hand pixels on the viewer's right side above the waist
@@ -82,7 +87,7 @@ def main():
         print(f"{name}: arm IoU vs. the pose drawing {iou:.2f}")
         if iou < 0.7: failures.append(f"{name} arm IoU {iou:.2f}")
         sheet.append((name, got, truth))
-    tiles = [("rest", r.render({}))] + [(f"{n} (rig)", g) for n, g, _ in sheet] + [(f"{n} (drawing)", t) for n, _, t in sheet] + [("hair sway +30", r.render({"hairSway": 30, "headRoll": 1}))]
+    tiles = [("rest", r.render({}))] + [(f"{n} (rig)", g) for n, g, _ in sheet] + [(f"{n} (drawing)", t) for n, _, t in sheet] + [("hair sway +30", r.render({"hairSway": 30, "headRoll": 1})), ("pendant +15", r.render({"pendantSwing": 15}))]
     tw, th = 300, 450; im = Image.new("RGB", (tw * len(tiles), th), (60, 60, 70))
     for i, (n, t) in enumerate(tiles):
         c = Image.alpha_composite(Image.new("RGBA", (W, H), (128, 128, 128, 255)), t.convert("RGBA")).convert("RGB").resize((tw, th))

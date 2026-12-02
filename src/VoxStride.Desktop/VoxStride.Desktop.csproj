@@ -24,6 +24,9 @@
     <Content Include="Assets\voxstride.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Characters3D\*.vrm" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Characters2D\*.vxart" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Nova's 2.5D package built from the approved master and kit (art/characters/nova/build, see its README).
+         Linked, not copied, so the shipped file is always the reviewed build. Owner direction 2026-12-03. -->
+    <Content Include="..\..\art\characters\nova\build\nova_review.vxart" Link="Assets\Characters2D\nova.vxart" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VoxStride.Core\VoxStride.Core.csproj" />

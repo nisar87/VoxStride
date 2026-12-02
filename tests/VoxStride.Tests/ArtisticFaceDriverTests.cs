@@ -173,4 +173,41 @@ public class ArtisticFaceDriverTests
         Assert.True(Op("mouth.a") < 0.05f, $"mouth.a {Op("mouth.a")}");
         Assert.True(Op("eye.open.L") < 0.05f && Op("eye.open.R") < 0.05f, "closed lids: the open eyes are gone, the closed-eye art shows");
     }
+    // owner 2026-12-03: the pendant moves on its own, like a weight on a short chain
+    private static (float peak, float end, float maxAbs) Pendant(float fps, float lean, double seconds)
+    {
+        var d = new ArtisticFaceDriver(); double t = 0; var dt = 1f / fps; float peak = 0, maxAbs = 0;
+        for (var i = 0; t < 1; i++, t += dt) d.Update(new CompanionPose(), t, dt, 0, 0, 0, 1);            // settle at rest
+        var start = t;
+        for (; t < start + seconds; t += dt)
+        {
+            var k = Math.Clamp((t - start) / 0.2, 0, 1);                                                   // lean over 200 ms
+            d.Update(new CompanionPose { BodyLean = lean * k }, t, dt, 0, 0, 0, 1);
+            var v = d["pendantSwing"]; maxAbs = Math.Max(maxAbs, Math.Abs(v)); if (t - start < 1.5) peak = Math.Max(peak, Math.Abs(v));
+        }
+        return (peak, Math.Abs(d["pendantSwing"]), maxAbs);
+    }
+
+    [Fact]
+    public void Pendant_hangs_still_when_the_body_is_still()
+    {
+        var (peak, end, _) = Pendant(60, 0, 5);
+        Assert.True(peak < 0.01f && end < 0.01f, $"peak {peak}, end {end}");
+    }
+
+    [Fact]
+    public void Pendant_swings_after_a_lean_then_settles_and_stays_in_range()
+    {
+        var (peak, end, maxAbs) = Pendant(60, 8, 7);
+        Assert.True(peak > 1f, $"no visible swing: {peak}");
+        Assert.True(end < 0.3f, $"still swinging after 7 s: {end}");
+        Assert.True(maxAbs <= ArtisticFaceDriver.PendantMax, $"out of range: {maxAbs}");
+    }
+
+    [Fact]
+    public void Pendant_motion_does_not_depend_on_the_frame_rate()
+    {
+        var slow = Pendant(30, 8, 3).peak; var fast = Pendant(144, 8, 3).peak;
+        Assert.True(Math.Abs(slow - fast) / fast < 0.3f, $"30 fps {slow} vs 144 fps {fast}");
+    }
 }

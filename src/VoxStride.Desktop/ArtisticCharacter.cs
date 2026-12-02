@@ -33,6 +33,8 @@ public sealed class ArtisticCharacter : IDisposable
     public bool NaturalBlinks { get => _face.NaturalBlinks; set => _face.NaturalBlinks = value; }
     /// <summary>A blink or saccade is in progress: don't skip this frame.</summary>
     public bool MotionFast => _face.Fast;
+    /// <summary>A driver channel by name (QA: the demo measures lip-sync delay from mouthOpen).</summary>
+    public float Channel(string name) => _face[name];
     /// <summary>A blink, saccade or glance is happening or about to (the window should tick smoothly now).</summary>
     public bool WantsSmoothFrames(double t) => _face.WantsSmoothFrames(t);
     public ArtisticRig Rig { get; }
@@ -53,7 +55,11 @@ public sealed class ArtisticCharacter : IDisposable
     /// technical fixture, or a layer kit being reviewed) go in %LOCALAPPDATA%\VoxStride\Characters2D and are never installed.</summary>
     public static string BundledPath(string id) => Path.Combine(AppContext.BaseDirectory, "Assets", "Characters2D", id + ".vxart");
     public static string UserPath(string id) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "Characters2D", id + ".vxart");
-    public static string PackagePath(string id) => File.Exists(BundledPath(id)) ? BundledPath(id) : UserPath(id);
+    /// <summary>The development folder is read only when VOXSTRIDE_DEV_CHARACTERS=1 (CI, artists). Without it an old test
+    /// package left there could replace the approved art in the installed app (owner report 2026-12-03).</summary>
+    public static bool DevPackagesEnabled => Environment.GetEnvironmentVariable("VOXSTRIDE_DEV_CHARACTERS") == "1";
+    public static string PackagePath(string id) => File.Exists(BundledPath(id)) || !DevPackagesEnabled ? BundledPath(id) : UserPath(id);
+    public static string PackageSource(string id) => PackagePath(id) == BundledPath(id) ? "bundled" : "development folder";
     public static bool Available(string id) => File.Exists(PackagePath(id));
 
     public static ArtisticCharacter? TryCreate(string id, out string? error, bool forceSoftware = false)
@@ -67,7 +73,7 @@ public sealed class ArtisticCharacter : IDisposable
             var atlas = CinematicCharacter.Decode(new Core.Avatar.AvatarImage(0, "image/png", rig.Atlas, "atlas")) ?? throw new ArtisticFormatException("The atlas image couldn't be decoded.");
             r = new D3DArtisticRenderer(forceSoftware);
             r.Load(rig, atlas);
-            Log.Info("artistic", $"{id}: {rig.Parts.Length} parts, {rig.TriangleCount:N0} triangles, atlas {rig.AtlasWidth}x{rig.AtlasHeight}, adapter {r.Info.Adapter} (software={r.Info.Software})");
+            Log.Info("artistic", $"{id}: {PackageSource(id)} package {path}; {rig.Parts.Length} parts, {rig.TriangleCount:N0} triangles, atlas {rig.AtlasWidth}x{rig.AtlasHeight}, adapter {r.Info.Adapter} (software={r.Info.Software})");
             return new ArtisticCharacter(id, rig, r);
         }
         catch (Exception ex)

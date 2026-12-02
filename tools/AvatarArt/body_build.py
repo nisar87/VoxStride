@@ -119,7 +119,9 @@ def build_body(ctx):
         part = rigkit.Part("hair.back", hb[0], -1, step=max(10, W // 80))
         part.secondary = 0.6                                              # head motion reaches it at 60 %, with sway
         parts.append(part)
-    # pendant: cut from the torso and hung on its own bone so it swings a little with the body
+    # pendant: cut from the torso and hung on its own bone. It swings on its own pendulum channel (pendantSwing, degrees,
+    # driven by ArtisticFaceDriver from the chest's motion), not with the hair. When <id>_pendant_removed.png is delivered,
+    # the torso under it is repainted from that file, so no painted copy stays behind the swinging pendant.
     if "pendant" in B:
         px, py, pr = B["pendant"]
         yy, xx = np.mgrid[0:H, 0:W]
@@ -128,6 +130,15 @@ def build_body(ctx):
         part = rigkit.Part("accessory.pendant", img.astype(np.uint8), 3, step=4)
         part.bone = "accessory.pendant"
         parts.append(part)
-        bones.append({"id": "accessory.pendant", "pivot": [float(px), float(py - 2.5 * pr)], "param": "hairSway", "rest": 0, "scale": 0.6})
-        ctx["add_param"]("hairSway", -30, 30, 0)
+        under = ctx["aligned"](prof.file("pendant_removed"))
+        base = next(p_ for p_ in parts if p_.id == "base")
+        if under is not None:
+            hole = cv2.GaussianBlur((((xx - px) ** 2 + (yy - py) ** 2) < (pr * 1.35) ** 2).astype(np.float32), (0, 0), 1.5)[..., None]
+            rgb = base.rgba[..., :3].astype(np.float32) * (1 - hole) + under[0][..., :3].astype(np.float32) * hole
+            base.rgba[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        ctx["report"]["pendant"] = {"filledFrom": "pendant_removed" if under is not None else None,
+                                    "note": None if under is not None else "no pendant_removed art: the swing range is reduced because a painted copy stays on the torso"}
+        bones.append({"id": "accessory.pendant", "pivot": [float(px), float(py - 2.5 * pr)], "param": "pendantSwing", "rest": 0,
+                      "scale": 1.0 if under is not None else 0.35})
+        ctx["add_param"]("pendantSwing", -15, 15, 0)
     return bones, {"rest": rest, "poses": poses}

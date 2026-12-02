@@ -183,6 +183,18 @@
     1.0
    ],
    "what": "viewer's-right hand open palm in front of chest"
+  },
+  {
+   "suffix": "pendant_removed",
+   "stage": "N3",
+   "kind": "body-layer",
+   "region": [
+    0.4297,
+    0.4883,
+    0.5908,
+    0.599
+   ],
+   "what": "the master with only the pendant and its chain removed and the skin/neckline behind repainted (independent pendant motion)"
   }
  ],
  "variants": [

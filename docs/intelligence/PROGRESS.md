@@ -290,3 +290,13 @@ profiles/landmarks exist; the gap is mainly approved art (Nova: 5 production mou
 each; Rehan new master; Ayaan/Kai masters pending). Plan with capability matrix, batches A–F and milestones M1–M7:
 `docs/characters/ARTISTIC_25D_COMPLETION_PLAN.md`. Added `nova_pendant_removed.png` request (independent pendant motion).
 
+## 2026-12-03 05:00 PKT — Artistic 2.5D M1
+
+- Root cause of test art in Artistic 2.5D: no package in the installer (CI even asserted that), so the app used whatever
+  was in the user's development folder. Nova's approved-art build now ships; dev folder only with VOXSTRIDE_DEV_CHARACTERS=1.
+- Idle: weighted picker that never repeats one of the last two; new face-only idles (soft smile, curious tilt). Tests.
+- Pendant: own pendulum channel (1.4 Hz, damped, frame-rate independent) + pendant layer driven by it, torso repainted from
+  `pendant_removed` (synthetic body test now checks no copy stays behind; earlier test only checked the part existed).
+- Lip sync: `LipSyncTiming` (lag by correlation); unit tests on the real face driver at 30/60 fps; CI demo reports it.
+- `composite.py` + test (shift 3,-2 px, colour drift, opaque background → kit_check OK). Batch A/B request ZIPs generated.
+

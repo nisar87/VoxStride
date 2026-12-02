@@ -63,6 +63,7 @@ public partial class App
             return (0, 0, VoiceShape.Unknown);
         }
 
+        var voiceTrace = new List<double>(); var mouthTrace = new List<double>();   // lip-sync delay measurement
         var ei = 0; var n = (int)Math.Round(duration * fps); var state = CompanionState.Off; string? lastReply = null;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         for (var fi = 0; fi < n; fi++)
@@ -86,7 +87,9 @@ public partial class App
                 if (e["poke"] is not null) window.DemoPoke();
                 if (e["interrupt"] is not null) for (var i = 0; i < clips.Count; i++) if (t >= clips[i].Start && t < clips[i].End) cut[i] = t;   // barge-in clears the speaker queue
             }
-            var frame = window.DemoFrame(t, Voice(t));
+            var v = Voice(t);
+            var frame = window.DemoFrame(t, v);
+            voiceTrace.Add(v.Item1); mouthTrace.Add(window.DemoArtisticChannel("mouthOpen") ?? double.NaN);
             using var fs = File.Create(Path.Combine(outDir, "frames", $"{fi:D5}.png"));
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(frame)); enc.Save(fs);
         }
@@ -96,6 +99,9 @@ public partial class App
             ["fps"] = fps, ["frames"] = n, ["mode"] = Settings.CharacterMode, ["renderer"] = window.ArtisticInfo?.Adapter ?? window.CinematicInfo?.Adapter,
             ["artisticDrawn"] = stats?.Drawn, ["artisticSkipped"] = stats?.Skipped, ["recordSeconds"] = Math.Round(sw.Elapsed.TotalSeconds, 1),
             ["cuts"] = new JsonArray(cut.Values.Select(v => (JsonNode)v).ToArray()),
+            ["lipSync"] = VoxStride.Core.Artistic.LipSyncTiming.Measure(voiceTrace, mouthTrace, fps) is { } ls
+                ? new JsonObject { ["lagMs"] = ls.LagMs, ["correlation"] = Math.Round(ls.Correlation, 3), ["withinLimit"] = ls.LagMs <= VoxStride.Core.Artistic.LipSyncTiming.MaxLagMs, ["limitMs"] = VoxStride.Core.Artistic.LipSyncTiming.MaxLagMs }
+                : null,
         };
         await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), info.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         Log.Info("demo", $"recorded {n} frames in {sw.Elapsed.TotalSeconds:F0} s");

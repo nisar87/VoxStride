@@ -56,7 +56,13 @@ try {
   $devPackage = if (Test-Path $novaReview) { $novaReview } else { Join-Path $PSScriptRoot '..\tests\fixtures\artistic\nova-fixture.vxart' }
   Copy-Item $devPackage (Join-Path $devChars 'nova.vxart') -Force
   $result.characterPackage = (Split-Path $devPackage -Leaf)
-  Step 'artistic-fixture-not-installed' (-not (Test-Path (Join-Path $appDir 'Assets\Characters2D\nova.vxart'))) 'technical fixture kept out of the installer'
+  # Owner direction 2026-12-03: Nova's approved-art package ships; it must be byte-identical to the reviewed build and never the fixture.
+  $shipped = Join-Path $appDir 'Assets\Characters2D\nova.vxart'
+  $shippedHash = if (Test-Path $shipped) { (Get-FileHash $shipped -Algorithm SHA256).Hash } else { '' }
+  $reviewHash = (Get-FileHash $novaReview -Algorithm SHA256).Hash
+  $fixtureHash = (Get-FileHash (Join-Path $PSScriptRoot '..\tests\fixtures\artistic\nova-fixture.vxart') -Algorithm SHA256).Hash
+  Step 'artistic-approved-nova-installed' ($shippedHash -eq $reviewHash -and $shippedHash -ne $fixtureHash) "installed $shippedHash"
+  $env:VOXSTRIDE_DEV_CHARACTERS = '1'   # the self-test may also use development packages
   $selfDir = Join-Path $env:TEMP 'voxstride-companion'
   $p = Start-Process -FilePath $exe -ArgumentList '--companion-selftest', '--out', $selfDir -Wait -PassThru
   $selfJson = Join-Path $selfDir 'companion-selftest.json'

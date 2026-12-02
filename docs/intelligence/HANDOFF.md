@@ -84,13 +84,16 @@ owner for that document if needed.
   (`UsageDay`), live usage counted once per turn. Released at the owner's request with the correction phase included.
   Owner checks: group 0 + OV-USAGE-1. Owner rule (2026-12-02): always publish a release after a major fix.
 
-- **Characters (owner 2026-12-03 02:37):** production 3D **paused** — all 3D code/tools kept, Cinematic stays an
-  experimental preview, never automatic; resume needs: `docs/characters/3D_RESUME_REQUIREMENTS.md`. **Primary = premium
-  Artistic 2.5D** from the approved masters: plan `docs/characters/ARTISTIC_25D_COMPLETION_PLAN.md` (capability matrix,
-  per-character missing assets, batches A–F, milestones M1–M7). Order Nova → Zara → Sage → Rehan → Ayaan → Kai. Next
-  unblocked: **M1 Nova engineering** (idle variety, success/failure reactions, pendant layer + spring, lip-sync offset in the
-  CI recording). Art batches A (Nova face finals) and B (Nova body + `pendant_removed`) requested from the owner.
-  Main `8404755` (CI 46969915213 green). No release.
+- **Characters (owner 2026-12-03):** production 3D paused (`docs/characters/3D_RESUME_REQUIREMENTS.md`); primary = premium
+  Artistic 2.5D (`docs/characters/ARTISTIC_25D_COMPLETION_PLAN.md`). **M1 (03:30–05:00 PKT) on `feature/25d-m1`:**
+  root cause of "test art": the installer shipped NO 2.5D package and the app fell back to old packages in
+  `%LOCALAPPDATA%\VoxStride\Characters2D`. Fixed: `nova_review.vxart` (approved master + approved blink + development
+  mouths) is linked into the app as `Assets/Characters2D/nova.vxart`; bundled always wins; the dev folder is read only with
+  `VOXSTRIDE_DEV_CHARACTERS=1` (CI sets it); honest mode label; CI step `artistic-approved-nova-installed` checks the shipped
+  bytes. Also: no-repeat weighted idle (+ face-only smile/curious idles), `pendantSwing` pendulum channel (driver) + pendant
+  layer on its own channel with torso repaint from `<id>_pendant_removed.png` (body_build), lip-sync delay measured
+  (`LipSyncTiming`, gate 80 ms; demo.json `lipSync`), `tools/AvatarArt/composite.py` (raw ChatGPT edit → exact kit file),
+  `make_request_batches.py` (Nova Batch A/B ZIPs sent to the owner). Waiting for Batch A/B art.
 
 ## 6. What is left
 
