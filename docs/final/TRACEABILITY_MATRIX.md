@@ -62,6 +62,9 @@ reconciles each row with the evidence at `be30bbdc05ecf534e975f9634f0a23e096ec37
 | F2-ROUTER (finding 2) | Separate dev set; both sealed label sets kept | `fixtures/router/holdout-u13-original.tsv`, `SEALED-u13.sha256` (2 hashes), `dev-u14.tsv`, router tokenizer | `U13RouterTests` (both holdouts, dev-u14) | harness; 0 wrong on every set | VERIFIED_FIXTURE | unchanged |
 | F3-DELEGATE (finding 3) | Unfamiliar commands go to the reasoning engine | `Agent/ToolSelection.cs` (keywords), router unchanged in principle | `U14DelegationTests` (`delegation-u14.tsv`) | 38/38 delegated, 38/38 family up front, loader always | VERIFIED_FIXTURE (routing; model quality needs P) | unchanged |
 | F4-STORE (finding 4) | Store hand-off vs §10 unverified features | `Desktop/AppSettings.cs` (`EnableStoreHandoff`), `MainWindow.xaml(.cs)`, `Tools/PackageTools.cs` | `StoreHandoffTests` (off by default) | OV-STORE-1 open | VERIFIED_FIXTURE; off by default | unchanged |
+| OWN-VOICE (owner 2026-12-02) | One voice at a time in live mode | `Live/LiveCompanion.cs` (AskAloudAsync, StopLocalVoice) | `LiveCompanionTests.OneVoiceAtATime_*` | harness | VERIFIED_FIXTURE; OV-VOICE-1 open | unchanged |
+| OWN-FLAG (owner 2026-12-02) | Flags with crescent and star | `Creative/Raster.cs` (ellipse, star), `Tools/CreativeTools.cs` | `U7CreativeTests.Compositions_draw_circles_crescents_and_stars_for_a_flag` | harness | VERIFIED_FIXTURE; OV-FLAG-1 open | unchanged |
+| OWN-MAP / B16 (owner 2026-12-02) | Country map with outline; source and convention disclosed (master plan B16) | `Creative/CountryOutlines.cs`, `Creative/MapRenderer.cs`, `Creative/Data/outlines-ne50m.txt.gz`, `tools/MapData/make_outlines.py` | `U11DImagePdfTests.A_country_map_*`, `Bundled_outlines_*` | harness | VERIFIED_FIXTURE; OV-MAP-1 open | unchanged |
 
 ## Reconciliation summary
 
