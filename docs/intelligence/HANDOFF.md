@@ -73,8 +73,10 @@ OCR tested on Windows CI); startup deferral of the task/workflow system and web 
 
 Engineering (no owner decision needed):
 1. ~~OCR~~ done. Open: owner choice whether OCR needs an on/off setting ("opt-in" in the plan); idle memory not re-measured.
-2. **Startup**: task/workflow + web deferred (done). Collect 2–3 more matched series; if p95 stays ≤ 10 %, set the gate
-   verdict in `docs/final/data/gates.json`. Remaining candidates: broker/usage (3.2 ms), SDK template (1.8 ms).
+2. **Startup**: task/workflow + web deferred (done; run 46776501976 p95 +10.1 %, p50 +9.1 %). Next: the app catalogue is
+   ~9 ms slower than baseline d133566 in every series (`app-catalog` phase) — find why; then tools-files-apps (16.5 ms),
+   broker/usage (2.6), SDK template (1.5). OCR lives in `src/VoxStride.Ocr`, loaded from `ocr\` on first use — never
+   reference it from the app (the Windows SDK projection next to the app loads at startup via Microsoft.Data.Sqlite).
 3. **More local phrasings** ("get X open" variants, "remains", "list every drive"): requires a NEW sealed holdout written
    and hashed before router changes; 0 wrong local actions mandatory; negative set must stay 0 false routes.
 4. Smaller: ~~PDF split~~ done; keep bookmarks when combining PDFs; winget on non-English Windows; Microsoft Store source.

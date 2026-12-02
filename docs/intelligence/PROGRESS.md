@@ -169,8 +169,10 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
   picture, truly scanned PDF end to end) — run 46768170360. The plan said "scanned OCR opt-in": implemented as "only when
   the user asks to read that file, on the PC" (no setting) — owner may want a setting; ask.
 - **Startup** (item 2): task/workflow system and web/research tools built on first use (deferred groups, same names and
-  order). Run 46768170360: host:tasks-workflows 5.83 → 0.51 ms; matched series p95 +8.1 % (313.8 vs 290.2 ms), p50
-  +11.6 % (runner noise large: host:store 18.8 → 28.2 ms with no change there). Not deferred: broker/usage, SDK template.
+  order): host:tasks-workflows 5.83 → 0.39 ms, host:web 1.42 → 0.78 ms. Matched series with the final OCR design, run
+  46776501976: p95 +10.1 % (256.2 vs 232.6 ms), p50 +9.1 %; host +7.2 ms vs baseline, app catalogue +9.3 ms (the catalogue
+  is slower than d133566 in every run, not touched here). Verdict stays **partly met**. Not deferred: broker/usage
+  (2.6 ms), SDK template (1.5 ms). Biggest remaining: tools-files-apps 16.5 ms, store 14.6 ms, app catalogue.
   Note: in the full app, task recovery in `StartAsync` still builds the task system before the first window.
 - **PDF split** (item 4, done early while CI ran): `files_split_pdf`, references to left-out pages written as null.
 - Sandbox note: `F8_worksheets_are_streamed_not_loaded_as_a_tree` fails only in this sandbox's .NET 10.0.115 (zip ratio),

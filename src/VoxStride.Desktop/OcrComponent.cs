@@ -19,23 +19,30 @@ namespace VoxStride.Desktop;
 /// </summary>
 public sealed class OcrComponent : IOcrEngine
 {
-    private readonly Lazy<(IOcrEngine Engine, AssemblyLoadContext Context)> _engine = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
+    private readonly Lazy<Loaded> _engine = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>A class, not a tuple: a field typed with AssemblyLoadContext would load System.Runtime.Loader at startup.</summary>
+    private sealed class Loaded(IOcrEngine engine, AssemblyLoadContext context)
+    {
+        public IOcrEngine Engine { get; } = engine;
+        public AssemblyLoadContext Context { get; } = context;
+    }
 
     // the component's load context is the contextual one while it works (it flows into its worker tasks), so names that
     // WinRT.Runtime looks up by string resolve inside the component
     public Task<OcrText> RecognizeImageAsync(byte[] image, CancellationToken ct)
     {
-        var (engine, context) = Engine();
-        using (context.EnterContextualReflection()) return engine.RecognizeImageAsync(image, ct);
+        var c = Engine();
+        using (c.Context.EnterContextualReflection()) return c.Engine.RecognizeImageAsync(image, ct);
     }
 
     public Task<IReadOnlyList<OcrText>> RecognizePdfPagesAsync(byte[] pdf, IReadOnlyList<int> pages, CancellationToken ct)
     {
-        var (engine, context) = Engine();
-        using (context.EnterContextualReflection()) return engine.RecognizePdfPagesAsync(pdf, pages, ct);
+        var c = Engine();
+        using (c.Context.EnterContextualReflection()) return c.Engine.RecognizePdfPagesAsync(pdf, pages, ct);
     }
 
-    private (IOcrEngine, AssemblyLoadContext) Engine()
+    private Loaded Engine()
     {
         try { return _engine.Value; }
         catch (Exception ex) when (ex is not OcrUnavailableException)
@@ -45,7 +52,7 @@ public sealed class OcrComponent : IOcrEngine
         }
     }
 
-    private static (IOcrEngine, AssemblyLoadContext) Load()
+    private static Loaded Load()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "ocr");
         var main = Path.Combine(dir, "VoxStride.Ocr.dll");
@@ -58,7 +65,7 @@ public sealed class OcrComponent : IOcrEngine
         IOcrEngine engine;
         using (context.EnterContextualReflection()) engine = (IOcrEngine)Activator.CreateInstance(type)!;
         Log.Info("ocr", $"OCR component loaded in {sw.ElapsedMilliseconds} ms");
-        return (engine, context);
+        return new Loaded(engine, context);
     }
 
     /// <summary>Loads the component's own files from its folder; everything else (VoxStride.Core/Contracts, .NET) comes
