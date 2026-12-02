@@ -21,7 +21,7 @@ public sealed class SplitPdfTool(FileScope scope, DocumentLimits? limits = null)
     public override ToolDefinition Definition { get; } = new(
         "files_split_pdf",
         "Split one PDF into NEW PDF files by page ranges (the original is not changed), e.g. ranges ['1-3', '4-end'], or ['each'] for one file per page. " +
-        "Each part is named '<name> (pages 1-3).pdf' in the folder given. Page content is copied as it is; scripts, attachments, form fields, bookmarks and signatures are removed. " +
+        "Each part is named '<name> (pages 1-3).pdf' in the folder given. Page content is copied as it is; bookmarks to pages in a part are kept; scripts, attachments, form fields and signatures are removed. " +
         "Password-protected or damaged PDFs are refused. Never overwrites.",
         Schema.Object(
             ("file", Schema.Str("The PDF to split, e.g. 'Documents\\\\Scans\\\\contract.pdf'", null, 400), true),
@@ -77,6 +77,7 @@ public sealed class SplitPdfTool(FileScope scope, DocumentLimits? limits = null)
             var parts = ParseRanges(ranges, all.Count, out err);
             if (parts is null) return ToolValidation.Invalid("invalid", (err.Length > 0 ? err : "Say which pages go in each file.") + " Nothing was saved.");
             var outputs = new List<(string Target, byte[] Bytes, List<string> Expected, string Label)>();
+            var bookmarks = new List<int>();
             long total = 0;
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (label, pages) in parts)
@@ -89,8 +90,9 @@ public sealed class SplitPdfTool(FileScope scope, DocumentLimits? limits = null)
                 if (!Scope.TryResolve(target, out target, out err)) return ToolValidation.Invalid("path_not_allowed", err);
                 // the expected pages come from the reader on the SOURCE, not from the writer
                 outputs.Add((target, r.Bytes, pages.Select(p => all[p - 1]).ToList(), label));
+                bookmarks.Add(r.Bookmarks);
             }
-            ctx.Items["source"] = source; ctx.Items["hash"] = Developer.CodeWorkspace.Sha256(bytes); ctx.Items["outputs"] = outputs;
+            ctx.Items["source"] = source; ctx.Items["hash"] = Developer.CodeWorkspace.Sha256(bytes); ctx.Items["outputs"] = outputs; ctx.Items["bookmarks"] = bookmarks;
             ctx.Items["pageCount"] = all.Count;
         }
         catch (DocumentRejectedException ex) { return ToolValidation.Invalid(ex.Code, ex.Message + " Nothing was saved."); }
@@ -123,7 +125,7 @@ public sealed class SplitPdfTool(FileScope scope, DocumentLimits? limits = null)
         {
             ["path"] = o.Target, ["pages"] = o.Label, ["pageCount"] = o.Expected.Count,
         }).ToArray()),
-        ["note"] = "Page content copied as it is. Bookmarks, form fields, signatures, scripts, attachments and media were not carried over; links to pages that are in another part don't work.",
+        ["note"] = "Page content copied as it is; bookmarks to pages in each part kept. Form fields, signatures, scripts, attachments and media were not carried over; links and bookmarks to pages that are in another part are gone.",
     };
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
@@ -132,8 +134,10 @@ public sealed class SplitPdfTool(FileScope scope, DocumentLimits? limits = null)
         var outputs = (List<(string Target, byte[] Bytes, List<string> Expected, string Label)>)ctx.Items["outputs"];
         var source = (string)ctx.Items["source"];
         string? problem = null;
-        foreach (var o in outputs)
+        var expectedMarks = (List<int>)ctx.Items["bookmarks"];
+        for (var oi = 0; oi < outputs.Count; oi++)
         {
+            var o = outputs[oi];
             var disk = ReadBack(o.Target, (int)Math.Min(int.MaxValue, PdfCombiner.MaxOutputBytes));
             if (disk is null) { problem = $"{Path.GetFileName(o.Target)} isn't there"; break; }
             if (!disk.AsSpan().SequenceEqual(o.Bytes)) { problem = $"{Path.GetFileName(o.Target)} isn't what was written"; break; }
@@ -142,6 +146,7 @@ public sealed class SplitPdfTool(FileScope scope, DocumentLimits? limits = null)
                 var got = PdfTextExtractor.PageFingerprints(disk, new ReadBudget(_limits, ct));
                 if (got.Count != o.Expected.Count) { problem = $"{Path.GetFileName(o.Target)} has {got.Count} pages, expected {o.Expected.Count}"; break; }
                 if (got.Where((g, i) => g != o.Expected[i]).Any()) { problem = $"{Path.GetFileName(o.Target)} doesn't have the expected pages"; break; }
+                if (PdfTextExtractor.CountBookmarks(disk, new ReadBudget(_limits, ct)) != expectedMarks[oi]) { problem = $"{Path.GetFileName(o.Target)} doesn't have the expected bookmarks"; break; }
             }
             catch (DocumentRejectedException ex) { problem = $"{Path.GetFileName(o.Target)} doesn't reopen: {ex.Message}"; break; }
         }

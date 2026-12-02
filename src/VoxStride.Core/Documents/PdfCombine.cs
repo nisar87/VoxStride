@@ -30,6 +30,7 @@ public sealed partial class PdfTextExtractor
                 throw new DocumentRejectedException("encrypted", "The PDF is password-protected or encrypted, so I can't copy its pages. Open it, save an unprotected copy, and ask again.");
             var root = trailers.Select(t => pdf.Resolve(t.GetValueOrDefault("Root")) as PdfDict).FirstOrDefault(r => r is not null)
                        ?? pdf.FindCatalog() ?? throw new DocumentRejectedException("corrupt", "The PDF is damaged (its page catalogue is missing).");
+            pdf.CopyRoot = root;
             var pages = new List<(PdfDict, int)>();
             pdf.CollectForCopy(pdf.Resolve(root.GetValueOrDefault("Pages")) as PdfDict, -1, new PdfDict(), pages, 0, new HashSet<PdfDict>(ReferenceEqualityComparer.Instance));
             if (pages.Count == 0) throw new DocumentRejectedException("corrupt", "The PDF has no readable pages.");
@@ -178,7 +179,7 @@ public static class PdfCombiner
         return u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
     }
 
-    public sealed record Result(byte[] Bytes, int Pages, IReadOnlyList<int> PagesPerFile, bool DroppedExtras, int RemovedActiveItems = 0);
+    public sealed record Result(byte[] Bytes, int Pages, IReadOnlyList<int> PagesPerFile, bool DroppedExtras, int RemovedActiveItems = 0, int Bookmarks = 0);
 
     public static Result Combine(IReadOnlyList<byte[]> inputs, DocumentLimits limits, CancellationToken ct)
     {
@@ -207,6 +208,7 @@ public static class PdfCombiner
         var perFile = new List<int>();
         var dropped = false;
         var removed = new Removed();
+        var outline = new List<OutNode>();             // bookmarks of every input, in order (handoff item 4)
         long size = 0;
         for (var fi = 0; fi < inputs.Count; fi++)
         {
@@ -239,13 +241,14 @@ public static class PdfCombiner
             }
             // each page's own object number maps to its copy (annotations that point at their page stay correct)
             var slots = new List<int>();
+            var pageSlot = new Dictionary<int, int>();   // source page object → its copy (first copy when a page repeats)
             foreach (var (_, num) in pages)
             {
                 // the same page asked for twice gets its own copy each time (a page object is in the tree once)
                 if (num >= 0 && map.ContainsKey(num)) { objects.Add([]); slots.Add(objects.Count); continue; }
                 objects.Add([]);
                 slots.Add(objects.Count);
-                if (num >= 0) map.TryAdd(num, objects.Count);
+                if (num >= 0) { map.TryAdd(num, objects.Count); pageSlot.TryAdd(num, objects.Count); }
             }
             for (var pi = 0; pi < pages.Count; pi++)
             {
@@ -313,11 +316,15 @@ public static class PdfCombiner
                 }
             }
             perFile.Add(pages.Count);
+            outline.AddRange(Keep(pdf.ReadBookmarks(), pageSlot, removed));
           }
           // the input that failed is named by its index (one pass, one shared budget; nothing is re-read to find it)
           catch (DocumentRejectedException ex) { throw new PdfInputRejectedException(fi, ex.Code, ex.Message); }
         }
-        objects[0] = Encoding.ASCII.GetBytes("<< /Type /Catalog /Pages 2 0 R >>");
+        var bookmarks = WriteOutline(outline, objects);
+        objects[0] = Encoding.ASCII.GetBytes(bookmarks.Root is { } outlineRoot
+            ? $"<< /Type /Catalog /Pages 2 0 R /Outlines {outlineRoot.ToString(Inv)} 0 R >>"
+            : "<< /Type /Catalog /Pages 2 0 R >>");
         objects[1] = Encoding.ASCII.GetBytes($"<< /Type /Pages /Kids [{string.Join(" ", pageNums.Select(n => n.ToString(Inv) + " 0 R"))}] /Count {pageNums.Count.ToString(Inv)} >>");
         using var ms = new MemoryStream();
         ms.Write(Encoding.Latin1.GetBytes("%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n"));
@@ -336,7 +343,69 @@ public static class PdfCombiner
         var id = Convert.ToHexString(SHA256.HashData(ms.GetBuffer().AsSpan(0, (int)ms.Length)))[..32];
         x.Append($"trailer\n<< /Size {(objects.Count + 1).ToString(Inv)} /Root 1 0 R /ID [<{id}> <{id}>] >>\nstartxref\n{xref.ToString(Inv)}\n%%EOF\n");
         ms.Write(Encoding.ASCII.GetBytes(x.ToString()));
-        return new Result(ms.ToArray(), pageNums.Count, perFile, dropped, removed.Items);
+        return new Result(ms.ToArray(), pageNums.Count, perFile, dropped, removed.Items, bookmarks.Count);
+    }
+
+    private sealed record OutNode(byte[] Title, int? Page, List<object?> View, List<OutNode> Kids);
+
+    /// <summary>Bookmarks whose page was copied (pointed at the copy); a bookmark to a page that wasn't copied is dropped and
+    /// its children move up; a heading without a page is kept only while it still has children.</summary>
+    private static List<OutNode> Keep(List<PdfTextExtractor.Bookmark> marks, Dictionary<int, int> pageSlot, Removed removed)
+    {
+        var kept = new List<OutNode>();
+        foreach (var m in marks)
+        {
+            if (m.DroppedAction) removed.Items++;
+            var kids = Keep(m.Kids, pageSlot, removed);
+            int? page = m.PageNum is { } n && pageSlot.TryGetValue(n, out var slot) ? slot : null;
+            if (page is null && m.PageNum is not null) { kept.AddRange(kids); continue; }   // its page was left out
+            if (page is null && kids.Count == 0) continue;                                   // an empty heading
+            kept.Add(new OutNode(m.Title, page, m.View, kids));
+        }
+        return kept;
+    }
+
+    /// <summary>Writes the outline objects (all items open); returns the /Outlines object number (null when empty) and the count.</summary>
+    private static (int? Root, int Count) WriteOutline(List<OutNode> top, List<byte[]> objects)
+    {
+        if (top.Count == 0) return (null, 0);
+        objects.Add([]);
+        var root = objects.Count;
+        var total = 0;
+        (int First, int Last, int Count) Level(List<OutNode> nodes, int parent)
+        {
+            var nums = new List<int>();
+            foreach (var _ in nodes) { objects.Add([]); nums.Add(objects.Count); }
+            var count = nodes.Count;
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                total++;
+                var sb = new StringBuilder("<< /Title ");
+                Write(sb, node.Title, _ => 0, new Removed(), v => v);
+                sb.Append(" /Parent ").Append(parent.ToString(Inv)).Append(" 0 R");
+                if (i > 0) sb.Append(" /Prev ").Append(nums[i - 1].ToString(Inv)).Append(" 0 R");
+                if (i + 1 < nodes.Count) sb.Append(" /Next ").Append(nums[i + 1].ToString(Inv)).Append(" 0 R");
+                if (node.Kids.Count > 0)
+                {
+                    var (f, l, c) = Level(node.Kids, nums[i]);
+                    sb.Append(" /First ").Append(f.ToString(Inv)).Append(" 0 R /Last ").Append(l.ToString(Inv)).Append(" 0 R /Count ").Append(c.ToString(Inv));
+                    count += c;
+                }
+                if (node.Page is { } pg)
+                {
+                    sb.Append(" /Dest [").Append(pg.ToString(Inv)).Append(" 0 R");
+                    foreach (var v in node.View) { sb.Append(' '); Write(sb, v, _ => 0, new Removed(), x => x); }
+                    sb.Append(']');
+                }
+                sb.Append(" >>");
+                objects[nums[i] - 1] = Encoding.Latin1.GetBytes(sb.ToString());
+            }
+            return (nums[0], nums[^1], count);
+        }
+        var (first, last, all) = Level(top, root);
+        objects[root - 1] = Encoding.ASCII.GetBytes($"<< /Type /Outlines /First {first.ToString(Inv)} 0 R /Last {last.ToString(Inv)} 0 R /Count {all.ToString(Inv)} >>");
+        return (root, total);
     }
 
     /// <summary>Serializes a parsed value; references are renumbered through <paramref name="map"/>.</summary>

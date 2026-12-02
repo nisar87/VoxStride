@@ -17,7 +17,7 @@ it predates U8–U11, e.g. it still says "no workflows", "no install/update" and
 | Gap | Effect for the user | Tracked |
 |---|---|---|
 | PNG text Latin only; label check without OCR | Urdu/Arabic labels stay in SVG (PNG reported Partial) | `phases/U11D-image-pdf.md` |
-| PDF combine and split drop bookmarks, form fields, signatures | signed PDFs lose their signature when combined | same |
+| PDF combine and split drop form fields and signatures (bookmarks to their own pages are kept) | signed PDFs lose their signature when combined | same |
 | App install/update not verified end to end on a real PC | `apps_install_package`/`apps_update_package` tested with a fake winget and real read-only winget only; non-English Windows display languages make them refuse; Store source off | `phases/U11D-packages.md`, OV-13 |
 | Isolated build runner | code can be changed and undone but never built | owner ADR (OV-U7-4) |
 | Local commands outside known phrasings | go to the AI (cost, needs a key); never a wrong action | fresh holdouts below 98 % |

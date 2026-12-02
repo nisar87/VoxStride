@@ -21,7 +21,7 @@ public sealed class CombinePdfsTool(FileScope scope, DocumentLimits? limits = nu
     public override ToolDefinition Definition { get; } = new(
         "files_combine_pdfs",
         "Combine 2 to 20 PDF files, in the order given, into a NEW PDF file (a copy; the originals are not changed). Page content is copied as it is; links inside the document and to web/mail addresses are kept; " +
-        "scripts, launch actions, attachments, form fields, media, bookmarks and signatures are removed. " +
+        "bookmarks that open pages of these documents are kept; scripts, launch actions, attachments, form fields, media, signatures and bookmarks to web pages or other files are removed. " +
         "Password-protected or damaged PDFs are refused. Use files_search to find the files and put them in the order the user wants. Never overwrites.",
         Schema.Object(
             ("files", Schema.Array("The PDFs in the order their pages should appear", Schema.Str("A PDF file, e.g. 'Documents\\\\Scans\\\\part 1.pdf'", null, 400), PdfCombiner.MaxFiles), true),
@@ -75,7 +75,8 @@ public sealed class CombinePdfsTool(FileScope scope, DocumentLimits? limits = nu
             ["path"] = target, ["pages"] = r.Pages,
             ["order"] = new JsonArray(sources.Select((s, i) => (JsonNode)new JsonObject { ["file"] = Path.GetFileName(s), ["pages"] = r.PagesPerFile[i] }).ToArray()),
             ["removedActiveItems"] = r.RemovedActiveItems,
-            ["note"] = "Page content copied as it is; links inside the document and to web/mail addresses kept. Bookmarks, form fields, signatures, scripts, launch actions, attachments and media were not carried over." +
+            ["bookmarks"] = r.Bookmarks,
+            ["note"] = "Page content copied as it is; links inside the document and to web/mail addresses kept; " + (r.Bookmarks > 0 ? $"{r.Bookmarks} bookmark(s) kept. " : "") + "Form fields, signatures, scripts, launch actions, attachments, media and bookmarks to web pages or other files were not carried over." +
                 (r.RemovedActiveItems > 0 ? $" {r.RemovedActiveItems} active or embedded item(s) were removed from the pages." : "") + (r.DroppedExtras ? " Some page extras (thumbnails, page actions) were left out." : ""),
         };
         return ToolResult.Ok(state, $"I combined {sources.Count} PDFs ({r.Pages} pages) into {Path.GetFileName(target)}.", false, [target]);
@@ -97,6 +98,8 @@ public sealed class CombinePdfsTool(FileScope scope, DocumentLimits? limits = nu
             {
                 var got = PdfTextExtractor.PageFingerprints(disk, new ReadBudget(_limits, ct));
                 if (got.Count != expected.Count) problem = $"it has {got.Count} pages, expected {expected.Count}";
+                else if (PdfTextExtractor.CountBookmarks(disk, new ReadBudget(_limits, ct)) is var marks && marks != ((PdfCombiner.Result)ctx.Items["result"]).Bookmarks)
+                    problem = $"it has {marks} bookmarks, expected {((PdfCombiner.Result)ctx.Items["result"]).Bookmarks}";
                 else if (got.Select((g, i) => (g, i)).FirstOrDefault(z => z.g != expected[z.i]) is { g: not null } bad) problem = $"page {bad.i + 1} isn't the expected page";
             }
             catch (DocumentRejectedException ex) { problem = "it doesn't reopen: " + ex.Message; }
