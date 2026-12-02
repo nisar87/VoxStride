@@ -44,11 +44,11 @@ public sealed class ToolSelector
             ["files_read_document", "files_compare_documents", "files_create_document", "files_edit_workbook", "files_undo_document_edit", "editor_write_new_document", "files_combine_pdfs", "files_split_pdf"],
             ["document", "documents", "doc", "docx", "pdf", "word", "excel", "xlsx", "xls", "spreadsheet", "sheet", "workbook", "cell", "cells", "powerpoint", "pptx", "slides?", "presentation", "csv", "report", "letter", "essay", "notepad", "editor", "write", "summari[sz]e", "compare", "table", "combine", "merge", "join",
              @"likh\w*", @"parh\w*", @"padh\w*", "khat", "darkhwast", "dastavez", "report bana", "sheet bana",
-             "دستاویز", "لکھو", "لکھ دو", "پڑھو", "خط", "درخواست", "ایکسل", "رپورٹ"]),
+             "دستاویز", "لکھو", "لکھ دو", "پڑھو", "خط", "درخواست", "ایکسل", "رپورٹ", "پی ڈی ایف", "خلاصہ", "ورڈ"]),   // finding 3: PDF, summary, Word in Urdu script
         new("apps", "Windows and on-screen control: list/focus/arrange windows, read and operate app controls, keys, scroll, drag, screenshots, workspaces",
             ["apps_list_windows", "apps_focus_window", "apps_arrange_windows", "ui_observe", "ui_invoke", "ui_set_value", "ui_type_text", "ui_click", "ui_capture_window",
              "ui_scroll", "ui_set_state", "ui_select_option", "ui_press_keys", "ui_drag", "workspace_save", "workspace_restore", "workspace_list", "screen_look"],
-            ["window", "windows", "screen", "click", "button", "type", "press", "keys", "shortcut", "scroll", "drag", "checkbox", "dropdown", "menu", "focus", "arrange", "side by side", "snap", "workspace", "layout", "look at", "settings dialog", "calculator", "paint",
+            ["window", "windows", "screen", "click", "button", "type", "press", "keys", "shortcut", "scroll", "drag", "checkbox", "dropdown", "menu", "focus", "arrange", "side by side", "snap", "workspace", "layout", "look at", "settings dialog", "calculator", "paint", "on the left", "on the right", "left half", "right half", "next to each other",
              @"daba\w*", "click karo", "screen par", "screen pe", "screen dekho", "khidki",
              "اسکرین", "کلک", "دباؤ", "دیکھو", "ونڈو"]),
         new("browser", "The visible browser: open websites, YouTube, ChatGPT drafts, read and operate page elements, fill and submit forms",

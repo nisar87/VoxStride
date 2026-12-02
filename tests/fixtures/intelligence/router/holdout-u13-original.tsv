@@ -1,0 +1,129 @@
+# HANDOFF-ITEM-3 FRESH HOLDOUT (written 2026-12-02 BEFORE any router change for item 3 and WITHOUT reading the
+# IntentRouter/CommandNormalizer source for these phrasings; no row copied from an earlier set). Hash committed in
+# SEALED-u13.sha256 before the first score; scored once at the end; not tuned on afterwards.
+# Columns: lang <TAB> expected <TAB> text. "defer" = must not run locally (model or clarification).
+# App catalog: FinalEvalCatalog. Expected grammar as in holdout-final.tsv. Note: same author family as earlier sets.
+en	launch:Notepad	could you get notepad going
+en	launch:Google Chrome	get google chrome opened up for me
+en	launch:Spotify	get spotify running
+en	launch:Visual Studio Code	get vs code open please
+en	launch:Calculator	pull up the calculator
+en	launch:Excel	bring up excel
+en	launch:Word	fire up word
+en	launch:Paint	start paint for me please
+en	launch:Microsoft Edge	launch the edge browser
+en	launch:Outlook	open up outlook
+en	launch:Telegram	open telegram real quick
+en	launch:Discord	hey open discord
+en	launch:Steam	steam please open it
+en	launch:VLC media player	open vlc
+en	launch:Snipping Tool	open the snipping tool
+en	launch:OneNote	please launch onenote
+en	launch:Zoom	ok so open zoom
+en	launch:Firefox	open firefox thank you
+mix	launch:WhatsApp	whatsapp open karo please
+en	free:C	how much space remains on my c drive
+en	free:D	what space remains on D
+en	free:C	how much is left on c
+en	free:E	free space on drive e please
+en	free:C	check how much storage is left on C
+en	free:D	how much disk space is free on D
+en	free:C	c drive free space
+en	free:D	is my d drive full
+en	drives	list every drive
+en	drives	list all of my drives
+en	drives	show every drive on this computer
+en	drives	which drives are connected
+en	drives	list the drives
+en	organize:downloads	organize my downloads
+en	organize:desktop	clean up my desktop
+en	temp	clear out temp files
+en	defer	list every drive and then delete temp files
+en	defer	open notepad tomorrow morning
+en	defer	don't open spotify
+en	defer	if chrome is closed open it
+en	defer	did I open excel yesterday
+en	defer	my sister wants to open paint
+en	defer	is zoom installed on this pc
+en	defer	open word or excel whichever is faster
+en	defer	close discord
+en	defer	open instagram
+en	defer	open netflix for me
+en	defer	open slack
+en	defer	I want to clean my desktop
+en	defer	I need to free up space on C
+en	defer	how much space does chrome use
+en	defer	how much space did I have last week on C
+en	defer	open the file report.docx in word
+en	defer	open notepad and type hello
+en	defer	what can I delete from the D drive
+en	defer	get rid of spotify
+en	defer	get my email open and reply to Ali
+en	defer	open teams and call ahmed
+en	defer	list every file in downloads bigger than 1 gb
+ru	launch:Notepad	notepad khol do yaar
+ru	launch:Google Chrome	chrome chala do
+ru	launch:Excel	excel open kar do
+ru	launch:Word	zara word khol dein
+ru	launch:Calculator	calculator kholo please
+ru	launch:Spotify	spotify on kar do
+ru	launch:Paint	paint chalao
+ru	launch:Microsoft Teams	teams khol do bhai
+ru	launch:Visual Studio Code	vs code kholo
+ru	launch:WhatsApp	whatsapp khol do
+ru	free:C	c drive mein kitni jagah bachi hai
+ru	free:D	d mein kitni space reh gayi hai
+ru	free:C	c drive ki free space batao
+ru	free:E	e drive mein jagah kitni hai
+ru	drives	saari drives dikhao
+ru	drives	meri drives ki list do
+ru	drives	kitni drives hain
+ru	organize:downloads	downloads ko organize kar do
+ru	organize:desktop	desktop saaf kar do
+ru	temp	temp files delete kar do
+ru	defer	notepad mat kholo
+ru	defer	kal subah excel kholna
+ru	defer	agar chrome band hai to khol do
+ru	defer	mere bhai ko word chahiye
+ru	defer	zoom band kar do
+ru	defer	instagram kholo
+ru	defer	desktop saaf karna hai
+ru	defer	c drive mein jagah khali karni hai
+ru	defer	word ya excel kholo
+ru	defer	kya photoshop install hai
+ru	defer	notepad kholo aur likho salam
+ur	launch:Notepad	نوٹ پیڈ کھول دو
+ur	launch:Google Chrome	کروم چلا دو
+ur	launch:Excel	ایکسل کھولیں
+ur	launch:Calculator	کیلکولیٹر کھولو
+ur	launch:Spotify	اسپاٹیفائی کھولو
+ur	launch:Paint	پینٹ کھول دیں
+ur	free:C	سی ڈرائیو میں کتنی جگہ خالی ہے
+ur	free:D	ڈی میں کتنی جگہ رہ گئی ہے
+ur	drives	ساری ڈرائیوز دکھاؤ
+ur	drives	ڈرائیوز کی فہرست دکھاؤ
+ur	organize:downloads	ڈاؤن لوڈز کو ترتیب دے دو
+ur	temp	ٹیمپ فائلیں ڈیلیٹ کرو
+ur	defer	نوٹ پیڈ نہ کھولو
+ur	defer	کل کروم کھولنا
+ur	defer	اسپاٹیفائی بند کرو
+ur	defer	انسٹاگرام کھولو
+ur	defer	میری بہن کو ایکسل چاہیے
+ur	defer	ورڈ یا ایکسل کھولو
+mix	launch:Notepad	please notepad open kar do
+mix	launch:Google Chrome	chrome open karo jaldi
+mix	launch:Excel	excel ko open kar dein please
+mix	launch:Microsoft Teams	yaar teams open karo
+mix	launch:Visual Studio Code	visual studio code start karo
+mix	free:C	C drive mein free space kitni hai
+mix	free:D	D drive ka free space check karo
+mix	drives	all drives ki list dikhao
+mix	drives	mere computer ki saari drives list karo
+mix	organize:downloads	downloads folder organize karo
+mix	temp	temporary files clean karo
+mix	defer	chrome open mat karo
+mix	defer	tomorrow excel open karna
+mix	defer	netflix open karo
+mix	defer	spotify close karo
+mix	defer	excel open karo aur sheet banao
+mix	defer	mujhe downloads clean karne hain

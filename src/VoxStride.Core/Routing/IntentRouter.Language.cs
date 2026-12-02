@@ -63,7 +63,7 @@ public sealed partial class IntentRouter
     [
         "could you please", "can you please", "would you please", "can you", "could you", "would you", "will you", "can u", "could u",
         "i want you to", "i'd like you to", "i would like you to", "i want to", "i'd like to", "i would like to", "id like to", "i need to",
-        "i wanna", "go ahead and", "let's", "for me", "mere liye", "meherbani karke", "meherbani kar ke", "barah e karam", "real quick",
+        "i wanna", "go ahead and", "let's", "for me", "mere liye", "meherbani karke", "meherbani kar ke", "barah e karam", "barah karam", "real quick",
         "right now", "let me know", "thank you", "thanks a lot",
     ];
     private static readonly HashSet<string> FillerWords = new(StringComparer.Ordinal)
@@ -83,6 +83,13 @@ public sealed partial class IntentRouter
         c = Regex.Replace(c, @" jaisa (?:tha|thi) (?:waisa|wesa) ", " undo ");
         c = Regex.Replace(c, @" do not ", " don't ");
         var raw = c.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w != ",").ToList();
+        // finding 2 (speech robustness, dev-u14): a word repeated by speech-to-text ("open open notepad") counts once
+        raw = raw.Where((w, i) => i == 0 || !string.Equals(w.Trim('.', '?', '!', ';'), raw[i - 1].Trim('.', '?', '!', ';'), StringComparison.Ordinal)).ToList();
+        // the Roman Urdu softener "na" at the very end after a verb ("khol do na" = please open) is not the negation
+        // "na kholo" (which stays a stop word)
+        if (raw.Count >= 3 && raw[^1] == "na" && raw[^2] is "do" or "dein" or "de" or "dijiye" or "karo" or "kar" or "kardo") raw.RemoveAt(raw.Count - 1);
+        // "X on kar do" / "X on karo" = open X ("off kar do" is not a launch and stays unknown)
+        for (var i = 0; i + 1 < raw.Count; i++) if (raw[i] == "on" && raw[i + 1] is "kar" or "karo" or "kardo") raw[i] = "open";
         var t = new List<string>();
         foreach (var w0 in raw)
         {

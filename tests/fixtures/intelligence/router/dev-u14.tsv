@@ -1,0 +1,29 @@
+# OWNER FINDING 2 DEVELOPMENT SET (2026-12-02; separate from every sealed holdout; the owner will supply independent
+# acceptance commands). Robustness of the EXISTING local intents to how people actually speak: fillers, politeness,
+# speech-to-text artefacts (no punctuation, repeated words), Roman Urdu verb variants. Not new command templates.
+# Columns: lang <TAB> expected <TAB> text.
+en	launch:Notepad	uh open open notepad
+en	launch:Calculator	okay so um open the calculator please
+en	launch:Google Chrome	hey voxstride open chrome thanks
+en	launch:Excel	could you please open excel for me thank you
+en	free:C	um how much space is left on c
+en	free:D	so how much space is left on d drive
+en	drives	okay show me my drives please
+en	launch:Spotify	spotify on kar do
+en	launch:Word	word on karo
+ru	launch:Notepad	yaar notepad khol do na
+ru	launch:Excel	excel zara chala do please
+ru	free:C	c drive mein kitni jagah hai batao zara
+ru	drives	meri saari drives dikha do yaar
+ru	launch:Paint	paint start karo
+ru	launch:Calculator	calculator open kar do bhai
+ur	launch:Notepad	براہ کرم نوٹ پیڈ کھول دیں
+ur	free:C	سی ڈرائیو میں کتنی جگہ ہے
+mix	launch:Google Chrome	please chrome khol do
+mix	free:D	D drive mein kitni space hai please
+en	defer	open notepad or wordpad
+en	defer	turn off spotify
+en	defer	spotify off kar do
+en	defer	on monday open excel
+en	defer	can you open notepad later
+ru	defer	notepad na kholo

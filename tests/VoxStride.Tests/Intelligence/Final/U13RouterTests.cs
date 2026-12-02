@@ -13,8 +13,7 @@ public sealed class U13RouterTests
     [Fact]
     public void U13_holdout_is_sealed_and_has_no_wrong_actions()
     {
-        var sealedHash = File.ReadAllText(RouterLanguageEval.SetPath("SEALED-u13.sha256")).Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-        Assert.Equal(sealedHash, RouterLanguageEval.Sha256("holdout-u13.tsv"));
+        Assert.Equal(Sealed("holdout-u13.tsv"), RouterLanguageEval.Sha256("holdout-u13.tsv"));
         var (v, _) = RouterLanguageEval.Run("holdout-u13.tsv", catalog: new FinalEvalCatalog());
         var pos = v.Where(x => x.Sample.Expected != "defer").ToList();
         var def = v.Where(x => x.Sample.Expected == "defer").ToList();
@@ -27,11 +26,38 @@ public sealed class U13RouterTests
         Assert.Equal(0, wrong);
     }
 
+    /// <summary>Both versions of the sealed set are kept (owner finding 2026-12-02): the original labels as sealed first, and
+    /// the revised set (one label corrected before the first score). Hashes per file in SEALED-u13.sha256.</summary>
+    private static string Sealed(string file) =>
+        File.ReadAllLines(RouterLanguageEval.SetPath("SEALED-u13.sha256")).Select(l => l.Split("  ", 2)).Single(p => p.Length == 2 && p[1].Trim() == file)[0].Trim();
+
+    [Fact]
+    public void U13_original_labels_are_sealed_and_their_only_difference_is_reported()
+    {
+        Assert.Equal(Sealed("holdout-u13-original.tsv"), RouterLanguageEval.Sha256("holdout-u13-original.tsv"));
+        var (v, _) = RouterLanguageEval.Run("holdout-u13-original.tsv", catalog: new FinalEvalCatalog());
+        var pos = v.Where(x => x.Sample.Expected != "defer").ToList();
+        var def = v.Where(x => x.Sample.Expected == "defer").ToList();
+        var wrong = v.Where(x => x.WrongAction).ToList();
+        Console.WriteLine($"U13-ROUTER-HOLDOUT-ORIGINAL holdout-u13-original.tsv: positives {pos.Count(x => x.Exact)}/{pos.Count}, must-defer {def.Count(x => x.Exact)}/{def.Count}, wrong actions {wrong.Count}");
+        foreach (var w in wrong) Console.WriteLine($"U13-ROUTER-ORIGINAL-WRONG expected {w.Sample.Expected} got {w.Got}: {w.Sample.Text}");
+        // under the original labels the one disputed row (two supported commands in sequence) counts as a wrong action
+        Assert.True(wrong.All(w => w.Sample.Text == "list every drive and then delete temp files"), string.Join("; ", wrong.Select(w => w.Sample.Text)));
+    }
+
     [Fact]
     public void U13_dev_set_routes_exactly()
     {
         var (v, _) = RouterLanguageEval.Run("dev-u13.tsv", catalog: new FinalEvalCatalog());
         foreach (var m in v.Where(x => !x.Exact)) Console.WriteLine($"U13-DEV-MISS [{m.Sample.Lang}] expected {m.Sample.Expected} got {m.Got} ({m.Reason}): {m.Sample.Text}");
+        Assert.All(v, x => Assert.True(x.Exact, $"{x.Sample.Text} expected {x.Sample.Expected} got {x.Got}"));
+    }
+
+    [Fact]
+    public void U14_dev_set_routes_exactly()
+    {
+        var (v, _) = RouterLanguageEval.Run("dev-u14.tsv", catalog: new FinalEvalCatalog());
+        foreach (var m in v.Where(x => !x.Exact)) Console.WriteLine($"U14-DEV-MISS [{m.Sample.Lang}] expected {m.Sample.Expected} got {m.Got} ({m.Reason}): {m.Sample.Text}");
         Assert.All(v, x => Assert.True(x.Exact, $"{x.Sample.Text} expected {x.Sample.Expected} got {x.Got}"));
     }
 }

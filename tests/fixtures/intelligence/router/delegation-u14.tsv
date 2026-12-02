@@ -1,0 +1,41 @@
+# DEVELOPMENT SET (tuned on 2026-12-02: right family up front 36 → 38 after two keyword additions). OWNER FINDING 3 (2026-12-02): unfamiliar or uncertain commands must go to the reasoning engine, not to a local guess.
+# Columns: lang <TAB> family the model needs <TAB> text. Every row must route to the model (never run locally); the family
+# is what the keyword tool selection should offer up front (the model can still load any family with the loader).
+en	files	find the photos I took last december and put them in a folder called winter
+en	files	which of my downloads are larger than one gigabyte
+en	files	rename the scanned receipts by the date in their names
+en	documents	what does the lease agreement in my documents say about the deposit
+en	documents	make a spreadsheet of my monthly bills with a total row
+en	documents	compare the two versions of the proposal and tell me what changed
+en	apps	in calculator work out 17 percent of 2350
+en	apps	type my address into the form that is open
+en	apps	put chrome on the left and word on the right
+en	browser	open youtube and play some relaxing rain sounds
+en	web	look up tomorrow's weather in lahore and tell me the source
+en	web	download the latest vlc installer after checking it
+en	pc	why is my laptop so slow today
+en	pc	is my internet working properly
+en	pc	what programs start when windows starts
+en	packages	is there a free app for editing videos that I can install
+en	packages	update my zoom app if there is a new version
+en	memory	remember that my manager's name is Sara
+en	memory	what do you remember about my preferences
+en	creative	draw a simple flowchart of how my leave request gets approved
+en	code	look at the build errors in my project folder
+en	tasks	in the background, sort all my old invoices while we talk
+en	workflows	save what we just did as a routine called monday cleanup
+ru	files	meri pichle hafte ki saari pdf files ek folder mein daal do
+ru	documents	is report ka khulasa bata do page numbers ke saath
+ru	pc	mera computer itna slow kyun hai
+ru	web	kal karachi ka mausam kaisa hoga dekh ke batao
+ru	memory	yaad rakhna ke mujhe chai bina cheeni ke pasand hai
+ru	packages	koi free photo editor install kar do jo achha ho
+ru	apps	calculator mein 450 ko 12 se multiply karo
+ur	pc	میرا انٹرنیٹ ٹھیک کام کر رہا ہے؟
+ur	documents	اس پی ڈی ایف کا خلاصہ بتاؤ
+ur	memory	یاد رکھو کہ میری میٹنگ ہر پیر کو ہوتی ہے
+mix	files	downloads mein se 1 gb se bari files dhoondo
+mix	browser	youtube pe naat play karo
+mix	documents	is excel sheet ka total check karo
+mix	tasks	background mein mere invoices sort karte raho
+mix	pc	laptop ki battery jaldi khatam kyun ho rahi hai

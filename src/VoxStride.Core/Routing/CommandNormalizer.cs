@@ -59,7 +59,7 @@ public static class CommandNormalizer
         // final router: desire/need and launch words (app names themselves are matched by AppNameTransliteration)
         ["استعمال"] = "istemal", ["استمعال"] = "istemal", ["استمال"] = "istemal", ["چاہیے"] = "chahiye", ["چاہئے"] = "chahiye", ["چاہیئے"] = "chahiye",
         ["ضرورت"] = "zaroorat", ["یوز"] = "use", ["اوپن"] = "open", ["لانچ"] = "launch", ["اسٹارٹ"] = "start", ["سٹارٹ"] = "start",
-        ["ذرا"] = "zara", ["براہ"] = "barah", ["مہربانی"] = "meherbani", ["مجھے"] = "mujhe", ["ابھی"] = "abhi", ["گیا"] = "gaya", ["گئی"] = "gayi",
+        ["ذرا"] = "zara", ["براہ"] = "barah", ["کرم"] = "karam", ["مہربانی"] = "meherbani", ["مجھے"] = "mujhe", ["ابھی"] = "abhi", ["گیا"] = "gaya", ["گئی"] = "gayi",
     };
 
     // Roman Urdu / STT spelling variants → one canonical spelling (token level).
