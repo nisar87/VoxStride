@@ -47,6 +47,9 @@ public static class SmokeTest
             foreach (var (phase, ms) in host.StartupPhases) phases["host:" + phase] = ms;
             phases["host:unattributed"] = Math.Round(hostBuilt - beforeHost - host.StartupPhases.Sum(x => x.Ms), 2);
             phases["app-catalog"] = Math.Round(startupMs - hostBuilt, 2);
+            // finding 1: inside the catalogue (launch-policy is also counted inside add-startmenu; the rest of app-catalog
+            // beyond catalog:total is thread-pool start and first-call JIT)
+            foreach (var (k, v) in host.Apps.BuildStats) phases[k] = v;
             var startupSplit = new { loggerMs = Math.Round(beforeHost, 2), hostMs = Math.Round(hostBuilt - beforeHost, 2), catalogMs = Math.Round(startupMs - hostBuilt, 2) };
             // what was loaded by the time the app was ready (the matched series compares this with the baseline build)
             var assembliesAtReady = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name ?? "?").OrderBy(n => n, StringComparer.Ordinal).ToArray();

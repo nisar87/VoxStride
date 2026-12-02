@@ -46,8 +46,21 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
 
     private static readonly string[] NoiseNames = ["uninstall", "readme", "read me", "help", "website", "documentation", "license", "release notes", "changelog", "manual", "support"];
 
+    /// <summary>Where the last build's time went (ms per part, plus counts), for the startup evidence (finding 1,
+    /// 2026-12-02: the catalogue phase is 7–9 ms slower than baseline d133566 in every matched series).</summary>
+    public IReadOnlyDictionary<string, double> BuildStats { get; private set; } = new Dictionary<string, double>();
+
     public Task BuildAsync(CancellationToken ct = default) => Task.Run(() =>
     {
+        long policyTicks = 0, resolveTicks = 0, enumTicks = 0, appPathsTicks = 0, addTicks = 0;
+        int shortcuts = 0, appPaths = 0;
+        var totalStart = Stopwatch.GetTimestamp();
+        bool Blocked(string name, string target, IEnumerable<string> aliases)
+        {
+            var t0 = Stopwatch.GetTimestamp();
+            try { return IsBlocked(name, target, aliases); }
+            finally { policyTicks += Stopwatch.GetTimestamp() - t0; }
+        }
         var list = new List<AppEntry>();
         void Add(string name, string target, string source, params string[] aliases)
         {
@@ -56,7 +69,7 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
             if (NoiseNames.Any(n => lower.Contains(n, StringComparison.Ordinal))) return;
             var al = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { lower, Simplify(lower) };
             foreach (var a in aliases) al.Add(a.ToLowerInvariant());
-            if (IsBlocked(name, target, al)) return;
+            if (Blocked(name, target, al)) return;
             list.Add(new AppEntry(source + ":" + target.ToLowerInvariant(), name, target, al.Where(a => a.Length > 0).ToList(), source));
         }
 
@@ -72,18 +85,29 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
             if (string.IsNullOrEmpty(root)) continue;
             var programs = Path.Combine(root, "Programs");
             if (!Directory.Exists(programs)) continue;
+            var e0 = Stopwatch.GetTimestamp();
+            long inner = 0;
             foreach (var lnk in Directory.EnumerateFiles(programs, "*.lnk", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 4 }))
             {
+                var i0 = Stopwatch.GetTimestamp();
                 ct.ThrowIfCancellationRequested();
+                shortcuts++;
+                var r0 = Stopwatch.GetTimestamp();
                 var target = ShellLink.ResolveTarget(lnk);
+                resolveTicks += Stopwatch.GetTimestamp() - r0;
                 var name = Path.GetFileNameWithoutExtension(lnk);
-                if (target is not null && IsBlocked(name, target, [])) continue;
+                if (target is not null && Blocked(name, target, [])) { inner += Stopwatch.GetTimestamp() - i0; continue; }
                 // the target's file name becomes an alias only when it is a real name ("setup", "launcher" are not)
                 var exeName = target is null ? null : Path.GetFileNameWithoutExtension(target);
+                var a0 = Stopwatch.GetTimestamp();
                 Add(name, lnk, "startmenu", exeName is null || GenericExeNames.Contains(exeName) ? [] : [exeName]);
+                addTicks += Stopwatch.GetTimestamp() - a0;
+                inner += Stopwatch.GetTimestamp() - i0;
             }
+            enumTicks += Stopwatch.GetTimestamp() - e0 - inner;   // directory walking only
         }
 
+        var p0 = Stopwatch.GetTimestamp();
         foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
         {
             using var key = hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths");
@@ -94,16 +118,30 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
                 var path = (sub?.GetValue(null) as string)?.Trim('"');
                 if (string.IsNullOrEmpty(path) || !File.Exists(path)) continue;
                 var name = Path.GetFileNameWithoutExtension(exe);
+                appPaths++;
                 Add(name, path, "apppaths", name);
             }
         }
+        appPathsTicks = Stopwatch.GetTimestamp() - p0;
 
         // Prefer Start menu entries, then App Paths, de-duplicated by display name.
         var deduped = list
             .GroupBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderBy(a => a.Source switch { "builtin" => 0, "startmenu" => 1, _ => 2 }).First())
             .ToList();
-        lock (_gate) { _apps = deduped; _builtAt = DateTime.UtcNow; IsReady = true; }
+        static double Ms(long ticks) => Math.Round(ticks * 1000.0 / Stopwatch.Frequency, 2);
+        var stats = new Dictionary<string, double>
+        {
+            ["catalog:total"] = Ms(Stopwatch.GetTimestamp() - totalStart),
+            ["catalog:startmenu-walk"] = Ms(enumTicks),
+            ["catalog:shortcut-resolve"] = Ms(resolveTicks),
+            ["catalog:launch-policy"] = Ms(policyTicks),
+            ["catalog:add-startmenu"] = Ms(addTicks),
+            ["catalog:apppaths"] = Ms(appPathsTicks),
+            ["catalog:shortcuts"] = shortcuts,
+            ["catalog:apppath-entries"] = appPaths,
+        };
+        lock (_gate) { _apps = deduped; _builtAt = DateTime.UtcNow; IsReady = true; BuildStats = stats; }
     }, ct);
 
     public IReadOnlyList<AppEntry> Snapshot() => _apps;
