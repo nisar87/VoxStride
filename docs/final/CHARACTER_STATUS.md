@@ -36,7 +36,7 @@ No artwork was generated, changed or claimed final for this package.
 
 | Gate | Status | Note |
 |---|---|---|
-| C0 N0 Baseline | verified (CI) | fixture not shipped; artistic self-tests pass in CI 46659758725 |
+| C0 N0 Baseline | verified (CI) | fixture not shipped; artistic self-tests pass in CI 46795249170 |
 | C1 N1 Masters | in progress | Nova, Zara, Sage approved; Ayaan, Kai candidates; Rehan replacement requested |
 | C2 N2 Face kit | in progress | Nova closed eyes approved; Nova mouths are development assets needing correction; others not started |
 | C3 N3 Face rig | implemented, unverified on final art | driver and lip sync unit-tested; synthetic accuracy in MEASUREMENTS.md |

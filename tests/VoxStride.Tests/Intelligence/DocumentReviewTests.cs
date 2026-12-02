@@ -301,7 +301,8 @@ public sealed class DocumentReviewTests
         Assert.Equal(60_000 + 1, x.Cells.Count);                                               // + the hidden sheet's cell
         Assert.Equal("57", x.Cells.Single(c => c.Sheet == "Sales" && c.Ref == "D19").Value);
         // parts that are read as a tree are refused above the limit instead of exhausting memory
-        Assert.Equal("too_large", Code(() => Read(Docx(DocxBody(string.Concat(Enumerable.Repeat(P("filler paragraph"), 20_000)))), ".docx", new DocumentLimits { MaxTreePartBytes = 512 * 1024 })));
+        // (the repeated filler compresses ~200x; the ratio guard is raised here so this checks the tree limit on every zlib build)
+        Assert.Equal("too_large", Code(() => Read(Docx(DocxBody(string.Concat(Enumerable.Repeat(P("filler paragraph"), 20_000)))), ".docx", new DocumentLimits { MaxTreePartBytes = 512 * 1024, MaxCompressionRatio = 10_000 })));
     }
 
     // ---------------------------------------------------------------- finding 9: prefixed functions

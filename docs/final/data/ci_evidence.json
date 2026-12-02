@@ -49,7 +49,7 @@
       "tests": "Windows 6 + 1499 + 63"
     }
   ],
-  "primary": 46659758725,
+  "primary": 46795249170,
   "runs": [
     {
       "a11y": "UIA windows=3 elements=143 findings=0",
@@ -1937,6 +1937,236 @@
         }
       ],
       "url": "https://github.com/nisar87/VoxStride/actions/runs/46722992753"
+    },
+    {
+      "a11y": "UIA windows=3 elements=143 findings=0",
+      "artifacts": [
+        {
+          "bytes": 1894,
+          "expires": "2027-03-02T02:28:03Z",
+          "name": "startup-series"
+        },
+        {
+          "bytes": 835065,
+          "expires": "2027-03-02T02:28:03Z",
+          "name": "test-results-linux"
+        },
+        {
+          "bytes": 240576288,
+          "expires": "2027-03-02T02:28:03Z",
+          "name": "test-results-windows"
+        },
+        {
+          "bytes": 93343668,
+          "expires": "2027-01-01T02:46:31Z",
+          "name": "VoxStride-Setup-x64"
+        }
+      ],
+      "branch": "main",
+      "conclusion": "success",
+      "expectedFailures": [
+        "B10.variant.02 fail: task-completed-verified=FAIL (G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winge",
+        "B11.variant.01 fail: task-completed-verified=FAIL (G-2 (U11-D) installs/updates only exact winget catalogue packages; Fixture Notes is a local installer/app that is not in the winget source, and winge"
+      ],
+      "idleAfterSetup": "cpu=0.98% ws=138.6 MB private=50.1 MB",
+      "idleFirstRun": "cpu=0.3% ws=152.8 MB private=59.7 MB",
+      "idleStartState": "FirstRunCompleted=False CharacterMode=classic CompanionVisible=True LiveMode=True WakeWordEnabled=False",
+      "images": [
+        "artistic-companion.png",
+        "artistic-states.png",
+        "cinematic-companion.png",
+        "cinematic-desktop.png",
+        "cinematic-states.png",
+        "cinematic-turnaround.png",
+        "companion-characters.png",
+        "companion-gestures.png",
+        "companion-states.png",
+        "companion-themes.png",
+        "control-center-themes.png",
+        "control-center.png",
+        "premium-characters.png",
+        "probe-b-dcomp.png",
+        "probe-c-helix-desktop.png",
+        "probe-c-helix-offscreen.png"
+      ],
+      "installerChecks": {
+        "byStatus": {
+          "passed": 63
+        },
+        "count": 63,
+        "notPassed": []
+      },
+      "jobs": [
+        {
+          "conclusion": "success",
+          "name": "Secret scan"
+        },
+        {
+          "conclusion": "success",
+          "name": "Cinematic renderer prototypes (B DirectComposition, C Helix)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Windows build, tests, installer"
+        },
+        {
+          "conclusion": "success",
+          "name": "Core + persistence tests (Linux)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Matched clean-start series (baseline d133566 vs this commit)"
+        }
+      ],
+      "liveMock": "turns=32 toolCalls=21 localFirstAudioMs p50=14.0 p95=22.5 (scripted transport: local pipeline only, no network or model time)",
+      "modeResources": {
+        "artistic": "cpu=3.52% ws=259.1MB private=184MB",
+        "cinematic": "cpu=10.01% ws=221.3MB private=135.4MB",
+        "classic": "cpu=0.39% ws=127.4MB private=48.4MB",
+        "premium": "cpu=0.55% ws=130.7MB private=52.6MB"
+      },
+      "note": "",
+      "recordings": [
+        "companion-desktop.mp4"
+      ],
+      "rendererFrames": [
+        "11 states; frame time at 360x450: median 87.6 ms, p95 102.6 ms (software WARP, no GPU)",
+        "8 states; frame time at 360x450: median 5.0 ms, p95 5.5 ms (software WARP, no GPU)"
+      ],
+      "run": 46795249170,
+      "sbomFindings": [
+        "Application icon (.ico; .png twin embedded as a WPF resource): shipped with licence LicenseRef-Unknown (unknown), provenance unknown",
+        "Node.js runtime (node.exe used by the Playwright driver): version not resolvable offline",
+        "SQLite (e_sqlite3.dll native build): version not resolvable offline"
+      ],
+      "sha": "22325c1e6c731127226310e98f8ad64d8cb099c3",
+      "smoke": {
+        "cancelMs": 0.4,
+        "directCommand": {
+          "maxMs": 22.0,
+          "p50Ms": 9.4,
+          "p95Ms": 17.5,
+          "runs": 30
+        },
+        "startupMs": 325.6391,
+        "workingSetMb": 85.453125
+      },
+      "startupLines": [
+        "394",
+        "399",
+        "471"
+      ],
+      "startupSeries": {
+        "baseline": {
+          "directP50MedianMs": 6.8,
+          "directP95MedianMs": 25.3,
+          "directP95P95Ms": 71.3,
+          "directRuns": 24,
+          "failed": 0,
+          "n": 24,
+          "splitMedianMs": {
+            "catalogMs": 131.66,
+            "hostMs": 48.28,
+            "loggerMs": 11.39
+          },
+          "startupMaxMs": 639.6,
+          "startupMinMs": 180.4,
+          "startupP50Ms": 191.6,
+          "startupP95Ms": 259.0
+        },
+        "current": {
+          "directP50MedianMs": 7.4,
+          "directP95MedianMs": 37.5,
+          "directP95P95Ms": 191.1,
+          "directRuns": 24,
+          "failed": 0,
+          "n": 24,
+          "phaseMedianMs": {
+            "app-catalog": 135.12,
+            "host:broker-usage": 2.63,
+            "host:code-sdk": 1.56,
+            "host:documents": 0.17,
+            "host:fields": 0.01,
+            "host:local-routes": 0.3,
+            "host:packages": 0.01,
+            "host:pc": 0.05,
+            "host:providers": 0.63,
+            "host:runs": 0.06,
+            "host:services": 6.8,
+            "host:speech-conversation": 1.01,
+            "host:store": 15.05,
+            "host:tasks-workflows": 0.41,
+            "host:tool-selector": 0.54,
+            "host:tools-documents-screen": 0.19,
+            "host:tools-files-apps": 17.0,
+            "host:tools-memory": 0.09,
+            "host:tools-ui": 0.3,
+            "host:tools-web-browser": 0.1,
+            "host:unattributed": 5.35,
+            "host:web": 0.82,
+            "logger": 11.06
+          },
+          "splitMedianMs": {
+            "catalogMs": 135.12,
+            "hostMs": 53.47,
+            "loggerMs": 11.06
+          },
+          "startupMaxMs": 271.2,
+          "startupMinMs": 194.3,
+          "startupP50Ms": 199.9,
+          "startupP95Ms": 252.1
+        },
+        "matched": {
+          "baseline": "baseline",
+          "current": "current",
+          "directP95ChangePct": 168.0,
+          "startupP50ChangePct": 4.3,
+          "startupP95ChangePct": -2.7
+        }
+      },
+      "tests": [
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 1880,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.dll",
+          "total": 1880
+        },
+        {
+          "failed": 0,
+          "job": "Core + persistence tests (Linux)",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "VoxStride.Tests.Persistence.dll",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 6,
+          "skipped": 0,
+          "suite": "windows-run-1",
+          "total": 6
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 1880,
+          "skipped": 0,
+          "suite": "windows-run-2",
+          "total": 1880
+        },
+        {
+          "failed": 0,
+          "job": "Windows build, tests, installer",
+          "passed": 80,
+          "skipped": 0,
+          "suite": "windows-run-3",
+          "total": 80
+        }
+      ],
+      "url": "https://github.com/nisar87/VoxStride/actions/runs/46795249170"
     }
   ]
 }

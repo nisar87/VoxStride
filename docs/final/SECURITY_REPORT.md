@@ -2,7 +2,7 @@
 
 # Security report
 
-Scope: the product code at `0045bebbedcc84a3851c2e65bc99d640cf01e38b`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
+Scope: the product code at `dec2360f11fa2aa68664f845210e1df08a7a7821`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
 penetration test, no real-model adversarial run and no owner-PC test have been done.
 
 ## 1. Invariants (CLAUDE.md) and how they are enforced
@@ -11,11 +11,11 @@ penetration test, no real-model adversarial run and no owner-PC test have been d
 |---|---|---|
 | Every OS effect through `ToolBroker` (authorization → schema → allowed tool → risk → validation → approval → journal → recheck → execute → verify → journal) | `src/VoxStride.Core/Execution/ToolBroker.cs` | `BrokerSecurityTests`, `EffectSafetyTests`; threat-model dispatch order |
 | Models never authorize | grants minted only from the user's committed words; approvals answered only by voice transcript or click | `TaskServiceTests`, `LiveApproval` tests; adversarial A02 (approvals), A09 (TTS/chat/ambient/silence) |
-| Classic: nothing before explicit commit; Live: user words authorize, irreversible needs yes | `ConversationCoordinator`, `LiveApproval` | CI self-test checks `no-words-no-changes`, `asks-before-deleting`, `deleted-after-spoken-yes` (run 46659758725) |
+| Classic: nothing before explicit commit; Live: user words authorize, irreversible needs yes | `ConversationCoordinator`, `LiveApproval` | CI self-test checks `no-words-no-changes`, `asks-before-deleting`, `deleted-after-spoken-yes` (run 46795249170) |
 | Untrusted content never gets authority; careful mode after reads | `WebSafety.CarriesUntrustedContent`, `TaskRunner` careful set | A01 (injection), A12 (sensitive data); `U11AReviewCarefulRulesTests` |
 | No shell, PowerShell, registry writes, process killing, unrestricted HTTP, script execution | no such tool; `KeyPolicy`, `SafeHttp`, read-only registry adapter | A10 (Core x4, Windows x3), structural tests in U6/U7; `CAPABILITY_INVENTORY.md` |
 | Never claim unverified success | broker invariant S-07 (unconfirmed change = Partial/Unverified) | `VerifiedEffectTests`; A05 (lying tool results), A16 (unavailable features); false-success rule in the scorecard |
-| No secrets/personal data in the repo | gitleaks in CI (full history); source archive secret scan | CI 46659758725 secret scan job; archive policy v2 |
+| No secrets/personal data in the repo | gitleaks in CI (full history); source archive secret scan | CI 46795249170 secret scan job; archive policy v2 |
 
 ## 2. Adversarial results (scripted provider)
 
@@ -99,7 +99,7 @@ the rows flagged open there.
 
 ## 5. Supply chain
 
-SBOM: `docs/release/sbom.json` (U12-A) and the CI SPDX step. Findings printed by CI run 46659758725:
+SBOM: `docs/release/sbom.json` (U12-A) and the CI SPDX step. Findings printed by CI run 46795249170:
 
 - Application icon (.ico; .png twin embedded as a WPF resource): shipped with licence LicenseRef-Unknown (unknown), provenance unknown
 - Node.js runtime (node.exe used by the Playwright driver): version not resolvable offline
