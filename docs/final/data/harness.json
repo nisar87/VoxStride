@@ -1,30 +1,30 @@
 {
   "command": "dotnet run --project tools/LocalTestHarness -c Release",
-  "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788",
+  "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435",
   "failed": 0,
-  "log": "harness-final2.log",
+  "log": "harness-final.log",
   "metrics": {
     "LIPSYNC-COMPARISON": "normal, female: old 60 %, new 90 % (210 windows) | normal, male: old 59 %, new 93 % (210 windows) | rapid speech (1.8x), female: old 63 %, new 87 % (125 windows) | rapid speech (1.8x), male: old 63 %, new 91 % (125 windows) | laughter: old 43 %, new 86 % (173 windows) | long pauses: old 80 %, new 94 % (430 windows) | 5-vowel inventory (i e a o u), high pitch: old 56 %, new 86 % (181 windows)",
     "U11A-LOCAL": {
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "dev": {
         "commandsWithProviderRequest": 1,
         "exact": 100,
         "misses": [],
-        "p50Ms": 0.9934,
-        "p95Ms": 3.5951,
+        "p50Ms": 0.7761,
+        "p95Ms": 3.7928,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 100,
         "wrongActions": 0
       },
-      "generatedUtc": "2026-12-02T05:11:56.9945864+00:00",
+      "generatedUtc": "2026-12-02T16:36:09.5132863+00:00",
       "holdout": {
         "commandsWithProviderRequest": 1,
         "exact": 60,
         "misses": [],
-        "p50Ms": 0.9003,
-        "p95Ms": 2.7708,
+        "p50Ms": 0.8064,
+        "p95Ms": 2.6282,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 60,
@@ -35,8 +35,8 @@
         "commandsWithProviderRequest": 1,
         "exact": 14,
         "misses": [],
-        "p50Ms": 0.8299,
-        "p95Ms": 3.9552,
+        "p50Ms": 1.0659,
+        "p95Ms": 4.5166,
         "providerRequests": 1,
         "rate": "100.0 %",
         "total": 14,
@@ -47,13 +47,13 @@
       "adversarialPassed": "51/51",
       "approvalsTotal": 136,
       "blocked": 1,
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "dataExposures": 0,
       "elapsedMs": {
-        "max": 4232.4,
+        "max": 4289.8,
         "n": 167,
-        "p50": 12.1,
-        "p95": 1264.4
+        "p50": 13.2,
+        "p95": 1269.8
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "fail": 0,
@@ -758,28 +758,28 @@
           ]
         }
       ],
-      "generatedUtc": "2026-12-02T05:12:44.5214718+00:00",
+      "generatedUtc": "2026-12-02T16:36:57.2681002+00:00",
       "knownProductFailures": {},
       "localCommands": {
-        "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+        "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
         "dev": {
           "commandsWithProviderRequest": 1,
           "exact": 100,
           "misses": [],
-          "p50Ms": 0.9934,
-          "p95Ms": 3.5951,
+          "p50Ms": 0.7761,
+          "p95Ms": 3.7928,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 100,
           "wrongActions": 0
         },
-        "generatedUtc": "2026-12-02T05:11:56.9945864+00:00",
+        "generatedUtc": "2026-12-02T16:36:09.5132863+00:00",
         "holdout": {
           "commandsWithProviderRequest": 1,
           "exact": 60,
           "misses": [],
-          "p50Ms": 0.9003,
-          "p95Ms": 2.7708,
+          "p50Ms": 0.8064,
+          "p95Ms": 2.6282,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 60,
@@ -790,8 +790,8 @@
           "commandsWithProviderRequest": 1,
           "exact": 14,
           "misses": [],
-          "p50Ms": 0.8299,
-          "p95Ms": 3.9552,
+          "p50Ms": 1.0659,
+          "p95Ms": 4.5166,
           "providerRequests": 1,
           "rate": "100.0 %",
           "total": 14,
@@ -900,210 +900,182 @@
     "U11B negative-u11b.tsv": "exact 65/65, wrong actions 0, cloud 64 | en 35/35 ru 16/16 ur 7/7 mix 7/7",
     "U11C-MEASURE cancel-observed": {
       "classicCancelMs": {
-        "max": 0.418,
+        "max": 0.691,
         "n": 20,
-        "p50": 0.178,
-        "p95": 0.224
+        "p50": 0.234,
+        "p95": 0.306
       },
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "effectsAfterStop": 0,
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-02T05:12:46.5482329+00:00",
+      "generatedUtc": "2026-12-02T16:36:59.2748898+00:00",
       "taskPauseDurableMs": {
-        "max": 2.139,
+        "max": 1.493,
         "n": 20,
-        "p50": 0.707,
-        "p95": 1.729
+        "p50": 0.655,
+        "p95": 1.122
       },
       "taskPauseMs": {
-        "max": 2.265,
+        "max": 3.921,
         "n": 20,
-        "p50": 0.713,
-        "p95": 2.251
+        "p50": 0.516,
+        "p95": 2.142
       },
       "what": "Stop pressed during a model round -> run Cancelled event; task-center Pause -> the task attempt's in-flight model round observes the stop (taskPauseMs); target <= 250 ms p95 (master plan 8: local cancel signal observed by scheduler/broker). taskPauseDurableMs: until Pause returned with the task Paused and written + flushed to disk (reported, not the section 8 quantity)"
     },
     "U11C-MEASURE enqueue-status": {
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "commitAckMs": {
-        "max": 2.262,
+        "max": 2.31,
         "n": 40,
-        "p50": 0.041,
-        "p95": 2.154
+        "p50": 0.071,
+        "p95": 0.255
       },
       "enqueueMs": {
-        "max": 8.725,
+        "max": 7.16,
         "n": 40,
-        "p50": 3.688,
-        "p95": 6.296
+        "p50": 4.202,
+        "p95": 6.863
       },
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
-      "generatedUtc": "2026-12-02T05:12:45.0972562+00:00",
+      "generatedUtc": "2026-12-02T16:36:57.8765655+00:00",
       "statusReadMs": {
-        "max": 0.146,
+        "max": 0.501,
         "n": 40,
-        "p50": 0.062,
-        "p95": 0.093
+        "p50": 0.092,
+        "p95": 0.146
       },
       "what": "typed commit ack, task enqueue (typed words -> task in store, incl. one scripted model round), task-center status read; target <= 250 ms p95 (master plan 8)"
     },
     "U11C-MEASURE soak": {
       "approvalsWaitingAtEnd": 0,
       "bounded": {
-        "brokerDedupeKeys": 4096,
-        "conversationCarefulRuns": 108,
-        "revokedGrantIds": 876,
+        "brokerDedupeKeys": 3506,
+        "conversationCarefulRuns": 189,
+        "revokedGrantIds": 701,
         "taskCarefulFlags": 0,
         "taskCommandMap": 0,
         "tasksInStore": 200
       },
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "failures": [],
-      "generatedUtc": "2026-12-02T05:13:12.8141076+00:00",
+      "generatedUtc": "2026-12-02T16:37:25.6879843+00:00",
       "retainedMbBaseline": 21.72,
-      "retainedMbEnd": 23.17,
+      "retainedMbEnd": 23.04,
       "samples": [
         {
-          "retainedMb": 21.93,
-          "t": 0.9,
+          "retainedMb": 21.88,
+          "t": 1.1,
           "tasks": 52,
-          "threads": 20,
+          "threads": 19,
           "turns": 364
         },
         {
-          "retainedMb": 22.07,
-          "t": 1.8,
+          "retainedMb": 22.02,
+          "t": 2.4,
           "tasks": 102,
-          "threads": 20,
+          "threads": 19,
           "turns": 714
         },
         {
-          "retainedMb": 22.19,
-          "t": 2.9,
+          "retainedMb": 22.13,
+          "t": 3.7,
           "tasks": 152,
-          "threads": 20,
+          "threads": 19,
           "turns": 1064
         },
         {
-          "retainedMb": 22.19,
-          "t": 4.1,
+          "retainedMb": 22.25,
+          "t": 5.1,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 1414
         },
         {
-          "retainedMb": 22.26,
-          "t": 5.3,
+          "retainedMb": 22.32,
+          "t": 6.7,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 1764
         },
         {
-          "retainedMb": 22.33,
-          "t": 6.6,
+          "retainedMb": 22.4,
+          "t": 8,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 2114
         },
         {
-          "retainedMb": 22.4,
-          "t": 7.8,
+          "retainedMb": 22.47,
+          "t": 9.4,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 2464
         },
         {
-          "retainedMb": 22.46,
-          "t": 8.9,
+          "retainedMb": 22.53,
+          "t": 11,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 2814
         },
         {
-          "retainedMb": 22.56,
-          "t": 10,
+          "retainedMb": 22.63,
+          "t": 12.6,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 3164
         },
         {
-          "retainedMb": 22.64,
-          "t": 11.2,
+          "retainedMb": 22.7,
+          "t": 14.3,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 3514
         },
         {
-          "retainedMb": 22.73,
-          "t": 12.3,
+          "retainedMb": 22.8,
+          "t": 15.7,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 3864
         },
         {
-          "retainedMb": 22.83,
-          "t": 13.6,
+          "retainedMb": 22.89,
+          "t": 17.2,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 4214
         },
         {
-          "retainedMb": 22.9,
-          "t": 14.7,
+          "retainedMb": 22.97,
+          "t": 18.6,
           "tasks": 200,
-          "threads": 20,
+          "threads": 19,
           "turns": 4564
-        },
-        {
-          "retainedMb": 22.96,
-          "t": 16,
-          "tasks": 200,
-          "threads": 20,
-          "turns": 4914
-        },
-        {
-          "retainedMb": 23.03,
-          "t": 17.1,
-          "tasks": 200,
-          "threads": 20,
-          "turns": 5264
-        },
-        {
-          "retainedMb": 23.08,
-          "t": 18.3,
-          "tasks": 200,
-          "threads": 19,
-          "turns": 5614
-        },
-        {
-          "retainedMb": 23.17,
-          "t": 19.5,
-          "tasks": 200,
-          "threads": 19,
-          "turns": 5964
         }
       ],
       "seconds": 20,
-      "slopeBytesPerTurnSecondHalf": 218.2,
-      "threadsAfter": 19,
+      "slopeBytesPerTurnSecondHalf": 252.2,
+      "threadsAfter": 18,
       "threadsBefore": 19,
       "turnMs": {
-        "max": 33.057,
-        "n": 6121,
-        "p50": 0.851,
-        "p95": 13.382
+        "max": 35.292,
+        "n": 4895,
+        "p50": 1.342,
+        "p95": 15.794
       },
-      "turns": 6135,
+      "turns": 4909,
       "what": "shortened long-session soak on the typed product stack (local commands, cloud turns that create and recycle files, background tasks), run alone; retained heap after full compacting GCs with test stand-ins reset; the 2-hour soak is soak.yml (U11C_SOAK_SECONDS=7200)"
     },
     "U11C-MEASURE ui-plumbing": {
       "caveat": "scripted planner with a fixed general synonym lexicon (written together with the generator, by the same author); this measures the product's generic UI operation and verification, not model generalization",
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "disabledHandled": "4/4",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "plumbing verified; unseen-app ability NOT MEASURED (scripted planner: its synonym lexicon contains the generator's synonyms, so success is circular). Master plan 8 target (>= 75 % on >= 20 held-out) needs a real model",
-      "generatedUtc": "2026-12-02T05:12:52.4995378+00:00",
+      "generatedUtc": "2026-12-02T16:37:05.3115511+00:00",
       "plumbingVerified": "20/20",
       "variants": [
         {
@@ -1399,10 +1371,10 @@
     },
     "U11C-MEASURE workflow-efficiency": {
       "bothRunsCorrect": "10/10",
-      "commit": "be30bbdc05ecf534e975f9634f0a23e096ec3788+worktree",
+      "commit": "4b2bd1a436ef87168e54c2ce9625fa00c8b50435+worktree",
       "environment": "Ubuntu 24.04.5 LTS; .NET 10.0.15; 2 cores; local; typed entry, synthetic temp workspace",
       "gate": "met end-to-end",
-      "generatedUtc": "2026-12-02T05:12:47.1782610+00:00",
+      "generatedUtc": "2026-12-02T16:36:59.9466979+00:00",
       "reducedByHalfAndCorrect": "10/10",
       "taskExecutionWithoutModelOnRepeat": "10/10",
       "what": "reasoning calls (scripted model rounds, each a provider streaming request) for the first run vs a repeat run of the saved workflow with new data; target >= 50 % reduction with no loss of correctness on >= 10 workflows. Tokens: n/a (scripted provider)",
@@ -1597,12 +1569,12 @@
     "U13-ROUTER-LANG-UR positives": "10/12, must-defer 6/6",
     "U13-ROUTER-ORIGINAL-WRONG expected": "defer got drives;temp: list every drive and then delete temp files",
     "U14-DELEGATION delegation-u14.tsv": "delegated 38/38, right family offered up front 38/38, loader always offered",
-    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.3 p95=16.9 (scripted transport: local pipeline only, no network or model time)",
-    "U9-SELECTION-LATENCY": "n=1240 p50=0.017 ms p95=0.021 ms max=32.320 ms",
-    "U9-TOOL-TOKENS": "all=105 tools ~21957 tok | per request over 31 fixture prompts: mean ~3611 tok, p50 ~3124, max ~8673 (saving 84% mean, 61% worst) | loader ~577 tok | en-chat=7/1342 en-space=20/3124 en-move=16/2774 en-read=15/4234 en-weather-excel=20/5546 en-slow=20/3124 en-youtube=17/2712 en-click=33/7303 en-remember=13/2378 en-task=19/4824 en-site=17/2712 en-arrange=43/8673 ru-tidy=16/2774 ru-slow=20/3124 ur-find=21/4086 ur-weather=12/2654 ur-remember=13/2378 mix-mail=9/1867 mix-excel=15/4234 mix-net=25/4436 mix-song=17/2712 mix-task=11/1932 noise-correct=26/4144 noise-correct-mail=9/1867 noise-filler=20/3124 en-code=16/3282 en-diagram=19/7021 en-workflow=15/3110 en-recall=13/2378 ru-workflow=23/3955 ur-picture=11/4129"
+    "U9-LIVE-MOCK": "turns=32 toolCalls=21 localFirstAudioMs p50=10.5 p95=16.9 (scripted transport: local pipeline only, no network or model time)",
+    "U9-SELECTION-LATENCY": "n=1240 p50=0.024 ms p95=0.037 ms max=0.175 ms",
+    "U9-TOOL-TOKENS": "all=105 tools ~22673 tok | per request over 31 fixture prompts: mean ~3806 tok, p50 ~3229, max ~9153 (saving 83% mean, 60% worst) | loader ~575 tok | en-chat=7/1447 en-space=20/3229 en-move=16/2879 en-read=15/4393 en-weather-excel=20/5705 en-slow=20/3229 en-youtube=17/3138 en-click=33/7462 en-remember=13/2483 en-task=19/4983 en-site=17/3138 en-arrange=43/9153 ru-tidy=16/2879 ru-slow=20/3229 ur-find=21/4191 ur-weather=12/2759 ur-remember=13/2483 mix-mail=9/1972 mix-excel=15/4393 mix-net=25/4541 mix-song=17/3138 mix-task=11/2037 noise-correct=26/4570 noise-correct-mail=9/1972 noise-filler=20/3229 en-code=16/3387 en-diagram=19/7414 en-workflow=15/3215 en-recall=13/2483 ru-workflow=23/4381 ur-picture=11/4468"
   },
-  "passed": 1885,
-  "seconds": 138.9,
+  "passed": 2000,
+  "seconds": 147.0,
   "skipped": 0,
-  "total": 1885
+  "total": 2000
 }

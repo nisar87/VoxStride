@@ -2,8 +2,8 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `be30bbdc05ecf534e975f9634f0a23e096ec3788` (this branch: `main` `21f28a2e96789651ada5ae01bcd2d01c04b4c41a`
-merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46815568431](https://github.com/nisar87/VoxStride/actions/runs/46815568431) at `21f28a2e96789651ada5ae01bcd2d01c04b4c41a` (success).
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `4b2bd1a436ef87168e54c2ce9625fa00c8b50435` (this branch: `main` `8a70fbf`
+merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46927407726](https://github.com/nisar87/VoxStride/actions/runs/46927407726) at `8a70fbf` (success).
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
 acceptance by the owner, and not a claim that VoxStride can do every task. No release, tag, publish or purchase was done.
@@ -34,18 +34,18 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 1885/1885 offline; CI 46815568431 green |
+| Existing functionality | **met** | 2000/2000 offline; CI 46927407726 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **partly met** | final holdout 104/106 and item-3 holdout 74/79 positives, 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |
-| Cancellation and effect ownership | **met** | Stop p95 0.224 ms, task Pause observed p95 2.251 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
+| Cancellation and effect ownership | **met** | Stop p95 0.306 ms, task Pause observed p95 2.142 ms (local); Windows CI p95 ≤ 41.4 ms in 3 runs after the fix |
 | Responsiveness | **partly met** | local acks met; voice latency not measured |
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
-| Resource use | **partly met** | after setup cpu=0.96% ws=139.2 MB private=52.3 MB (CI only) |
+| Resource use | **partly met** | after setup cpu=0.89% ws=139.9 MB private=52.1 MB (CI only) |
 | Startup | **met** | p95 -15.1 %, p50 -15.2 % vs d133566 at final main 21f28a2 (run 46815568431); earlier series +3.6 to +10.4 % (target ≤ +10 %) |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
 | Usability | **partly met** | wizard walked through by UIA in CI; person + real key: owner |

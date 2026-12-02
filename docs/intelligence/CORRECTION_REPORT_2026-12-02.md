@@ -210,11 +210,43 @@ needed there.
 - **Offline test suite:** 2000 / 2000 passed (was 1891). 109 new tests.
 - **Old code check:** 6 of 11 lifecycle tests fail on the old `LiveCompanion` (P1). The P2/P3/P4 tests exercise
   capabilities that didn't exist (pdf format, browser parameter, desktop search), so they can't run on the old code.
-- **CI on the final commit:** see "Final commit and CI" below.
+- **CI:** see "Final commit and CI" below.
 - **Performance:** see below. The new code adds no start-up work: the wider app search runs only after a miss, the PDF
   writer only when a PDF is made, and requirement reading is a few small pattern checks per request.
 - **Windows end-to-end:** the CI Windows job runs the Windows integration tests and builds the installer. Real
   microphone, Gemini, Chrome and your apps: awaiting owner (checklist group 0, microphone first).
+
+## Final commit and CI
+
+- **Code:** last code commit `8a70fbf` on `feature/correction-p1`. CI run **46927407726**: all 5 jobs green (Windows
+  build + all tests + installer, Linux core + persistence tests, renderer prototypes, secret scan over all history,
+  matched start-up series). The Windows job was re-run once: its first attempt failed one latency measurement
+  (enqueue p95 797 ms on that runner; the same test locally: old code p95 12–19 ms, new code 16–22 ms, so not a
+  regression). It passed on the re-run.
+- Later commits change documents only (this report, the handoff, the re-rendered report package). Their CI run is
+  listed in the handoff and in the message to the owner.
+- No release was published.
+
+## Performance (CI run 46927407726, same Windows runner, 24 cold starts each, baseline d133566)
+
+| Measure | Baseline | This build | Change | Gate (§8) |
+|---|---|---|---|---|
+| Start-up p50 | 179.1 ms | 144.8 ms | −19.2 % | — |
+| Start-up p95 | 237.8 ms | 190.6 ms | −19.8 % | ≤ +10 % ✔ |
+| App catalogue at start-up (median) | 124.4 ms | 84.0 ms | faster | — |
+| Direct commands, per-run p95 (median of runs) | 12.0 ms | 11.9 ms | same | — |
+| Direct commands, p95 of the per-run p95s | 45.4 ms | 51.9 ms | +14.3 % | noisy tail: the same figure on unchanged main code was +144.7 % (run 46903432131) and −77.6 % (run 46911024191) |
+| Idle, first run (60 s) | 177.6 MB (d133566) | 153.6 MB working set, CPU 0.2 % | lower | < 180 MB, CPU < 2 % ✔ |
+| Idle after setup (60 s) | — | 139.9 MB working set, CPU 0.89 % | — | < 180 MB, CPU < 2 % ✔ |
+| Idle by character mode (classic / premium) | — | 125 MB / 129.7 MB, CPU 0.4 % / 0.42 % | — | ✔ |
+| Idle, cinematic / artistic (experimental, opt-in) | — | 232 MB / 259 MB, CPU 8.3 % / 2.3 % | as before (U11 numbers) | not the default; Automatic no longer picks 3D |
+| Voice responsiveness | — | — | audio path unchanged; `U9LiveGoldenPathTests` turn-latency tests pass | real voice: OV-MIC-1 |
+
+## Test build for the owner
+
+The installer built by CI run 46927407726 is the artifact **`VoxStride-Setup-x64`** (94 MB, kept until 2027-01-01):
+GitHub › nisar87/VoxStride › Actions › run 46927407726 › Artifacts (sign in to GitHub to download). It is a test build:
+it is not published as a release and the in-app update button won't offer it.
 
 ## Remaining limitations
 
