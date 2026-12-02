@@ -35,6 +35,7 @@ Edit this exact approved master, not a prior generated pose. Same canvas, framin
 | `nova_wave.png` | x 512–1024, y 230–1536 | Raise viewer-right arm (Nova's left) with palm outward near ear height; anatomically correct five fingers, naturally spread. Preserve other arm, body, face, headset and hair, and keep raised hand fully inside canvas. Match original sleeve, cuff and shoulder. |
 | `nova_thumbs_up.png` | x 512–1024, y 614–1536 | Bend viewer-right arm at elbow, natural thumbs-up near chest with fingers curled and correct occlusion; correct wrist, sleeve, cuff; other arm/face/body unchanged. |
 | `nova_talk_hand.png` | x 512–1024, y 691–1536 | Bend viewer-right arm and raise open palm upward in front of chest as a relaxed explanatory gesture; anatomically plausible fingers, shoulder, elbow and wrist; no occlusion mistakes; other arm/face/body unchanged. |
+| `nova_pendant_removed.png` | x 440–605, y 750–920 | (added 2026-12-03, for independent pendant motion) Remove ONLY the amethyst pendant and its silver chain; reconstruct the bare neck and collarbone skin and the top's neckline behind them with the master's exact skin tone, light and texture. Jacket, collar, zip, hair and everything outside the area unchanged; alpha identical. The pendant layer is cut from the master itself afterwards. |
 
 ## 2. Zara and Sage (approved masters)
 

@@ -84,20 +84,13 @@ owner for that document if needed.
   (`UsageDay`), live usage counted once per turn. Released at the owner's request with the correction phase included.
   Owner checks: group 0 + OV-USAGE-1. Owner rule (2026-12-02): always publish a release after a major fix.
 
-- **3D programme (owner 2026-12-03):** the owner's Premium 3D Character Production Pack rev 2.0 is the new contract:
-  `docs/characters/production-pack-3d/` (start with `READ_FIRST.md`, `CLAUDE_START_HERE.md`, `IMPORT_NOTE.md`).
-  Goal: one premium rigged, naturally animated 3D Nova in the real app, then Zara to prove the data-driven pipeline,
-  then Ayaan, Kai, Sage, Rehan. Phases D0–D7 in order. No subagents, no purchases or paid credits, **no automatic
-  release** for this programme (the pack overrides the release-after-fix rule here: CI test artifact only).
-  **D0 + D1 done and on main (`0ba193f`)**; Nova's art gate NOT passed (D1 fit: proportions right, face generic).
-  Owner decision 2026-12-03: no more procedural face iterations; the next face comes from an **external** high-quality
-  candidate (owner evaluating GPUs + TRELLIS.2). Ready: `tools/Avatar3D/art/transfer.py` (GLB/OBJ/PLY → rig: rig, UVs,
-  weights, 67 shape deltas bit-exact; colour baked into rig UVs; synthetic test 0.33 mm / 2D-picked 1.49 mm surface error).
-  Spec for the owner: `docs/characters/production-pack-3d/progress/EXTERNAL_HEAD_INTAKE.md`. **TRELLIS.2 depends on
-  nvdiffrast (non-commercial licence) → owner licence decision before any output ships.** Waiting for a candidate.
-  Sandbox: `uv venv -p 3.13 /tmp/bl53 && uv pip install bpy==5.3.0 pillow numpy`; MPFB2 d9648f3 in /tmp/mpfb2;
-  `base.blend` decoded from the log of character-build run 46268333154; fitted rig = `fit.py` v4 settings
-  (FIT_SIGMA=0.035 FIT_SMOOTH=0.2, --iters 5).
+- **Characters (owner 2026-12-03 02:37):** production 3D **paused** — all 3D code/tools kept, Cinematic stays an
+  experimental preview, never automatic; resume needs: `docs/characters/3D_RESUME_REQUIREMENTS.md`. **Primary = premium
+  Artistic 2.5D** from the approved masters: plan `docs/characters/ARTISTIC_25D_COMPLETION_PLAN.md` (capability matrix,
+  per-character missing assets, batches A–F, milestones M1–M7). Order Nova → Zara → Sage → Rehan → Ayaan → Kai. Next
+  unblocked: **M1 Nova engineering** (idle variety, success/failure reactions, pendant layer + spring, lip-sync offset in the
+  CI recording). Art batches A (Nova face finals) and B (Nova body + `pendant_removed`) requested from the owner.
+  Main `8404755` (CI 46969915213 green). No release.
 
 ## 6. What is left
 

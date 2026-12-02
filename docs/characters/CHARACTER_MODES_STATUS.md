@@ -1,5 +1,9 @@
 # Character modes: what each one shows (owner correction phase, 2026-12-02, priority 6)
 
+> **2026-12-03 owner decision:** production 3D is paused (`3D_RESUME_REQUIREMENTS.md`); premium Artistic 2.5D from the
+> approved masters is the primary character experience (`ARTISTIC_25D_COMPLETION_PLAN.md`). Cinematic 3D stays an
+> experimental preview and is never chosen automatically.
+
 The owner saw the Cinematic 3D character and found it far below the approved character designs. The cause is
 recorded in `docs/licenses/cinematic-assets.md`: the 3D Nova (`src/VoxStride.Desktop/Assets/Characters3D/nova.vrm`)
 is a **prototype pipeline asset**. It is pixiv's public `VRM1_Constraint_Twist_Sample` figure (anime-style VRoid base),

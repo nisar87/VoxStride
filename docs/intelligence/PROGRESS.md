@@ -282,3 +282,11 @@ the 18 skipped images to their identical/JPEG repo copies). No 3D work started; 
 - Intake spec for TRELLIS.2/hand sculpt: `docs/characters/production-pack-3d/progress/EXTERNAL_HEAD_INTAKE.md`.
   Licence flag: nvdiffrast (TRELLIS.2 dependency) is research/evaluation only. Nova gate not passed; no release.
 
+## 2026-12-03 02:55 PKT — direction change: premium Artistic 2.5D
+
+Owner postponed production 3D. Recorded the 3D state and resume requirements (`docs/characters/3D_RESUME_REQUIREMENTS.md`);
+no 3D code removed. Inspected the 2.5D system: rig, face driver, composer, renderer, kit tools and all six character
+profiles/landmarks exist; the gap is mainly approved art (Nova: 5 production mouths + 7 body/expression files; others: 13
+each; Rehan new master; Ayaan/Kai masters pending). Plan with capability matrix, batches A–F and milestones M1–M7:
+`docs/characters/ARTISTIC_25D_COMPLETION_PLAN.md`. Added `nova_pendant_removed.png` request (independent pendant motion).
+
