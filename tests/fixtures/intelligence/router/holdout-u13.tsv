@@ -2,6 +2,9 @@
 # IntentRouter/CommandNormalizer source for these phrasings; no row copied from an earlier set). Hash committed in
 # SEALED-u13.sha256 before the first score; scored once at the end; not tuned on afterwards.
 # Columns: lang <TAB> expected <TAB> text. "defer" = must not run locally (model or clarification).
+# Label correction before the first score (2026-12-02, found while building against dev-u13.tsv, not from holdout
+# results): "list every drive and then delete temp files" was labelled defer; a sequence of two supported commands is
+# positive by the established grammar (cf. "check space on C and then open notepad"), so it is drives;temp.
 # App catalog: FinalEvalCatalog. Expected grammar as in holdout-final.tsv. Note: same author family as earlier sets.
 en	launch:Notepad	could you get notepad going
 en	launch:Google Chrome	get google chrome opened up for me
@@ -38,7 +41,7 @@ en	drives	list the drives
 en	organize:downloads	organize my downloads
 en	organize:desktop	clean up my desktop
 en	temp	clear out temp files
-en	defer	list every drive and then delete temp files
+en	drives;temp	list every drive and then delete temp files
 en	defer	open notepad tomorrow morning
 en	defer	don't open spotify
 en	defer	if chrome is closed open it
