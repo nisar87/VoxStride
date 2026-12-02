@@ -252,7 +252,7 @@ public sealed class U11DImagePdfTests : IDisposable
         Assert.True(r.ObservedState!["bordersDrawn"]!.GetValue<bool>());
         Assert.Contains("disputed", r.ObservedState["note"]!.GetValue<string>(), StringComparison.Ordinal);
         var bytes = File.ReadAllBytes(Path.Combine(_c.Desk, "pakistan.png"));
-        if (Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } dir) File.WriteAllBytes(Path.Combine(dir, "map-pakistan.png"), bytes);
+        if (Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } dir) { Directory.CreateDirectory(dir); File.WriteAllBytes(Path.Combine(dir, "map-pakistan.png"), bytes); }   // the folder may not exist yet when this test runs first
         var img = Png.Decode(bytes);
         (byte R, byte G, byte B, byte A) At(double lat, double lon) => img.Get((int)(20 + (lon - 60) * 40), (int)(50 + (37 - lat) * 40));
         Assert.Equal(MapRenderer.Home, At(28.5, 65.5));                 // Balochistan: inside Pakistan

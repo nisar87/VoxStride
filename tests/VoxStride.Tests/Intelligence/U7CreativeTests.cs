@@ -241,7 +241,7 @@ public sealed class U7CreativeTests : IDisposable
         var (gx, gy) = ((int)(c.X - dir.Y * 1.5 * u), (int)(c.Y + dir.X * 1.5 * u));     // 1.5 units sideways: between two arms
         Assert.Equal(green, IndependentImages.Px(img, gx, gy));
         Assert.Equal(green, IndependentImages.Px(img, 880, 580));                          // lower fly corner
-        if (Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } dir2) File.WriteAllBytes(Path.Combine(dir2, "flag-pakistan.png"), bytes);
+        if (Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } dir2) { Directory.CreateDirectory(dir2); File.WriteAllBytes(Path.Combine(dir2, "flag-pakistan.png"), bytes); }   // the folder may not exist yet when this test runs first
 
         var noFill = new JsonObject { ["folder"] = "Desktop", ["name"] = "x", ["width"] = 10, ["height"] = 10, ["layers"] = new JsonArray(new JsonObject { ["type"] = "star", ["x"] = 0, ["y"] = 0, ["w"] = 9, ["h"] = 9 }) };
         Assert.Equal("invalid_layer", (await _c.Call("create_image_composition", noFill)).ErrorCode);
