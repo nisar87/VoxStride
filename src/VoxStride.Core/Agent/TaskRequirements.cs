@@ -207,6 +207,19 @@ public sealed class TaskLedger(TaskRequirements requirements)
     public JsonObject Enforce(ToolDefinition def, JsonObject args, out ToolResult? refusal)
     {
         refusal = null;
+        // P5: no repeated identical actions: a change that already succeeded isn't made twice (a second identical file),
+        // and the same failing call isn't retried a third time (it would only fail again and cost calls)
+        var sig = def.Name + "|" + args.ToJsonString();
+        if (def.Mutates && CreatesSomething(def.Name) && _succeeded.Contains(sig))
+        {
+            refusal = ToolResult.Fail("already_done", "This exact step already succeeded in this task, so I didn't do it again. Continue with what is still missing, or tell the user it's done.");
+            return args;
+        }
+        if (_failures.TryGetValue(sig, out var n) && n >= 2)
+        {
+            refusal = ToolResult.Fail("repeated_failure", "This exact step already failed twice with the same input. Don't repeat it: try a different way, or tell the user what didn't work.");
+            return args;
+        }
         if (Requirements.Browser is not { } want || def.ParametersSchema["properties"]?["browser"] is null) return args;
         var asked = args["browser"] is JsonValue v && v.TryGetValue<string>(out var b) ? Tools.BrowserChoice.Normalize(b) : null;
         if (asked == want) return args;
@@ -221,9 +234,22 @@ public sealed class TaskLedger(TaskRequirements requirements)
         return copy;
     }
 
+    /// <summary>Steps whose repeat makes a duplicate (a second file, event, download…); scrolling or "back" may repeat.</summary>
+    public static bool CreatesSomething(string tool) =>
+        tool.StartsWith("create_", StringComparison.Ordinal) || tool is "files_create_document" or "files_create_folder" or "files_copy" or "files_combine_pdfs"
+            or "files_split_pdf" or "memory_remember" or "calendar_create_event" or "mail_draft_open" or "web_download" or "apps_install_package" or "workflow_save";
+
+    private readonly HashSet<string> _succeeded = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
+
     public void Record(string tool, JsonObject args, ToolResult r, bool mutates)
     {
         _steps++;
+        var sig = tool + "|" + args.ToJsonString();
+        if (r.Outcome == ToolOutcome.Success && r.Verified) _succeeded.Add(sig);
+        else if (r.Outcome == ToolOutcome.Failure && r.ErrorCode is not ("already_done" or "repeated_failure" or "approval_declined" or "cancelled"))
+            _failures[sig] = _failures.GetValueOrDefault(sig) + 1;
+        if (r.ErrorCode is "already_done" or "repeated_failure") return;   // a refused repeat changes nothing
         var status = ExecutionStatuses.Classify(r, mutates);
         if (status == ExecutionStatus.Cancelled) { _cancelled++; return; }
         if (r.Outcome == ToolOutcome.Failure)

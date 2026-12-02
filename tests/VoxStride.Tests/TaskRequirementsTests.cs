@@ -168,3 +168,49 @@ public sealed class TaskRequirementsFileNameTests
     public void AnInputFileNameIsNotTheOutputFormat() =>
         Assert.DoesNotContain("csv", TaskRequirements.Extract("make this week's sales report from sales-w47.csv on my desktop").Formats);
 }
+
+public sealed class RepeatedActionTests
+{
+    private static readonly ToolDefinition Create = new("files_create_document", "c", new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() }, RiskTier.LowReversible, true);
+    private static readonly ToolDefinition Scroll = new("ui_scroll", "s", new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() }, RiskTier.LowReversible, true);
+    private static readonly ToolDefinition Read = new("files_read_document", "r", new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() }, RiskTier.Read, false);
+
+    [Fact]
+    public void TheSameFileIsNotCreatedTwice()
+    {
+        var ledger = new TaskLedger(TaskRequirements.None);
+        var args = new JsonObject { ["format"] = "pdf", ["name"] = "Lahore", ["text"] = "x" };
+        ledger.Enforce(Create, args, out var first);
+        Assert.Null(first);
+        ledger.Record(Create.Name, args, ToolResult.Ok(new JsonObject { ["path"] = "/d/Lahore.pdf" }, "ok", true), true);
+        ledger.Enforce(Create, (JsonObject)args.DeepClone(), out var again);
+        Assert.Equal("already_done", again!.ErrorCode);
+        ledger.Enforce(Create, new JsonObject { ["format"] = "pdf", ["name"] = "Karachi", ["text"] = "y" }, out var other);
+        Assert.Null(other);                                                  // a different file is fine
+    }
+
+    [Fact]
+    public void ScrollingTwiceIsAllowed()
+    {
+        var ledger = new TaskLedger(TaskRequirements.None);
+        var args = new JsonObject { ["direction"] = "down" };
+        ledger.Record(Scroll.Name, args, ToolResult.Ok(null, "ok", true), true);
+        ledger.Enforce(Scroll, args, out var r);
+        Assert.Null(r);
+    }
+
+    [Fact]
+    public void AThirdIdenticalFailureIsNotAttempted()
+    {
+        var ledger = new TaskLedger(TaskRequirements.None);
+        var args = new JsonObject { ["path"] = "Desktop/missing.pdf" };
+        for (var i = 0; i < 2; i++)
+        {
+            ledger.Enforce(Read, args, out var ok);
+            Assert.Null(ok);
+            ledger.Record(Read.Name, args, ToolResult.Fail("not_found", "no"), false);
+        }
+        ledger.Enforce(Read, args, out var third);
+        Assert.Equal("repeated_failure", third!.ErrorCode);
+    }
+}
