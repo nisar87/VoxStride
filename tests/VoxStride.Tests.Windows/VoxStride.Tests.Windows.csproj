@@ -2,6 +2,9 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <IsPackable>false</IsPackable>
+    <!-- Only the Windows Playwright driver: Playwright picks the platform from a TFM ending in "-windows", which
+         net10.0-windows10.0.19041.0 (needed for OCR) does not, and would otherwise ship Node.js for Linux and macOS too. -->
+    <PlaywrightPlatform>win</PlaywrightPlatform>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>

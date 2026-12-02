@@ -66,19 +66,18 @@ concurrency, real cost, usability **not measured** (need owner PC/keys/person).
 
 Done in the 2026-12-02 single-thread round: gap register refreshed; long slide decks paginate ("Title (1/3)") instead of
 overflowing; native Excel charts (column/bar/line/pie) in new xlsx, verified by independent chart read-back.
+Done in the second 2026-12-02 round (see PROGRESS checkpoint): OCR of pictures and scanned PDF pages (Windows OCR, real
+OCR tested on Windows CI); startup deferral of the task/workflow system and web tools; PDF split (`files_split_pdf`).
 
 ## 6. What is left (do in this order, one at a time, batch pushes)
 
 Engineering (no owner decision needed):
-1. **OCR** for scanned PDFs and photos using Windows' built-in `Windows.Media.Ocr` (free, offline). Needs the
-   VoxStride.Windows/Desktop TFM to become `net10.0-windows10.0.19041.0` (check installer size, idle memory, startup;
-   keep OCR types lazily loaded). Core: `IOcrEngine` interface; Windows impl; PDF pages via `Windows.Data.Pdf` render →
-   OCR; mark OCR text untrusted; reader reports "text from OCR, may contain errors". Update `PdfTextExtractor` no_text path.
-2. **Startup** to "met": defer task/workflow construction (~5.6 ms), broker/usage (3.3), SDK capability (2.1), web reader
-   (1.4) until first use (see `docs/intelligence/phases` U12 final-perf notes; startup-series CI job measures it).
+1. ~~OCR~~ done. Open: owner choice whether OCR needs an on/off setting ("opt-in" in the plan); idle memory not re-measured.
+2. **Startup**: task/workflow + web deferred (done). Collect 2–3 more matched series; if p95 stays ≤ 10 %, set the gate
+   verdict in `docs/final/data/gates.json`. Remaining candidates: broker/usage (3.2 ms), SDK template (1.8 ms).
 3. **More local phrasings** ("get X open" variants, "remains", "list every drive"): requires a NEW sealed holdout written
    and hashed before router changes; 0 wrong local actions mandatory; negative set must stay 0 false routes.
-4. Smaller: PDF split; keep bookmarks when combining PDFs; winget on non-English Windows; Microsoft Store source.
+4. Smaller: ~~PDF split~~ done; keep bookmarks when combining PDFs; winget on non-English Windows; Microsoft Store source.
 
 Won't do without a bigger decision: Urdu text inside PNG pictures (bundled DejaVu subset lacks ہ/ے and there is no
 text-shaping engine; SVG output shows Urdu fine — recorded as a known limit).
