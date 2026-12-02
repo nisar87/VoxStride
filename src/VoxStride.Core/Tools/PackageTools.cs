@@ -28,6 +28,9 @@ public sealed class PackageServices(IWingetHost winget, IInstalledAppInventory a
     /// broker's 60 s step timeout; the installer keeps going and is reconciled by apps_check_package).</summary>
     public TimeSpan InstallWait { get; init; } = TimeSpan.FromSeconds(25);
 
+    /// <summary>Opens the Microsoft Store app at a search (apps_open_store); null = not available on this PC.</summary>
+    public IStoreLauncher? StoreApp { get; init; }
+
     /// <summary>Where unreconciled attempts are kept across restarts (review G2-7). Null = this session only.</summary>
     public IPackageAttemptStore? Store { get; init; }
 
@@ -611,4 +614,51 @@ public sealed class AppsUpdatePackageTool(PackageServices s) : PackageChangeTool
         "Update one installed app with the Windows Package Manager (winget) to an exact newer version (default: the latest the source offers), after the user approves a card with the id, publisher, old → new version, source and licence. The installer may open and Windows may ask for administrator permission. Afterwards the installed version is checked; use apps_launch to check it still starts.",
         Args("update to"),
         RiskTier.High, true);
+}
+
+/// <summary>
+/// apps_open_store (handoff item 4): the Microsoft Store source as a hand-off. Opens Windows' Store app at a search for the
+/// app the user named; the user picks it and presses Get. VoxStride accepts no Store terms, installs nothing and buys
+/// nothing there. Verified only when a Store window started after the request.
+/// </summary>
+public sealed class AppsOpenStoreTool(PackageServices s) : ToolBase
+{
+    public override ToolDefinition Definition { get; } = new(
+        "apps_open_store",
+        "Open the Microsoft Store app at a search for an app, so the USER can choose it and press Get (for Store-only apps, or when the user asks for the Store). " +
+        "VoxStride does not install, accept Store terms or buy anything there; say that the user finishes in the Store and that some Store apps cost money.",
+        Schema.Object(("app", Schema.Str("The app's name to search for, e.g. 'WhatsApp'", null, 60), true)),
+        RiskTier.LowReversible, true);
+
+    public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    {
+        if (s.StoreApp is null) return ValueTask.FromResult(ToolValidation.Invalid("unavailable", "The Microsoft Store can't be opened from here."));
+        var app = System.Text.RegularExpressions.Regex.Replace(Str(args, "app").Trim(), @"\s+", " ");
+        if (!StoreLink.IsValidQuery(app)) return ValueTask.FromResult(ToolValidation.Invalid("invalid", "Tell me just the app's name to look for in the Store."));
+        ctx.Items["app"] = app;
+        ctx.Items["uri"] = StoreLink.SearchUri(app);
+        return ValueTask.FromResult(ToolValidation.Valid());
+    }
+
+    public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    {
+        var app = (string)ctx.Items["app"];
+        ctx.EnsureCanWrite(ct);
+        ctx.Items["launchedUtc"] = s.Time.GetUtcNow().UtcDateTime;
+        if (!s.StoreApp!.Open((string)ctx.Items["uri"]))
+            return ValueTask.FromResult(ToolResult.Fail("open_failed", "Windows didn't open the Microsoft Store. You can open it from the Start menu and search for " + app + "."));
+        return ValueTask.FromResult(ToolResult.Ok(new JsonObject { ["app"] = app, ["store"] = "Microsoft Store" },
+            $"I've opened the Microsoft Store at a search for {app}. Choose the right app and press Get yourself; check the price first, some Store apps cost money. I won't install or buy anything there.", false));
+    }
+
+    public override async ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
+    {
+        var check = await s.StoreApp!.CheckAsync((DateTime)ctx.Items["launchedUtc"], ct).ConfigureAwait(false);
+        return check switch
+        {
+            SettingsWindowCheck.OpenedNow => new ToolVerification(true, result.Outcome),
+            SettingsWindowCheck.AlreadyOpen => new ToolVerification(false, ToolOutcome.Partial, "The Store was already open; I asked it to search but couldn't confirm it did."),
+            _ => new ToolVerification(false, ToolOutcome.Unknown, "The Microsoft Store window didn't appear."),
+        };
+    }
 }

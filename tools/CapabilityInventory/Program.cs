@@ -15,6 +15,17 @@ var outPath = args.Length > 1 ? args[1] : Path.Combine(root, "docs", "intelligen
 
 string Read(string rel) => File.Exists(Path.Combine(root, rel)) ? File.ReadAllText(Path.Combine(root, rel)) : "";
 var appHost = Read("src/VoxStride.Desktop/AppHost.cs");
+// Tools built on first use: AppHost registers a DeferredToolGroups group (AddDeferred(DeferredToolGroups.XTools, ...)); the
+// group's factory (DeferredToolGroups.X) constructs the tools. A tool counts as registered when AppHost registers the group
+// whose factory constructs it.
+var deferredSource = Read("src/VoxStride.Core/Tools/DeferredToolGroups.cs");
+var deferredRegistered = new System.Text.StringBuilder();
+foreach (Match g in Regex.Matches(appHost, @"AddDeferred\(DeferredToolGroups\.(\w+)Tools\s*,"))
+{
+    var factory = Regex.Match(deferredSource, $@"public static IReadOnlyList<ITool> {g.Groups[1].Value}s?\((?<body>.*?)\n    \}}", RegexOptions.Singleline);
+    if (factory.Success) deferredRegistered.Append(factory.Groups["body"].Value).Append('\n');
+}
+var appRegistrations = appHost + "\n" + deferredRegistered;
 var testFiles = new Dictionary<string, string>();
 foreach (var dir in new[] { "tests/VoxStride.Tests", "tests/VoxStride.Tests.Windows", "tests/VoxStride.Tests.Persistence" })
 {
@@ -80,7 +91,7 @@ void AddTool(Type type, Type sourceType, ITool? prebuilt)
         ["parameters"] = props is null ? new JsonArray() : new JsonArray(props.Select(p => (JsonNode)JsonValue.Create(p.Key)!).ToArray()),
         ["ownValidation"] = overridesValidate,
         ["separateVerifyStep"] = overridesVerify,
-        ["registeredInApp"] = Regex.IsMatch(appHost, $@"new (\w+\.)*{sourceType.Name}\("),
+        ["registeredInApp"] = Regex.IsMatch(appRegistrations, $@"new (\w+\.)*{sourceType.Name}\("),
         ["tests"] = new JsonArray(tests.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray()),
         ["status"] = def is null ? "unknown" : status,
         // U12-B final package: execution policy facts read from the product's own policy code (not from prose)

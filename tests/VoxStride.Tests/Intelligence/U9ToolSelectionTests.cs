@@ -41,7 +41,7 @@ public static class U9Catalog
             new PcCheckNetworkTool(pc), new PcPowerStatusTool(pc), new PcCleanupPreviewTool(pc, scope, null!, null!), new PcCleanupApplyTool(pc, scope, null!),
             new PcOpenSettingsPageTool(pc), new PcUninstallAppTool(pc), new PcCheckUninstallTool(pc),
             // G-2 (U11-D) package tools
-            new AppsSearchPackagesTool(null!), new AppsInstallPackageTool(null!), new AppsUpdatePackageTool(null!), new AppsCheckPackageTool(null!),
+            new AppsSearchPackagesTool(null!), new AppsInstallPackageTool(null!), new AppsUpdatePackageTool(null!), new AppsCheckPackageTool(null!), new AppsOpenStoreTool(null!),
             new DelegateTaskTool(tasks), new TaskStatusTool(tasks), new TaskControlTool(tasks), new InstructTaskTool(tasks),
             // U8 memory and workflows
             new CorrectMemoryTool(memory), new RecallMemoryTool(memory), new MemorySettingsTool(memory), new ExportMemoryTool(memory, scope),
@@ -131,7 +131,7 @@ public sealed class U9ToolSelectionTests
         var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(104, All.Count);                    // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf
+        Assert.Equal(105, All.Count);                    // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
     }
 
     [Fact]

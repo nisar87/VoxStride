@@ -225,3 +225,13 @@ public sealed class MemoryAttemptStore : IPackageAttemptStore
     public IReadOnlyList<PersistedPackageAttempt> Load() { Loads++; return Items.ToList(); }
     public void Save(IReadOnlyList<PersistedPackageAttempt> attempts) => Items = attempts.ToList();
 }
+
+/// <summary>Records Store links opened; reports the Store window as opened now unless told otherwise.</summary>
+public sealed class FakeStoreLauncher : VoxStride.Core.Packages.IStoreLauncher
+{
+    public List<string> Opened { get; } = [];
+    public bool Refuse { get; set; }
+    public VoxStride.Core.Diagnostics.SettingsWindowCheck Check { get; set; } = VoxStride.Core.Diagnostics.SettingsWindowCheck.OpenedNow;
+    public bool Open(string storeUri) { if (Refuse) return false; Opened.Add(storeUri); return true; }
+    public Task<VoxStride.Core.Diagnostics.SettingsWindowCheck> CheckAsync(DateTime launchedUtc, CancellationToken ct) => Task.FromResult(Check);
+}

@@ -46,6 +46,7 @@ public static class DesktopResources
         "ui_press_keys", "ui_drag", "ui_set_state", "ui_select_option", "apps_arrange_windows", "workspace_restore",
         "pc_open_settings_page", "pc_uninstall_app", // U6: open a Settings window / an app's own uninstaller window
         "apps_install_package", "apps_update_package", // G-2: the installer's window and Windows' permission prompt come to the front
+        "apps_open_store", // item 4: the Microsoft Store window comes to the front
     };
     private static readonly HashSet<string> ReadsScreen = new(StringComparer.Ordinal) { "ui_observe", "ui_capture_window", "screen_look", "apps_list_windows", "workspace_save", "ui_scroll" /* never while windows are being arranged or input is sent */ };
     private static readonly HashSet<string> ReadOnlyNoDesktop = new(StringComparer.Ordinal)

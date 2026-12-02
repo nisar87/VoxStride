@@ -129,7 +129,8 @@ public sealed class TaskRunner : IAsyncDisposable
         || tool is "code_build_check" // U7: runs project build code (sandbox + the user's approval of the exact command): conversation only
         // G-2: installing or updating software opens an installer and may need Windows' permission prompt: the user must be
         // there, so only from the conversation. Search and check are read-only and may run in tasks (untrusted output).
-        || tool is "apps_install_package" or "apps_update_package";
+        || tool is "apps_install_package" or "apps_update_package"
+        || tool is "apps_open_store"; // item 4: opens the Store window for the user, so only when they asked in the conversation
 
     /// <summary>On-screen element tools (U3): their ids (e12, b12, capture ids) come from an observation. In a task they run
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still

@@ -5,8 +5,8 @@
 Generated from code: `tools/CapabilityInventory` constructs every `ITool` in `VoxStride.Core` (and every bundled SDK
 capability through the real `CapabilityHost`) and reads each tool's own `ToolDefinition`; the policy columns are computed by
 calling the product's policy code (`TaskRunner.NeverInTasks`, `TaskRunner.UsesElementIds`, `DesktopResources.ClaimsFor`,
-`ToolSelector.FamilyOf`, `LiveApproval.AutoInLive`). Registered in `AppHost`: **103** tools
-(65 change something, 38 read only; 31 conversation-only).
+`ToolSelector.FamilyOf`, `LiveApproval.AutoInLive`). Registered in `AppHost`: **105** tools
+(67 change something, 38 read only; 32 conversation-only).
 Data: `docs/final/data/inventory.json`.
 
 ## Column rules
@@ -32,17 +32,17 @@ Data: `docs/final/data/inventory.json`.
 | code | 9 | 3 | 1 |
 | core | 4 | 1 | 0 |
 | creative | 4 | 4 | 0 |
-| documents | 7 | 5 | 0 |
+| documents | 8 | 6 | 0 |
 | files | 11 | 8 | 3 |
 | mail_calendar | 2 | 2 | 2 |
 | memory | 6 | 5 | 6 |
-| packages | 4 | 2 | 2 |
+| packages | 5 | 3 | 3 |
 | pc | 13 | 4 | 4 |
 | tasks | 4 | 3 | 4 |
 | web | 5 | 1 | 1 |
 | workflows | 6 | 5 | 6 |
 
-By risk tier: High 4, LowReversible 49, Moderate 12, Read 38.
+By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
 
 ## All tools
 
@@ -95,6 +95,7 @@ By risk tier: High 4, LowReversible 49, Moderate 12, Read 38.
 | `files_create_document` | documents | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write, ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/DocumentTools.cs` |
 | `files_edit_workbook` | documents | LowReversible | yes | yes | runs on the user's words; asks when its own check requires | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs` |
 | `files_read_document` | documents | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs` |
+| `files_split_pdf` | documents | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/SplitPdfTool.cs` |
 | `files_undo_document_edit` | documents | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs` |
 | `desktop_apply_organization` | files | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
 | `desktop_preview_organization` | files | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
@@ -117,6 +118,7 @@ By risk tier: High 4, LowReversible 49, Moderate 12, Read 38.
 | `memory_settings` | memory | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | memory:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/MemoryManageTools.cs` |
 | `apps_check_package` | packages | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
 | `apps_install_package` | packages | High | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write, apps:packages:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
+| `apps_open_store` | packages | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
 | `apps_search_packages` | packages | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
 | `apps_update_package` | packages | High | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write, apps:packages:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
 | `cleanup_apply_temp` | pc | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |

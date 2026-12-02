@@ -40,14 +40,14 @@ public static class DeferredToolGroups
 
     public static readonly IReadOnlyList<DeferredTool> PackageTools =
     [
-        new("apps_search_packages", false), new("apps_install_package", true), new("apps_update_package", true), new("apps_check_package", false),
+        new("apps_search_packages", false), new("apps_install_package", true), new("apps_update_package", true), new("apps_check_package", false), new("apps_open_store", true),
     ];
 
     /// <summary>winget search/install/update/check (G-2).</summary>
     public static IReadOnlyList<ITool> Packages(Func<PackageServices> packages)
     {
         var s = packages();
-        return [new AppsSearchPackagesTool(s), new AppsInstallPackageTool(s), new AppsUpdatePackageTool(s), new AppsCheckPackageTool(s)];
+        return [new AppsSearchPackagesTool(s), new AppsInstallPackageTool(s), new AppsUpdatePackageTool(s), new AppsCheckPackageTool(s), new AppsOpenStoreTool(s)];
     }
 
     public static readonly IReadOnlyList<DeferredTool> CodeTools =

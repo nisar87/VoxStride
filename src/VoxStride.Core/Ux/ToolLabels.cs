@@ -55,6 +55,7 @@ public static class ToolLabels
         ["apps_install_package"] = "Installing an app",
         ["apps_update_package"] = "Updating an app",
         ["apps_check_package"] = "Checking an app install",
+        ["apps_open_store"] = "Opening the Microsoft Store",
     };
 
     private static readonly (string Prefix, string Label)[] Families =

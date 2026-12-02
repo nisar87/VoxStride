@@ -75,7 +75,7 @@ public sealed class ToolSelector
              "سست", "آہستہ", "ہینگ", "جگہ", "بیٹری", "انٹرنیٹ", "صفائی", "سیٹنگ"]),
         // G-2: install and update free apps through the Windows Package Manager (exact package, approval, verification)
         new("packages", "Find apps to install with the Windows Package Manager (winget), install or update one exact package after approval, check an install",
-            ["apps_search_packages", "apps_install_package", "apps_update_package", "apps_check_package"],
+            ["apps_search_packages", "apps_install_package", "apps_update_package", "apps_check_package", "apps_open_store"],
             ["install", "installer", "reinstall", "update", "upgrade", "winget", "package", "packages", "download (?:an? )?app", "free app", "newer version", "latest version",
              "install karo", "install kar do", "update karo", "update kar do", "daal do", "dal do", "nayi version", "naya version",
              "انسٹال", "اپڈیٹ", "اپ ڈیٹ"]),

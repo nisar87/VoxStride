@@ -923,6 +923,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         "apps_update_package" => "Updating the app",
         "apps_search_packages" => "Looking for apps",
         "apps_check_package" => "Checking the app",
+        "apps_open_store" => "Opening the Microsoft Store",
         "pc_open_settings_page" => "Opening Settings",
         var t when t.StartsWith("pc_", StringComparison.Ordinal) => "Checking your PC",
         var t when t.StartsWith("cleanup_", StringComparison.Ordinal) => "Cleaning up",
