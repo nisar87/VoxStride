@@ -35,7 +35,7 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 |---|---|---|
 | Existing functionality | **met** | 1836/1836 offline; CI 46659758725 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
-| Basic local commands | **partly met** | final holdout 104/106 positives (98.1 %, then spent), 0 wrong actions; spent sets below 98 % |
+| Basic local commands | **partly met** | final holdout 104/106 and item-3 holdout 74/79 positives, 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
 | Unseen application tasks | **not measured** | needs a real model |
 | Documents/data | **partly met** | exact fixtures pass; narrative not rated |

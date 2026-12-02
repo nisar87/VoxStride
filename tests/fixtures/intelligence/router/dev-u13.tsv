@@ -1,0 +1,77 @@
+# HANDOFF-ITEM-3 DEV SET (not sealed; the router is built against this and unit probes; holdout-u13.tsv is scored once at the end).
+# Columns: lang <TAB> expected <TAB> text. Catalog: FinalEvalCatalog.
+en	launch:Notepad	get notepad up and running
+en	launch:Excel	get excel going for me
+en	launch:Word	can you get word opened
+en	launch:Paint	bring paint up
+en	launch:Spotify	pull up spotify
+en	launch:Discord	fire up discord please
+en	launch:Calculator	start up the calculator
+en	launch:Microsoft Edge	open up edge
+en	launch:Outlook	launch outlook real quick
+en	launch:Zoom	hey launch zoom
+en	launch:Google Chrome	chrome please open it
+en	launch:OneNote	open onenote thank you
+en	free:C	what space remains on C
+en	free:D	how much remains on D
+en	free:C	how much space is still left on c
+en	free:E	how much free space on e
+en	free:C	is c drive full
+en	free:D	check free space on D drive
+en	free:C	c free space
+en	drives	list every drive on my pc
+en	drives	list all drives
+en	drives	show all my drives
+en	drives	which drives do I have connected
+en	drives	list drives
+en	organize:downloads	organize the downloads folder
+en	organize:desktop	clean up the desktop
+en	temp	clear temp files
+en	defer	clean up my desktop next friday
+en	defer	don't launch zoom
+en	defer	get rid of discord
+en	defer	which drive is the biggest
+en	drives;temp	list every drive and clean temp files
+en	defer	open slack please
+en	defer	fire up word and write a letter
+en	defer	how full was my D drive yesterday
+en	defer	list every photo on my desktop
+ru	launch:Notepad	notepad chala do
+ru	launch:Excel	excel chalao yaar
+ru	launch:Spotify	spotify khol do please
+ru	launch:Paint	paint khol dein
+ru	free:C	c mein kitni jagah reh gayi hai
+ru	free:D	d drive ki khali jagah batao
+ru	drives	sab drives dikha do
+ru	drives	drives ki list dikhao
+ru	defer	desktop ko saaf kar do
+ru	temp	temp files saaf kar do
+ru	defer	spotify mat chalao
+ru	defer	discord band karo
+ru	defer	mujhe desktop saaf karna hai
+ur	launch:Excel	ایکسل چلا دو
+ur	launch:Notepad	نوٹ پیڈ کھولیں
+ur	free:C	سی میں کتنی جگہ رہ گئی ہے
+ur	drives	سب ڈرائیوز دکھا دو
+ur	defer	ایکسل نہ کھولو
+mix	launch:Excel	excel start kar do
+mix	launch:Word	word open kar do please
+mix	free:C	C drive ki free space check karo
+mix	drives	saari drives list karo
+mix	defer	word close kar do
+en	defer	open chrome every morning
+en	defer	list every drive every day
+en	defer	check every drive tomorrow
+en	defer	open it
+en	launch:Paint	paint open it
+en	defer	notepad open it and type hello
+en	defer	bring me the report
+en	defer	pull the plug
+en	defer	bring it up later
+en	defer	get excel opened tomorrow
+en	drives	list every hard drive
+en	defer	every drive is full
+ru	defer	si mein kya hai
+ur	defer	کون سی ڈرائیو بڑی ہے
+ur	defer	سی میں کیا ہے
+en	defer	bring spotify up and play music

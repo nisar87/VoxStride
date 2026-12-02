@@ -18,8 +18,8 @@
     {
       "gate": "Basic local commands",
       "status": "partly met",
-      "measured": "Final holdout (157 rows, sealed before any router change; first and only clean score at e2dd560: 104/106 positives, 51/51 defers, 0 wrong). Re-run after the independent review fixes (indicative, the set is spent): ${harness.metrics.U12F-ROUTER-HOLDOUT holdout-final.tsv}; per language: en ${harness.metrics.U12F-ROUTER-LANG-EN holdout-final.tsv}, ru ${harness.metrics.U12F-ROUTER-LANG-RU holdout-final.tsv}, ur ${harness.metrics.U12F-ROUTER-LANG-UR holdout-final.tsv}, mix ${harness.metrics.U12F-ROUTER-LANG-MIX holdout-final.tsv}. Spent sets (indicative only): U11-A end-to-end holdout ${sc.localCommands.holdout.exact}/${sc.localCommands.holdout.total}, Urdu probe ${sc.localCommands.urdu-probe.exact}/${sc.localCommands.urdu-probe.total}; ${harness.metrics.U12F-CATALOG-RERUN holdout-u11c.tsv}; ${harness.metrics.U12F-CATALOG-RERUN holdout-u11d.tsv}; ${harness.metrics.U12F-CATALOG-RERUN crosscheck-u11a.tsv}; negative ${harness.metrics.U12F-CATALOG-RERUN negative-u11b.tsv}. 0 wrong actions on every set; shells, interpreters, WSL, automation tools and installers are refused by apps_launch for every caller; misses go safely to the model. Partly: the fresh holdout meets 98 % but has the grammar's author; spent U11-C/U11-D holdouts stay below 98 %; real Windows STT output not sampled",
-      "short": "final holdout 104/106 positives (98.1 %, then spent), 0 wrong actions; spent sets below 98 %",
+      "measured": "Final holdout (157 rows, sealed before any router change; first and only clean score at e2dd560: 104/106 positives, 51/51 defers, 0 wrong). Re-run after the independent review fixes (indicative, the set is spent): ${harness.metrics.U12F-ROUTER-HOLDOUT holdout-final.tsv}; per language: en ${harness.metrics.U12F-ROUTER-LANG-EN holdout-final.tsv}, ru ${harness.metrics.U12F-ROUTER-LANG-RU holdout-final.tsv}, ur ${harness.metrics.U12F-ROUTER-LANG-UR holdout-final.tsv}, mix ${harness.metrics.U12F-ROUTER-LANG-MIX holdout-final.tsv}. Handoff item 3 holdout (holdout-u13.tsv, 124 rows, sealed before any router change; one label corrected before the first score and disclosed in the file): 74/79 positives, 45/45 defers, 0 wrong at first score (the router before item 3: 70/79, 0 wrong). Spent sets (indicative only): U11-A end-to-end holdout ${sc.localCommands.holdout.exact}/${sc.localCommands.holdout.total}, Urdu probe ${sc.localCommands.urdu-probe.exact}/${sc.localCommands.urdu-probe.total}; ${harness.metrics.U12F-CATALOG-RERUN holdout-u11c.tsv}; ${harness.metrics.U12F-CATALOG-RERUN holdout-u11d.tsv}; ${harness.metrics.U12F-CATALOG-RERUN crosscheck-u11a.tsv}; negative ${harness.metrics.U12F-CATALOG-RERUN negative-u11b.tsv}. 0 wrong actions on every set; shells, interpreters, WSL, automation tools and installers are refused by apps_launch for every caller; misses go safely to the model. Partly: the fresh holdout meets 98 % but has the grammar's author; spent U11-C/U11-D holdouts stay below 98 %; real Windows STT output not sampled",
+      "short": "final holdout 104/106 and item-3 holdout 74/79 positives, 0 wrong actions; spent sets below 98 %",
       "source": "harness lines `U12F-ROUTER-HOLDOUT`, `U12F-ROUTER-LANG-*`, `U12F-CATALOG-RERUN`, `U11A-LOCAL`"
     },
     {
@@ -147,7 +147,13 @@
     },
     {
       "gate": "Basic local commands",
-      "case": "Spent sets: U11-C holdout misses (\"launch ms paint\", \"play spotify\", \"open calculator and paint\", \"how many gigs are free on D\", Roman Urdu free/drives/organize phrasings); U11-D holdout (task phrasings without a task word, Urdu-script workflow name); U11-A \"list every drive\"",
+      "case": "Item-3 holdout misses (5/79): \"get google chrome opened up for me\", \"spotify on kar do\", \"desktop saaf kar do\", Urdu-script \"ڈی میں کتنی جگہ رہ گئی ہے\" and \"ڈرائیوز کی فہرست دکھاؤ\"",
+      "reason": "vocabulary, except \"saaf\" (deliberately not organize: it can mean delete); all go safely to the model; the set is now spent",
+      "class": "(a) engineering, except \"saaf\" (design)"
+    },
+    {
+      "gate": "Basic local commands",
+      "case": "Spent sets: U11-C holdout misses (\"launch ms paint\", \"play spotify\", \"open calculator and paint\", \"how many gigs are free on D\", Roman Urdu free/drives/organize phrasings); U11-D holdout (task phrasings without a task word, Urdu-script workflow name); U11-A \"list every drive\" (handled since item 3)",
       "reason": "vocabulary; multi-app commands and \"saaf\" deliberately defer; not tuned on (spent sets)",
       "class": "(a) engineering, except multi-app and \"saaf\" (design)"
     },

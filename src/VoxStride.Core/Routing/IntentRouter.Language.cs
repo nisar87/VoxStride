@@ -25,11 +25,21 @@ public sealed partial class IntentRouter
     {
         // "mat"/"don't" inside an organize exclusion ("pdfs ko mat chhedna", "don't touch the zips") is handled by the
         // exclusion grammar, which removes the span before it checks for stops itself; legacy English handles its own.
-        foreach (var w in Words(text))
+        var words = Words(text).ToList();
+        for (var i = 0; i < words.Count; i++)
+        {
+            var w = words[i];
+            if (w == "every" && EveryDrive(words, i)) continue;   // item 3: "list every drive" names drives, not a schedule
             if (w is "if" or "agar" or "unless" or "until" or "tomorrow" or "kal" or "baje" or "every" or "daily" or "schedule" or "later" or "only" or "sirf" or "warna" or "otherwise")
                 return "contains a condition, schedule or restriction";
+        }
         return null;
     }
+
+    /// <summary>"every" directly before drive(s)/disk(s) (optionally "hard"): "list every drive", not "every day".</summary>
+    private static bool EveryDrive(IReadOnlyList<string> w, int i) =>
+        i + 1 < w.Count && (w[i + 1] is "drive" or "drives" or "disk" or "disks" ||
+                            w[i + 1] == "hard" && i + 2 < w.Count && w[i + 2] is "drive" or "drives" or "disk" or "disks");
 
     private static IEnumerable<string> Words(string s) => Regex.Split(s, @"[\s,.]+").Where(w => w.Length > 0);
 
@@ -90,6 +100,14 @@ public sealed partial class IntentRouter
             }
             t.Add(UrduVerbs.TryGetValue(w, out var v) ? v : w);
         }
+        for (var i = 0; i < t.Count; i++)
+            if (t[i] == "every" && EveryDrive(t, i))
+            {
+                // item 3: "list every (hard) drive" = "list all drives"
+                t[i] = "all";
+                var n = t[i + 1] == "hard" ? i + 2 : i + 1;
+                t[n] = t[n] is "drive" or "drives" ? "drives" : "disks";
+            }
         if (checkStops && t.Any(StopWords.Contains)) return null;
         if (checkStops && t.Contains("mat")) return null;
         return t;
@@ -109,6 +127,9 @@ public sealed partial class IntentRouter
             // "a" and "i" are words ("space on a drive"); as drive letters they must be written "a:" / "i:"
             else if (w.Length == 1 && char.IsAsciiLetterLower(w[0]) && w is not ("a" or "i")) l = w.ToUpperInvariant();
             else if (nearDrive && w is "see" or "sea" or "cee" or "dee" or "ee" or "ef" or "gee") l = DriveLetter(w);
+            // item 3: Urdu "سی میں کتنی جگہ" (normalized "si mein ...") = C, only as the first word before mein/par/pe
+            // ("kaun si" never starts a sentence with "si")
+            else if (w == "si" && i == 0 && i + 1 < t.Count && t[i + 1] is "mein" or "main" or "par" or "pe") l = "C";
             if (l is not null) { letters.Add(l); continue; }
             if (w is "drive" or "disk" && (i + 1 < t.Count && t[i + 1].Length <= 2 || i > 0 && t[i - 1].Length <= 2)) continue;
             rest.Add(w);
@@ -130,6 +151,8 @@ public sealed partial class IntentRouter
         "out", "total", "capacity", "size", "big", "full", "mein", "main", "pe", "par", "ki", "ka", "ke", "kitni", "jagah", "khali", "baqi",
         "bachi", "hai", "kya", "reh", "rahi", "gayi", "gaya", "gai", "hui", "hua", "bhari", "bhar", "how's", "it", "its", "currently",
         // final router: synonyms of "remaining" and of "tell me / I want to know"
+        // item 3: "how much space is still left on c"
+        "still",
         "remains", "remain", "spare", "unused", "hain", "gb", "gbs", "gigs", "gigabytes", "know", "raha", "janna", "janni", "dekhna", "dekhni", "pata",
     };
     private static readonly HashSet<string> DrivesVocab = new(StringComparer.Ordinal)
@@ -268,7 +291,10 @@ public sealed partial class IntentRouter
     private DirectRecipe? MatchLaunch(List<string> t)
     {
         if (apps is null) return null;
-        var verbIdx = t.Select((w, i) => (w, i)).Where(x => LaunchVerb.Contains(x.w) || x.w is "pull" or "fire" or "bring" && x.i + 1 < t.Count && t[x.i + 1] == "up").Select(x => x.i).ToList();
+        // item 3: "chrome (please) open it" — the app named first, then the verb and "it" referring to that app
+        if (t.Count >= 3 && t[^1] == "it" && LaunchVerb.Contains(t[^2]) && !LaunchVerb.Contains(t[0])) t = t[..^1];
+        // "pull up X", "fire up X", "bring up X", and item 3: "bring paint up", "pull spotify up" (the particle at the end)
+        var verbIdx = t.Select((w, i) => (w, i)).Where(x => LaunchVerb.Contains(x.w) || x.w is "pull" or "fire" or "bring" && x.i + 1 < t.Count && (t[x.i + 1] == "up" || x.i == 0 && t[^1] == "up")).Select(x => x.i).ToList();
         if (verbIdx.Count != 1) return null;
         var name = new List<string>();
         var gaps = 0;

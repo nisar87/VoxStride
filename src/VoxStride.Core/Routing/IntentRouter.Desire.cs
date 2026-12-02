@@ -42,7 +42,7 @@ public sealed partial class IntentRouter
         return LaunchByName(nameIdx.Select(i => t[i]).ToList());
     }
 
-    /// <summary>"get chrome open", "get teams up", "get excel going", "get me the calculator", "get me into word".</summary>
+    /// <summary>"get chrome open", "get teams up", "get excel going", "get notepad up and running", "get word opened", "get me the calculator", "get me into word".</summary>
     private DirectRecipe? MatchGetLaunch(List<string> t)
     {
         if (apps is null || t.Count < 2 || t[0] != "get") return null;
@@ -50,7 +50,9 @@ public sealed partial class IntentRouter
         var me = rest.Count > 0 && rest[0] == "me";
         if (me) rest.RemoveAt(0);
         if (rest.Count > 0 && rest[0] == "into") { if (!me) return null; rest.RemoveAt(0); }
-        var state = rest.Count > 0 && rest[^1] is "open" or "up" or "going" or "running" or "started";
+        // item 3: "get notepad up and running", "get word opened"
+        if (rest.Count >= 3 && rest[^3] == "up" && rest[^2] == "and" && rest[^1] == "running") rest.RemoveRange(rest.Count - 2, 2);
+        var state = rest.Count > 0 && rest[^1] is "open" or "opened" or "up" or "going" or "running" or "started";
         if (state) rest.RemoveAt(rest.Count - 1);
         if (!me && !state) return null;
         rest = rest.Where(w => w is not ("the" or "my" or "app" or "application" or "program")).ToList();

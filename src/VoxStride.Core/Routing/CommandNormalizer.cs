@@ -53,7 +53,7 @@ public static class CommandNormalizer
         ["پہلا"] = "pehla", ["پہلی"] = "pehli", ["دوسرا"] = "doosra", ["دوسری"] = "doosri", ["دوسرے"] = "doosre", ["تیسرا"] = "teesra",
         ["تیسری"] = "teesri", ["تیسرے"] = "teesre", ["چوتھا"] = "chautha", ["چوتھی"] = "chauthi", ["کینسل"] = "cancel", ["منسوخ"] = "mansookh",
         ["ختم"] = "khatam", ["جاری"] = "jari", ["دوبارہ"] = "dobara", ["شروع"] = "shuru", ["کہاں"] = "kahan", ["تک"] = "tak",
-        ["پہنچا"] = "pohncha", ["پہنچی"] = "pohnchi", ["چل"] = "chal", ["رہا"] = "raha", ["رہی"] = "rahi", ["رہے"] = "rahe", ["ہو"] = "ho",
+        ["پہنچا"] = "pohncha", ["پہنچی"] = "pohnchi", ["چل"] = "chal", ["رہا"] = "raha", ["رہی"] = "rahi", ["رہ"] = "reh", ["رہے"] = "rahe", ["ہو"] = "ho",
         ["ہوا"] = "hua", ["حال"] = "haal", ["اسٹیٹس"] = "status", ["سٹیٹس"] = "status", ["پچھلا"] = "pichla", ["پچھلی"] = "pichli",
         ["پچھلے"] = "pichle", ["نام"] = "naam",
         // final router: desire/need and launch words (app names themselves are matched by AppNameTransliteration)
