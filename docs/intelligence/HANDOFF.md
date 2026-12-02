@@ -67,7 +67,8 @@ concurrency, real cost, usability **not measured** (need owner PC/keys/person).
 
 Done in the 2026-12-02 single-thread round: gap register refreshed; long slide decks paginate ("Title (1/3)") instead of
 overflowing; native Excel charts (column/bar/line/pie) in new xlsx, verified by independent chart read-back.
-Done in the second 2026-12-02 round (see PROGRESS checkpoint): OCR of pictures and scanned PDF pages (Windows OCR, real
+Done in the later 2026-12-02 rounds (see PROGRESS checkpoints): item 3 router (sealed holdout 74/79, 0 wrong), winget in 10
+languages, Microsoft Store hand-off, PDF bookmarks kept, B42 runner fix, ADR-0014 (OCR opt-in = the request). OCR of pictures and scanned PDF pages (Windows OCR, real
 OCR tested on Windows CI); startup deferral of the task/workflow system and web tools; PDF split (`files_split_pdf`).
 
 ## 6. What is left (do in this order, one at a time, batch pushes)
@@ -78,9 +79,9 @@ Engineering (no owner decision needed):
    ~9 ms slower than baseline d133566 in every series (`app-catalog` phase) — find why; then tools-files-apps (16.5 ms),
    broker/usage (2.6), SDK template (1.5). OCR lives in `src/VoxStride.Ocr`, loaded from `ocr\` on first use — never
    reference it from the app (the Windows SDK projection next to the app loads at startup via Microsoft.Data.Sqlite).
-3. **More local phrasings** ("get X open" variants, "remains", "list every drive"): requires a NEW sealed holdout written
-   and hashed before router changes; 0 wrong local actions mandatory; negative set must stay 0 false routes.
-4. Smaller: ~~PDF split~~ done; keep bookmarks when combining PDFs; winget on non-English Windows; Microsoft Store source.
+3. ~~More local phrasings~~ done (holdout-u13 74/79, 0 wrong; spent). Next router work needs a NEW holdout, ideally from
+   another author, and real Windows speech-to-text samples.
+4. ~~PDF split, bookmarks, winget languages, Store source~~ done (Store = hand-off, by design).
 
 B42.variant.02 Windows flake (main run 46783550289) — root cause found and fixed 2026-12-02: one task start that couldn't
 be saved (tasks.json briefly in use on Windows) killed the background runner loop for the whole session. The loop now

@@ -177,3 +177,15 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
 - **PDF split** (item 4, done early while CI ran): `files_split_pdf`, references to left-out pages written as null.
 - Sandbox note: `F8_worksheets_are_streamed_not_loaded_as_a_tree` fails only in this sandbox's .NET 10.0.115 (zip ratio),
   also without these changes; CI passes it.
+
+## Checkpoint 2026-12-02 (second single-thread round: remaining handoff items)
+- OCR decision (delegated): the user's request to read a file is the opt-in; no switch (ADR-0014).
+- **Item 3 router**: sealed `holdout-u13.tsv` (124 rows) pushed with its hash before any change (one disclosed label fix
+  before the first score). Result 74/79 positives + 45/45 defers, **0 wrong** (router before: 70/79). Dev 75/75; all
+  earlier sets still 0 wrong. Record: `phases/U13-router-item3.md`.
+- **Item 4**: winget `show` read in winget's 10 UI languages (`WingetLabels`, MIT strings); Microsoft Store as a hand-off
+  (`apps_open_store`: opens the Store at a search, the user installs; no terms accepted, nothing bought); PDF combine and
+  split keep bookmarks to their own pages (verified by re-reading the written file).
+- **B42 flake root cause**: one failed task-start save killed the background runner loop; fixed (loop survives, retries;
+  task-file rename retries). Reproduced by `TaskRunnerSaveFailureTests` on the old runner.
+- Capability inventory now counts tools in deferred groups (105 tools, all registered).
