@@ -81,6 +81,10 @@ Engineering (no owner decision needed):
    and hashed before router changes; 0 wrong local actions mandatory; negative set must stay 0 false routes.
 4. Smaller: ~~PDF split~~ done; keep bookmarks when combining PDFs; winget on non-English Windows; Microsoft Store source.
 
+Known flake: typed case B42.variant.02 (task resume after a simulated crash) failed once on Windows CI (main run
+46783550289, task stayed Queued within the 12 s wait) and passed on rerun and in every other run. Investigate before it hides
+a real resume bug.
+
 Won't do without a bigger decision: Urdu text inside PNG pictures (bundled DejaVu subset lacks ہ/ے and there is no
 text-shaping engine; SVG output shows Urdu fine — recorded as a known limit).
 
