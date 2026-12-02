@@ -77,7 +77,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private struct FrameData { public Matrix4x4 ViewProj; public Vector3 LightDir; public float OutlineScale; public Vector3 Eye; public float Exposure; public Vector3 LightColor; public float RimStrength; public Vector3 Ambient; public float Pad0; public Vector3 RimLight; public float Pad1; public Matrix4x4 LightViewProj; public float ShadowOn, ShadowTexel; public Vector2 Pad2; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MaterialData { public Vector4 BaseColor; public Vector3 Shade; public float ShadingShift; public float Toony, AlphaCutoff, OutlineWidth, IsOutline; public Vector3 OutlineColor; public float RimPower; public Vector3 Rim; public float Unlit; public Vector3 Emissive; public float AlphaMode; public float Metallic, Roughness, Pbr, HairCard; public float Role, NormalScale, HasNormal, Pad3; }
+    private struct MaterialData { public Vector4 BaseColor; public Vector3 Shade; public float ShadingShift; public float Toony, AlphaCutoff, OutlineWidth, IsOutline; public Vector3 OutlineColor; public float RimPower; public Vector3 Rim; public float Unlit; public Vector3 Emissive; public float AlphaMode; public float Metallic, Roughness, Pbr, HairCard; public float Role, NormalScale, HasNormal, Pad3; public Vector4 UvST; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Stream1Vertex { public Vector2 UV; public uint Joints; public Vector4 Weights; }
@@ -298,12 +298,12 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
             _ctx.OMSetDepthStencilState(blend ? _depthRead : _depthWrite, 0);
             _ctx.RSSetState(mat?.DoubleSided != false ? _cullNone : _cullBack);
             var tint = (uint)p.Material < MaterialTints.Length ? MaterialTints[p.Material] : Vector3.One;
-            Write(_materialCb, MaterialFor(mat, outline: false, tint));
+            Write(_materialCb, MaterialFor(mat, outline: false, tint, State(pose, p.Material)));
             _ctx.DrawIndexed((uint)p.Indices.Length, 0, 0);
             if (mat is { OutlineWidth: > 0 } && !blend)
             {
                 _ctx.RSSetState(_cullFront);
-                Write(_materialCb, MaterialFor(mat, outline: true, tint));
+                Write(_materialCb, MaterialFor(mat, outline: true, tint, State(pose, p.Material)));
                 _ctx.DrawIndexed((uint)p.Indices.Length, 0, 0);
             }
         }
@@ -343,7 +343,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
             BindMesh(i, pose, joints, ref lastSkin, ref lastNode);
             var tex = mat is not null && (uint)mat.BaseTexture < _textures.Length ? _textures[mat.BaseTexture] : null;
             _ctx.PSSetShaderResource(0, tex ?? _white);
-            Write(_materialCb, MaterialFor(mat, outline: false, Vector3.One));
+            Write(_materialCb, MaterialFor(mat, outline: false, Vector3.One, State(pose, _meshes[i].Prim.Material)));
             _ctx.DrawIndexed((uint)_meshes[i].Prim.Indices.Length, 0, 0);
         }
         _ctx.PSSetShader(_ps);
@@ -363,21 +363,28 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
 
     private AvatarMaterial? Mat(int mesh) => _model is { } m && (uint)_meshes[mesh].Prim.Material < m.Materials.Length ? m.Materials[_meshes[mesh].Prim.Material] : null;
 
-    private static MaterialData MaterialFor(AvatarMaterial? m, bool outline, Vector3 tint) => m is null
-        ? new MaterialData { BaseColor = Vector4.One, Shade = new Vector3(0.8f), Toony = 0.9f, AlphaCutoff = 0.5f, RimPower = 5 }
-        : new MaterialData
+    private static AvatarMaterialState? State(AvatarPoser pose, int material) => (uint)material < pose.MaterialStates.Length ? pose.MaterialStates[material] : null;
+
+    // `s` carries the VRM material colour / texture transform binds of the current expressions (null = the material's own values)
+    internal static MaterialData MaterialFor(AvatarMaterial? m, bool outline, Vector3 tint, AvatarMaterialState? s = null)
+    {
+        if (m is null) return new MaterialData { BaseColor = Vector4.One, Shade = new Vector3(0.8f), Toony = 0.9f, AlphaCutoff = 0.5f, RimPower = 5, UvST = new Vector4(1, 1, 0, 0) };
+        var st = s ?? new AvatarMaterialState { BaseColor = m.BaseColor, Emissive = m.Emissive, Shade = m.ShadeColor, Rim = m.RimColor, Outline = m.OutlineColor, UvST = new Vector4(1, 1, 0, 0) };
+        return new MaterialData
         {
             // glTF colour factors are linear; this renderer shades in display (sRGB-like) space, so PBR materials convert them
-            BaseColor = (m.HasPbr ? ToDisplay(m.BaseColor) : m.BaseColor) * new Vector4(tint, 1),
+            BaseColor = (m.HasPbr ? ToDisplay(st.BaseColor) : st.BaseColor) * new Vector4(tint, 1),
             // plain glTF materials carry no shade colour (white = no diffuse shading at all); give them a lit/shadow ramp
-            Shade = m.HasPbr ? (m.Shading == "skin" ? new Vector3(0.84f, 0.68f, 0.70f) : new Vector3(0.52f, 0.48f, 0.64f)) : m.ShadeColor, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
-            OutlineWidth = m.OutlineWidth, IsOutline = outline ? 1 : 0, OutlineColor = m.OutlineColor, RimPower = Math.Max(1, m.RimPower), Rim = m.RimColor,
-            Unlit = m.Unlit ? 1 : 0, Emissive = m.HasPbr ? ToDisplay(m.Emissive) : m.Emissive, AlphaMode = (float)(int)m.Alpha,
+            Shade = m.HasPbr ? (m.Shading == "skin" ? new Vector3(0.84f, 0.68f, 0.70f) : new Vector3(0.52f, 0.48f, 0.64f)) : st.Shade, ShadingShift = m.ShadingShift, Toony = m.IsMToon ? m.ShadingToony : 0.5f, AlphaCutoff = m.AlphaCutoff,
+            OutlineWidth = m.OutlineWidth, IsOutline = outline ? 1 : 0, OutlineColor = st.Outline, RimPower = Math.Max(1, m.RimPower), Rim = st.Rim,
+            Unlit = m.Unlit ? 1 : 0, Emissive = m.HasPbr ? ToDisplay(st.Emissive) : st.Emissive, AlphaMode = (float)(int)m.Alpha,
             Metallic = m.Metallic, Roughness = m.Roughness, Pbr = m.HasPbr && !outline ? 1 : 0,
             HairCard = m.HasPbr && (m.Shading == "hair" || (m.Shading == "" && m.Alpha == AlphaMode.Mask && m.DoubleSided)) ? 1 : 0,
             Role = m.Shading switch { "skin" => 1, "eye" => 2, "hair" => 3, _ => 0 }, NormalScale = m.NormalScale,
             HasNormal = m.NormalTexture >= 0 && !outline ? 1 : 0,
+            UvST = st.UvST,
         };
+    }
 
     /// <summary>Linear → display (gamma 2.2) for colour factors.</summary>
     internal static Vector4 ToDisplay(Vector4 c) => new(MathF.Pow(Math.Max(c.X, 0), 1 / 2.2f), MathF.Pow(Math.Max(c.Y, 0), 1 / 2.2f), MathF.Pow(Math.Max(c.Z, 0), 1 / 2.2f), c.W);

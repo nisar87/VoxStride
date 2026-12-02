@@ -25,6 +25,7 @@ cbuffer Material : register(b1)
     float3 Emissive;  float AlphaMode;   // 0 opaque, 1 mask, 2 blend
     float Metallic; float Roughness; float Pbr; float HairCard;
     float Role; float NormalScale; float HasNormal; float Pad3;   // Role: 0 generic, 1 skin, 2 eye, 3 hair
+    float4 UvST;      // VRM texture transform binds: uv * xy + zw
 };
 cbuffer Skin : register(b2)
 {
@@ -48,7 +49,7 @@ PSIn VSMain(VSIn i)
     if (IsOutline > 0.5) wp.xyz += n * OutlineWidth * OutlineScale;
     PSIn o;
     o.pos = mul(wp, ViewProj);
-    o.wpos = wp.xyz; o.nrm = n; o.uv = i.uv;
+    o.wpos = wp.xyz; o.nrm = n; o.uv = i.uv * UvST.xy + UvST.zw;
     return o;
 }
 

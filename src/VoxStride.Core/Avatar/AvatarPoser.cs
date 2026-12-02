@@ -21,6 +21,13 @@ public sealed class AvatarRigPose
 
 /// <summary>Evaluates a rigged character: humanoid pose, look-at, node constraints, spring bones (hair, cloth) and face shapes.
 /// Output is per-node world matrices and per-primitive morph weights; any renderer can draw from that.</summary>
+/// <summary>Per-material values after VRM 1.0 material colour and texture transform binds (base values when no expression
+/// changes the material). UvST = (scale.x, scale.y, offset.x, offset.y).</summary>
+public struct AvatarMaterialState
+{
+    public Vector4 BaseColor; public Vector3 Emissive, Shade, Rim, Outline; public Vector4 UvST;
+}
+
 public sealed class AvatarPoser
 {
     public AvatarModel Model { get; }
@@ -38,6 +45,8 @@ public sealed class AvatarPoser
 
     /// <summary>Weights of each morph target for each primitive (same order as Model.Primitives), recomputed by Update.</summary>
     public float[][] MorphWeights { get; }
+    /// <summary>One entry per model material: colours and UV transform after material/texture expression binds.</summary>
+    public AvatarMaterialState[] MaterialStates { get; }
 
     public AvatarPoser(AvatarModel model)
     {
@@ -54,6 +63,8 @@ public sealed class AvatarPoser
         }
         _constraints = [.. model.Constraints.OrderBy(c => depth[c.Node])];
         MorphWeights = [.. model.Primitives.Select(p => new float[p.Targets.Length])];
+        MaterialStates = new AvatarMaterialState[model.Materials.Length];
+        ResetMaterials();
         Reset();
         ComputeWorld();
         foreach (var chain in model.Springs)
@@ -272,7 +283,7 @@ public sealed class AvatarPoser
             mouthScale = Math.Min(mouthScale, e.OverrideMouth switch { "block" => 0, "blend" => 1 - w, _ => 1 });
             lookScale = Math.Min(lookScale, e.OverrideLookAt switch { "block" => 0, "blend" => 1 - w, _ => 1 });
         }
-        _morph.Clear();
+        _morph.Clear(); _matExprs.Clear();
         foreach (var (name, w0) in weights)
         {
             if (!Model.Expressions.TryGetValue(name, out var e)) continue;
@@ -282,11 +293,55 @@ public sealed class AvatarPoser
             else if (_lookNames.Contains(name)) w *= lookScale;
             if (w <= 0) continue;
             foreach (var b in e.Binds) _morph[(b.Node, b.Index)] = (_morph.TryGetValue((b.Node, b.Index), out var x) ? x : 0) + b.Weight * w;
+            if (e.ColorBinds.Length > 0 || e.TextureBinds.Length > 0) _matExprs.Add((e, w));
         }
+        Materials();
         for (var i = 0; i < Model.Primitives.Length; i++)
         {
             var p = Model.Primitives[i]; var mw = MorphWeights[i];
             for (var t = 0; t < mw.Length; t++) mw[t] = _morph.TryGetValue((p.Node, t), out var v) ? Math.Clamp(v, 0, 1) : 0;
+        }
+    }
+
+    private readonly List<(AvatarExpression E, float W)> _matExprs = [];
+
+    private void ResetMaterials()
+    {
+        for (var i = 0; i < MaterialStates.Length; i++)
+        {
+            var m = Model.Materials[i];
+            MaterialStates[i] = new AvatarMaterialState { BaseColor = m.BaseColor, Emissive = m.Emissive, Shade = m.ShadeColor, Rim = m.RimColor, Outline = m.OutlineColor, UvST = new Vector4(1, 1, 0, 0) };
+        }
+    }
+
+    // VRM 1.0: value = base + Σ (target − base)·w for colours; scale = 1 + Σ (s − 1)·w and offset = Σ o·w for textures
+    private void Materials()
+    {
+        ResetMaterials();
+        foreach (var (e, w) in _matExprs)
+        {
+            foreach (var c in e.ColorBinds)
+            {
+                ref var st = ref MaterialStates[c.Material]; var m = Model.Materials[c.Material]; var t3 = new Vector3(c.Target.X, c.Target.Y, c.Target.Z);
+                switch (c.Type)
+                {
+                    case "color": st.BaseColor += (c.Target - m.BaseColor) * w; break;
+                    case "emissionColor": st.Emissive += (t3 - m.Emissive) * w; break;
+                    case "shadeColor": st.Shade += (t3 - m.ShadeColor) * w; break;
+                    case "rimColor": st.Rim += (t3 - m.RimColor) * w; break;
+                    case "outlineColor": st.Outline += (t3 - m.OutlineColor) * w; break;
+                }
+            }
+            foreach (var b in e.TextureBinds)
+            {
+                ref var st = ref MaterialStates[b.Material];
+                st.UvST += new Vector4((b.Scale.X - 1) * w, (b.Scale.Y - 1) * w, b.Offset.X * w, b.Offset.Y * w);
+            }
+        }
+        for (var i = 0; i < MaterialStates.Length; i++)
+        {
+            ref var st = ref MaterialStates[i];
+            st.BaseColor = Vector4.Clamp(st.BaseColor, Vector4.Zero, new Vector4(float.MaxValue));
         }
     }
 

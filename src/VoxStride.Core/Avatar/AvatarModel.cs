@@ -51,7 +51,18 @@ public sealed record AvatarMaterial(
 
 public sealed record MorphBind(int Node, int Index, float Weight);
 
-public sealed record AvatarExpression(string Name, MorphBind[] Binds, bool IsBinary, string OverrideBlink, string OverrideLookAt, string OverrideMouth);
+/// <summary>VRM 1.0 materialColorBind: at weight w the material value moves from its own value towards <see cref="Target"/>.
+/// Type is "color", "emissionColor", "shadeColor", "rimColor", "outlineColor" or "matcapColor".</summary>
+public sealed record MaterialColorBind(int Material, string Type, Vector4 Target);
+
+/// <summary>VRM 1.0 textureTransformBind: UV scale/offset of a material at full weight (used for sprite-sheet faces).</summary>
+public sealed record TextureTransformBind(int Material, Vector2 Scale, Vector2 Offset);
+
+public sealed record AvatarExpression(string Name, MorphBind[] Binds, bool IsBinary, string OverrideBlink, string OverrideLookAt, string OverrideMouth)
+{
+    public MaterialColorBind[] ColorBinds { get; init; } = [];
+    public TextureTransformBind[] TextureBinds { get; init; } = [];
+}
 
 public sealed record SpringCollider(int Node, Vector3 Offset, float Radius, Vector3? Tail);
 
@@ -269,8 +280,22 @@ public sealed class AvatarModel
                 var binds = (e?["morphTargetBinds"] as JsonArray ?? []).Select(b => new MorphBind(Glb.Int(b!["node"]), Glb.Int(b["index"]), Glb.Float(b["weight"], 1))).ToArray();
                 foreach (var b in binds)
                     if ((uint)b.Node >= nodes.Length || !prims.Any(p => p.Node == b.Node && b.Index < p.Targets.Length)) throw new AvatarFormatException($"Expression {name} uses a missing face shape.");
-                if (e?["materialColorBinds"] is JsonArray { Count: > 0 } || e?["textureTransformBinds"] is JsonArray { Count: > 0 }) warnings.Add($"Expression {name}: colour and texture changes aren't shown yet (shape changes are).");
-                exprs[name] = new AvatarExpression(name, binds, e?["isBinary"]?.GetValue<bool>() == true, e?["overrideBlink"]?.GetValue<string>() ?? "none", e?["overrideLookAt"]?.GetValue<string>() ?? "none", e?["overrideMouth"]?.GetValue<string>() ?? "none");
+                int Mat(JsonNode? b) { var mi = Glb.Int(b?["material"]); if ((uint)mi >= mats.Length) throw new AvatarFormatException($"Expression {name} changes a missing material."); return mi; }
+                var colors = (e?["materialColorBinds"] as JsonArray ?? []).Select(b =>
+                {
+                    var v = Glb.Floats(b!["targetValue"], 0, 0, 0, 1);
+                    if (v.Length < 3 || v.Any(x => !float.IsFinite(x))) throw new AvatarFormatException($"Expression {name} has an invalid colour change.");
+                    return new MaterialColorBind(Mat(b), b["type"]?.GetValue<string>() ?? "", new Vector4(v[0], v[1], v[2], v.Length > 3 ? v[3] : 1));
+                }).ToArray();
+                var uvs = (e?["textureTransformBinds"] as JsonArray ?? []).Select(b =>
+                {
+                    var s = Glb.Floats(b!["scale"], 1, 1); var o = Glb.Floats(b["offset"], 0, 0);
+                    if (s.Length < 2 || o.Length < 2 || s.Concat(o).Any(x => !float.IsFinite(x))) throw new AvatarFormatException($"Expression {name} has an invalid texture change.");
+                    return new TextureTransformBind(Mat(b), new Vector2(s[0], s[1]), new Vector2(o[0], o[1]));
+                }).ToArray();
+                if (colors.Any(c => c.Type == "matcapColor")) warnings.Add($"Expression {name}: matcap colour changes aren't shown (this renderer has no matcap).");
+                exprs[name] = new AvatarExpression(name, binds, e?["isBinary"]?.GetValue<bool>() == true, e?["overrideBlink"]?.GetValue<string>() ?? "none", e?["overrideLookAt"]?.GetValue<string>() ?? "none", e?["overrideMouth"]?.GetValue<string>() ?? "none")
+                { ColorBinds = colors, TextureBinds = uvs };
             }
 
         // ---- look-at ----
