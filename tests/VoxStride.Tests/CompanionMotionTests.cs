@@ -293,7 +293,7 @@ public sealed class MotionStyleTests
     {
         var m = new CompanionMotion(seed: 3);
         m.OnState(CompanionState.Listening, 0);
-        Run(m, 0, 40 * 60);                                   // 40 minutes of a quiet, open conversation
+        for (var t = 0.0; t <= 40 * 60; t += 0.04) m.Update(t, 0, 0);   // 40 minutes of a quiet, open conversation
         var h = m.IdleHistory;
         Assert.True(h.Count >= 12, $"only {h.Count} idle behaviours");
         for (var i = 1; i < h.Count; i++)
