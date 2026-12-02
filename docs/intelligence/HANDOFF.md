@@ -88,7 +88,14 @@ owner for that document if needed.
   `docs/characters/production-pack-3d/` (start with `READ_FIRST.md`, `CLAUDE_START_HERE.md`, `IMPORT_NOTE.md`).
   Goal: one premium rigged, naturally animated 3D Nova in the real app, then Zara to prove the data-driven pipeline,
   then Ayaan, Kai, Sage, Rehan. Phases D0–D7 in order. No subagents, no purchases or paid credits, **no automatic
-  release** for this programme (the pack overrides the release-after-fix rule here: CI test artifact only). D0 not started.
+  release** for this programme (the pack overrides the release-after-fix rule here: CI test artifact only).
+  **D0 done, D1 route A trial done (2026-12-03 ~01:15 PKT)** on `feature/3d-d0-d1`: main fast-forwarded to 94387b9
+  (CI 46953021360 green). New `tools/Avatar3D/art/fit.py` + `nova/fit2d.json` (calibrated landmark fit on the rigged
+  CC0 base; error 0.144 → 0.031 IPD, no folds). Honest verdict: proportions match, face still generic (self ~2/5).
+  Records: `docs/characters/production-pack-3d/progress/D0_INVENTORY.md`, `D1_DECISION.md`. **Waiting for the owner**
+  to pick a D1 unblock option (owner sculpt / GPU check / licensed head / one more eye-area step) before D2.
+  Sandbox setup: `uv venv -p 3.13 /tmp/bl53 && uv pip install bpy==5.3.0 pillow numpy`; MPFB2 at d9648f3 in /tmp/mpfb2;
+  `base.blend` decoded from the log of character-build run 46268333154.
 
 ## 6. What is left
 

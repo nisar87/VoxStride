@@ -1,0 +1,162 @@
+{
+ "_doc": "Front-view landmarks of the approved master (original 1024x1536 canvas, pixels, viewer's left/right), measured on a 3x magnified 10 px grid on 2026-12-03 (D1). Used by fit.py: every point is normalised by the inter-pupil distance around the pupil midpoint, mirrored to a symmetric face, and the CC0 base is warped to match in X/Z (depth is designed, not measured). Not 3D coordinates.",
+ "image": "art/characters/nova/master/nova_master_neutral.png",
+ "image_sha256": "95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c",
+ "pupils": [
+  [
+   462.5,
+   530
+  ],
+  [
+   566.75,
+   529
+  ]
+ ],
+ "points": {
+  "canthus_inner": [
+   [
+    488,
+    533
+   ],
+   [
+    543,
+    533
+   ]
+  ],
+  "canthus_outer": [
+   [
+    428,
+    525
+   ],
+   [
+    602,
+    522
+   ]
+  ],
+  "lid_upper": [
+   [
+    461,
+    518
+   ],
+   [
+    567,
+    517
+   ]
+  ],
+  "lid_lower": [
+   [
+    461,
+    543
+   ],
+   [
+    567,
+    542
+   ]
+  ],
+  "brow_inner": [
+   [
+    492,
+    500
+   ],
+   [
+    537,
+    500
+   ]
+  ],
+  "brow_peak": [
+   [
+    463,
+    490
+   ],
+   [
+    567,
+    490
+   ]
+  ],
+  "brow_outer": [
+   [
+    428,
+    505
+   ],
+   [
+    600,
+    505
+   ]
+  ],
+  "nose_tip": [
+   [
+    515,
+    587
+   ]
+  ],
+  "nose_alar": [
+   [
+    490,
+    593
+   ],
+   [
+    540,
+    593
+   ]
+  ],
+  "mouth_corner": [
+   [
+    473,
+    630
+   ],
+   [
+    560,
+    628
+   ]
+  ],
+  "lip_top": [
+   [
+    515,
+    623
+   ]
+  ],
+  "lip_bottom": [
+   [
+    515,
+    652
+   ]
+  ],
+  "chin": [
+   [
+    515,
+    698
+   ]
+  ],
+  "contour_600": [
+   [
+    417,
+    600
+   ],
+   [
+    618,
+    600
+   ]
+  ],
+  "contour_650": [
+   [
+    437,
+    650
+   ],
+   [
+    597,
+    650
+   ]
+  ],
+  "contour_680": [
+   [
+    463,
+    680
+   ],
+   [
+    577,
+    680
+   ]
+  ]
+ },
+ "_note_d1_iter2": "contour_550 removed 2026-12-03: at that height the master's outline is the hair edge over the temple, and fitting it dented the temples (v2 evidence)."
+}

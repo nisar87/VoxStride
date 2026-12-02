@@ -1,6 +1,6 @@
 character,asset_id,description,nova_gate,reference_status,3d_status,candidate_hash,evidence,next_action
-nova,identity_ref,Reference hash and identity decision,D0,approved_2d_reference,REFERENCE_AVAILABLE_2D_ONLY,,,Use reference/master_inventory.json and recheck HEAD
-nova,neutral_geometry,Editable topology and neutral head/body geometry,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,identity_ref,Reference hash and identity decision,D0,approved_2d_reference,REFERENCE_VERIFIED_D0,95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c,progress/D0_INVENTORY.md,Keep hash fixed
+nova,neutral_geometry,Editable topology and neutral head/body geometry,D2,approved_2d_reference,D1_CANDIDATE_PROPORTIONS_ONLY_SELF_REVIEW,"ab34ebee5da388f205855fc15f3e1451d1322a9b9b72357ddfaf9e81475d05fe (fit v4 .blend, not committed)",progress/D1_DECISION.md,Owner decision on D1 unblock option before D2
 nova,source_scene,Editable Blender scene and source texture maps,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
 nova,material_setup,App-compatible materials and visual parity,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
 nova,hair,Sculpted groom/clumps + edge coverage,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence

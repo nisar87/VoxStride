@@ -43,8 +43,8 @@ class Character:
 class FaceEdit:
     """Edits the body's rest shape and keeps everything consistent:
     every shape key gets the same delta, and brows/lashes/teeth/eyes follow the surface."""
-    def __init__(self, ch: Character):
-        self.ch = ch; b = ch.body
+    def __init__(self, ch: Character, eye_scale=True):
+        self.ch = ch; b = ch.body; self.eye_scale = eye_scale   # False: eyes move but keep their size (fit.py)
         self.n = len(b.data.vertices)
         self.rest = [v.co.copy() for v in b.data.vertices]
         self.delta = [Vector() for _ in range(self.n)]
@@ -137,7 +137,7 @@ class FaceEdit:
             s0 = sum(((self.rest[i] - c).length for i in ring)) / len(ring)
             c1 = sum((new[i] for i in ring), Vector()) / len(ring) - (sum((self.rest[i] for i in ring), Vector()) / len(ring)) + c
             s1 = sum(((new[i] - c1).length for i in ring)) / len(ring)
-            k = s1 / s0 if s0 else 1
+            k = (s1 / s0 if s0 else 1) if self.eye_scale else 1.0
             inv = m.inverted()
             moves = {}
             for v in vs:

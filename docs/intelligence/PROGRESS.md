@@ -261,3 +261,13 @@ nothing on the character. Ctrl+Alt+V still worked because it is classic dictatio
 Owner sent the Premium 3D Character Production Pack rev 2.0 (D0–D7 contract). Verified on the ZIP (88 files, approved
 Nova hash unchanged) and imported to `docs/characters/production-pack-3d/` without duplicate art (`IMPORT_NOTE.md` maps
 the 18 skipped images to their identical/JPEG repo copies). No 3D work started; D0 is next, in a new session.
+
+## 2026-12-03 01:20 PKT — 3D programme D0 + D1
+
+- D0: branch `feature/3d-pack-import` CI 46953021360 green (5 jobs) → main fast-forwarded to 94387b9. Environment: 2 CPU,
+  7 GB, no GPU; Blender 5.3 headless works; HF/blender.org/MakeHuman blocked here. Baseline sheet of the kit Nova,
+  the rigged runtime model and the shipped sample: `docs/characters/production-pack-3d/progress/D0_INVENTORY.md`.
+- D1: route A (calibrated landmark fit, `tools/Avatar3D/art/fit.py`): 4 renders, mean error 0.144 → 0.031 IPD, 0 folds.
+  Found and fixed a compounding eye-shrink when `FaceEdit` is applied repeatedly (`eye_scale=False`). Self-review:
+  proportions right, identity still generic. Route budget used; owner decision needed before D2 (`D1_DECISION.md`).
+
