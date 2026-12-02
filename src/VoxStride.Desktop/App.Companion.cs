@@ -345,7 +345,7 @@ public partial class App
     /// <summary>What the Appearance page says about 3D: the adapter and frame time when it runs, or why it doesn't.</summary>
     public string CinematicStatusText()
     {
-        if (_companionWindow?.CinematicInfo is { } i) return $"3D is running on {i.Adapter}{(i.Software ? " (software, no graphics card: Classic is lighter)" : "")}, {i.Msaa}× anti-aliasing, last frame {i.LastFrameMs:0.0} ms.";
+        if (_companionWindow?.CinematicInfo is { } i) return VoxStride.Core.Ux.CharacterModes.Preview3DNotice + $" 3D is running on {i.Adapter}{(i.Software ? " (software, no graphics card: Classic is lighter)" : "")}, {i.Msaa}× anti-aliasing, last frame {i.LastFrameMs:0.0} ms.";
         return _companionWindow?.CinematicStatus ?? (Settings.CharacterMode == "classic" ? "Classic is on." : "The 3D character starts when the companion is shown.");
     }
 

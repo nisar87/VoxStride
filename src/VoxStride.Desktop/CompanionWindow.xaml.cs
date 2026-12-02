@@ -112,7 +112,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             {
                 _cine.Dispose(); _cine = null; error = "Automatic chose Classic: this PC has no usable graphics card for 3D (software rendering only).";
             }
-            CinematicStatus = error;
+            CinematicStatus = error ?? (_cine is not null ? VoxStride.Core.Ux.CharacterModes.Preview3DNotice : null);   // P6: never shown as the finished design
             if (_cine is not null)
             {
                 _cine.ApplyTints(s);
@@ -141,12 +141,8 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     }
 
     /// <summary>Null when the 3D character should be used, otherwise the reason it isn't.</summary>
-    private static string? WantCinematic(string? mode, string id, string? modelPath) => mode switch
-    {
-        "cinematic" or "auto" when modelPath is not null => null,
-        "cinematic" or "auto" => $"No 3D model for {CompanionCharacters.Get(id).Name} yet; showing the Classic character.",
-        _ => "",
-    };
+    private static string? WantCinematic(string? mode, string id, string? modelPath) =>
+        VoxStride.Core.Ux.CharacterModes.Why3DNot(mode, CompanionCharacters.Get(id).Name, modelPath, VoxStride.Core.Ux.CharacterModes.ProductionReady3D(id)); // P6
 
     public void RestartCinematic() { DropCinematic(); DropArtistic(); ApplyLook(); }
 

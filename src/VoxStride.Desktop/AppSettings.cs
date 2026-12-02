@@ -139,7 +139,7 @@ public sealed class AppSettings
     /// <summary>How much the character moves (0.5 calm … 1.3 lively).</summary>
     public double AnimationIntensity { get; set; } = 1.0;
     /// <summary>Character rendering: "classic" (2D vector, lightest), "cinematic" (real-time 3D where the character has a 3D model)
-    /// or "auto" (3D only on a real GPU, otherwise classic). Classic stays the default until 3D is verified on real PCs.</summary>
+    /// or "auto" (3D only when a 3D character is production quality — none is yet, P6 2026-12-02 — otherwise classic). Classic stays the default.</summary>
     public string CharacterMode { get; set; } = "classic";
     /// <summary>The user's own 3D character (a validated .vrm copied into VoxStride's folder), used in Cinematic mode instead of the built-in one.</summary>
     public string? CustomModelPath { get; set; }
