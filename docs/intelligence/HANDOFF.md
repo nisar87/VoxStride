@@ -84,6 +84,12 @@ owner for that document if needed.
   (`UsageDay`), live usage counted once per turn. Released at the owner's request with the correction phase included.
   Owner checks: group 0 + OV-USAGE-1. Owner rule (2026-12-02): always publish a release after a major fix.
 
+- **3D programme (owner 2026-12-03):** the owner's Premium 3D Character Production Pack rev 2.0 is the new contract:
+  `docs/characters/production-pack-3d/` (start with `READ_FIRST.md`, `CLAUDE_START_HERE.md`, `IMPORT_NOTE.md`).
+  Goal: one premium rigged, naturally animated 3D Nova in the real app, then Zara to prove the data-driven pipeline,
+  then Ayaan, Kai, Sage, Rehan. Phases D0–D7 in order. No subagents, no purchases or paid credits, **no automatic
+  release** for this programme (the pack overrides the release-after-fix rule here: CI test artifact only). D0 not started.
+
 ## 6. What is left
 
 1. CI must be green on the final branch commit (see the report's "Final commit and CI"), then fast-forward main.

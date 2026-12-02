@@ -1,0 +1,9 @@
+# Rehan master candidate provenance
+
+Delivery date: 2026-11-30. Origin: newly generated with ChatGPT image generation in the preceding artwork redesign session. The selected isolated transparent cutout is delivered byte-for-byte without additional editing, rescaling or alpha modification in this packaging step. Exact generator model version, exact original generation prompt and selected cutout generation ID are not recoverable from the available metadata. Do not infer them. Earlier displayed portrait variants are not this exact selected byte sequence.
+
+Art direction (summary, not an exact prompt transcript): Match approved Nova's semi-realistic, premium studio-rendered quality, waist-up presentation, friendly closed-mouth neutral expression and consistent V headset branding; retain each character's individual face, hairstyle, palette and personality. Dark hair, short groomed facial hair, burgundy contemporary Eastern formalwear and burgundy-silver headphones. The original Nova benchmark checksum is 95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c. Earlier legacy images were used as identity guidance in the design discussion; exact tool-side reference attachment list is not available.
+
+Original source filename: `isolated_maroon_clad_character_with_headphones.png`. Delivered filename: `rehan_master_neutral.png`. SHA-256: `d351d5f79a019bab8245670dc1713b41ac4600d9e3499fa0c1ec1194fba58522`. Canvas: 1024 x 1536 RGBA. Alpha zero: 43.02%; alpha maximum: 254; alpha >=128 bounding box (exclusive right/bottom): [20, 129, 1002, 1536]. No alpha >=128 pixels touch top or sides. Bottom waist crop intentional. No external third-party model or paid asset is asserted. Commercial release remains subject to the project's licensing review.
+
+Status: received master candidate; visual and technical approval pending. Face and body animation kit NOT included. No runtime or lip-sync claim.

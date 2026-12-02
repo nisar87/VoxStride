@@ -1,0 +1,109 @@
+character,asset_id,description,nova_gate,reference_status,3d_status,candidate_hash,evidence,next_action
+nova,identity_ref,Reference hash and identity decision,D0,approved_2d_reference,REFERENCE_AVAILABLE_2D_ONLY,,,Use reference/master_inventory.json and recheck HEAD
+nova,neutral_geometry,Editable topology and neutral head/body geometry,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,source_scene,Editable Blender scene and source texture maps,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,material_setup,App-compatible materials and visual parity,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,hair,Sculpted groom/clumps + edge coverage,D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,outfit,"Tailored garment, weights and corrective poses",D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,accessories,"Headphones, emblem, jewelry/glasses as appropriate",D2,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,humanoid_rig,"Full valid VRM humanoid, hands, rest and weights",D3,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,face_shapes,"Viseme, eye, emotion, correction coverage",D3,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,physics,Spring chains and colliders/secondary motion,D3,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,runtime_model,Self-contained VRM 1.0 and export checksums,D3,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,manifest,Versioned semantic map and calibration,D3,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,framing,Head-to-hips desktop safe area and Studio rotation,D4,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,runtime_evidence,Actual installed Windows face/gesture video,D4,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,performance,"Matched metrics, physical owner gate",D4,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,provenance,Asset-level source/license and release rights,D4,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,review,Independent/owner exact-hash visual acceptance,D4,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+nova,reuse,Data-only or shared-code reuse proof,D5-D7,approved_2d_reference,NOT_STARTED,,,Follow phase gate and attach actual evidence
+zara,identity_ref,Reference hash and identity decision,D0,approved_2d_reference,REFERENCE_AVAILABLE_2D_ONLY,,,Use reference/master_inventory.json and recheck HEAD
+zara,neutral_geometry,Editable topology and neutral head/body geometry,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,source_scene,Editable Blender scene and source texture maps,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,material_setup,App-compatible materials and visual parity,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,hair,Sculpted groom/clumps + edge coverage,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,outfit,"Tailored garment, weights and corrective poses",D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,accessories,"Headphones, emblem, jewelry/glasses as appropriate",D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,humanoid_rig,"Full valid VRM humanoid, hands, rest and weights",D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,face_shapes,"Viseme, eye, emotion, correction coverage",D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,physics,Spring chains and colliders/secondary motion,D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,runtime_model,Self-contained VRM 1.0 and export checksums,D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,manifest,Versioned semantic map and calibration,D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,framing,Head-to-hips desktop safe area and Studio rotation,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,runtime_evidence,Actual installed Windows face/gesture video,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,performance,"Matched metrics, physical owner gate",D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,provenance,Asset-level source/license and release rights,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,review,Independent/owner exact-hash visual acceptance,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+zara,reuse,Data-only or shared-code reuse proof,D5-D7,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,identity_ref,Reference hash and identity decision,D0,candidate_style_review,PENDING_IDENTITY_DECISION,,,Use reference/master_inventory.json and recheck HEAD
+ayaan,neutral_geometry,Editable topology and neutral head/body geometry,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,source_scene,Editable Blender scene and source texture maps,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,material_setup,App-compatible materials and visual parity,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,hair,Sculpted groom/clumps + edge coverage,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,outfit,"Tailored garment, weights and corrective poses",D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,accessories,"Headphones, emblem, jewelry/glasses as appropriate",D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,humanoid_rig,"Full valid VRM humanoid, hands, rest and weights",D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,face_shapes,"Viseme, eye, emotion, correction coverage",D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,physics,Spring chains and colliders/secondary motion,D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,runtime_model,Self-contained VRM 1.0 and export checksums,D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,manifest,Versioned semantic map and calibration,D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,framing,Head-to-hips desktop safe area and Studio rotation,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,runtime_evidence,Actual installed Windows face/gesture video,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,performance,"Matched metrics, physical owner gate",D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,provenance,Asset-level source/license and release rights,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,review,Independent/owner exact-hash visual acceptance,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+ayaan,reuse,Data-only or shared-code reuse proof,D5-D7,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,identity_ref,Reference hash and identity decision,D0,candidate_style_review,PENDING_IDENTITY_DECISION,,,Use reference/master_inventory.json and recheck HEAD
+kai,neutral_geometry,Editable topology and neutral head/body geometry,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,source_scene,Editable Blender scene and source texture maps,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,material_setup,App-compatible materials and visual parity,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,hair,Sculpted groom/clumps + edge coverage,D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,outfit,"Tailored garment, weights and corrective poses",D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,accessories,"Headphones, emblem, jewelry/glasses as appropriate",D2,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,humanoid_rig,"Full valid VRM humanoid, hands, rest and weights",D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,face_shapes,"Viseme, eye, emotion, correction coverage",D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,physics,Spring chains and colliders/secondary motion,D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,runtime_model,Self-contained VRM 1.0 and export checksums,D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,manifest,Versioned semantic map and calibration,D3,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,framing,Head-to-hips desktop safe area and Studio rotation,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,runtime_evidence,Actual installed Windows face/gesture video,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,performance,"Matched metrics, physical owner gate",D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,provenance,Asset-level source/license and release rights,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,review,Independent/owner exact-hash visual acceptance,D4,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+kai,reuse,Data-only or shared-code reuse proof,D5-D7,candidate_style_review,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,identity_ref,Reference hash and identity decision,D0,approved_2d_reference,REFERENCE_AVAILABLE_2D_ONLY,,,Use reference/master_inventory.json and recheck HEAD
+sage,neutral_geometry,Editable topology and neutral head/body geometry,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,source_scene,Editable Blender scene and source texture maps,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,material_setup,App-compatible materials and visual parity,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,hair,Sculpted groom/clumps + edge coverage,D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,outfit,"Tailored garment, weights and corrective poses",D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,accessories,"Headphones, emblem, jewelry/glasses as appropriate",D2,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,humanoid_rig,"Full valid VRM humanoid, hands, rest and weights",D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,face_shapes,"Viseme, eye, emotion, correction coverage",D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,physics,Spring chains and colliders/secondary motion,D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,runtime_model,Self-contained VRM 1.0 and export checksums,D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,manifest,Versioned semantic map and calibration,D3,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,framing,Head-to-hips desktop safe area and Studio rotation,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,runtime_evidence,Actual installed Windows face/gesture video,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,performance,"Matched metrics, physical owner gate",D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,provenance,Asset-level source/license and release rights,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,review,Independent/owner exact-hash visual acceptance,D4,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+sage,reuse,Data-only or shared-code reuse proof,D5-D7,approved_2d_reference,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,identity_ref,Reference hash and identity decision,D0,replacement_required_identity_only,PENDING_IDENTITY_DECISION,,,Use reference/master_inventory.json and recheck HEAD
+rehan,neutral_geometry,Editable topology and neutral head/body geometry,D2,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,source_scene,Editable Blender scene and source texture maps,D2,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,material_setup,App-compatible materials and visual parity,D2,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,hair,Sculpted groom/clumps + edge coverage,D2,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,outfit,"Tailored garment, weights and corrective poses",D2,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,accessories,"Headphones, emblem, jewelry/glasses as appropriate",D2,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,humanoid_rig,"Full valid VRM humanoid, hands, rest and weights",D3,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,face_shapes,"Viseme, eye, emotion, correction coverage",D3,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,physics,Spring chains and colliders/secondary motion,D3,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,runtime_model,Self-contained VRM 1.0 and export checksums,D3,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,manifest,Versioned semantic map and calibration,D3,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,framing,Head-to-hips desktop safe area and Studio rotation,D4,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,runtime_evidence,Actual installed Windows face/gesture video,D4,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,performance,"Matched metrics, physical owner gate",D4,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,provenance,Asset-level source/license and release rights,D4,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,review,Independent/owner exact-hash visual acceptance,D4,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first
+rehan,reuse,Data-only or shared-code reuse proof,D5-D7,replacement_required_identity_only,NOT_STARTED,,,Build after Nova acceptance; Zara first

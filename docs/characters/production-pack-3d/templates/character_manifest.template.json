@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "template_only": true,
+  "id": "nova",
+  "display_name": "Nova",
+  "status": "candidate",
+  "model": {
+    "relative_file": "nova.vrm",
+    "format": "VRM 1.0",
+    "sha256": null,
+    "reference_sha256": "95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c",
+    "source_manifest_relative_file": null
+  },
+  "approval": {
+    "technical_grade": "NOT_STARTED",
+    "owner_visual_approved": false,
+    "approved_model_sha256": null,
+    "production_eligible": false,
+    "license_review": "PENDING"
+  },
+  "compatibility": {
+    "required_runtime_features": [],
+    "vrm_humanoid_map": "derive from model; validate required bones",
+    "bind_basis": "derive or calibrate; T-pose preferred",
+    "material_roles": {}
+  },
+  "animation": {
+    "semantic_expression_bindings": {
+      "open_ah": [
+        "aa"
+      ],
+      "spread_ee": [
+        "ee"
+      ],
+      "round_oh": [
+        "oh"
+      ],
+      "round_oo": [
+        "ou"
+      ],
+      "closed_mbp": null,
+      "fv": null,
+      "blink": [
+        "blink"
+      ],
+      "blink_left": [
+        "blinkLeft"
+      ],
+      "blink_right": [
+        "blinkRight"
+      ],
+      "happy": [
+        "happy"
+      ],
+      "concerned": null,
+      "surprised": [
+        "surprised"
+      ],
+      "relaxed": [
+        "relaxed"
+      ],
+      "sad": [
+        "sad"
+      ],
+      "confused": null,
+      "smile_open": null,
+      "laugh": null,
+      "brow_raise": null,
+      "brow_furrow": null
+    },
+    "gaze_mode": null,
+    "rig_calibration": {
+      "hand_axes": null,
+      "elbow_poles": null,
+      "neutral_hand_targets": null,
+      "safe_pose_limits": null,
+      "collider_overrides": null
+    },
+    "motion_style": {
+      "energy": 1.0,
+      "tempo": 1.0,
+      "talk_hands": 1.0,
+      "head_tilt": 0.0
+    }
+  },
+  "framing": {
+    "camera_target_from_rig": null,
+    "camera_distance": null,
+    "field_of_view_degrees": null,
+    "gesture_safe_volume": null,
+    "normal_companion_height_px": null
+  },
+  "voice": {
+    "provider_voice_id": null,
+    "style": "warm, balanced",
+    "owner_approval_required": true
+  },
+  "quality": {
+    "normal_runtime_triangle_target": 60000,
+    "materials_target": 12,
+    "max_texture_dimension_target": 2048
+  },
+  "notes": [
+    "Design template, not accepted model or implemented runtime schema. Validate actual current code.",
+    "Map optional custom expressions and calibration to actual model keys; null means missing or not selected, never passed.",
+    "All model/provenance paths must stay within validated asset root."
+  ]
+}

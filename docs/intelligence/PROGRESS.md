@@ -255,3 +255,9 @@ nothing on the character. Ctrl+Alt+V still worked because it is classic dictatio
 - Tests: `Usage_*` (5, LiveCompanionTests), `TheDailyLimitResetsAtLocalMidnightNotAtUtcMidnight`,
   `UsageDayGivesLocalMidnightAndTheNextReset`, `UsageSinceLocalMidnightCountsOnlyThatLocalDay` (persistence). 4 of the
   new tests fail on the old code. Harness 2007/2007. Owner asked for a release: 0.12.2. Owner check OV-USAGE-1.
+
+## 2026-12-03 00:45 PKT — 3D production pack imported
+
+Owner sent the Premium 3D Character Production Pack rev 2.0 (D0–D7 contract). Verified on the ZIP (88 files, approved
+Nova hash unchanged) and imported to `docs/characters/production-pack-3d/` without duplicate art (`IMPORT_NOTE.md` maps
+the 18 skipped images to their identical/JPEG repo copies). No 3D work started; D0 is next, in a new session.

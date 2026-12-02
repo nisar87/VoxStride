@@ -1,0 +1,156 @@
+{
+  "date": "2026-12-03",
+  "note": "Only 2D identity references. No new 3D model; source bytes preserved. Status is from source snapshot final character status. Recheck latest HEAD.",
+  "characters": {
+    "nova": {
+      "file": "reference/characters/nova/nova_master_neutral.png",
+      "sha256": "95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c",
+      "status": "approved_2d_reference",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        96,
+        302,
+        892,
+        1536
+      ],
+      "3d_status": "not_produced",
+      "provenance_note": "original record preserved; no new exact model/prompt invented",
+      "face_crop_from_original_px": [
+        320,
+        355,
+        710,
+        758
+      ]
+    },
+    "zara": {
+      "file": "reference/characters/zara/zara_master_neutral.png",
+      "sha256": "9c5368aeed82b94857213f959a8a417dc725bb378be97ade25e5b5c6e570de09",
+      "status": "approved_2d_reference",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        116,
+        118,
+        899,
+        1536
+      ],
+      "3d_status": "not_produced",
+      "provenance_note": "original record preserved; no new exact model/prompt invented",
+      "face_crop_from_original_px": [
+        320,
+        293,
+        710,
+        696
+      ]
+    },
+    "ayaan": {
+      "file": "reference/characters/ayaan/ayaan_master_neutral.png",
+      "sha256": "f0ea96074e5d7638de44991be19a78ba4306cd441a6e296371a09026ce5eab89",
+      "status": "candidate_style_review",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        61,
+        272,
+        951,
+        1536
+      ],
+      "3d_status": "not_produced",
+      "provenance_note": "original record preserved; no new exact model/prompt invented",
+      "face_crop_from_original_px": [
+        320,
+        312,
+        710,
+        715
+      ]
+    },
+    "kai": {
+      "file": "reference/characters/kai/kai_master_neutral.png",
+      "sha256": "bf50987100dbb427a142cdcd8e8c6ecad8ac5167b8c33cfd03b662eadbb0730a",
+      "status": "candidate_style_review",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        81,
+        227,
+        943,
+        1536
+      ],
+      "3d_status": "not_produced",
+      "provenance_note": "original record preserved; no new exact model/prompt invented",
+      "face_crop_from_original_px": [
+        320,
+        296,
+        710,
+        699
+      ]
+    },
+    "sage": {
+      "file": "reference/characters/sage/sage_master_neutral.png",
+      "sha256": "8c3173f6228e9d635294e0f8d30fe9cd78bf92ae4eff2108ea90a5ebc2966857",
+      "status": "approved_2d_reference",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        52,
+        224,
+        976,
+        1536
+      ],
+      "3d_status": "not_produced",
+      "provenance_note": "original record preserved; no new exact model/prompt invented",
+      "face_crop_from_original_px": [
+        320,
+        287,
+        710,
+        690
+      ]
+    },
+    "rehan": {
+      "file": "reference/characters/rehan/rehan_master_neutral.png",
+      "sha256": "d351d5f79a019bab8245670dc1713b41ac4600d9e3499fa0c1ec1194fba58522",
+      "status": "replacement_required_identity_only",
+      "canvas": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "alpha_max": 254,
+      "subject_bbox_alpha_ge_128": [
+        20,
+        129,
+        1002,
+        1536
+      ],
+      "3d_status": "not_produced",
+      "provenance_note": "original record preserved; no new exact model/prompt invented",
+      "face_crop_from_original_px": [
+        320,
+        187,
+        710,
+        590
+      ]
+    }
+  }
+}
