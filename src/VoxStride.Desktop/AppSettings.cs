@@ -69,6 +69,10 @@ public sealed class AppSettings
     /// <summary>Twitch co-host: read this channel's chat (anonymously) and react to viewers out loud.</summary>
     public bool TwitchCoHost { get; set; }
     public string? TwitchChannel { get; set; }
+
+    /// <summary>P3 (owner correction 2026-12-02): the browser VoxStride's automation window starts in (edge, chrome, brave,
+    /// vivaldi, opera). Null = Microsoft Edge. Naming a browser in a request switches it for that session only.</summary>
+    public string? PreferredBrowser { get; set; }
     public int LiveScreenCommentSeconds { get; set; } = 90;
     /// <summary>End the live conversation after this many minutes with no words from the user (0 = never). Saves Gemini usage (audit F-13).</summary>
     public int LiveIdleMinutes { get; set; } = 20;

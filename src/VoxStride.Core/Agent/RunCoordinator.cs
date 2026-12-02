@@ -675,6 +675,16 @@ public sealed class RunCoordinator(
                     outputs.Add(new ToolCallOutput(call.CallId, call.Name, ToolResult.Fail("malformed_arguments", perr!).ToProviderJson(), true));
                     continue;
                 }
+                if (registry.TryGet(call.Name, out var defTool))
+                {
+                    args = taskLedger.Enforce(defTool.Definition, args!, out var refusal);   // P3: the user's browser holds for every step
+                    if (refusal is not null)
+                    {
+                        taskLedger.Record(call.Name, args, refusal, defTool.Definition.Mutates);
+                        outputs.Add(new ToolCallOutput(call.CallId, call.Name, refusal.ToProviderJson(), true));
+                        continue;
+                    }
+                }
                 var r = await Step(auth, call.Name, args!, steps, lat, stepNo, ct, call.CallId);
                 var stepMutates = registry.TryGet(call.Name, out var ct0) && ct0.Definition.Mutates;
                 var json = ProviderRedaction.Redact(r.ToProviderJson(stepMutates)); // F-4: no secrets to the provider

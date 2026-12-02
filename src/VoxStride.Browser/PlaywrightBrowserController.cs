@@ -1,18 +1,21 @@
 using System.Text.Json;
 using Microsoft.Playwright;
+using VoxStride.Contracts;
 using VoxStride.Core.Tools;
 
 namespace VoxStride.Browser;
 
 /// <summary>
-/// Visible browser automation in a dedicated persistent profile (never the user's default profile), driving the
-/// installed Microsoft Edge (or Chrome). No cookies, storage or credentials are read. Page content is treated
-/// as untrusted observation only. The user signs in manually when a site requires it.
+/// Visible browser automation in a dedicated persistent profile (never the user's default profile), driving an installed
+/// Chromium browser: Microsoft Edge by default, or the one the user names (P3, owner correction 2026-12-02): Google
+/// Chrome, Brave, Vivaldi or Opera. Each browser has its own VoxStride profile folder. A browser that is missing or can't
+/// be automated is reported, never replaced by another one. No cookies, storage or credentials are read. Page content is
+/// treated as untrusted observation only. The user signs in manually when a site requires it.
 /// </summary>
-public sealed class PlaywrightBrowserController : IBrowserController, IWebAutomation, IAsyncDisposable
+public sealed class PlaywrightBrowserController : IBrowserController, IWebAutomation, IBrowserSelector, IAsyncDisposable
 {
     private readonly string _profileDir;
-    private readonly string _channel;
+    private string _channel;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IPlaywright? _pw;
     private IBrowserContext? _ctx;
@@ -20,7 +23,75 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     public PlaywrightBrowserController(string? profileDir = null, string channel = "msedge")
     {
         _profileDir = profileDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "BrowserProfile");
-        _channel = channel;
+        _channel = BrowserChoice.Normalize(channel) ?? BrowserChoice.Edge;
+    }
+
+    public string ActiveBrowser => _channel;
+
+    /// <summary>Edge keeps the original profile folder (its sign-ins stay); every other browser gets its own.</summary>
+    private string ProfileFor(string browser) => browser == BrowserChoice.Edge ? _profileDir : _profileDir + "-" + browser;
+
+    private static readonly Dictionary<string, string[]> Executables = new()
+    {
+        [BrowserChoice.Brave] = [@"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe", @"%ProgramFiles(x86)%\BraveSoftware\Brave-Browser\Application\brave.exe", @"%LocalAppData%\BraveSoftware\Brave-Browser\Application\brave.exe"],
+        [BrowserChoice.Vivaldi] = [@"%LocalAppData%\Vivaldi\Application\vivaldi.exe", @"%ProgramFiles%\Vivaldi\Application\vivaldi.exe"],
+        [BrowserChoice.Opera] = [@"%LocalAppData%\Programs\Opera\opera.exe", @"%ProgramFiles%\Opera\opera.exe"],
+    };
+
+    private static string? FindExecutable(string browser) =>
+        Executables.TryGetValue(browser, out var list) ? list.Select(Environment.ExpandEnvironmentVariables).FirstOrDefault(File.Exists) : null;
+
+    private async Task<IBrowserContext> LaunchAsync(IPlaywright pw, string browser)
+    {
+        var profile = ProfileFor(browser);
+        Directory.CreateDirectory(profile);
+        var options = new BrowserTypeLaunchPersistentContextOptions
+        {
+            Headless = false,
+            ViewportSize = ViewportSize.NoViewport,
+            Args = ["--start-maximized", "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check"],
+            AcceptDownloads = false,
+        };
+        if (browser is BrowserChoice.Edge or BrowserChoice.Chrome) options.Channel = browser;
+        else options.ExecutablePath = FindExecutable(browser) ?? throw new FileNotFoundException(BrowserChoice.Display(browser) + " isn't installed");
+        var ctx = await pw.Chromium.LaunchPersistentContextAsync(profile, options).ConfigureAwait(false);
+        ctx.Close += (_, _) => { if (ReferenceEquals(_ctx, ctx)) _ctx = null; };
+        Log.Info("browser", $"automation window started in {BrowserChoice.Display(browser)}");
+        return ctx;
+    }
+
+    /// <summary>
+    /// Switches the automation window to <paramref name="browser"/>. The new browser starts first; only when it runs is the
+    /// old window closed, so a failure leaves everything as it was. Never falls back to another browser.
+    /// </summary>
+    public async Task<BrowserSwitch> UseAsync(string browser, CancellationToken ct)
+    {
+        if (browser == BrowserChoice.Firefox)
+            return new BrowserSwitch(false, browser, "browser_cannot_automate", "VoxStride can't work inside Firefox: its page automation works with Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera).");
+        if (browser is not (BrowserChoice.Edge or BrowserChoice.Chrome) && FindExecutable(browser) is null)
+            return new BrowserSwitch(false, browser, "browser_not_installed", $"{BrowserChoice.Display(browser)} isn't installed on this PC (I couldn't find it).");
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (browser == _channel && _ctx is not null) return new BrowserSwitch(true, browser);
+            _pw ??= await Playwright.CreateAsync().ConfigureAwait(false);
+            IBrowserContext started;
+            try { started = await LaunchAsync(_pw, browser).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is PlaywrightException or FileNotFoundException)
+            {
+                var missing = ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("isn't installed", StringComparison.OrdinalIgnoreCase)
+                              || ex.Message.Contains("not installed", StringComparison.OrdinalIgnoreCase);
+                Log.Warn("browser", $"{browser} could not start: {ex.Message.Split('\n')[0]}");
+                return new BrowserSwitch(false, browser, missing ? "browser_not_installed" : "browser_unavailable",
+                    missing ? $"{BrowserChoice.Display(browser)} isn't installed on this PC." : $"{BrowserChoice.Display(browser)} didn't start for VoxStride (it may be updating or blocked).");
+            }
+            var old = _ctx;
+            _ctx = started;
+            _channel = browser;
+            if (old is not null) { try { await old.CloseAsync().ConfigureAwait(false); } catch (PlaywrightException) { } }
+            return new BrowserSwitch(true, browser);
+        }
+        finally { _gate.Release(); }
     }
 
     private async Task<IPage> PageAsync(CancellationToken ct)
@@ -30,26 +101,17 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         {
             if (_ctx is null)
             {
-                Directory.CreateDirectory(_profileDir);
-                _pw = await Playwright.CreateAsync().ConfigureAwait(false);
-                _ctx = await _pw.Chromium.LaunchPersistentContextAsync(_profileDir, new BrowserTypeLaunchPersistentContextOptions
-                {
-                    Channel = _channel,
-                    Headless = false,
-                    ViewportSize = ViewportSize.NoViewport,
-                    Args = ["--start-maximized", "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check"],
-                    AcceptDownloads = false,
-                }).ConfigureAwait(false);
-                _ctx.Close += (_, _) => { _ctx = null; };
+                _pw ??= await Playwright.CreateAsync().ConfigureAwait(false);
+                _ctx = await LaunchAsync(_pw, _channel).ConfigureAwait(false);
             }
             var page = _ctx.Pages.LastOrDefault(p => !p.IsClosed) ?? await _ctx.NewPageAsync().ConfigureAwait(false);
             await page.BringToFrontAsync().ConfigureAwait(false);
             return page;
         }
-        catch (PlaywrightException ex)
+        catch (Exception ex) when (ex is PlaywrightException or FileNotFoundException)
         {
             _ctx = null;
-            throw new InvalidOperationException("Could not start the VoxStride browser window (Microsoft Edge is required): " + ex.Message, ex);
+            throw new InvalidOperationException($"Could not start the VoxStride browser window in {BrowserChoice.Display(_channel)}: " + ex.Message, ex);
         }
         finally { _gate.Release(); }
     }
@@ -155,7 +217,7 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
     }
 
     // ---------------- IWebAutomation (generic browsing) ----------------
-    public string Name => "VoxStride browser";
+    public string Name => "VoxStride browser (" + BrowserChoice.Display(_channel) + ")";
     public bool IsAvailable => true;
 
     public static readonly string PageScript = LoadScript();

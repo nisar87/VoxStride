@@ -53,7 +53,21 @@ public sealed class WebSession(IWebAutomation dedicated, Func<IWebAutomation?>? 
     /// <summary>Which run an observation belongs to (shared with the UI session in the app).</summary>
     public ElementScopes Scopes { get; init; } = new();
 
-    public IWebAutomation Current => userBrowser?.Invoke() is { IsAvailable: true } b ? b : dedicated;
+    /// <summary>
+    /// The browser for the next step: the user's own browser through the extension when it is connected and allowed,
+    /// otherwise VoxStride's own window. P3: once the user named a browser that the extension isn't known to be, the
+    /// dedicated window in THAT browser is used until they name another, so later steps don't drift back.
+    /// </summary>
+    public IWebAutomation Current => !PreferDedicated && userBrowser?.Invoke() is { IsAvailable: true } b ? b : dedicated;
+
+    /// <summary>Set when the user named a browser that only the dedicated window can be (see <see cref="BrowserRequest"/>).</summary>
+    public bool PreferDedicated { get; set; }
+
+    /// <summary>The browser the extension runs in, when it is known (the extension doesn't report it yet: null).</summary>
+    public string? UserBrowserName { get; init; }
+
+    /// <summary>The selector of the dedicated window (switches it between Edge, Chrome, …), when it has one.</summary>
+    public IBrowserSelector? Selector => dedicated as IBrowserSelector;
 
     public void Remember(string scope, WebObservation o)
     {
@@ -134,17 +148,23 @@ public sealed class WebSearchTool(WebSession session) : WebToolBase(session)
 {
     public override ToolDefinition Definition { get; } = new(
         "browser_search",
-        "Search the web for something in the browser (Bing), then use browser_observe to read the results.",
-        Schema.Object(("query", Schema.Str("What to search for", null, 300), true)),
+        "Search the web for something in the browser (Bing), then use browser_observe to read the results. If the user named a browser, pass it in 'browser'.",
+        Schema.Object(("query", Schema.Str("What to search for", null, 300), true), ("browser", BrowserChoice.Parameter(), false)),
         RiskTier.LowReversible, true);
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         ctx.EnsureCanWrite(ct);
+        if (await BrowserRequest.ApplyAsync(args, Session, Session.Selector, ct) is { } refused) return refused;   // P3: never another browser
         var url = new Uri("https://www.bing.com/search?q=" + Uri.EscapeDataString(Str(args, "query")));
         var r = await Session.Current.NavigateAsync(null, url, ct);
-        return Done(r with { Verified = r.Ok && r.Url?.Contains("bing.com/search", StringComparison.OrdinalIgnoreCase) == true }, "Here are the results.");
+        var done = Done(r with { Verified = r.Ok && r.Url?.Contains("bing.com/search", StringComparison.OrdinalIgnoreCase) == true }, "Here are the results.");
+        if (done.ObservedState is JsonObject st) st["browser"] = BrowserRequest.Actual(Session, Session.Selector);
+        return done;
     }
+
+    public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct) =>
+        ValueTask.FromResult(BrowserRequest.Check(args, result) ?? new ToolVerification(result.Verified, result.Outcome));
 }
 
 public sealed class WebClickTool(WebSession session) : WebToolBase(session)

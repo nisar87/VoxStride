@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using VoxStride.Contracts;
+using VoxStride.Core.Execution;
 
 namespace VoxStride.Core.Agent;
 
@@ -197,6 +198,28 @@ public sealed class TaskLedger(TaskRequirements requirements)
 
     /// <summary>More words of the same turn arrived: requirements are read again from the fuller words.</summary>
     public void Update(TaskRequirements fuller) { if (fuller.Any) Requirements = fuller; }
+
+    /// <summary>
+    /// P3: the user's named browser holds for every step of the assignment. A step that can take a browser and names none
+    /// gets the user's; a step that names a different one is refused (the AI must not switch on its own). Returns the
+    /// arguments to use (a copy when changed) or a refusal.
+    /// </summary>
+    public JsonObject Enforce(ToolDefinition def, JsonObject args, out ToolResult? refusal)
+    {
+        refusal = null;
+        if (Requirements.Browser is not { } want || def.ParametersSchema["properties"]?["browser"] is null) return args;
+        var asked = args["browser"] is JsonValue v && v.TryGetValue<string>(out var b) ? Tools.BrowserChoice.Normalize(b) : null;
+        if (asked == want) return args;
+        if (asked is not null)
+        {
+            refusal = ToolResult.Fail("wrong_browser", $"The user asked for {TaskRequirements.BrowserName(want)}, not {TaskRequirements.BrowserName(asked)}. Use browser '{(want == "msedge" ? "edge" : want)}', or ask the user before using another browser.");
+            return args;
+        }
+        var copy = (JsonObject)args.DeepClone();
+        copy["browser"] = want == "msedge" ? "edge" : want;
+        Log.Info("run", $"{def.Name}: the user's browser {want} applied (the model named none)");
+        return copy;
+    }
 
     public void Record(string tool, JsonObject args, ToolResult r, bool mutates)
     {

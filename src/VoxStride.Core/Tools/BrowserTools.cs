@@ -63,8 +63,8 @@ public static class VideoLayout
 public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Core.Policy.UserPermissions? permissions = null, WebSession? web = null) : ToolBase
 {
     public override ToolDefinition Definition { get; } = new(
-        "browser_open_url", "Open an https URL in VoxStride's visible browser window.",
-        Schema.Object(("url", Schema.Str("Absolute https URL", "^https://[^\\s]{3,2000}$", 2048), true)),
+        "browser_open_url", "Open an https URL in VoxStride's visible browser window. If the user named a browser (\"in Chrome\"), pass it in 'browser': the page then opens and is worked on in that browser, never another.",
+        Schema.Object(("url", Schema.Str("Absolute https URL", "^https://[^\\s]{3,2000}$", 2048), true), ("browser", BrowserChoice.Parameter(), false)),
         RiskTier.LowReversible, true);
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
@@ -95,6 +95,8 @@ public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Cor
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        var selector = web?.Selector ?? browser as IBrowserSelector;
+        if (await BrowserRequest.ApplyAsync(args, web, selector, ct) is { } refused) return refused;   // P3: never another browser
         if (web is { } w && w.Current is { } target && target is not IBrowserController)
         {
             // The user's own browser (extension): navigate the active tab there.
@@ -105,11 +107,13 @@ public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Cor
         }
         var page = await browser.OpenUrlAsync(new Uri(Str(args, "url")), ct);
         ctx.Items["page"] = page;
-        return ToolResult.Ok(new JsonObject { ["url"] = page.Url, ["title"] = page.Title }, $"I've opened {page.Title}.", false);
+        var used = selector?.ActiveBrowser;
+        return ToolResult.Ok(new JsonObject { ["url"] = page.Url, ["title"] = page.Title, ["browser"] = used }, $"I've opened {page.Title}" + (used is null ? "." : $" in {BrowserChoice.Display(used)}."), false);
     }
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
     {
+        if (BrowserRequest.Check(args, result) is { } wrongBrowser) return ValueTask.FromResult(wrongBrowser);
         var page = (PageState)ctx.Items["page"];
         var want = new Uri(Str(args, "url"));
         var ok = Uri.TryCreate(page.Url, UriKind.Absolute, out var got) && SameSite(want.Host, got.Host);
@@ -125,11 +129,13 @@ public sealed class YouTubePlayTool(IBrowserController browser) : ToolBase
         Schema.Object(
             ("query", Schema.Str("Search text", null, 200), true),
             ("row", Schema.Int("Visible row, 1 = top", 1, 10), true),
-            ("position", Schema.Int("Position within the row, 1 = leftmost", 1, 10), true)),
+            ("position", Schema.Int("Position within the row, 1 = leftmost", 1, 10), true),
+            ("browser", BrowserChoice.Parameter(), false)),
         RiskTier.LowReversible, true);
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
+        if (await BrowserRequest.ApplyAsync(args, null, browser as IBrowserSelector, ct) is { } refused) return refused;   // P3
         var cards = await browser.YouTubeSearchAsync(Str(args, "query"), ct);
         var sel = VideoLayout.Select(cards, Int(args, "row", 1), Int(args, "position", 1));
         if (sel.Selected is null)
@@ -141,11 +147,12 @@ public sealed class YouTubePlayTool(IBrowserController browser) : ToolBase
         var play = await browser.OpenVideoAndVerifyAsync(sel.Selected, ct);
         ctx.Items["play"] = play;
         ctx.Items["card"] = sel.Selected;
-        return ToolResult.Ok(new JsonObject { ["title"] = play.Title, ["url"] = play.Url, ["playing"] = play.Playing }, play.Playing ? $"Now playing \"{sel.Selected.Title}\"." : $"I opened \"{sel.Selected.Title}\", but it didn't start playing — you may need to click play.", false);
+        return ToolResult.Ok(new JsonObject { ["title"] = play.Title, ["url"] = play.Url, ["playing"] = play.Playing, ["browser"] = (browser as IBrowserSelector)?.ActiveBrowser }, play.Playing ? $"Now playing \"{sel.Selected.Title}\"." : $"I opened \"{sel.Selected.Title}\", but it didn't start playing — you may need to click play.", false);
     }
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
     {
+        if (BrowserRequest.Check(args, result) is { } wrongBrowser) return ValueTask.FromResult(wrongBrowser);
         var play = (PlaybackState)ctx.Items["play"];
         var card = (VideoCard)ctx.Items["card"];
         var sameVideo = VideoId(play.Url) is { } a && a == VideoId(card.Href);
@@ -166,21 +173,23 @@ public sealed class ChatGptDraftTool(IBrowserController browser) : ToolBase
     public override ToolDefinition Definition { get; } = new(
         "browser_chatgpt_draft",
         "Open chatgpt.com in VoxStride's browser and type a prompt into the message box WITHOUT sending it. The user reviews and sends it themselves. The user handles sign-in.",
-        Schema.Object(("prompt", Schema.Str("Prompt text to draft", null, 8000), true)),
+        Schema.Object(("prompt", Schema.Str("Prompt text to draft", null, 8000), true), ("browser", BrowserChoice.Parameter(), false)),
         RiskTier.LowReversible, true);
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         ctx.EnsureCanWrite(ct);
+        if (await BrowserRequest.ApplyAsync(args, null, browser as IBrowserSelector, ct) is { } refused) return refused;   // P3
         var (drafted, readBack) = await browser.ChatGptDraftAsync(Str(args, "prompt"), ct);
         ctx.Items["readBack"] = readBack;
         return drafted
-            ? ToolResult.Ok(new JsonObject { ["submitted"] = false, ["characters"] = readBack.Length }, "I've typed your prompt into ChatGPT but haven't sent it. Have a look and press Enter when you're happy.", false)
+            ? ToolResult.Ok(new JsonObject { ["submitted"] = false, ["characters"] = readBack.Length, ["browser"] = (browser as IBrowserSelector)?.ActiveBrowser }, "I've typed your prompt into ChatGPT but haven't sent it. Have a look and press Enter when you're happy.", false)
             : ToolResult.Fail("draft_failed", "Could not find the ChatGPT message box. You may need to sign in first in the VoxStride browser window.");
     }
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
     {
+        if (BrowserRequest.Check(args, result) is { } wrongBrowser) return ValueTask.FromResult(wrongBrowser);
         var ok = EditorWriteTool.Normalize((string)ctx.Items["readBack"]).Contains(EditorWriteTool.Normalize(Str(args, "prompt")), StringComparison.Ordinal);
         return ValueTask.FromResult(new ToolVerification(ok, ok ? ToolOutcome.Success : ToolOutcome.Partial));
     }

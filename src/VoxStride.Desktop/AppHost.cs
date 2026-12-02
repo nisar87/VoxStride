@@ -184,7 +184,7 @@ public sealed class AppHost : IAsyncDisposable
         var time = TimeProvider.System;
         var drives = new SystemDriveInfoSource();
         FileServices = new FileToolServices(new WindowsKnownFolders(), new ManifestStore(time), new MoveExecutor(Store, time), new OrganizationPlanner(time), new TempCleaner(time), new WindowsFileRemover(), drives);
-        Browser = new PlaywrightBrowserController();
+        Browser = new PlaywrightBrowserController(channel: Core.Tools.BrowserChoice.Normalize(Settings.PreferredBrowser) ?? Core.Tools.BrowserChoice.Edge);
         var controller = new WindowsAppController();
 
         Permissions = new UserPermissions(() => settings.BlockedApps, () => settings.BlockedSites, () => settings.ScreenCapture);

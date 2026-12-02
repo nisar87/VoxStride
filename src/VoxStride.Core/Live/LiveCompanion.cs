@@ -980,7 +980,18 @@ public sealed class LiveCompanion : IAsyncDisposable
                 if (ok is null) return (Error("approval_declined", "The user said no (or didn't answer). Nothing was changed."), null);
             }
 
-            var r = await _broker.DispatchAsync(new ToolRequest(auth.RunId, step, $"{auth.RunId:N}-{call.Id}-{call.Name}", 1, call.Name, call.Args, call.Id), auth, ct).ConfigureAwait(false);
+            var callArgs = call.Args;
+            if (ledger is not null)
+            {
+                ToolResult? refusal;
+                lock (_gate) callArgs = ledger.Enforce(tool.Definition, call.Args, out refusal);   // P3: the user's browser holds
+                if (refusal is not null)
+                {
+                    lock (_gate) ledger.Record(call.Name, call.Args, refusal, mutates);
+                    return (Error(refusal.ErrorCode!, refusal.Message!), null);
+                }
+            }
+            var r = await _broker.DispatchAsync(new ToolRequest(auth.RunId, step, $"{auth.RunId:N}-{call.Id}-{call.Name}", 1, call.Name, callArgs, call.Id), auth, ct).ConfigureAwait(false);
             ToolFinished?.Invoke(call.Name, r.Outcome == ToolOutcome.Success && (r.Verified || !mutates), mutates); // only a verified change counts as done
             if (mutates)
             {
@@ -1011,7 +1022,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             if ((r.Outcome == ToolOutcome.Partial && !r.Verified) || r.Outcome == ToolOutcome.Unknown) response["note"] = ToolResult.UnconfirmedNote; // S-07: never retried, never "done"
             if (ledger is not null)
             {
-                lock (_gate) ledger.Record(call.Name, call.Args, r, mutates);
+                lock (_gate) ledger.Record(call.Name, callArgs, r, mutates);
                 if (ledger.Requirements.Any) lock (_gate) response["task"] = ledger.ToJson();   // P5: the AI sees the whole assignment, not one call
             }
             if (r.ObservedState is not null)
