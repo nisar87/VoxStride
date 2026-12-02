@@ -86,25 +86,30 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
             var programs = Path.Combine(root, "Programs");
             if (!Directory.Exists(programs)) continue;
             var e0 = Stopwatch.GetTimestamp();
-            long inner = 0;
-            foreach (var lnk in Directory.EnumerateFiles(programs, "*.lnk", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 4 }))
+            var links = Directory.EnumerateFiles(programs, "*.lnk", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 4 }).ToList();
+            enumTicks += Stopwatch.GetTimestamp() - e0;
+            // finding 1 (startup): shortcut targets are read by Windows' own shell-link object, in parallel (each call makes
+            // its own object; 2-4 workers); results are then processed one by one in the original order, so the catalogue,
+            // its ordering and every launch-policy check are exactly as before.
+            var r0 = Stopwatch.GetTimestamp();
+            var targets = new string?[links.Count];
+            Parallel.For(0, links.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 2, 4), CancellationToken = ct },
+                i => targets[i] = ShellLink.ResolveTarget(links[i]));
+            resolveTicks += Stopwatch.GetTimestamp() - r0;
+            for (var li = 0; li < links.Count; li++)
             {
-                var i0 = Stopwatch.GetTimestamp();
+                var lnk = links[li];
                 ct.ThrowIfCancellationRequested();
                 shortcuts++;
-                var r0 = Stopwatch.GetTimestamp();
-                var target = ShellLink.ResolveTarget(lnk);
-                resolveTicks += Stopwatch.GetTimestamp() - r0;
+                var target = targets[li];
                 var name = Path.GetFileNameWithoutExtension(lnk);
-                if (target is not null && Blocked(name, target, [])) { inner += Stopwatch.GetTimestamp() - i0; continue; }
+                if (target is not null && Blocked(name, target, [])) continue;
                 // the target's file name becomes an alias only when it is a real name ("setup", "launcher" are not)
                 var exeName = target is null ? null : Path.GetFileNameWithoutExtension(target);
                 var a0 = Stopwatch.GetTimestamp();
                 Add(name, lnk, "startmenu", exeName is null || GenericExeNames.Contains(exeName) ? [] : [exeName]);
                 addTicks += Stopwatch.GetTimestamp() - a0;
-                inner += Stopwatch.GetTimestamp() - i0;
             }
-            enumTicks += Stopwatch.GetTimestamp() - e0 - inner;   // directory walking only
         }
 
         var p0 = Stopwatch.GetTimestamp();

@@ -56,7 +56,7 @@ public static partial class AppLaunchPolicy
             var file = FileName(target).TrimEnd('.', ' ');
             names.Add(file);
             if (DeniedExecutables.Contains(StripExe(file))) return true;
-            if (InstallerWord().IsMatch(StripExe(file))) return true;                       // OneDriveSetup.exe, unins000.exe
+            if (MayBeInstallerWord(StripExe(file)) && InstallerWord().IsMatch(StripExe(file))) return true;   // OneDriveSetup.exe, unins000.exe
             if (DeniedExtensions.Contains(Path.GetExtension(file))) return true;              // ordinal, case-insensitive (invariant)
             if (InterpreterFolder().IsMatch(target.Replace('/', '\\'))) return true;
         }
@@ -65,7 +65,7 @@ public static partial class AppLaunchPolicy
             var n = n0.Trim().ToLowerInvariant();
             if (n.Length == 0) continue;
             if (DeniedNames.Contains(n) || DeniedExecutables.Contains(StripExe(n))) return true;
-            if (InstallerWord().IsMatch(n)) return true;                                    // "Visual Studio Installer", "Uninstall X"
+            if (MayBeInstallerWord(n) && InstallerWord().IsMatch(n)) return true;          // "Visual Studio Installer", "Uninstall X"
             if (DeniedPhrase().IsMatch(n)) return true;
         }
         return false;
@@ -76,6 +76,21 @@ public static partial class AppLaunchPolicy
         var i = Math.Max(path.LastIndexOf('\\'), path.LastIndexOf('/'));
         return i >= 0 ? path[(i + 1)..] : path;
     }
+
+    /// <summary>
+    /// Finding 1 (startup): every alternative of <see cref="InstallerWord"/> contains "setup", "install", "unins" or "update"
+    /// (case-insensitive), so ASCII text without any of them cannot match and skips the regex. Same result, less work per
+    /// Start-menu shortcut; <c>AppLaunchPolicyPrefilterTests</c> checks the equivalence.
+    /// </summary>
+    internal static bool MayBeInstallerWord(string s) =>
+        // non-ASCII text always goes to the regex: its case folding equates some other letters with ASCII ones (e.g. U+017F
+        // long s with "s", U+212A Kelvin with "k"), which an ordinal comparison would not
+        !System.Text.Ascii.IsValid(s)
+        || s.Contains("setup", StringComparison.OrdinalIgnoreCase) || s.Contains("install", StringComparison.OrdinalIgnoreCase)
+        || s.Contains("unins", StringComparison.OrdinalIgnoreCase) || s.Contains("update", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The regex alone (for the equivalence test).</summary>
+    internal static bool InstallerWordMatches(string s) => InstallerWord().IsMatch(s);
 
     private static string StripExe(string s) => s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? s[..^4] : s;
 
