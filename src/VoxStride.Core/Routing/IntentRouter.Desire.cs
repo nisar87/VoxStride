@@ -71,6 +71,7 @@ public sealed partial class IntentRouter
             return AppNameTransliteration.Resolve(apps, name) is { } u && !AppLaunchPolicy.IsDenied(u, out _) ? new LaunchAppRecipe(u) : null;
         if (name.Any(w => Regex.IsMatch(w, @"[^a-z0-9+#.\-]"))) return null; // other scripts or symbols
         var res = apps.Resolve(n);
+        if (res.Approximate) return null;   // P4: close spellings go to the reasoning step, never straight to a launch
         if (res.App is not null) return AppLaunchPolicy.IsDenied(res.App, out _) ? null : new LaunchAppRecipe(res.App);
         if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
         return null;

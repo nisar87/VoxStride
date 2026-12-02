@@ -16,9 +16,16 @@ public interface IAppCatalog
     IReadOnlyList<AppEntry> Snapshot();
     /// <summary>Resolves a spoken/typed name to exactly one app, or returns candidates when ambiguous.</summary>
     AppResolution Resolve(string name);
+
+    /// <summary>
+    /// P4: like <see cref="Resolve"/>, but when the catalogue doesn't know the name it also looks further: the Desktop
+    /// (user, public, OneDrive), installed programs, and <paramref name="folder"/> when the user said where the app is.
+    /// </summary>
+    AppResolution Find(string name, string? folder = null) => Resolve(name);
 }
 
-public sealed record AppResolution(AppEntry? App, IReadOnlyList<AppEntry> Candidates);
+/// <param name="Approximate">Resolved by a close spelling, not the exact name (the result says which app was taken).</param>
+public sealed record AppResolution(AppEntry? App, IReadOnlyList<AppEntry> Candidates, bool Approximate = false);
 
 public interface IAppController
 {
@@ -30,23 +37,35 @@ public sealed class LaunchAppTool(IAppCatalog catalog, IAppController controller
 {
     public override ToolDefinition Definition { get; } = new(
         "apps_launch",
-        "Open (or focus) an installed application by name. Only apps found in the local installed-app catalog can be opened.",
-        Schema.Object(("name", Schema.Str("App name as the user said it, e.g. 'Notepad++'", null, 80), true)),
+        "Open (or focus) an application by name: installed apps, Start menu and Desktop shortcuts (also an app you read under a desktop icon on screen), close spellings of the name. " +
+        "If the user says where the app is (a folder, a USB drive), pass it in 'folder'. A program that no installer registered (portable) is opened only after the user approves it.",
+        Schema.Object(
+            ("name", Schema.Str("App name as the user said it (or as written under its icon), e.g. 'Notepad++'", null, 80), true),
+            ("folder", Schema.Str("Folder the user said the app is in, e.g. 'D:\\Tools' or 'Desktop' (optional)", null, 260), false)),
         RiskTier.LowReversible, true);
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
-        var r = catalog.Resolve(Str(args, "name"));
+        var folder = args["folder"]?.GetValue<string>() is { Length: > 0 } f ? f : null;
+        var r = catalog.Find(Str(args, "name"), folder);
         if (r.App is null)
             return ValueTask.FromResult(r.Candidates.Count > 0
-                ? ToolValidation.Invalid("ambiguous_app", "Which one: " + string.Join(", ", r.Candidates.Take(5).Select(c => c.DisplayName)) + "?")
-                : ToolValidation.Invalid("app_not_found", catalog.IsReady ? $"I couldn't find an app called {Str(args, "name")} on this PC." : "The app list is still loading. Try again in a moment."));
+                ? ToolValidation.Invalid("ambiguous_app", "Which one: " + string.Join(", ", r.Candidates.Take(5).Select(c => c.DisplayName + (c.Source is AppDiscovery.Desktop ? " (desktop shortcut)" : c.Source is AppDiscovery.Portable ? $" ({Path.GetDirectoryName(c.LaunchTarget)})" : ""))) + "?")
+                : ToolValidation.Invalid("app_not_found", catalog.IsReady
+                    ? $"I couldn't find an app called {Str(args, "name")}: I looked in the Start menu, installed programs and the Desktop{(folder is null ? "" : " and " + folder)}. If you know the folder it's in, tell me; or read its name under its icon on screen."
+                    : "The app list is still loading. Try again in a moment."));
         // Shells, interpreters, automation tools and installers: never, whoever asks (router, model, workflow, task).
         if (AppLaunchPolicy.IsDenied(r.App, out var denied))
             return ValueTask.FromResult(ToolValidation.Invalid("app_not_launchable", denied));
         if (!(permissions ?? VoxStride.Core.Policy.UserPermissions.Default).AppAllowed(r.App.DisplayName, r.App.LaunchTarget, out var why))
             return ValueTask.FromResult(ToolValidation.Invalid("app_blocked_by_user", why));
         ctx.Items["app"] = r.App;
+        ctx.Items["approximate"] = r.Approximate;
+        if (r.App.Source == AppDiscovery.Portable)
+            // a program file no installer registered: the user sees the exact file before it runs (Windows' own checks still apply)
+            return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "apps.launch_unregistered",
+                InvokeUiTool.OrganizationPlannerDigest(r.App.LaunchTarget), $"Open {r.App.DisplayName}?",
+                [$"Program: {Path.GetFileName(r.App.LaunchTarget)}", $"Folder: {Path.GetDirectoryName(r.App.LaunchTarget)}", "It isn't a registered installed app (a portable program)."], RiskTier.Moderate)));
         return ValueTask.FromResult(ToolValidation.Valid());
     }
 
@@ -57,7 +76,9 @@ public sealed class LaunchAppTool(IAppCatalog catalog, IAppController controller
         var w = await controller.LaunchAsync(app, TimeSpan.FromSeconds(10), ct);
         if (w is null) return new ToolResult(ToolOutcome.Unknown, null, "no_window", $"{app.DisplayName} was started but no window appeared yet.", false, false, [], null, TimeSpan.Zero);
         ctx.Items["window"] = w;
-        return ToolResult.Ok(new JsonObject { ["app"] = app.DisplayName, ["processId"] = w.ProcessId, ["windowTitle"] = w.Title }, $"{app.DisplayName} is open.", false);
+        var approx = ctx.Items.TryGetValue("approximate", out var ap) && ap is true;
+        return ToolResult.Ok(new JsonObject { ["app"] = app.DisplayName, ["processId"] = w.ProcessId, ["windowTitle"] = w.Title, ["foundIn"] = app.Source, ["closestMatch"] = approx },
+            approx ? $"{app.DisplayName} is open (the closest match to \"{Str(args, "name")}\")." : $"{app.DisplayName} is open.", false);
     }
 
     public override async ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)

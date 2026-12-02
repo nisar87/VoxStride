@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using VoxStride.Contracts;
 using VoxStride.Core.Tools;
 
 namespace VoxStride.Windows;
@@ -157,33 +158,100 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
         return ResolveIn(_apps, name);
     }
 
-    internal static AppResolution ResolveIn(IReadOnlyList<AppEntry> apps, string name)
-    {
-        var n = Simplify(name.Trim().ToLowerInvariant());
-        n = Regex.Replace(n, @"^(the|my)\s+", "");
-        n = Regex.Replace(n, @"\s+(app|application|program)$", "");
-        if (n.Length == 0) return new AppResolution(null, []);
-        if (n is "notepad plus plus" or "notepad plus" or "notepad ++") n = "notepad++";
-        if (BlockedNames.Contains(n) || BlockedNames.Contains(n.Replace(".exe", "", StringComparison.OrdinalIgnoreCase))) return new AppResolution(null, []);
+    internal static AppResolution ResolveIn(IReadOnlyList<AppEntry> apps, string name) =>
+        AppResolver.Resolve(apps, name, n => BlockedNames.Contains(n));
 
-        var exact = apps.Where(a => a.Aliases.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
-        if (exact.Count == 1) return new AppResolution(exact[0], exact);
-        if (exact.Count > 1)
-        {
-            var byName = exact.Where(a => Simplify(a.DisplayName.ToLowerInvariant()) == n).ToList();
-            return byName.Count == 1 ? new AppResolution(byName[0], exact) : new AppResolution(null, exact);
-        }
-        var prefix = apps.Where(a => a.Aliases.Any(x => x.StartsWith(n + " ", StringComparison.OrdinalIgnoreCase))).ToList();
-        if (prefix.Count == 1) return new AppResolution(prefix[0], prefix);
-        if (prefix.Count > 1) return new AppResolution(null, prefix);
-        return new AppResolution(null, []);
+    internal static string Simplify(string s) => AppResolver.Simplify(s);
+
+    // ---------------- P4 (owner correction 2026-12-02): when the quick catalogue misses ----------------
+
+    private volatile IReadOnlyList<AppEntry> _extended = [];
+    private DateTime _extendedAt = DateTime.MinValue;
+
+    /// <summary>
+    /// The catalogue first; when it has no match, the Desktop (user, public and a OneDrive Desktop), installed programs
+    /// (Windows' uninstall list: their program file) and a folder the user named. Built on demand, never at start-up
+    /// (the start-up time gate), and kept for 10 minutes.
+    /// </summary>
+    public AppResolution Find(string name, string? folder = null)
+    {
+        var quick = Resolve(name);
+        if (quick.App is not null || quick.Candidates.Count > 0 && folder is null) return quick;
+        if (DateTime.UtcNow - _extendedAt > TimeSpan.FromMinutes(10)) RebuildExtended();
+        var pool = _apps.Concat(_extended).ToList();
+        if (folder is not null && FolderRoot(folder) is { } root)
+            pool.AddRange(AppDiscovery.Scan([(root, AppDiscovery.Desktop, 3)], ShellLink.ResolveTarget, IsBlocked));
+        var r = ResolveIn(pool, name);
+        Log.Info("apps", $"find '{Log.Text(name, 60)}' folder={(folder is null ? "-" : "given")} quick={(quick.App is null ? quick.Candidates.Count + " candidates" : "hit")} wider={(r.App is null ? r.Candidates.Count + " candidates" : r.App.Source)} approximate={r.Approximate}");
+        return r;
     }
 
-    internal static string Simplify(string s)
+    private void RebuildExtended()
     {
-        s = Regex.Replace(s, @"\s*\((x64|x86|64-bit|32-bit|user|preview)\)", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"\s+\d+(\.\d+)*$", "");
-        return Regex.Replace(s, @"\s+", " ").Trim();
+        var sw = Stopwatch.StartNew();
+        var roots = new List<(string, string, int)>();
+        foreach (var d in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),             // follows a redirected (OneDrive) Desktop
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+            Environment.GetEnvironmentVariable("OneDrive") is { Length: > 0 } od ? Path.Combine(od, "Desktop") : "",
+            Environment.GetEnvironmentVariable("OneDriveConsumer") is { Length: > 0 } oc ? Path.Combine(oc, "Desktop") : "",
+            Environment.GetEnvironmentVariable("OneDriveCommercial") is { Length: > 0 } ob ? Path.Combine(ob, "Desktop") : "",
+        }.Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            roots.Add((d, AppDiscovery.Desktop, 1));
+        var list = AppDiscovery.Scan(roots, ShellLink.ResolveTarget, IsBlocked);
+        list.AddRange(InstalledPrograms());
+        _extended = list;
+        _extendedAt = DateTime.UtcNow;
+        Log.Info("apps", $"wider app search built: {list.Count} entries ({list.Count(a => a.Source == AppDiscovery.Desktop)} desktop shortcuts, {list.Count(a => a.Source == AppDiscovery.Portable)} program files, {list.Count(a => a.Source == AppDiscovery.Installed)} installed) in {sw.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>Installed programs from Windows' uninstall list: their display name and main program file (DisplayIcon).</summary>
+    private static List<AppEntry> InstalledPrograms()
+    {
+        var list = new List<AppEntry>();
+        foreach (var (hive, path) in new[]
+        {
+            (Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        })
+        {
+            using var key = hive.OpenSubKey(path);
+            if (key is null) continue;
+            foreach (var sub in key.GetSubKeyNames())
+            {
+                using var k = key.OpenSubKey(sub);
+                if (k?.GetValue("DisplayName") is not string name || name.Length == 0 || k.GetValue("SystemComponent") is 1) continue;
+                var icon = (k.GetValue("DisplayIcon") as string ?? "").Split(',')[0].Trim().Trim('"');
+                if (!icon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(icon)) continue;
+                var file = Path.GetFileNameWithoutExtension(icon);
+                if (file.Contains("unins", StringComparison.OrdinalIgnoreCase) || file.Contains("setup", StringComparison.OrdinalIgnoreCase) || file.Contains("install", StringComparison.OrdinalIgnoreCase)) continue;
+                var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { name.ToLowerInvariant(), Simplify(name.ToLowerInvariant()) };
+                if (!GenericExeNames.Contains(file)) aliases.Add(file.ToLowerInvariant());
+                if (IsBlocked(name, icon, aliases)) continue;
+                list.Add(new AppEntry(AppDiscovery.Installed + ":" + icon.ToLowerInvariant(), name, icon, aliases.ToList(), AppDiscovery.Installed));
+            }
+        }
+        return list;
+    }
+
+    /// <summary>A folder the user named: a known folder word or an existing local path, never a system folder.</summary>
+    private static string? FolderRoot(string folder)
+    {
+        var f = folder.Trim().Trim('"');
+        var known = f.ToLowerInvariant() switch
+        {
+            "desktop" => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            "documents" => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "downloads" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+            _ => null,
+        };
+        var path = known ?? (Path.IsPathFullyQualified(f) ? Path.GetFullPath(f) : null);
+        if (path is null || !Directory.Exists(path)) return null;
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (path.StartsWith(win, StringComparison.OrdinalIgnoreCase)) return null;
+        return path;
     }
 }
 

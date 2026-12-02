@@ -150,6 +150,7 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
             if (name.EndsWith(" plus", StringComparison.Ordinal)) return null;     // "notepad plus": Notepad or Notepad++? defer
             if (DriveLetter(name) is not null || name.Contains("drive", StringComparison.Ordinal) || name.Contains("folder", StringComparison.Ordinal) || name.Contains("file", StringComparison.Ordinal)) return null;
             var res = apps.Resolve(name);
+            if (res.Approximate) return null;   // P4: a close spelling is never launched by the quick router; the reasoning step names it
             if (res.App is not null) return AppLaunchPolicy.IsDenied(res.App, out _) ? null : new LaunchAppRecipe(res.App);
             if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
             return null;
