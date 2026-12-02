@@ -24,15 +24,16 @@ public interface IFileOpener
 /// </summary>
 public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = null) : FileOpsToolBase(scope)
 {
-    public static readonly string[] Formats = ["xlsx", "csv", "txt", "md", "html", "docx", "pptx"];
+    public static readonly string[] Formats = ["xlsx", "csv", "txt", "md", "html", "docx", "pptx", "pdf"];
     /// <summary>Where it is saved when no folder is given (task write checks use it too: <see cref="FileScope.ImplicitTargetFolders"/>).</summary>
     public const string DefaultFolder = "Documents";
 
     public override ToolDefinition Definition { get; } = new(
         "files_create_document",
-        "Create a NEW document and (by default) open it: an Excel spreadsheet (xlsx) or CSV from rows (or several xlsx 'sheets'), a Word document (docx) or text/Markdown/HTML file from text, " +
-        "or a PowerPoint deck (pptx) from 'slides'. Use this for requests like 'put the weather for France in an Excel sheet'. First row of 'rows' is the header. " +
-        "For docx, text lines starting with '# ', '## ', '### ' are headings, '- ' bullets, '| a | b |' table rows (a '|---|' line ends the header row), **bold** works inside lines. " +
+        "Create ONE NEW document and (by default) open it: an Excel spreadsheet (xlsx) or CSV from rows (or several xlsx 'sheets'), a Word document (docx), a PDF (pdf) or text/Markdown/HTML file from text, " +
+        "or a PowerPoint deck (pptx) from 'slides'. Use the format the user asked for (PDF means format 'pdf', never docx instead); for several files (e.g. one per city) call it once per file, each with its own content. " +
+        "Use this for requests like 'put the weather for France in an Excel sheet'. First row of 'rows' is the header. " +
+        "For docx and pdf, text lines starting with '# ', '## ', '### ' are headings, '- ' bullets, '| a | b |' table rows (a '|---|' line ends the header row), **bold** works inside lines. " +
         "For xlsx, add a native Excel chart (column, bar, line or pie) with 'chart' (or per sheet), naming the label column and the number columns by their header text. For xlsx, set formulas=true to make cells starting with '=' plain calculation formulas (SUM, AVERAGE, MIN, MAX, ROUND, IF…). Never overwrites existing files.",
         Schema.Object(
             ("folder", Schema.Str("Where to save it, e.g. 'Desktop' or 'Documents\\\\Reports' (default Documents)", null, 400), false),
@@ -46,12 +47,12 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                 ("chart", ChartSchema(), false)), 20), false),
             ("chart", ChartSchema(), false),
             ("formulas", Schema.Bool("xlsx: cells starting with '=' are formulas (default false: they stay text)"), false),
-            ("title", Schema.Str("docx: document title shown at the top", null, 200), false),
+            ("title", Schema.Str("docx/pdf: document title shown at the top", null, 200), false),
             ("slides", Schema.Array("pptx slides", Schema.Object(
                 ("title", Schema.Str("Slide title", null, 200), true),
                 ("bullets", Schema.Array("Bullet points", Schema.Str("Bullet", null, 500), 12), false),
                 ("notes", Schema.Str("Speaker notes", null, 4000), false)), 60), false),
-            ("text", Schema.Str("Content for docx/txt/md/html", null, 200_000), false),
+            ("text", Schema.Str("Content for docx/pdf/txt/md/html", null, 200_000), false),
             ("open", Schema.Bool("Open it after creating (default true)"), false)),
         RiskTier.LowReversible, true);
 
@@ -84,7 +85,10 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         else if (args["chart"] is not null || args["sheets"] is JsonArray { Count: > 0 } cs && cs.Any(x => x?["chart"] is not null))
             return Invalid("chart_invalid", "Charts can only be added to xlsx workbooks.");
         if (format == "csv" && rows.Count == 0) return Invalid("no_rows", "A spreadsheet needs at least one row.");
-        if (format is "txt" or "md" or "html" or "docx" && string.IsNullOrWhiteSpace(args["text"]?.GetValue<string>())) return Invalid("no_text", "No text was given for the document.");
+        if (format is "txt" or "md" or "html" or "docx" or "pdf" && string.IsNullOrWhiteSpace(args["text"]?.GetValue<string>())) return Invalid("no_text", "No text was given for the document.");
+        // P2: say it plainly before anything is written, instead of producing another format or dropping letters
+        if (format == "pdf" && PdfWriter.Unsupported((args["title"]?.GetValue<string>() ?? "") + "\n" + args["text"]!.GetValue<string>()) is { Length: > 0 } bad)
+            return Invalid("pdf_script_unsupported", $"I can't put these characters in a PDF yet: {bad}. VoxStride's PDF writer handles Latin-script text (English, Roman Urdu); Urdu script, emoji and other scripts need a Word document (docx). Tell the user this and ask which they prefer; don't switch format on your own.");
         if (format == "pptx" && Slides(args).Count == 0) return Invalid("no_slides", "A presentation needs at least one slide.");
         if (format == "xlsx" && Bool(args, "formulas", false))
             foreach (var s in sheets)
@@ -122,6 +126,12 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
                     bytes = b; ctx.Items["expected"] = expected;
                     break;
                 }
+            case "pdf":
+                {
+                    var (b, expected) = PdfWriter.Build(args["text"]!.GetValue<string>(), args["title"]?.GetValue<string>());
+                    bytes = b; ctx.Items["expected"] = expected;
+                    break;
+                }
             case "pptx":
                 {
                     var (b, expected) = PptxWriter.Build(Slides(args));
@@ -151,7 +161,7 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         // HTML is never opened automatically: a page written from untrusted content could run scripts (audit F-11).
         if (args["open"]?.GetValue<bool>() != false && opener is not null && format != "html")
             opened = await opener.OpenAsync(target, ct);
-        var what = format switch { "xlsx" => "Excel sheet", "docx" => "Word document", "pptx" => "PowerPoint deck", _ => format.ToUpperInvariant() + " file" };
+        var what = format switch { "xlsx" => "Excel sheet", "docx" => "Word document", "pptx" => "PowerPoint deck", "pdf" => "PDF", _ => format.ToUpperInvariant() + " file" };
         var state = new JsonObject { ["path"] = target, ["opened"] = opened };
         if (format is "xlsx" or "csv") state["rows"] = format == "xlsx" ? sheets.Sum(s => s.Rows.Count) : rows.Count;
         if (format == "pptx") state["slides"] = Slides(args).Count;
@@ -168,7 +178,13 @@ public sealed class CreateDocumentTool(FileScope scope, IFileOpener? opener = nu
         {
             try
             {
-                if (format is "docx" or "pptx")
+                if (format == "pdf")
+                {
+                    // P2: a real PDF (header, structure and text all parse with VoxStride's own reader) with the exact content
+                    if (!File.ReadAllBytes(target).AsSpan().StartsWith("%PDF-"u8)) problems.Add("the file is not a PDF");
+                    else problems.AddRange(PdfWriter.Check(DocumentReader.Read(target, null, ct), (List<ExpectedBlock>)ctx.Items["expected"]));
+                }
+                else if (format is "docx" or "pptx")
                     problems.AddRange(CheckBlocks(DocumentReader.Read(target, null, ct), (List<ExpectedBlock>)ctx.Items["expected"], format));
                 else if (format == "xlsx")
                 {

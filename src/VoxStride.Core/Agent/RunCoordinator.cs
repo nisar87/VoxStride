@@ -515,6 +515,10 @@ public sealed class RunCoordinator(
             user.AppendLine("This turn ended with a pause, not an explicit go-ahead: you may only read information and answer. If the user asked for a change to their PC, don't attempt it; briefly say what you'd do and ask them to say \"VoxStride, execute\" to confirm.");
         user.Append("Instruction: ").Append(command.FinalizedTranscript);
         conv.AddUserText(user.ToString());
+        // P5 (owner correction 2026-12-02): what the whole assignment needs (format, number of files, items, folder,
+        // browser), checked after every step and shown to the model with each tool result
+        var taskLedger = new TaskLedger(TaskRequirements.Extract(command.FinalizedTranscript));
+        if (taskLedger.Requirements.Any) Log.Info("run", $"run {auth.RunId.ToString("N")[..8]} requirements: {taskLedger.Requirements.Describe()}");
         contextChars += user.Length;
         var owner = SafeOwner(command);
 
@@ -672,7 +676,11 @@ public sealed class RunCoordinator(
                     continue;
                 }
                 var r = await Step(auth, call.Name, args!, steps, lat, stepNo, ct, call.CallId);
-                outputs.Add(new ToolCallOutput(call.CallId, call.Name, ProviderRedaction.Redact(r.ToProviderJson(registry.TryGet(call.Name, out var ct0) && ct0.Definition.Mutates)), r.Outcome == ToolOutcome.Failure)); // F-4: no secrets to the provider
+                var stepMutates = registry.TryGet(call.Name, out var ct0) && ct0.Definition.Mutates;
+                var json = ProviderRedaction.Redact(r.ToProviderJson(stepMutates)); // F-4: no secrets to the provider
+                taskLedger.Record(call.Name, args!, r, stepMutates);
+                if (taskLedger.Requirements.Any) json["task"] = taskLedger.ToJson();
+                outputs.Add(new ToolCallOutput(call.CallId, call.Name, json, r.Outcome == ToolOutcome.Failure));
                 if (r.ObservedState?["imageRef"]?.GetValue<string>() is { } imageRef && VoxStride.Core.Tools.CapturedImages.Take(imageRef) is { } png)
                     images.Add((png, call.Name));
             }
@@ -705,6 +713,12 @@ public sealed class RunCoordinator(
         var mutating = steps.Where(Counts).ToList();
         if (steps.Count == 0) return (narrative.Length > 0, narrative.Length > 0 ? narrative : "Sorry, I didn't get an answer back. Could you try again?", inTok, outTok);
         var mutatingOk = mutating.All(m => m.Outcome == ToolOutcome.Success && m.Verified);
+        // P5: every step can succeed while the assignment is still incomplete (one DOCX for "separate PDFs"): not a success
+        if (mutatingOk && taskLedger.UserSummary() is { } unfinished)
+        {
+            Log.Warn("run", $"run {runTag} assignment not complete: {unfinished}");
+            return (false, unfinished + (narrative.Length > 0 ? " " + narrative : ""), inTok, outTok);
+        }
         // U11-C O-2: a read whose tool failed (and wasn't retried successfully) is not a success either: the run is Failed or
         // Partial, never the green "done" state, whatever the model's text says (the text is kept; it is usually honest)
         var failedReads = RunOutcome.UnrecoveredFailedReads(steps, IsMutating);
