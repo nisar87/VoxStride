@@ -334,7 +334,8 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         await _c.StartAsync();
         T.Raise(new LiveResumeHandle("handle-42"));
         T.Raise(new LiveGoAway(TimeSpan.FromSeconds(10)));
-        await Until(() => _transports.Count == 2 && _c.State == CompanionState.Listening);
+        // the second transport is added before its ConnectAsync stores the setup: wait for the setup itself
+        await Until(() => _transports.Count == 2 && _transports[1].Setup is not null && _c.State == CompanionState.Listening);
         Assert.Equal("handle-42", _transports[1].Setup!.ResumeHandle);
     }
 
