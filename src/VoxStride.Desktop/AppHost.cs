@@ -251,7 +251,7 @@ public sealed class AppHost : IAsyncDisposable
         StartupMark("pc");
         // G-2 (U11-D): install/update free apps through the Microsoft-signed winget only, fixed argument templates, exact approval
         Registry.AddDeferred(DeferredToolGroups.PackageTools, () => DeferredToolGroups.Packages(() => new PackageServices(new WindowsWingetHost(), pc.Value.Apps, time)
-        { StoreApp = new WindowsStoreLauncher(), Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) }));
+        { StoreApp = new WindowsStoreLauncher(), StoreHandoffEnabled = () => settings.EnableStoreHandoff, Store = new JsonPackageAttemptStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "package-attempts.json")) }));
 
         StartupMark("packages");
         // U7: code workspaces (read, propose/apply/undo patches with app-owned backups), build checks only through an isolated

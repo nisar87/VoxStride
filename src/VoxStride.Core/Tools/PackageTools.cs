@@ -30,6 +30,9 @@ public sealed class PackageServices(IWingetHost winget, IInstalledAppInventory a
 
     /// <summary>Opens the Microsoft Store app at a search (apps_open_store); null = not available on this PC.</summary>
     public IStoreLauncher? StoreApp { get; init; }
+    /// <summary>Finding 4: the Store hand-off is an unverified optional feature, so it is off unless the user switched it on
+    /// (Settings › Permissions). Read on every call.</summary>
+    public Func<bool> StoreHandoffEnabled { get; init; } = () => false;
 
     /// <summary>Where unreconciled attempts are kept across restarts (review G2-7). Null = this session only.</summary>
     public IPackageAttemptStore? Store { get; init; }
@@ -625,8 +628,9 @@ public sealed class AppsOpenStoreTool(PackageServices s) : ToolBase
 {
     public override ToolDefinition Definition { get; } = new(
         "apps_open_store",
-        "Open the Microsoft Store app at a search for an app, so the USER can choose it and press Get (for Store-only apps, or when the user asks for the Store). " +
-        "VoxStride does not install, accept Store terms or buy anything there; say that the user finishes in the Store and that some Store apps cost money.",
+        "HAND-OFF ONLY, NOT AN INSTALLATION: open the Microsoft Store app at a search for an app, so the USER chooses it and presses Get (for Store-only apps, or when the user asks for the Store). " +
+        "Nothing is installed by this tool and nothing is verified as installed; VoxStride accepts no Store terms and buys nothing. To install an app itself after approval, use apps_install_package (winget). " +
+        "Say that the user finishes in the Store and that some Store apps cost money. Off unless the user switched it on in Settings.",
         Schema.Object(("app", Schema.Str("The app's name to search for, e.g. 'WhatsApp'", null, 60), true)),
         RiskTier.LowReversible, true);
 
@@ -634,6 +638,10 @@ public sealed class AppsOpenStoreTool(PackageServices s) : ToolBase
     {
         if (s.StoreApp is null) return ValueTask.FromResult(ToolValidation.Invalid("unavailable", "The Microsoft Store can't be opened from here."));
         var app = System.Text.RegularExpressions.Regex.Replace(Str(args, "app").Trim(), @"\s+", " ");
+        if (!s.StoreHandoffEnabled())
+            return ValueTask.FromResult(ToolValidation.Invalid("store_handoff_off",
+                "Opening the Microsoft Store from VoxStride is switched off, because it hasn't been checked on a real PC yet. You can open the Microsoft Store yourself" +
+                (StoreLink.IsValidQuery(app) ? $" and search for {app}" : "") + ", or switch it on under Settings › Permissions."));
         if (!StoreLink.IsValidQuery(app)) return ValueTask.FromResult(ToolValidation.Invalid("invalid", "Tell me just the app's name to look for in the Store."));
         ctx.Items["app"] = app;
         ctx.Items["uri"] = StoreLink.SearchUri(app);

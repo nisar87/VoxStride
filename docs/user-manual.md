@@ -72,8 +72,10 @@ VoxStride can list, search, create folders, move, rename, copy and recycle files
 - "Install VLC" / "update VLC": VoxStride finds the app with Windows' **winget**, shows an approval card with the exact
   app, version, publisher and download site, and starts the installer only after you approve. It checks Windows' list of
   installed apps afterwards. Works on English Windows and the 10 other languages winget supports.
-- "Get WhatsApp from the Microsoft Store": VoxStride opens the **Store** at a search for it; you choose the app and press
-  Get yourself (VoxStride never accepts Store terms or buys anything; check the price).
+- **Microsoft Store (hand-off, not an installation; off by default):** after you switch on *Let VoxStride open the
+  Microsoft Store at a search* under **Settings › Permissions**, "get WhatsApp from the Microsoft Store" opens the Store at
+  a search for it; you choose the app and press Get yourself. VoxStride never installs, accepts Store terms or buys
+  anything there, and does not check whether you installed it. Check the price: some Store apps cost money.
 
 ## 3b. Controlling other apps
 With an AI key, VoxStride can read and operate the windows of other apps: "in Calculator press 7 plus 5 equals", "fill the name field in this form with Ali". It reads the app's controls through Windows accessibility, so nothing is guessed from pixels.

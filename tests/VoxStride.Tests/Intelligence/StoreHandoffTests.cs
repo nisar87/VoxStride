@@ -15,10 +15,11 @@ public sealed class StoreHandoffTests : IDisposable
 {
     private readonly Harness _h = new();
     private readonly FakeStoreLauncher _store = new();
+    private bool _enabled = true;
 
     public StoreHandoffTests()
     {
-        var services = new PackageServices(new FakeWinget(), new FakeInstalledApps(), _h.Time) { StoreApp = _store };
+        var services = new PackageServices(new FakeWinget(), new FakeInstalledApps(), _h.Time) { StoreApp = _store, StoreHandoffEnabled = () => _enabled };
         _h.Registry.Add(new AppsOpenStoreTool(services));
     }
 
@@ -65,5 +66,16 @@ public sealed class StoreHandoffTests : IDisposable
         Assert.False(StoreLink.IsSearchUri("ms-windows-store://search/?query=a%3Db"));   // "=" is not part of an app name
         Assert.False(StoreLink.IsSearchUri("ms-windows-store://search/?query=a&b"));     // unescaped: not a link this class builds
         Assert.True(TaskRunner.NeverInTasks("apps_open_store"));
+    }
+
+    [Fact]
+    public async Task Off_by_default_until_the_user_switches_it_on_and_then_nothing_opens()
+    {
+        Assert.False(new PackageServices(new FakeWinget(), new FakeInstalledApps(), _h.Time).StoreHandoffEnabled());
+        _enabled = false;
+        var r = await Open("WhatsApp");
+        Assert.Equal("store_handoff_off", r.ErrorCode);
+        Assert.Contains("switched off", r.Message!, StringComparison.Ordinal);
+        Assert.Empty(_store.Opened);
     }
 }

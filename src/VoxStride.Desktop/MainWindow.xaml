@@ -608,6 +608,8 @@
                     <TextBox x:Name="BlockedAppsBox" AcceptsReturn="True" Height="60" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Blocked apps" />
                     <TextBlock Text="Websites VoxStride must never visit (one per line, e.g. example.com)" Margin="0,8,0,2" />
                     <TextBox x:Name="BlockedSitesBox" AcceptsReturn="True" Height="60" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Blocked websites" />
+                    <CheckBox x:Name="StoreHandoffBox" Margin="0,8,0,0" AutomationProperties.Name="Let VoxStride open the Microsoft Store at a search"
+                              Content="Let VoxStride open the Microsoft Store at a search (you choose and install the app yourself; VoxStride never installs or buys from the Store). Not yet checked on a real PC, so off by default." />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
                         <TextBlock Text="Looking at my screen" VerticalAlignment="Center" Width="150" />
                         <ComboBox x:Name="ScreenPolicyBox" AutomationProperties.Name="Looking at my screen" Width="360">

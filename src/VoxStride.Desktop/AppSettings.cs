@@ -52,6 +52,10 @@ public sealed class AppSettings
     public bool YieldMicToOtherApps { get; set; } = true;
     /// <summary>A sentence that is only "proceed", "execute", "go ahead" or "do it" finishes the instruction. On by default (owner feedback 0.7.4).</summary>
     public bool AllowPlainProceed { get; set; } = true;
+    /// <summary>Finding 4 (master plan §10, unverified optional features off): opening the Microsoft Store at a search
+    /// (apps_open_store, a hand-off: the user installs, VoxStride never does) stays off until it has been checked on a real
+    /// PC (OV-STORE-1). Off by default.</summary>
+    public bool EnableStoreHandoff { get; set; }
 
     // ---- Live companion (real-time conversation, owner decision 2026-11-28) ----
     /// <summary>Talk in real time with the on-screen companion (needs a Gemini key). On by default.</summary>

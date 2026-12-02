@@ -250,6 +250,7 @@ public partial class MainWindow : Window
             FolderPermChecks.Children.Add(new CheckBox { Content = f.ToString(), Tag = f.ToString(), Margin = new Thickness(0, 3, 16, 3), IsChecked = !s.DisabledKnownFolders.Contains(f.ToString(), StringComparer.OrdinalIgnoreCase) });
         ExtraFoldersList.ItemsSource = s.AllowedFolders.ToList();
         BlockedAppsBox.Text = string.Join(Environment.NewLine, s.BlockedApps);
+        StoreHandoffBox.IsChecked = s.EnableStoreHandoff;
         BlockedSitesBox.Text = string.Join(Environment.NewLine, s.BlockedSites);
         ScreenPolicyBox.SelectedItem = ScreenPolicyBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.ScreenCapture.ToString()) ?? ScreenPolicyBox.Items[0];
         LiveAudioConsentBox.IsChecked = VoxStride.Core.Ux.LivePrivacy.MayStream(s.LiveAudioConsentVersion);
@@ -687,6 +688,7 @@ public partial class MainWindow : Window
         s.DisabledKnownFolders = FolderPermChecks.Children.OfType<CheckBox>().Where(c => c.IsChecked != true).Select(c => (string)c.Tag).ToList();
         s.AllowedFolders = ExtraFoldersList.Items.OfType<string>().ToList();
         s.BlockedApps = Lines(BlockedAppsBox.Text);
+        s.EnableStoreHandoff = StoreHandoffBox.IsChecked == true;
         s.BlockedSites = Lines(BlockedSitesBox.Text).Select(VoxStride.Core.Policy.UserPermissions.Normalize).Where(x => x.Length > 0).Distinct().ToList();
         if (ScreenPolicyBox.SelectedItem is ComboBoxItem { Tag: string sp }) s.ScreenCapture = Enum.Parse<VoxStride.Core.Policy.ScreenCapturePolicy>(sp);
         s.UseMyBrowser = UseMyBrowserBox.IsChecked == true;
