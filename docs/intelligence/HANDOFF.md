@@ -49,6 +49,7 @@ owner for that document if needed.
   desktop" still organizes behind an approval card.
 - Characters: Nova approved master (SHA `95b57618…b851c`, must never change); Zara, Sage approved; Ayaan, Kai candidates;
   Rehan replacement requested. Don't invest in their animation art until masters are approved.
+- OCR (2026-12-02, delegated to Claude): runs only when the user asks to read that file, on the PC; no Settings switch (ADR-0014).
 - Work style (2026-12-02): **single thread, no subagents** (token budget). Batch several fixes per push.
 
 ## 5. Current state (main `096227b`)
@@ -72,7 +73,7 @@ OCR tested on Windows CI); startup deferral of the task/workflow system and web 
 ## 6. What is left (do in this order, one at a time, batch pushes)
 
 Engineering (no owner decision needed):
-1. ~~OCR~~ done. Open: owner choice whether OCR needs an on/off setting ("opt-in" in the plan); idle memory not re-measured.
+1. ~~OCR~~ done (opt-in = the user's request, ADR-0014).
 2. **Startup**: task/workflow + web deferred (done; run 46776501976 p95 +10.1 %, p50 +9.1 %). Next: the app catalogue is
    ~9 ms slower than baseline d133566 in every series (`app-catalog` phase) — find why; then tools-files-apps (16.5 ms),
    broker/usage (2.6), SDK template (1.5). OCR lives in `src/VoxStride.Ocr`, loaded from `ocr\` on first use — never
