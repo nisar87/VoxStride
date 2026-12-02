@@ -126,7 +126,7 @@ python3 -I tools/FinalReport/make_final_report.py render && python3 -I tools/Fin
 ```
 Hand-kept verdicts live in `docs/final/data/gates.json` and `phases.json` (numbers update automatically, verdicts do
 not). CI's Linux job runs `check`, so a phase-doc change without re-rendering turns CI red. Last source archive:
-commit a090125, SHA-256 `2f5fab92…4c5e` (not committed; rebuild at the final commit).
+commit 8028d38, SHA-256 `005c1b6e…7176` (not committed; rebuild at the final commit).
 
 ## 9. Ending a session
 

@@ -52,19 +52,19 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 ## Sanitized source archive
 
-Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `c215f27e2cee4584547090ec5affc89cb7d5c788`:
-`VoxStride-source-c215f27.zip`, SHA-256 `bbb346ffd59b83ca482e53fbbb3ed781897d5c0d4377a94c8045bc814f264ac2`; manifest `VoxStride-source-c215f27.MANIFEST.json` (SHA-256 `0d49f116fb69d28f32930ace74a858e05fd2c0c9d3a922aa14bf5ec0c7f71120`);
-927 files included, 64 excluded:
+Built with `tools/SourceArchive/make_source_archive.py` (policy v2) at commit `8028d382b890953b252c4511c5c837bf708169d1`:
+`VoxStride-source-8028d38.zip`, SHA-256 `005c1b6e7e68b779ee1122c5dafb7417595acc4cdf0cbfad95227d46f2a07176`; manifest `VoxStride-source-8028d38.MANIFEST.json` (SHA-256 `6f2f7eb42f01a1823fb70769f23dc6b4cbe87895f8f64664a7341803cc246b8d`);
+1023 files included, 77 excluded:
 
 | Excluded because | Files |
 |---|---|
 | binary larger than 1048576 bytes | 15 |
 | binary type not allow-listed | 3 |
 | cache/build output | 3 |
-| screenshot/recording (CI evidence image) | 43 |
+| screenshot/recording (CI evidence image) | 56 |
 
 The zip is not committed (it is delivered separately). Two builds at the same commit produced the same SHA-256. Rebuild:
-`python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit c215f27 --out <dir>/VoxStride-source-c215f27.zip`.
+`python3 -I tools/SourceArchive/make_source_archive.py --repo . --commit 8028d38 --out <dir>/VoxStride-source-8028d38.zip`.
 
 ## How to refresh these numbers
 
