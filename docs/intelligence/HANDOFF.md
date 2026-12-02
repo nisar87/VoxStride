@@ -1,6 +1,6 @@
 # VoxStride — session handoff (read this first)
 
-Written 2026-12-02 ~20:00 PKT at main `8a783d2` (CI 46903432131 green, all 5 jobs incl. the startup series). Latest
+Updated 2026-12-02 ~22:30 PKT for the correction phase (branch `feature/correction-p1`). First written ~20:00 PKT at main `8a783d2` (CI 46903432131 green, all 5 jobs incl. the startup series). Latest
 release **0.12.1**. A new Claude session should read **only this file** first, then open just the files it needs. The
 previous handoff is kept in `docs/intelligence/phases/HANDOFF-2026-12-02-noon.md`.
 
@@ -64,37 +64,30 @@ owner for that document if needed.
   point-of-view datasets; that would be his decision.
 - Work style: **single thread, no subagents**, batch fixes, never change settings on the owner's PC.
 
-## 5. Current state (main `8a783d2`, release 0.12.1)
+## 5. Current state (branch `feature/correction-p1`, not yet on main; release still 0.12.1)
 
-- Offline harness **1891/1891**. CI green on all jobs. 105 tools in 13 user-facing groups (`docs/final/PRODUCT_AUDIT.md`).
-- Startup (§8 gate ≤ +10 % p95 vs d133566): **met on the GitHub Windows runner** — final runs p95 −15.1 % (46815568431),
-  latest 46903432131 p50 194.7 vs 238.4 ms, p95 236.6 vs 283.1 ms. Cost: `Parallel.For` in the app catalogue loads 2
-  extra framework assemblies (65 vs 63), accepted. Not measured on the owner's PC.
-- Today's fixes from the owner's own test of 0.12.0 (all in 0.12.1, VERIFIED_FIXTURE, owner checks open):
-  - **Two voices at once** (live mode): the approval question is now read by the Windows voice only after the character
-    finished, stops when answered / when the character speaks / on stop (`LiveCompanion.AskAloudAsync`, OV-VOICE-1).
-  - **Flag without crescent and star**: `create_image_composition` has `ellipse` and `star` (`rotate`) layers; test builds
-    the Pakistan flag from the published construction (OV-FLAG-1).
-  - **Map was dots on a grid**: `create_map` has `country` (outline, neighbours, sea, disputed areas). PNG only; SVG stays
-    points only. Data: `src/VoxStride.Core/Creative/Data/outlines-ne50m.txt.gz` (132 KB, built by
-    `tools/MapData/make_outlines.py` from natural-earth-vector ca96624; loaded on first use, never at startup) (OV-MAP-1).
-- Owner findings 1–5 of 2026-12-02 are done (startup, dev set, delegation, Store, uncancelled CI). Audit:
-  `docs/final/PRODUCT_AUDIT.md`. Source archive of 0.12.0 code: `VoxStride-source-21f28a2.zip` (sha256 7ad5c623…), not
-  committed.
+- **Owner correction phase (2026-12-02 night):** the owner's test of 0.12.0 found the mic never reconnected, "separate
+  PDFs per city" made one DOCX, "use Chrome" ran in Edge, a desktop app (NetMerge) was not found, and the 3D character
+  looked unfinished. All fixed on `feature/correction-p1`; full write-up with root causes, files and tests:
+  `docs/intelligence/CORRECTION_REPORT_2026-12-02.md`. Feature work is paused until the owner has tested this.
+- New architecture pieces: `LiveFailure` (Contracts) + `TryConnect/EnterError/ReleaseSession` in `LiveCompanion`;
+  `MicButtonPolicy`; `PdfWriter`; `TaskRequirements`/`TaskLedger` (requirements of the whole assignment, checked in
+  live and classic runs, fed back in each tool result, no repeated identical actions); `BrowserChoice`/`IBrowserSelector`
+  (named browser, never a silent fallback); `AppResolver`/`AppDiscovery` + `WindowsAppCatalog.Find`; `CharacterModes`.
+- Offline harness **2000/2000**. Owner checks: checklist group 0 (OV-MIC-1 first, then OV-DOC-1, OV-BROWSER-1, OV-APP-1,
+  OV-3D-1). The owner asked for a test build only, **no release**.
+- Log access to the owner's PC was declined in this session; if OV-MIC-1 fails, ask him for the "live" lines of
+  `%LOCALAPPDATA%\VoxStride\logs\voxstride.log` (the new lines name the cause).
 
 ## 6. What is left
 
-1. **Owner feedback** from his code review (coming) — highest priority.
-2. Owner checks on his PC: OV-VOICE-1, OV-FLAG-1, OV-MAP-1, OV-STORE-1, startup on his PC, real voice/Urdu speech,
-   own AI key, Paint/Photos opening PNGs (`docs/final/OWNER_VERIFICATION_CHECKLIST.md`).
-3. Score the owner's independent acceptance commands when they arrive (seal first, then run once, 0 wrong actions).
-4. Optional engineering: AppHost `tools-files-apps` startup phase (~18 ms); flags still depend on the AI choosing the
-   right geometry (a library of exact national flags would be a product decision).
-5. Needs an owner decision first: teaching mode (U8), safe build runner (U7, Windows Sandbox), OpenAI realtime (paid),
-   map boundary convention (see §4), licence for selling (LICENSE is personal use; DejaVu licence text into root notices),
-   code signing.
-6. Known limits: Urdu text inside PNG pictures (font lacks some letters; SVG works); visual-quality gate not met
-   (character masters); unseen-app, live concurrency, real cost and usability gates not measured (need owner PC/keys).
+1. CI must be green on the final branch commit (see the report's "Final commit and CI"), then fast-forward main.
+2. Owner tests the correction build (checklist group 0, microphone first) and sends results.
+3. Earlier owner checks: OV-VOICE-1, OV-FLAG-1, OV-MAP-1, OV-STORE-1, startup on his PC, Urdu speech, own key.
+4. Known limits from the correction: PDF Latin script only; Firefox not automatable; Store apps without a shortcut not
+   found; icon-only recognition needs the label; production 3D Nova not started (owner decision).
+5. Still needing owner decisions: teaching mode (U8), safe build runner (U7), OpenAI realtime (paid), map convention,
+   licence for selling, code signing, how to commission a production 3D Nova.
 
 ## 7. How to work (token-saving)
 
