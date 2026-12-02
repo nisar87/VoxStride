@@ -315,7 +315,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Open the Microsoft Store app at a search for an app, so the USER can choose it and press Get (for Store-only apps, or when the user asks for the Store). VoxStride does not install, accept Store terms or buy anything there; say that the user finishes in the Store and that some Store apps cost money.",
+      "description": "HAND-OFF ONLY, NOT AN INSTALLATION: open the Microsoft Store app at a search for an app, so the USER chooses it and presses Get (for Store-only apps, or when the user asks for the Store). Nothing is installed by this tool and nothing is verified as installed; VoxStride accepts no Store terms and buys nothing. To install an app itself after approval, use apps_install_package (winget). Say that the user finishes in the Store and that some Store apps cost money. Off unless the user switched it on in Settings.",
       "inspectionError": null
     },
     {
@@ -940,6 +940,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/PdfBookmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Pdf.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
@@ -955,7 +956,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Combine 2 to 20 PDF files, in the order given, into a NEW PDF file (a copy; the originals are not changed). Page content is copied as it is; links inside the document and to web/mail addresses are kept; scripts, launch actions, attachments, form fields, media, bookmarks and signatures are removed. Password-protected or damaged PDFs are refused. Use files_search to find the files and put them in the order the user wants. Never overwrites.",
+      "description": "Combine 2 to 20 PDF files, in the order given, into a NEW PDF file (a copy; the originals are not changed). Page content is copied as it is; links inside the document and to web/mail addresses are kept; bookmarks that open pages of these documents are kept; scripts, launch actions, attachments, form fields, media, signatures and bookmarks to web pages or other files are removed. Password-protected or damaged PDFs are refused. Use files_search to find the files and put them in the order the user wants. Never overwrites.",
       "inspectionError": null
     },
     {
@@ -1259,7 +1260,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, and text labels on a canvas, e.g. a collage, a banner or photos side by side with captions. Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
+      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, filled circles/ellipses, five-pointed stars and text labels on a canvas, e.g. a collage, a banner, photos side by side with captions, or a simple flag. Layers are drawn in order, so a crescent is a circle partly covered by a second circle in the background colour; a star can be turned with rotate. For a real flag use its official proportions and colours. Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
       "inspectionError": null
     },
     {
@@ -1273,6 +1274,7 @@
         "folder",
         "name",
         "title",
+        "country",
         "points",
         "west",
         "east",
@@ -1302,7 +1304,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Draw a NEW labelled point map picture from named coordinates (latitude/longitude in degrees, e.g. cities read from the user's file): a marker and a label per point, plate carrée projection, a footer with the data source and 'no borders drawn'. It draws points only, never borders. format png (default; opens in Paint/Photos) or svg. Never overwrites.",
+      "description": "Draw a NEW map picture. Give country (e.g. Pakistan or PAK) to draw that country's outline from the bundled Natural Earth data (public domain), with its neighbours and with disputed areas shaded and named; add points (latitude/longitude in degrees) for cities, each with a marker and a label. For 'a map of <country>' always give country, plus its main cities as points if the user wants cities. Without country it draws points only, no borders. Plate carrée projection; the footer names the sources. format png (default; opens in Paint/Photos) or svg (points only). Never overwrites.",
       "inspectionError": null
     },
     {
@@ -1710,6 +1712,7 @@
         "tests/VoxStride.Tests/Intelligence/EffectSafetyTests.cs",
         "tests/VoxStride.Tests/Intelligence/SessionBoundsTests.cs",
         "tests/VoxStride.Tests/Intelligence/StartupCostTests.cs",
+        "tests/VoxStride.Tests/Intelligence/TaskServiceTests.cs",
         "tests/VoxStride.Tests/Intelligence/U10TaskUxTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Adversarial.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Conversation.cs",
@@ -2995,7 +2998,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Split one PDF into NEW PDF files by page ranges (the original is not changed), e.g. ranges ['1-3', '4-end'], or ['each'] for one file per page. Each part is named '<name> (pages 1-3).pdf' in the folder given. Page content is copied as it is; scripts, attachments, form fields, bookmarks and signatures are removed. Password-protected or damaged PDFs are refused. Never overwrites.",
+      "description": "Split one PDF into NEW PDF files by page ranges (the original is not changed), e.g. ranges ['1-3', '4-end'], or ['each'] for one file per page. Each part is named '<name> (pages 1-3).pdf' in the folder given. Page content is copied as it is; bookmarks to pages in a part are kept; scripts, attachments, form fields and signatures are removed. Password-protected or damaged PDFs are refused. Never overwrites.",
       "inspectionError": null
     },
     {

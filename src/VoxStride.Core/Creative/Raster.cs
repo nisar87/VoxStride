@@ -250,9 +250,10 @@ public static class Bmp
     }
 }
 
-/// <summary>A layer of a composition: an image placed in a box (fit contain/cover/stretch) or a filled/outlined rectangle.</summary>
+/// <summary>A layer of a composition: an image placed in a box (fit contain/cover/stretch), a filled/outlined rectangle,
+/// a filled ellipse or a filled five-pointed star in its box (Rotate: degrees clockwise), or text.</summary>
 public sealed record CompositionLayer(string Type, int X, int Y, int W, int H, RgbaImage? Image = null, string Fit = "contain", (byte R, byte G, byte B, byte A)? Fill = null,
-    (byte R, byte G, byte B, byte A)? Stroke = null, int StrokeWidth = 0, double Opacity = 1, string? Text = null, double FontSize = 0);
+    (byte R, byte G, byte B, byte A)? Stroke = null, int StrokeWidth = 0, double Opacity = 1, string? Text = null, double FontSize = 0, double Rotate = 0);
 
 /// <summary>Deterministic compositor: background, then each layer in order with alpha blending and bilinear scaling.</summary>
 public static class ImageComposer
@@ -331,9 +332,32 @@ public static class ImageComposer
                 }
                 canvas.DrawText(text, l.X, l.Y + TextRaster.AscentPx(size), size, color, "start", l.Opacity);
             }
-            else throw new CreativeRejectedException("invalid_layer", "Layers are 'image', 'rect' or 'text'.");
+            else if (l.Type is "ellipse" or "star")
+            {
+                // owner report 2026-12-02 (a flag without its crescent and star): round shapes and stars, anti-aliased
+                var f = l.Fill ?? throw new CreativeRejectedException("invalid_layer", $"An {l.Type} layer needs a fill colour.");
+                double cx = l.X + l.W / 2.0, cy = l.Y + l.H / 2.0;
+                var path = l.Type == "ellipse" ? RasterCanvas.EllipsePath(cx, cy, l.W / 2.0, l.H / 2.0) : StarPath(cx, cy, l.W / 2.0, l.H / 2.0, l.Rotate);
+                new RasterCanvas(img, budget, ct).Fill([path], f, l.Opacity);
+            }
+            else throw new CreativeRejectedException("invalid_layer", "Layers are 'image', 'rect', 'ellipse', 'star' or 'text'.");
         }
         return img;
+    }
+
+    /// <summary>A regular five-pointed star: outer points on the ellipse (rx, ry) around (cx, cy), the first pointing up,
+    /// turned <paramref name="rotateDeg"/> degrees clockwise; inner points at the regular pentagram ratio.</summary>
+    internal static List<(double, double)> StarPath(double cx, double cy, double rx, double ry, double rotateDeg)
+    {
+        const double inner = 0.38196601125;          // (3 − √5) / 2: the inner vertices of a regular pentagram
+        var pts = new List<(double, double)>(10);
+        for (var k = 0; k < 10; k++)
+        {
+            var a = (-90 + rotateDeg + k * 36) * Math.PI / 180;
+            var r = k % 2 == 0 ? 1 : inner;
+            pts.Add((cx + rx * r * Math.Cos(a), cy + ry * r * Math.Sin(a)));
+        }
+        return pts;
     }
 
     private static (byte, byte, byte, byte) Sample(RgbaImage s, double u, double v)

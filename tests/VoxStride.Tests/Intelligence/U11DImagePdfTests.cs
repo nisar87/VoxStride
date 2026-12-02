@@ -238,6 +238,57 @@ public sealed class U11DImagePdfTests : IDisposable
         Assert.Equal(ExecutionStatus.Verified, Status(await _c.Call("create_map", Map("auto", Cities, box: false))));
     }
 
+    /// <summary>
+    /// Owner report 2026-12-02: "create a Pakistan map" gave city dots on an empty grid. With country, the Natural Earth
+    /// outline is drawn (de facto lines), neighbours in grey, every disputed area in view shaded and named in the footer.
+    /// Pixels are checked at independently projected places: x = 20 + (lon−60)·40, y = 50 + (37−lat)·40.
+    /// </summary>
+    [Fact]
+    public async Task A_country_map_draws_the_outline_neighbours_and_shades_disputed_areas()
+    {
+        var args = Map("pakistan", Cities.Take(5)); args["country"] = "Pakistan"; args["title"] = "Pakistan";
+        var r = await _c.Call("create_map", args);
+        Assert.Equal(ExecutionStatus.Verified, Status(r));
+        Assert.True(r.ObservedState!["bordersDrawn"]!.GetValue<bool>());
+        Assert.Contains("disputed", r.ObservedState["note"]!.GetValue<string>(), StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Combine(_c.Desk, "pakistan.png"));
+        if (Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } dir) File.WriteAllBytes(Path.Combine(dir, "map-pakistan.png"), bytes);
+        var img = Png.Decode(bytes);
+        (byte R, byte G, byte B, byte A) At(double lat, double lon) => img.Get((int)(20 + (lon - 60) * 40), (int)(50 + (37 - lat) * 40));
+        Assert.Equal(MapRenderer.Home, At(28.5, 65.5));                 // Balochistan: inside Pakistan
+        Assert.Equal(MapRenderer.Home, At(30.5, 71.5));                 // Punjab
+        Assert.Equal(MapRenderer.Land, At(33.0, 64.5));                 // Afghanistan: neighbour
+        Assert.Equal(MapRenderer.Land, At(27.5, 76.5));                 // India: neighbour
+        Assert.Equal(MapRenderer.Sea, At(23.3, 64.5));                   // Arabian Sea (off the 2° graticule)
+        var gb = At(35.6, 75.3); Assert.True(gb.B < 190 && gb.R > 200, $"Gilgit-Baltistan shaded as disputed: {gb}");
+        var ik = At(34.0, 75.0); Assert.True(ik.B < 190 && ik.R > 200, $"Kashmir valley shaded as disputed: {ik}");
+        foreach (var (city, lat, lon) in Cities.Take(5)) { var p = At(lat, lon); Assert.True(p.R > 180 && p.G < 90 && p.B < 90, city); }
+        var text = Encoding.Latin1.GetString(bytes);
+        Assert.Contains("Natural Earth", text, StringComparison.Ordinal);
+        Assert.Contains("Claimed by", r.ObservedState["note"]!.GetValue<string>(), StringComparison.Ordinal);   // disputed areas named, not hidden
+        Assert.DoesNotContain("no borders", text, StringComparison.Ordinal);
+
+        // a country alone (no cities), a code instead of a name, and honest refusals
+        var only = J(("folder", "Desktop"), ("name", "outline"), ("country", "PAK"), ("attribution", "Natural Earth"));
+        Assert.Equal(ExecutionStatus.Verified, Status(await _c.Call("create_map", only)));
+        var unknown = J(("folder", "Desktop"), ("name", "x"), ("country", "Atlantis"), ("attribution", "Natural Earth"));
+        Assert.Equal("unknown_country", (await _c.Call("create_map", unknown)).ErrorCode);
+        var svg = Map("s", Cities, "svg"); svg["country"] = "Pakistan";
+        Assert.Equal("invalid_map", (await _c.Call("create_map", svg)).ErrorCode);
+    }
+
+    [Fact]
+    public void Bundled_outlines_load_and_find_countries_by_name_or_code()
+    {
+        Assert.Equal("PAK", CountryOutlines.Find("pakistan")!.Code);
+        Assert.Equal("PAK", CountryOutlines.Find("PAK")!.Code);
+        Assert.Equal("PAK", CountryOutlines.Find("Islamic Republic of Pakistan")!.Code);
+        Assert.True(CountryOutlines.Find("Pakistan")!.Contains(33.69, 73.06));          // Islamabad
+        Assert.False(CountryOutlines.Find("Pakistan")!.Contains(28.61, 77.21));         // Delhi
+        Assert.True(CountryOutlines.All.Count(o => o.Kind == 'C') > 200);
+        Assert.Contains(CountryOutlines.All, o => o.Kind == 'D' && o.Note.Contains("Pakistan", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task A_map_with_labels_that_have_no_room_or_cannot_be_drawn_is_partial()
     {
@@ -282,6 +333,9 @@ public sealed class U11DImagePdfTests : IDisposable
         var sel = new VoxStride.Core.Agent.ToolSelector();
         Assert.Equal("creative", sel.FamilyOf("create_map"));
         Assert.Equal("documents", sel.FamilyOf("files_combine_pdfs"));
+        var names = new[] { "create_map", "create_image_composition", "files_combine_pdfs" };
+        foreach (var ask in new[] { "create pakistan map", "make the Pakistan flag", "pakistan ka jhanda banao", "پاکستان کا نقشہ بناؤ", "پاکستان کا جھنڈا" })
+            Assert.Contains("creative", sel.Select(ask, [], names).Families);   // owner report 2026-12-02
         foreach (var t in new[] { "create_map", "files_combine_pdfs" })
         {
             Assert.Contains(DesktopResources.ClaimsFor(t, [], true), c => c.Key == DesktopResources.UserFiles && c.Access == ResourceAccess.Write);

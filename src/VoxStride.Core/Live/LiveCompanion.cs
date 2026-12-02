@@ -115,10 +115,41 @@ public sealed class LiveCompanion : IAsyncDisposable
         _authority = authority; _approval = approval; _localVoice = localVoice; _options = options; _time = time;
         if (_approval is not null)
         {
-            _approval.Asking += q => { lock (_gate) { _askedAt = _time.GetUtcNow(); _answer.Clear(); } SetState(CompanionState.AwaitingYes, "approval"); Say(CaptionSpeaker.System, q.Title, true); _ = _localVoice?.SpeakAsync(q.Title + " Shall I go ahead?", CancellationToken.None); };
-            _approval.Answered += yes => { lock (_gate) { _askedAt = DateTimeOffset.MaxValue; _answer.Clear(); } SetState(CompanionState.Working, yes ? "approved" : "declined"); };
+            _approval.Asking += q => { lock (_gate) { _askedAt = _time.GetUtcNow(); _answer.Clear(); } SetState(CompanionState.AwaitingYes, "approval"); Say(CaptionSpeaker.System, q.Title, true); _ = AskAloudAsync(q.Title + " Shall I go ahead?"); };
+            _approval.Answered += yes => { StopLocalVoice(); lock (_gate) { _askedAt = DateTimeOffset.MaxValue; _answer.Clear(); } SetState(CompanionState.Working, yes ? "approved" : "declined"); };
         }
     }
+
+    // One voice at a time (owner report 2026-12-02: the character and the Windows voice spoke together). The yes/no
+    // question is read by the local voice only once the character has finished speaking; it stops when the question is
+    // answered, when the character speaks again, or when the conversation ends. The question stays on screen either way.
+    private CancellationTokenSource? _localSay;
+    internal static TimeSpan AskAloudWait { get; set; } = TimeSpan.FromSeconds(8);
+
+    private async Task AskAloudAsync(string text)
+    {
+        if (_localVoice is null) return;
+        var cts = new CancellationTokenSource();
+        Interlocked.Exchange(ref _localSay, cts)?.Cancel();
+        try
+        {
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (_speaker.IsPlaying && waited.Elapsed < AskAloudWait) await Task.Delay(40, cts.Token).ConfigureAwait(false);
+            if (cts.IsCancellationRequested || State != CompanionState.AwaitingYes || _speaker.IsPlaying) return;   // still talking: the card asks
+            await _localVoice.SpeakAsync(text, cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Warn("live", "reading the question aloud failed (it is on screen)", ex); }
+        finally { Interlocked.CompareExchange(ref _localSay, null, cts); cts.Dispose(); }
+    }
+
+    /// <summary>Stops the local voice if it is reading a question of ours. Never stops anything else.</summary>
+    private void StopLocalVoice()
+    {
+        try { Interlocked.Exchange(ref _localSay, null)?.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
+    internal bool LocalVoiceBusy => Volatile.Read(ref _localSay) is not null;
 
     public CompanionState State { get; private set; } = CompanionState.Off;
     public bool IsOn => State is not (CompanionState.Off or CompanionState.Error);
@@ -239,6 +270,7 @@ public sealed class LiveCompanion : IAsyncDisposable
     {
         if (State == CompanionState.Off) return;
         Log.Info("live", $"companion stopping: {reason}");
+        StopLocalVoice();
         _cts?.Cancel();
         if (_lease is not null) { _lease.Data -= OnMic; _lease.Dispose(); _lease = null; }
         _speechActive = false;
@@ -516,6 +548,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         switch (e)
         {
             case LiveAudio a:
+                StopLocalVoice();                    // the character speaks: the Windows voice must not talk over it
                 _speaker.Enqueue(a.Pcm, a.SampleRate);
                 Interlocked.CompareExchange(ref _tFirstAudio, System.Diagnostics.Stopwatch.GetTimestamp(), 0);
                 if (State is not (CompanionState.Working or CompanionState.AwaitingYes)) SetState(CompanionState.Speaking, "audio");

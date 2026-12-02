@@ -311,7 +311,8 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
 {
     public override ToolDefinition Definition { get; } = new(
         "create_image_composition",
-        "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, and text labels on a canvas, e.g. a collage, a banner or photos side by side with captions. " +
+        "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, filled circles/ellipses, five-pointed stars and text labels on a canvas, e.g. a collage, a banner, photos side by side with captions, or a simple flag. " +
+        "Layers are drawn in order, so a crescent is a circle partly covered by a second circle in the background colour; a star can be turned with rotate. For a real flag use its official proportions and colours. " +
         "Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
         Schema.Object(
             ("folder", FolderArg, true),
@@ -320,17 +321,18 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
             ("height", Schema.Int("Canvas height in pixels", 1, RasterLimits.MaxSide), true),
             ("background", Schema.Str("Background colour (#RRGGBB, #RRGGBBAA, white, transparent…; default white)", null, 12), false),
             ("layers", Schema.Array("Drawn in order", Schema.Object(
-                ("type", Schema.Str("image, rect or text", null, 6, "image", "rect", "text"), true),
+                ("type", Schema.Str("image, rect, ellipse, star or text", null, 7, "image", "rect", "ellipse", "star", "text"), true),
                 ("path", Schema.Str("image: the user's PNG/BMP file", null, 400), false),
                 ("x", Schema.Int("Left", -RasterLimits.MaxSide, RasterLimits.MaxSide), true),
                 ("y", Schema.Int("Top", -RasterLimits.MaxSide, RasterLimits.MaxSide), true),
-                ("w", Schema.Int("Box width (image, rect)", 1, RasterLimits.MaxSide), false),
-                ("h", Schema.Int("Box height (image, rect)", 1, RasterLimits.MaxSide), false),
+                ("w", Schema.Int("Box width (image, rect, ellipse, star)", 1, RasterLimits.MaxSide), false),
+                ("h", Schema.Int("Box height (image, rect, ellipse, star); w = h gives a circle or a regular star", 1, RasterLimits.MaxSide), false),
+                ("rotate", Schema.Num("star: degrees clockwise (0 = one point straight up)", -360, 360), false),
                 ("text", Schema.Str("text: the words to draw (\\n for a new line)", null, 300), false),
                 ("fontSize", Schema.Int("text: size in pixels (default 16)", 6, 200), false),
                 ("plate", Schema.Str("text: colour of a plate behind the text, for contrast", null, 12), false),
                 ("fit", Schema.Str("contain (default), cover or stretch", null, 8, "contain", "cover", "stretch"), false),
-                ("fill", Schema.Str("rect: fill colour; text: text colour (default black)", null, 12), false),
+                ("fill", Schema.Str("rect, ellipse, star: fill colour; text: text colour (default black)", null, 12), false),
                 ("stroke", Schema.Str("rect: frame colour", null, 12), false),
                 ("strokeWidth", Schema.Int("rect: frame width", 0, 200), false),
                 ("opacity", Schema.Int("0-100 (default 100)", 0, 100), false)), 40), true),
@@ -382,12 +384,14 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
                         if (line.Text.Trim().Length > 0) labels.Add(new ExpectedLabel("text", line, color));
                     continue;
                 }
+                else if (type is "ellipse" or "star" && o["fill"] is null) throw new CreativeRejectedException("invalid_layer", $"An {type} layer needs a fill colour.");
                 else if (o["fill"] is null && o["stroke"] is null) throw new CreativeRejectedException("invalid_layer", "A rect layer needs a fill or a stroke colour.");
                 if (o["w"] is null || o["h"] is null) throw new CreativeRejectedException("invalid_layer", $"An {type} layer needs 'w' and 'h'.");
                 layers.Add(new CompositionLayer(type, Int(o, "x", 0), Int(o, "y", 0), Int(o, "w", 1), Int(o, "h", 1), img, o["fit"]?.GetValue<string>() ?? "contain",
                     o["fill"] is null ? null : ImageComposer.ParseColor(o["fill"]!.GetValue<string>(), default),
                     o["stroke"] is null ? null : ImageComposer.ParseColor(o["stroke"]!.GetValue<string>(), default),
-                    Int(o, "strokeWidth", o["stroke"] is null ? 0 : 2), Int(o, "opacity", 100) / 100.0));
+                    type == "rect" ? Int(o, "strokeWidth", o["stroke"] is null ? 0 : 2) : 0, Int(o, "opacity", 100) / 100.0,
+                    Rotate: o["rotate"] is JsonValue rv ? double.Parse(rv.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : 0));
             }
             var bg = ImageComposer.ParseColor(args["background"]?.GetValue<string>(), (255, 255, 255, 255));
             var composed = ImageComposer.Compose(Int(args, "width", 1), Int(args, "height", 1), bg, layers, ct);
@@ -546,40 +550,46 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
 {
     public override ToolDefinition Definition { get; } = new(
         "create_map",
-        "Draw a NEW labelled point map picture from named coordinates (latitude/longitude in degrees, e.g. cities read from the user's file): a marker and a label per point, " +
-        "plate carrée projection, a footer with the data source and 'no borders drawn'. It draws points only, never borders. format png (default; opens in Paint/Photos) or svg. Never overwrites.",
+        "Draw a NEW map picture. Give country (e.g. Pakistan or PAK) to draw that country's outline from the bundled Natural Earth data (public domain), with its neighbours and with disputed areas shaded and named; " +
+        "add points (latitude/longitude in degrees) for cities, each with a marker and a label. For 'a map of <country>' always give country, plus its main cities as points if the user wants cities. " +
+        "Without country it draws points only, no borders. Plate carrée projection; the footer names the sources. format png (default; opens in Paint/Photos) or svg (points only). Never overwrites.",
         Schema.Object(
             ("folder", FolderArg, true),
             ("name", NameArg, true),
             ("title", Schema.Str("Title at the top", null, 120), false),
+            ("country", Schema.Str("Country whose outline to draw: English name or ISO-3 code (Pakistan, PAK)", null, 60), false),
             ("points", Schema.Array("Named points", Schema.Object(
                 ("name", Schema.Str("Label, e.g. a city name", null, 60), true),
                 ("lat", Schema.Num("Latitude in degrees (north positive)", -85, 85), true),
-                ("lon", Schema.Num("Longitude in degrees (east positive)", -180, 180), true)), MapRenderer.MaxPoints), true),
+                ("lon", Schema.Num("Longitude in degrees (east positive)", -180, 180), true)), MapRenderer.MaxPoints), false),
             ("west", Schema.Num("Map area: west longitude (optional; default fits the points)", -180, 180), false),
             ("east", Schema.Num("Map area: east longitude", -180, 180), false),
             ("south", Schema.Num("Map area: south latitude", -85, 85), false),
             ("north", Schema.Num("Map area: north latitude", -85, 85), false),
             ("width", Schema.Int("Picture width in pixels (default 800)", MapRenderer.MinWidth, MapRenderer.MaxWidth), false),
             ("format", Schema.Str("png (default) or svg", null, 3, "png", "svg"), false),
-            ("attribution", Schema.Str("The actual source of these coordinates (the user's file or the website they came from) and its licence if known; printed on the map. Never invent a source.", null, 300), true)),
+            ("attribution", Schema.Str("The actual source of the point coordinates (the user's file or the website they came from) and its licence if known; printed on the map. Never invent a source. With only a country outline: 'Natural Earth'.", null, 300), true)),
         RiskTier.LowReversible, true);
 
     internal static MapSpec Spec(JsonObject a)
     {
         double D(JsonNode? n) => n is JsonValue v ? double.Parse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : double.NaN;
         var pts = (a["points"] as JsonArray ?? []).OfType<JsonObject>().Select(o => new MapPoint((o["name"]?.GetValue<string>() ?? "").Trim(), D(o["lat"]), D(o["lon"]))).ToList();
-        if (pts.Count == 0) throw new CreativeRejectedException("invalid_map", "A map needs at least one point.");
+        Outline? country = null;
+        if (a["country"]?.GetValue<string>() is { } cn && cn.Trim().Length > 0)
+            country = CountryOutlines.Find(cn) ?? throw new CreativeRejectedException("unknown_country", $"I don't have an outline for '{cn.Trim()}'. Use the country's English name or ISO-3 code.");
+        if (pts.Count == 0 && country is null) throw new CreativeRejectedException("invalid_map", "A map needs a country or at least one point.");
         var given = new[] { "west", "east", "south", "north" }.Count(k => a[k] is not null);
         if (given is > 0 and < 4) throw new CreativeRejectedException("invalid_map", "Give all four of west, east, south and north, or none.");
-        var (w, e, s, n) = given == 4 ? (D(a["west"]), D(a["east"]), D(a["south"]), D(a["north"])) : MapRenderer.AutoBounds(pts);
-        return new MapSpec(a["title"]?.GetValue<string>() ?? "", pts, w, e, s, n, a["width"] is null ? 800 : (int)Math.Round(D(a["width"])), a["attribution"]?.GetValue<string>() ?? "");
+        var (w, e, s, n) = given == 4 ? (D(a["west"]), D(a["east"]), D(a["south"]), D(a["north"])) : country is not null ? MapRenderer.AutoBounds(country, pts) : MapRenderer.AutoBounds(pts);
+        return new MapSpec(a["title"]?.GetValue<string>() ?? "", pts, w, e, s, n, a["width"] is null ? 800 : (int)Math.Round(D(a["width"])), a["attribution"]?.GetValue<string>() ?? "", country);
     }
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var format = args["format"]?.GetValue<string>() == "svg" ? "svg" : "png";
         if (!TryTarget(args, format, out var target, out var err)) return Invalid("path_not_allowed", err);
+        if (format == "svg" && args["country"] is JsonValue) return Invalid("invalid_map", "Country outlines are drawn in PNG maps only; leave format out (PNG) or drop country.");
         try
         {
             var layout = MapRenderer.Plan(Spec(args));
@@ -615,8 +625,10 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
         {
             ["path"] = target, ["format"] = Path.GetExtension(target).TrimStart('.'), ["width"] = l.Width, ["height"] = l.Height, ["points"] = l.Points.Count,
             ["labelsPlaced"] = l.Points.Count(p => p.Label is { Drawn: true }),
-            ["projection"] = "plate carrée (equirectangular)", ["bordersDrawn"] = false, ["attribution"] = l.Spec.Attribution.Trim(),
-            ["note"] = "Points and labels only; no borders or boundaries are drawn or claimed.",
+            ["projection"] = "plate carrée (equirectangular)", ["bordersDrawn"] = l.Spec.Country is not null, ["attribution"] = l.Spec.Attribution.Trim(),
+            ["note"] = l.Spec.Country is { } home
+                ? $"Outline of {home.Name} and its neighbours from {CountryOutlines.Source}; disputed areas shaded: {string.Join("; ", l.InView.Where(o => o.Kind == 'D').Select(o => o.Name + " (" + o.Note + ")").Distinct())}. Tell the user the outline follows Natural Earth's de facto lines and that disputed areas are shaded."
+                : "Points and labels only; no borders or boundaries are drawn or claimed.",
         };
         return ToolResult.Ok(state, $"I drew the map and saved it as {Path.GetFileName(target)} ({l.Width}×{l.Height}).", false, [target]);
     }

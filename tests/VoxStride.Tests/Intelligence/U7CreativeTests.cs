@@ -198,6 +198,55 @@ public sealed class U7CreativeTests : IDisposable
         Assert.Equal("Photos by the user", img.Text["Source"]);
     }
 
+    /// <summary>
+    /// Owner report 2026-12-02: "create the Pakistan flag" gave the white band and green field without the crescent and
+    /// star, because the tool could only draw rectangles. Built here the way the model is told to: rectangles, a circle
+    /// covered by a second circle in the field colour, and a turned star. Geometry from the published construction
+    /// (Pakistan Standard 1700-1985 as reconstructed on FOTW): flag 2:3, white = 1/4 of the length; on the diagonal of
+    /// the green panel, outer circle r = 3/10 H at its centre A, inner circle r = 1.1/4 H at B = 13/20 H from the upper fly
+    /// corner, star circle r = 1/10 H touching the outer circle, one point toward the crescent.
+    /// </summary>
+    [Fact]
+    public async Task Compositions_draw_circles_crescents_and_stars_for_a_flag()
+    {
+        const int H = 600, W = 900;
+        double u = H / 20.0;                                              // 20 × 30 construction units
+        (double X, double Y) top = (30 * u, 0), dir = (-22.5 / Math.Sqrt(22.5 * 22.5 + 400), 20 / Math.Sqrt(22.5 * 22.5 + 400));
+        (double X, double Y) At(double d) => (top.X + dir.X * d * u, top.Y + dir.Y * d * u);
+        var a = At(Math.Sqrt(22.5 * 22.5 + 400) / 2); var b = At(13); var c = At(Math.Sqrt(22.5 * 22.5 + 400) / 2 - 8);
+        JsonObject Circle(string fill, (double X, double Y) p, double r) => new() { ["type"] = "ellipse", ["fill"] = fill, ["x"] = (int)Math.Round(p.X - r * u), ["y"] = (int)Math.Round(p.Y - r * u), ["w"] = (int)Math.Round(2 * r * u), ["h"] = (int)Math.Round(2 * r * u) };
+        var turn = Math.Atan2(dir.Y, dir.X) * 180 / Math.PI + 90;      // one point toward the crescent (down the diagonal)
+        var r = await _c.Call("create_image_composition", new JsonObject
+        {
+            ["folder"] = "Desktop", ["name"] = "pakistan-flag", ["width"] = W, ["height"] = H, ["background"] = "#01411C",
+            ["layers"] = new JsonArray(
+                new JsonObject { ["type"] = "rect", ["fill"] = "white", ["x"] = 0, ["y"] = 0, ["w"] = W / 4, ["h"] = H },
+                Circle("white", a, 6), Circle("#01411C", b, 5.5),
+                new JsonObject { ["type"] = "star", ["fill"] = "white", ["x"] = (int)Math.Round(c.X - 2 * u), ["y"] = (int)Math.Round(c.Y - 2 * u), ["w"] = (int)(4 * u), ["h"] = (int)(4 * u), ["rotate"] = turn }),
+        });
+        Assert.Equal(ToolOutcome.Success, r.Outcome);
+        Assert.True(r.Verified);
+        var bytes = File.ReadAllBytes(Path.Combine(_c.Desk, "pakistan-flag.png"));
+        var img = IndependentImages.ReadPng(bytes);
+        var white = ((byte)255, (byte)255, (byte)255, (byte)255); var green = ((byte)1, (byte)0x41, (byte)0x1C, (byte)255);
+        (int, int) P((double X, double Y) p) => ((int)p.X, (int)p.Y);
+        Assert.Equal(white, IndependentImages.Px(img, 100, 300));                          // hoist band
+        Assert.Equal(green, IndependentImages.Px(img, 300, 300));                          // field next to the band
+        var (ax, ay) = P(a); Assert.Equal(green, IndependentImages.Px(img, ax, ay));       // inside the inner circle: no full disc
+        var (hx, hy) = P(At(Math.Sqrt(22.5 * 22.5 + 400) / 2 + 5.5));                      // the crescent's thick part, toward the hoist
+        Assert.Equal(white, IndependentImages.Px(img, hx, hy));
+        var (cx, cy) = P(c); Assert.Equal(white, IndependentImages.Px(img, cx, cy));       // star centre
+        var (px, py) = P(At(Math.Sqrt(22.5 * 22.5 + 400) / 2 - 6.25));                    // inside the point that faces the crescent
+        Assert.Equal(white, IndependentImages.Px(img, px, py));
+        var (gx, gy) = ((int)(c.X - dir.Y * 1.5 * u), (int)(c.Y + dir.X * 1.5 * u));     // 1.5 units sideways: between two arms
+        Assert.Equal(green, IndependentImages.Px(img, gx, gy));
+        Assert.Equal(green, IndependentImages.Px(img, 880, 580));                          // lower fly corner
+        if (Environment.GetEnvironmentVariable("INTELLIGENCE_RESULTS_DIR") is { Length: > 0 } dir2) File.WriteAllBytes(Path.Combine(dir2, "flag-pakistan.png"), bytes);
+
+        var noFill = new JsonObject { ["folder"] = "Desktop", ["name"] = "x", ["width"] = 10, ["height"] = 10, ["layers"] = new JsonArray(new JsonObject { ["type"] = "star", ["x"] = 0, ["y"] = 0, ["w"] = 9, ["h"] = 9 }) };
+        Assert.Equal("invalid_layer", (await _c.Call("create_image_composition", noFill)).ErrorCode);
+    }
+
     [Fact]
     public async Task Jpeg_inputs_and_hostile_pngs_are_refused_honestly()
     {

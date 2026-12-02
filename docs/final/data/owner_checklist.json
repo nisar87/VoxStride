@@ -315,6 +315,19 @@
           "covers": [
             "OV-STORE-1"
           ]
+        },
+        {
+          "title": "Only one voice at a time in live mode (your report of 2 December)",
+          "time": "5 minutes",
+          "steps": [
+            "In live mode, ask for something that needs your yes, for example \"move the test file on my desktop to the Recycle Bin\" (make a test file first).",
+            "While the character is still talking, listen: the Windows voice must not start over it. The question appears on screen at once.",
+            "When the character stops, the Windows voice may read the question. Say \"yes\" in the middle of it: it must stop at once, and only the character's voice continues."
+          ],
+          "expect": "Never two voices at the same time.",
+          "covers": [
+            "OV-VOICE-1"
+          ]
         }
       ]
     },
@@ -345,6 +358,20 @@
           ],
           "expect": "All pages present, in order; originals unchanged; map labels readable. Bookmarks, form fields and signatures are not kept (known limit).",
           "covers": []
+        },
+        {
+          "title": "Pakistan flag and Pakistan map (your report of 2 December)",
+          "time": "5 minutes",
+          "steps": [
+            "Say \"create the Pakistan flag\". Open the PNG: white band at the left (a quarter of the width), dark green field, white crescent and white five-pointed star.",
+            "Say \"create a Pakistan map with Karachi, Lahore, Islamabad, Peshawar and Quetta\". Open the PNG: Pakistan's outline in light green, neighbours in grey, the sea pale blue, the cities at the right places.",
+            "Check the Kashmir areas are shaded yellow and the footer names them and says the outline comes from Natural Earth (public domain)."
+          ],
+          "expect": "Flag with crescent and star; map with the country outline and named disputed areas. Tell me if anything looks wrong.",
+          "covers": [
+            "OV-FLAG-1",
+            "OV-MAP-1"
+          ]
         }
       ]
     },

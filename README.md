@@ -99,7 +99,7 @@ Details: [docs/release/PRIVACY_AND_DATA_FLOWS.md](docs/release/PRIVACY_AND_DATA_
 
 **Shortcuts:** Ctrl+Alt+V talk, Ctrl+Alt+X stop, Ctrl+Alt+M mute.
 
-**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.12.0**.
+**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.12.1**.
 
 ## System requirements
 

@@ -315,7 +315,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Open the Microsoft Store app at a search for an app, so the USER can choose it and press Get (for Store-only apps, or when the user asks for the Store). VoxStride does not install, accept Store terms or buy anything there; say that the user finishes in the Store and that some Store apps cost money.",
+      "description": "HAND-OFF ONLY, NOT AN INSTALLATION: open the Microsoft Store app at a search for an app, so the USER chooses it and presses Get (for Store-only apps, or when the user asks for the Store). Nothing is installed by this tool and nothing is verified as installed; VoxStride accepts no Store terms and buys nothing. To install an app itself after approval, use apps_install_package (winget). Say that the user finishes in the Store and that some Store apps cost money. Off unless the user switched it on in Settings.",
       "inspectionError": null
     },
     {
@@ -1260,7 +1260,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, and text labels on a canvas, e.g. a collage, a banner or photos side by side with captions. Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
+      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, filled circles/ellipses, five-pointed stars and text labels on a canvas, e.g. a collage, a banner, photos side by side with captions, or a simple flag. Layers are drawn in order, so a crescent is a circle partly covered by a second circle in the background colour; a star can be turned with rotate. For a real flag use its official proportions and colours. Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
       "inspectionError": null
     },
     {
@@ -1274,6 +1274,7 @@
         "folder",
         "name",
         "title",
+        "country",
         "points",
         "west",
         "east",
@@ -1303,7 +1304,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Draw a NEW labelled point map picture from named coordinates (latitude/longitude in degrees, e.g. cities read from the user's file): a marker and a label per point, plate carrée projection, a footer with the data source and 'no borders drawn'. It draws points only, never borders. format png (default; opens in Paint/Photos) or svg. Never overwrites.",
+      "description": "Draw a NEW map picture. Give country (e.g. Pakistan or PAK) to draw that country's outline from the bundled Natural Earth data (public domain), with its neighbours and with disputed areas shaded and named; add points (latitude/longitude in degrees) for cities, each with a marker and a label. For 'a map of <country>' always give country, plus its main cities as points if the user wants cities. Without country it draws points only, no borders. Plate carrée projection; the footer names the sources. format png (default; opens in Paint/Photos) or svg (points only). Never overwrites.",
       "inspectionError": null
     },
     {

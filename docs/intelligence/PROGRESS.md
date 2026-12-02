@@ -209,3 +209,14 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
   accepted). Release **0.12.0** published from it (release run 46818470766; installer, SHA256SUMS, SBOM). Final report
   re-rendered with that run (primary), harness 1885/1885 and source archive VoxStride-source-21f28a2.zip
   (sha256 7ad5c623…, 1035 files).
+
+## Checkpoint 2026-12-02 evening (owner test of 0.12.0)
+- **Two voices (live):** `LiveCompanion` read the approval question with the local voice while the character was talking
+  and kept reading after the answer. Now one voice at a time: the question waits for the character, stops on the answer,
+  on new character audio and on stop (`LiveCompanionTests.OneVoiceAtATime_*`, 3 tests). OV-VOICE-1.
+- **Flag:** `create_image_composition` gained `ellipse` and `star` (with `rotate`) layers; test builds the Pakistan flag
+  from the published construction and checks the crescent, star and band pixels. OV-FLAG-1.
+- **Map:** `create_map` gained `country`: Natural Earth 1:50m outlines (public domain, `tools/MapData`, 132 KB embedded,
+  loaded on first use), neighbours, sea, disputed areas shaded and named in the footer. Test checks pixels at
+  independently projected places. OV-MAP-1. Selector: flag/logo/jhanda/جھنڈا/پرچم select the creative family.
+- Harness 1891/1891 locally. Release 0.12.1.

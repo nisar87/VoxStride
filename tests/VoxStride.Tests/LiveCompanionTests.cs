@@ -524,6 +524,92 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         Assert.Contains(captions, c => c.Speaker == CaptionSpeaker.User && c.Text == "Hi, how are you?");
         Assert.Contains(captions, c => c is { Speaker: CaptionSpeaker.Assistant, TurnEnded: true, Text: "I'm great, thanks for asking!" });
     }
+
+    /// <summary>Local (Windows) voice that "speaks" until its token is cancelled, recording what happened.</summary>
+    private sealed class HeldVoice : ISpeechSynthesizer
+    {
+        public readonly List<string> Said = [];
+        public int Cancelled;
+        public volatile bool Speaking;
+        public bool IsSpeaking => Speaking;
+        public async Task SpeakAsync(string text, CancellationToken ct)
+        {
+            lock (Said) Said.Add(text);
+            Speaking = true;
+            try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { Interlocked.Increment(ref Cancelled); }
+            finally { Speaking = false; }
+        }
+        public void PlayCue(CueKind cue) { }
+        public void StopSpeaking() { }
+    }
+
+    private LiveCompanion WithVoice(ISpeechSynthesizer voice, FakeSpeaker speaker)
+    {
+        var broker = new ToolBroker(_registry, _authority, new InMemoryJournal(), _approval, new NoStandingRules(), new RecordingSink(), TimeProvider.System);
+        return new LiveCompanion(_transports.Create, _hub, speaker, _registry, broker, _authority, _approval, voice,
+            new LiveOptions { TranscriptGrace = TimeSpan.FromMilliseconds(200), Hangover = TimeSpan.FromMilliseconds(100), AnswerGuard = TimeSpan.FromMilliseconds(50) }, TimeProvider.System);
+    }
+
+    [Fact]
+    public async Task OneVoiceAtATime_QuestionWaitsForTheCharacterAndStopsWhenAnswered()
+    {
+        // owner report 2026-12-02: the character and a second (Windows) voice spoke together around an approval
+        var voice = new HeldVoice(); var speaker = new FakeSpeaker();
+        await using var c = WithVoice(voice, speaker);
+        await c.StartAsync();
+        T.Raise(new LiveInputText("delete the old screenshots on my desktop"));
+        T.Raise(new LiveAudio(new byte[320], 24000));              // the character is still talking
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_delete", new JsonObject())]));
+        await Until(() => _approval.IsWaitingForVoice);
+        await Task.Delay(200);
+        Assert.Empty(voice.Said);                                   // no second voice over the character
+        speaker.Clear();                                            // the character finished
+        await Until(() => voice.Speaking);
+        Assert.Contains("Shall I go ahead?", Assert.Single(voice.Said));
+        T.Raise(new LiveTurnComplete());
+        await SpeakAfterQuestion();
+        T.Raise(new LiveInputText("Yes."));
+        await Until(() => !voice.Speaking && voice.Cancelled == 1); // answered: the question stops at once
+        await Until(() => T.ToolResponses.Count == 1);
+        Assert.Equal(1, _delete.Runs);
+        Assert.False(c.LocalVoiceBusy);
+    }
+
+    [Fact]
+    public async Task OneVoiceAtATime_TheCharacterSpeakingStopsTheQuestion()
+    {
+        var voice = new HeldVoice(); var speaker = new FakeSpeaker();
+        await using var c = WithVoice(voice, speaker);
+        await c.StartAsync();
+        T.Raise(new LiveInputText("delete the old screenshots on my desktop"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_delete", new JsonObject())]));
+        await Until(() => voice.Speaking);
+        T.Raise(new LiveAudio(new byte[320], 24000));              // the character starts talking again
+        await Until(() => !voice.Speaking);
+        Assert.Equal(1, voice.Cancelled);
+        Assert.Equal(0, _delete.Runs);                             // still waiting for the yes (card or voice)
+    }
+
+    [Fact]
+    public async Task OneVoiceAtATime_QuestionIsNotReadIfTheCharacterKeepsTalking()
+    {
+        var before = LiveCompanion.AskAloudWait;
+        LiveCompanion.AskAloudWait = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            var voice = new HeldVoice(); var speaker = new FakeSpeaker();
+            await using var c = WithVoice(voice, speaker);
+            await c.StartAsync();
+            T.Raise(new LiveInputText("delete the old screenshots on my desktop"));
+            T.Raise(new LiveAudio(new byte[320], 24000));
+            T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_delete", new JsonObject())]));
+            await Until(() => _approval.IsWaitingForVoice);
+            await Task.Delay(600);
+            Assert.Empty(voice.Said);                               // the card on screen asks instead
+            Assert.False(c.LocalVoiceBusy);
+        }
+        finally { LiveCompanion.AskAloudWait = before; }
+    }
 }
 
 public sealed class LiveCompanionContextTests : IAsyncDisposable

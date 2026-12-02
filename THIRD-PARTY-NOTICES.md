@@ -14,6 +14,7 @@ VoxStride includes or uses the following components. Each is licensed under its 
 | Vortice.Windows (Direct3D11, DXGI, D3DCompiler; Amer Koleci and contributors) | 3.8.3 | MIT | Cinematic mode: Direct3D 11 character renderer |
 | SharpGen.Runtime (transitive, via Vortice) | as pinned | MIT | COM interop for Vortice |
 | "VRM1_Constraint_Twist_Sample" 3D model (© 2022 pixiv Inc.) | v1.0.1 | VRM Public License 1.0 (redistribution and modification allowed, corporate commercial use allowed, credit not required) | Base of the prototype Cinematic Nova (`Assets/Characters3D/nova.vrm`), modified by VoxStride: colours, headphones, materials, texture sizes. See `docs/licenses/cinematic-assets.md` |
+| Natural Earth 1:50m country and disputed-area outlines (naturalearthdata.com) | natural-earth-vector ca96624, simplified | Public domain | Country outlines on maps (`create_map` with `country`) |
 | xUnit.net | 2.9.3 | Apache-2.0 | Tests only; not shipped |
 
 Microsoft Edge, Google Chrome, Windows UI Automation and the Windows speech engines are part of the user's system and are not redistributed.
