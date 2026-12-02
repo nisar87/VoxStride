@@ -92,6 +92,18 @@ public sealed class SqliteStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task UsageSinceLocalMidnightCountsOnlyThatLocalDay()
+    {
+        // Owner report 2026-12-02: the limit reset at 05:00 in Pakistan (UTC day). Pakistan midnight 3 Dec = 2 Dec 19:00 UTC.
+        var pkMidnight = new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.FromHours(5));
+        await _s.RecordUsageAsync("GeminiLive", "m", 100, 1, new DateTimeOffset(2026, 12, 2, 18, 59, 0, TimeSpan.Zero), default);   // 23:59 PKT, 2 Dec
+        await _s.RecordUsageAsync("GeminiLive", "m", 200, 2, new DateTimeOffset(2026, 12, 2, 19, 30, 0, TimeSpan.Zero), default);   // 00:30 PKT, 3 Dec
+        await _s.RecordUsageAsync("GeminiLive", "m", 400, 4, new DateTimeOffset(2026, 12, 3, 6, 0, 0, TimeSpan.FromHours(5)), default); // written with an offset
+        var (i, o) = await _s.GetUsageSinceAsync(pkMidnight, "GeminiLive", default);
+        Assert.Equal(600, i); Assert.Equal(6, o);
+    }
+
+    [Fact]
     public async Task StandingRulesCoverOnlyExactFolderAndReversibleMoves()
     {
         await _s.AddRuleAsync(StandingRuleOperations.ReversibleSameRootMove, "C:\\Users\\me\\Desktop", default);

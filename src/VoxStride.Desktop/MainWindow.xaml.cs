@@ -382,7 +382,7 @@ public partial class MainWindow : Window
         var sb = new StringBuilder("Today's provider-reported usage: ");
         foreach (var k in new[] { ProviderKind.Claude, ProviderKind.Gemini, ProviderKind.OpenAI, ProviderKind.Ollama })
         {
-            var (i, o) = await _app.Host!.Store.GetUsageSinceAsync(new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero), k.ToString(), CancellationToken.None);
+            var (i, o) = await _app.Host!.Store.GetUsageSinceAsync(VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System), k.ToString(), CancellationToken.None);
             sb.Append(CultureInfo.InvariantCulture, $"{k} {i:N0} in / {o:N0} out   ");
         }
         UsageText.Text = sb.ToString();
@@ -506,7 +506,7 @@ public partial class MainWindow : Window
     private async Task RefreshLiveUsageAsync()
     {
         if (_app.Host is null) return;
-        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var today = VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System);
         var (i, o) = await _app.Host.Store.GetUsageSinceAsync(today, "GeminiLive", CancellationToken.None);
         LiveUsageText.Text = i + o == 0 ? "Live conversation hasn't used any Gemini tokens today." :
             $"Live conversation today: about {(i + o):N0} Gemini tokens ({i:N0} in, {o:N0} out). Check your limits at aistudio.google.com.";

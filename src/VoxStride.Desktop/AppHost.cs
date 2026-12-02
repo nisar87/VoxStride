@@ -47,8 +47,8 @@ public sealed class ProviderSelector(AppSettings settings, CredentialSecretStore
     {
         var key = secrets.Load(SecretName(kind));
         if (string.IsNullOrWhiteSpace(key)) return null;
-        var since = DateTimeOffset.UtcNow.Date;
-        var (i, o) = store.GetUsageSinceAsync(new DateTimeOffset(since, TimeSpan.Zero), kind.ToString(), CancellationToken.None).GetAwaiter().GetResult();
+        var since = VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System);   // local midnight (owner 2026-12-02)
+        var (i, o) = store.GetUsageSinceAsync(since, kind.ToString(), CancellationToken.None).GetAwaiter().GetResult();
         if (kind != ProviderKind.Ollama && settings.DailyTokenBudget > 0 && i + o >= settings.DailyTokenBudget) return new BudgetExhaustedProvider(kind); // local AI costs nothing
         var model = settings.Models.TryGetValue(kind, out var m) && !string.IsNullOrWhiteSpace(m) ? m : ProviderFactory.DefaultModel(kind);
         lock (_gate)

@@ -117,6 +117,34 @@ public sealed class U9UsageTests : IDisposable
         Assert.Equal(UsageModality.Audio, l.Records()[0].Modality);
     }
 
+    private static readonly TimeZoneInfo Pakistan = TimeZoneInfo.CreateCustomTimeZone("PKT-test", TimeSpan.FromHours(5), "PKT", "PKT");
+
+    [Fact]
+    public void TheDailyLimitResetsAtLocalMidnightNotAtUtcMidnight()
+    {
+        // Owner report 2026-12-02: in Pakistan the limit reset at 05:00. 23:00 PKT = 18:00 UTC.
+        DateTimeOffset? asked = null;
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 2, 18, 0, 0, TimeSpan.Zero)) { Zone = Pakistan };
+        var l = new UsageLedger(time, () => new BudgetLimits(1_000, 0), null, (_, since) => { asked = since; return 0; });
+        l.RecordReported("live", "GeminiLive", "m", 1_200, 0, UsageModality.Audio);
+        Assert.True(l.OverDailyBudget("GeminiLive"));
+        Assert.Equal(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.FromHours(5)), asked);   // stored usage read from local midnight
+        time.Advance(TimeSpan.FromMinutes(90));                                               // 00:30 PKT (still 2 Dec in UTC)
+        Assert.False(l.OverDailyBudget("GeminiLive"));
+        Assert.Equal(new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.FromHours(5)), asked);
+    }
+
+    [Fact]
+    public void UsageDayGivesLocalMidnightAndTheNextReset()
+    {
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero)) { Zone = Pakistan };   // 01:00 PKT, 3 Dec
+        Assert.Equal(new DateOnly(2026, 12, 3), UsageDay.Today(time));
+        Assert.Equal(new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.FromHours(5)), UsageDay.StartOfToday(time));
+        Assert.Equal(new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.FromHours(5)), UsageDay.NextReset(time));
+        var utc = new ManualTime(new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero));
+        Assert.Equal(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero), UsageDay.StartOfToday(utc));
+    }
+
     [Fact]
     public void ANewDayStartsFromStoredUsage()
     {

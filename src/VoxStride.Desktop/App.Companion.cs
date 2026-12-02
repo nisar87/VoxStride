@@ -21,7 +21,7 @@ public partial class App
     private async Task<(long Used, bool Over)> LiveUsageTodayAsync()
     {
         if (Host is null || Settings.DailyTokenBudget <= 0) return (0, false);
-        var (i, o) = await Host.Store.GetUsageSinceAsync(new DateTimeOffset(DateTimeOffset.UtcNow.Date, TimeSpan.Zero), "GeminiLive", CancellationToken.None);
+        var (i, o) = await Host.Store.GetUsageSinceAsync(VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System), "GeminiLive", CancellationToken.None);
         return (i + o, i + o >= Settings.DailyTokenBudget);
     }
 
@@ -37,8 +37,9 @@ public partial class App
                 if (Companion != c || !c.IsOn) { _liveWatch?.Stop(); return; }
                 if ((await LiveUsageTodayAsync()).Over)
                 {
-                    _vm.AddActivity("I stopped the live conversation: today's usage limit is reached. You can raise it in Settings › Reasoning providers.", "!");
+                    _vm.AddActivity("I stopped the live conversation: today's usage limit is reached. It resets at midnight. You can raise it in Settings › Reasoning providers.", "!");
                     await StopCompanionAsync("daily usage limit reached");
+                    _companionWindow?.ShowStatusNotice($"Daily limit reached · resets at {VoxStride.Core.Usage.UsageDay.NextReset(TimeProvider.System).LocalDateTime:HH:mm}");
                     return;
                 }
                 if (Settings.LiveIdleMinutes > 0 && c.State is CompanionState.Listening && DateTimeOffset.UtcNow - c.LastUserActivity > TimeSpan.FromMinutes(Settings.LiveIdleMinutes))
@@ -231,8 +232,13 @@ public partial class App
         {
             if (await LiveUsageTodayAsync() is { Over: true } usage)
             {
-                LiveNotStarted("Today's usage limit is reached", $"Today's usage limit ({Settings.DailyTokenBudget:N0} tokens) is reached, so I won't start the live conversation. Raise it in Settings › Reasoning providers.", "!");
-                Log.Info("live", $"not starting: daily limit reached used={usage.Used}");
+                // Owner report 2026-12-02: this refusal only reached the main window, so a mic click looked dead. Now the
+                // character says it, with the reset time, and a click (not an automatic start) opens the page to raise it.
+                var reset = VoxStride.Core.Usage.UsageDay.NextReset(TimeProvider.System);
+                LiveNotStarted($"Daily limit reached · resets at {reset.LocalDateTime:HH:mm}",
+                    $"Today's usage limit ({Settings.DailyTokenBudget:N0} tokens, used {usage.Used:N0}) is reached, so I won't start the live conversation. It resets at midnight ({reset.LocalDateTime:HH:mm}). You can raise it in Settings › Reasoning providers › Daily token budget.", "!");
+                Log.Info("live", $"not starting: daily limit reached used={usage.Used} limit={Settings.DailyTokenBudget} resets={reset:yyyy-MM-dd HH:mm zzz}");
+                if (!automatic) ShowMain(Pages.Providers);
                 return;
             }
             if (_companionWindow is null) { _companionWindow = new CompanionWindow(this); AttachPresenter(); }

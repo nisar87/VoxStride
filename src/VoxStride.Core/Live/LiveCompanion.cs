@@ -447,6 +447,7 @@ public sealed class LiveCompanion : IAsyncDisposable
     /// <summary>Releases what a session holds. Safe to call twice (Error, then Stop when the companion is disposed).</summary>
     private async Task ReleaseSessionAsync()
     {
+        CommitTurnUsage("session ended");     // a turn cut off before turnComplete still counts what was reported
         StopLocalVoice();
         try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
         if (_lease is not null) { _lease.Data -= OnMic; _lease.Dispose(); _lease = null; }
@@ -469,8 +470,47 @@ public sealed class LiveCompanion : IAsyncDisposable
 
     private DateTimeOffset _connectedAt;
 
+    // ---------------- usage (owner report 2026-12-02: 2 million tokens in one evening) ----------------
+    //
+    // Gemini Live can send usageMetadata on several messages of ONE turn, and each one is the running total of that turn
+    // so far, not a new amount; the final total comes with turnComplete. The old code added every message's numbers, so a
+    // turn reported three times counted about three times. Now the latest total of the current turn is kept and counted
+    // ONCE: at turnComplete, or when the connection ends mid-turn. A total smaller than the one kept means a new turn
+    // started without a turnComplete in between: the kept one is counted first, so nothing is lost or counted twice.
+
+    private LiveUsage? _turnUsage;
+    private int _usageReports;
+
+    private void NoteTurnUsage(LiveUsage u)
+    {
+        LiveUsage? finished = null;
+        lock (_gate)
+        {
+            if (_turnUsage is { } kept && u.InputTokens + u.OutputTokens < kept.InputTokens + kept.OutputTokens)
+            { finished = kept; _usageReports = 0; }
+            _turnUsage = u;
+            _usageReports++;
+        }
+        if (finished is not null) ReportUsage(finished, 1, "new turn");
+    }
+
+    private void CommitTurnUsage(string why)
+    {
+        LiveUsage? u; int reports;
+        lock (_gate) { u = _turnUsage; reports = _usageReports; _turnUsage = null; _usageReports = 0; }
+        if (u is not null) ReportUsage(u, reports, why);
+    }
+
+    private void ReportUsage(LiveUsage u, int reports, string why)
+    {
+        Log.Info("live", $"usage counted in={u.InputTokens} out={u.OutputTokens} (audio in={u.AudioInputTokens} out={u.AudioOutputTokens}) from {reports} report(s), {why}");
+        try { Usage?.Invoke(u.InputTokens, u.OutputTokens); UsageReported?.Invoke(u); }
+        catch (Exception ex) { Log.Warn("live", "usage handler failed", ex); }
+    }
+
     private async Task ReconnectAsync(string why)
     {
+        CommitTurnUsage("connection closed");
         if (_cts is null || _cts.IsCancellationRequested) return;
         var ct = _cts.Token;
         var expected = ExpectedClose(why);
@@ -689,6 +729,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 break;
 
             case LiveTurnComplete:
+                CommitTurnUsage("turn complete");     // the turn's final count (it arrives with or before turnComplete)
                 FinishAssistantCaption();
                 bool toolsRunning; lock (_gate) toolsRunning = _runningTools.Count > 0;
                 if (!toolsRunning) ReportUnfinishedTask();
@@ -733,8 +774,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 break;
 
             case LiveUsage u:
-                Usage?.Invoke(u.InputTokens, u.OutputTokens);
-                UsageReported?.Invoke(u);
+                NoteTurnUsage(u);
                 break;
 
             case LiveWebSearched:

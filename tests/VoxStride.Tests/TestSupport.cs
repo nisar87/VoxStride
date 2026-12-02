@@ -13,6 +13,9 @@ public sealed class ManualTime(DateTimeOffset start) : TimeProvider
     public ManualTime() : this(DateTimeOffset.UtcNow) { }
     public override DateTimeOffset GetUtcNow() => _now;
     public void Advance(TimeSpan by) => _now += by;
+    /// <summary>The clock's local time zone (default UTC, so results never depend on the machine running the tests).</summary>
+    public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Utc;
+    public override TimeZoneInfo LocalTimeZone => Zone;
 }
 
 public sealed class TempDir : IDisposable

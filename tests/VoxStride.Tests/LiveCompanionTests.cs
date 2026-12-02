@@ -622,6 +622,83 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         }
         finally { LiveCompanion.AskAloudWait = before; }
     }
+
+    // ---- owner report 2026-12-02: one evening of talking used 2 million tokens. Gemini Live sends a running total
+    // ---- of the turn on several messages; it must be counted once per turn, not once per message.
+
+    private List<(long In, long Out)> CountUsage()
+    {
+        var got = new List<(long, long)>();
+        _c.Usage += (i, o) => { lock (got) got.Add((i, o)); };
+        return got;
+    }
+
+    private static string Fmt(List<(long In, long Out)> got) => string.Join(" ", got.Select(g => $"{g.In}/{g.Out}"));
+
+    [Fact]
+    public async Task Usage_RunningTotalsOfOneTurnAreCountedOnce()
+    {
+        var got = CountUsage();
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("what's the weather"));
+        T.Raise(new LiveUsage(10_000, 100));                     // the same turn, reported three times as it grows
+        T.Raise(new LiveUsage(10_000, 400));
+        T.Raise(new LiveUsage(10_000, 900, 300, 800));
+        T.Raise(new LiveTurnComplete());
+        await Until(() => { lock (got) return got.Count >= 1; });
+        await Task.Delay(100);
+        lock (got) Assert.Equal("10000/900", Fmt(got));         // old code: 30,000 in + 1,400 out
+    }
+
+    [Fact]
+    public async Task Usage_EachTurnIsCountedSeparately()
+    {
+        var got = CountUsage();
+        await _c.StartAsync();
+        T.Raise(new LiveUsage(10_000, 200)); T.Raise(new LiveUsage(10_000, 500)); T.Raise(new LiveTurnComplete());
+        T.Raise(new LiveUsage(12_000, 100)); T.Raise(new LiveUsage(12_000, 300)); T.Raise(new LiveTurnComplete());
+        await Until(() => { lock (got) return got.Count >= 2; });
+        await Task.Delay(100);
+        lock (got) Assert.Equal("10000/500 12000/300", Fmt(got));
+    }
+
+    [Fact]
+    public async Task Usage_ATurnCutOffByAClosedConnectionStillCountsOnce()
+    {
+        var got = CountUsage();
+        await _c.StartAsync();
+        T.Raise(new LiveUsage(8_000, 50)); T.Raise(new LiveUsage(8_000, 250));
+        T.Raise(new LiveClosed("Session closed due to client inactivity.", true));   // no turnComplete for this turn
+        await Until(() => { lock (got) return got.Count >= 1; });
+        await _c.StopAsync("test");
+        await Task.Delay(100);
+        lock (got) Assert.Equal("8000/250", Fmt(got));
+    }
+
+    [Fact]
+    public async Task Usage_ANewTurnWithoutTurnCompleteKeepsThePreviousTurn()
+    {
+        var got = CountUsage();
+        await _c.StartAsync();
+        T.Raise(new LiveUsage(9_000, 700));
+        T.Raise(new LiveUsage(500, 20));                          // smaller total: a new turn began
+        T.Raise(new LiveTurnComplete());
+        await Until(() => { lock (got) return got.Count >= 2; });
+        lock (got) Assert.Equal("9000/700 500/20", Fmt(got));
+    }
+
+    [Fact]
+    public async Task Usage_StoppingCountsTheUnfinishedTurnOnlyOnce()
+    {
+        var got = CountUsage();
+        await _c.StartAsync();
+        T.Raise(new LiveUsage(4_000, 40));
+        await Task.Delay(50);
+        await _c.StopAsync("test");
+        await _c.StopAsync("again");
+        await Task.Delay(50);
+        lock (got) Assert.Equal("4000/40", Fmt(got));
+    }
 }
 
 public sealed class LiveCompanionContextTests : IAsyncDisposable

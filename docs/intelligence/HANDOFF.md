@@ -79,6 +79,11 @@ owner for that document if needed.
 - Log access to the owner's PC was declined in this session; if OV-MIC-1 fails, ask him for the "live" lines of
   `%LOCALAPPDATA%\VoxStride\logs\voxstride.log` (the new lines name the cause).
 
+- **0.12.2 (2026-12-02 ~23:30 PKT):** the owner's mic "stopped working" on 0.12.1 because the daily token limit was
+  reached (refusal was silent). Fixed: visible refusal + opens Reasoning providers, reset at local midnight
+  (`UsageDay`), live usage counted once per turn. Released at the owner's request with the correction phase included.
+  Owner checks: group 0 + OV-USAGE-1. Owner rule (2026-12-02): always publish a release after a major fix.
+
 ## 6. What is left
 
 1. CI must be green on the final branch commit (see the report's "Final commit and CI"), then fast-forward main.

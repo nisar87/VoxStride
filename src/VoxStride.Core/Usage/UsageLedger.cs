@@ -84,8 +84,8 @@ public sealed record UsageSummary(string Provider, long InputTokens, long Output
 /// reservation is checked atomically against the daily budget (today's persisted usage + everything accounted or reserved
 /// since), the run cap and the owner (task) cap, so concurrent conversation turns and tasks can't together overshoot a cap
 /// with NEW requests. After the response the reservation is replaced by the reported counts (or the estimate, marked as
-/// such). "Today" is the UTC calendar day, the same day the app's existing daily-budget checks and the stored UsageEvents
-/// queries use (for Pakistan the budget resets at 05:00 local time); it is not a provider billing period.
+/// such). "Today" is the user's LOCAL calendar day (<see cref="UsageDay"/>, reset at local midnight), the same day the
+/// app's daily-budget checks and the stored UsageEvents queries use; it is not a provider billing period.
 /// This limits what VoxStride starts; it is not a provider-side billing cap (other apps, delayed provider accounting
 /// and an already streaming response are outside its control).
 /// </summary>
@@ -116,14 +116,14 @@ public sealed class UsageLedger
     public UsageLedger(TimeProvider time, Func<BudgetLimits> limits, PriceTable? prices = null, Func<string, DateTimeOffset, long>? persistedToday = null)
     {
         _time = time; _limits = limits; _persistedToday = persistedToday; Prices = prices ?? PriceTable.Default();
-        _day = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        _day = UsageDay.Today(time);
     }
 
     public static bool IsLocal(string provider) => provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase);
 
     private void RollDay()
     {
-        var d = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var d = UsageDay.Today(_time);
         if (d == _day) return;
         _day = d; _today.Clear(); _warned.Clear(); _seeded.Clear();
     }
@@ -141,7 +141,7 @@ public sealed class UsageLedger
         DateOnly day;
         lock (_gate) { RollDay(); if (_seeded.Contains(provider)) return; day = _day; }
         long seed = 0;
-        try { seed = _persistedToday?.Invoke(provider, new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)) ?? 0; }
+        try { seed = _persistedToday?.Invoke(provider, UsageDay.Start(day, _time.LocalTimeZone)) ?? 0; }
         catch (Exception ex) { Log.Warn("usage", "couldn't read today's stored usage; counting from now", ex); }
         lock (_gate)
         {

@@ -218,7 +218,7 @@ public sealed class SqliteStore : IExecutionJournal, IRunHistory, IDisposable
                 cmd.CommandText = "INSERT INTO UsageEvents(RunId,Provider,Model,InputTokens,OutputTokens,At) VALUES($r,$p,$m,$i,$o,$a)";
                 cmd.Parameters.AddWithValue("$r", run.RunId.ToString()); cmd.Parameters.AddWithValue("$p", run.Provider);
                 cmd.Parameters.AddWithValue("$m", (object?)run.Model ?? DBNull.Value); cmd.Parameters.AddWithValue("$i", run.InputTokens);
-                cmd.Parameters.AddWithValue("$o", run.OutputTokens); cmd.Parameters.AddWithValue("$a", Iso(run.EndedAt ?? run.StartedAt));
+                cmd.Parameters.AddWithValue("$o", run.OutputTokens); cmd.Parameters.AddWithValue("$a", Iso((run.EndedAt ?? run.StartedAt).ToUniversalTime()));
                 await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
             await tx.CommitAsync(ct).ConfigureAwait(false);
@@ -250,13 +250,13 @@ public sealed class SqliteStore : IExecutionJournal, IRunHistory, IDisposable
         {
             cmd.Parameters.AddWithValue("$r", "live"); cmd.Parameters.AddWithValue("$p", provider);
             cmd.Parameters.AddWithValue("$m", (object?)model ?? DBNull.Value); cmd.Parameters.AddWithValue("$i", input);
-            cmd.Parameters.AddWithValue("$o", output); cmd.Parameters.AddWithValue("$a", Iso(at));
+            cmd.Parameters.AddWithValue("$o", output); cmd.Parameters.AddWithValue("$a", Iso(at.ToUniversalTime()));
         }, ct);
 
     public async Task<(long input, long output)> GetUsageSinceAsync(DateTimeOffset since, string provider, CancellationToken ct)
     {
         var r = await QueryAsync("SELECT COALESCE(SUM(InputTokens),0), COALESCE(SUM(OutputTokens),0) FROM UsageEvents WHERE At >= $s AND Provider=$p",
-            c => { c.Parameters.AddWithValue("$s", Iso(since)); c.Parameters.AddWithValue("$p", provider); }, x => (x.GetInt64(0), x.GetInt64(1)), ct);
+            c => { c.Parameters.AddWithValue("$s", Iso(since.ToUniversalTime())); c.Parameters.AddWithValue("$p", provider); }, x => (x.GetInt64(0), x.GetInt64(1)), ct);
         return r[0];
     }
 

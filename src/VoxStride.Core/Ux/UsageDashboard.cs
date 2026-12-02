@@ -16,7 +16,7 @@ public sealed record UsageView(IReadOnlyList<UsageLine> Today, IReadOnlyList<Usa
 }
 
 /// <summary>
-/// The usage dashboard (U10) over the U9 ledger: today per provider (UTC day, the same day the budget uses), this session,
+/// The usage dashboard (U10) over the U9 ledger: today per provider (local day from midnight, the same day the budget uses), this session,
 /// the most recent run and each background task. Cost is shown only where every record had a dated price; otherwise it
 /// says "cost unknown" (tokens are still counted). Built on demand from <see cref="UsageLedger.Recorded"/> changes.
 /// </summary>

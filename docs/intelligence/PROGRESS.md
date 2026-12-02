@@ -238,3 +238,20 @@ Owner tested 0.12.0 on his PC and stopped feature work. Fixed in priority order 
 - **P6 3D:** Automatic never picks the experimental 3D; labels and status say "experimental preview"; status doc. OV-3D-1.
 - Harness 1994 → see report for the final count. No release published (owner: test build only).
 
+
+## 2026-12-02 23:30 PKT — 0.12.2: daily limit visible, local-day reset, live usage counted once per turn
+
+Owner's log (read with his permission): 0.12.1 was installed (not the correction build). At 19:28 the live usage for
+the day passed the 2,000,000-token limit; every later mic click logged `not starting: daily limit reached` and showed
+nothing on the character. Ctrl+Alt+V still worked because it is classic dictation (separate provider count).
+- **Silent refusal:** the character now shows "Daily limit reached · resets at HH:mm"; an explicit click opens
+  Reasoning providers; the 30-s watch that stops a running conversation also shows it.
+- **Reset time:** `UsageDay` (Core) = local calendar day from local midnight; used by the ledger, all store queries
+  (AppHost, App.Companion, MainWindow) and the dashboard. Store compares times in UTC (`ToUniversalTime`) so a local
+  midnight matches UTC rows.
+- **Over-counting:** `LiveCompanion` counted every `usageMetadata` message; within a turn they are running totals. Now
+  the latest total per turn is counted once (turnComplete, connection close, stop; a smaller total = a new turn). One
+  log line per counted turn. Today's 2,042,893 could not be re-derived (no per-message log, store access declined).
+- Tests: `Usage_*` (5, LiveCompanionTests), `TheDailyLimitResetsAtLocalMidnightNotAtUtcMidnight`,
+  `UsageDayGivesLocalMidnightAndTheNextReset`, `UsageSinceLocalMidnightCountsOnlyThatLocalDay` (persistence). 4 of the
+  new tests fail on the old code. Harness 2007/2007. Owner asked for a release: 0.12.2. Owner check OV-USAGE-1.

@@ -78,6 +78,21 @@
           "covers": [
             "OV-3D-1"
           ]
+        },
+        {
+          "title": "Daily limit and usage counting (0.12.2)",
+          "time": "5 minutes, then one evening",
+          "before": "Gemini key set. Google AI Studio open on its usage page.",
+          "steps": [
+            "If today's limit is already reached, click the mic on the character: it should say \"Daily limit reached · resets at 00:00\" and open Settings › Reasoning providers. Raise the limit there if you want to talk tonight.",
+            "Next morning: the limit has reset after midnight (not 05:00).",
+            "After an evening of talking, compare the \"usage counted\" lines in the log with Google AI Studio's usage for the same hours."
+          ],
+          "expect": "The reason is shown on the character, the limit resets at midnight, and VoxStride's count is close to Google's (not two or three times higher).",
+          "ifNot": "Send the log lines that contain \"usage counted\" and a screenshot of the AI Studio numbers.",
+          "covers": [
+            "OV-USAGE-1"
+          ]
         }
       ]
     },
