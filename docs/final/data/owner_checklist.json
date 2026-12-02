@@ -2,6 +2,86 @@
   "_about": "Plain-language owner checklist. Every OV-* id found anywhere in docs/intelligence or docs/release must appear in some item's 'covers' (the generator refuses to render otherwise). Status stays 'open' or 'owner decision' until the owner does it; automation never marks an item done.",
   "groups": [
     {
+      "title": "0. Correction build (start here, microphone first)",
+      "intro": "These check the corrections from your 2026-12-02 test. Do them first, in this order. Do not change any Windows setting. If something fails, write down the time and send the file `%LOCALAPPDATA%\\VoxStride\\logs\\voxstride.log` (it never contains your keys; conversation text only if you turned that on).",
+      "items": [
+        {
+          "title": "Microphone button and reconnection",
+          "time": "10 minutes",
+          "before": "Live mode on, Gemini key added, microphone allowed in Privacy.",
+          "steps": [
+            "Click the mic on the character 10 times, slowly. It must switch between \"Listening…\" and \"Mic muted\" every time.",
+            "Turn Wi-Fi off. Wait until the character says \"No connection to Google — click the mic to retry\" (or \"Reconnecting…\").",
+            "Turn Wi-Fi on. Click the mic once. It must show \"Connecting…\" and then \"Listening…\". Say something.",
+            "Mute the mic, lock the PC (Windows key + L), unlock. The mic must still be muted. Unmute and talk.",
+            "Put the PC to sleep and wake it. Talk again.",
+            "While it is reconnecting, type a message and press Enter: the text must stay in the box with \"Not sent\", not disappear."
+          ],
+          "expect": "The mic button always does something you can see. A problem shows its real reason (key, usage limit, no connection, microphone) instead of only \"Couldn't connect\". Clicking the mic after a network problem reconnects.",
+          "ifNot": "Note the time and the exact message on the character, and send the log file.",
+          "covers": [
+            "OV-MIC-1"
+          ]
+        },
+        {
+          "title": "Several separate PDF files",
+          "time": "5 minutes",
+          "before": "A reasoning provider is set up.",
+          "steps": [
+            "Say or type: \"Create separate PDF files with today's weather for Lahore, Karachi and Islamabad.\"",
+            "Open Documents. Open each PDF.",
+            "Then ask for the same in Word, and in one Excel sheet."
+          ],
+          "expect": "Three PDF files (not Word), each opens, each has its own city's weather. If something can't be done, VoxStride says exactly what is missing.",
+          "ifNot": "Note what was made and what VoxStride said.",
+          "covers": [
+            "OV-DOC-1"
+          ]
+        },
+        {
+          "title": "Chrome when you ask for Chrome",
+          "time": "5 minutes",
+          "before": "Google Chrome is installed.",
+          "steps": [
+            "Say: \"Open the BBC website in Chrome.\" Then: \"Search for Lahore weather.\"",
+            "Say: \"Open the BBC website in Brave\" (or another browser you don't have)."
+          ],
+          "expect": "Both pages open in a Chrome window (VoxStride's own Chrome window, separate from your normal Chrome). For a browser you don't have, VoxStride says it isn't installed and asks; nothing opens in Edge.",
+          "ifNot": "Note which browser opened.",
+          "covers": [
+            "OV-BROWSER-1"
+          ]
+        },
+        {
+          "title": "Opening apps from the desktop",
+          "time": "5 minutes",
+          "before": "",
+          "steps": [
+            "Say: \"Open NetMerge\". Then close it and say: \"open net merge\".",
+            "If you have a program that you just copied to a folder (no installer), say: \"Open <name>, it's in <folder>\"."
+          ],
+          "expect": "NetMerge opens both times. The copied program asks for your OK first (showing the exact file), then opens.",
+          "ifNot": "Note what VoxStride said.",
+          "covers": [
+            "OV-APP-1"
+          ]
+        },
+        {
+          "title": "Character style labels",
+          "time": "2 minutes",
+          "before": "",
+          "steps": [
+            "Open Settings › Appearance. Choose \"Automatic\", then \"Cinematic 3D\"."
+          ],
+          "expect": "Automatic shows the Classic character. Cinematic 3D is labelled as an experimental preview, not the final design.",
+          "ifNot": "Take a note.",
+          "covers": [
+            "OV-3D-1"
+          ]
+        }
+      ]
+    },
+    {
       "title": "A. Install and first setup",
       "intro": "Use a normal Windows user account. Do not change any Windows setting for these tests. If something looks wrong, write down what you saw and the time; the log file is in `%LOCALAPPDATA%\\VoxStride\\logs`.",
       "items": [

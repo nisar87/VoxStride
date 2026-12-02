@@ -183,6 +183,9 @@ public partial class App
 
     public Task StartCompanionAsync() => StartCompanionAsync(automatic: false);
 
+    /// <summary>Whether the user had muted the companion when it last stopped (re-applied after an automatic restart).</summary>
+    private bool _companionMutedAtStop;
+
     /// <summary>
     /// The mic button and the talk hotkey (owner correction 2026-12-02, P1): one decision for every state
     /// (<see cref="VoxStride.Core.Ux.MicButtonPolicy"/>). In the Error state a click replaces the failed companion with a new
@@ -264,7 +267,7 @@ public partial class App
             }
             else
             {
-                if (_muted) c.SetMicMuted(true);
+                if (VoxStride.Core.Ux.MicButtonPolicy.StartMuted(_muted, automatic, _companionMutedAtStop)) c.SetMicMuted(true);   // P7: a deliberate mute survives sleep/unlock
                 StartTwitch(c);
                 WatchLive(c);
             }
@@ -304,6 +307,7 @@ public partial class App
         if (Companion is null) return;
         var c = Companion;
         Companion = null;
+        _companionMutedAtStop = c.MicMuted;
         await c.DisposeAsync();
         _companionWindow?.Attach(null);
         if (Host is not null)

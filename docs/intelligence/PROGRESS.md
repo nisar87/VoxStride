@@ -220,3 +220,21 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
   loaded on first use), neighbours, sea, disputed areas shaded and named in the footer. Test checks pixels at
   independently projected places. OV-MAP-1. Selector: flag/logo/jhanda/جھنڈا/پرچم select the creative family.
 - Harness 1891/1891 locally. CI 46903432131 green (all 5 jobs). Release 0.12.1 published (run 46907885926). New HANDOFF.md written for the next thread.
+
+## Checkpoint 2026-12-02 night (owner correction phase: reliability before features)
+Owner tested 0.12.0 on his PC and stopped feature work. Fixed in priority order on `feature/correction-p1`
+(report: `docs/intelligence/CORRECTION_REPORT_2026-12-02.md`):
+- **P1 mic:** a failed reconnect attempt ended the session; expired resume handles were reused; a failed quiet resume
+  went straight to Error; Error kept the mic and socket; an unopenable mic left "Listening"; every cause looked the same.
+  Fixed with retries + back-off, fresh-session fallback, full release on error, classified reasons (`LiveFailure`),
+  `MicButtonPolicy`; deliberate mute survives sleep/unlock; typed text is never silently dropped. OV-MIC-1.
+- **P2/P5 documents and assignments:** no PDF output existed (the AI substituted DOCX). `PdfWriter` (dependency-free)
+  and `TaskRequirements`/`TaskLedger`: format, count, items, folder and browser checked for the whole assignment and
+  fed back to the AI in each tool result; unfinished work is reported as such; no repeated identical actions. OV-DOC-1.
+- **P3 browser:** automation was hard-wired to Edge. Named browser now used (Chrome/Edge by channel, Brave/Vivaldi/Opera
+  by exe), never a silent fallback, verified per step, enforced for the whole assignment. OV-BROWSER-1.
+- **P4 apps:** catalogue now also searches Desktop (incl. OneDrive), installed programs and a named folder when the
+  quick catalogue misses; tolerant names; portable programs need approval. OV-APP-1.
+- **P6 3D:** Automatic never picks the experimental 3D; labels and status say "experimental preview"; status doc. OV-3D-1.
+- Harness 1994 → see report for the final count. No release published (owner: test build only).
+

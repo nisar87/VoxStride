@@ -30,4 +30,11 @@ public static class MicButtonPolicy
         if (starting) return MicAction.StillConnecting;
         return live is null or CompanionState.Off or CompanionState.Error ? MicAction.Start : MicAction.ToggleMute;
     }
+
+    /// <summary>
+    /// Should a newly started live conversation begin muted? Yes when the whole app is muted, and after an AUTOMATIC
+    /// restart (wake from sleep, unlock) when the user had muted the companion before it stopped: a deliberate mute
+    /// survives a restart the user didn't ask for. A click on the mic means "talk", so it starts unmuted.
+    /// </summary>
+    public static bool StartMuted(bool appMuted, bool automatic, bool mutedBeforeStop) => appMuted || automatic && mutedBeforeStop;
 }

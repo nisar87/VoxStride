@@ -368,15 +368,17 @@ public sealed class LiveCompanion : IAsyncDisposable
         catch (Exception ex) { Log.Warn("live", "screen comments stopped", ex); }
     }
 
-    /// <summary>The user typed instead of speaking (from the companion's text bar).</summary>
-    public async Task SendTextAsync(string text)
+    /// <summary>The user typed instead of speaking (from the companion's text bar). False when it could not be sent
+    /// (no open connection: reconnecting or failed), so the caller keeps the text instead of losing it (P7).</summary>
+    public async Task<bool> SendTextAsync(string text)
     {
-        if (string.IsNullOrWhiteSpace(text) || _transport is not { IsOpen: true } t) return;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (_transport is not { IsOpen: true } t) { Log.Info("live", $"typed text not sent: no open connection (state {State})"); return false; }
         if (_approval is { IsWaitingForVoice: true } && LiveApproval.ClassifyAnswer(text) is { } typedAnswer)
         {
             Say(CaptionSpeaker.User, text.Trim(), true);
             _approval.AnswerByVoice(typedAnswer); // typed by the user right now: a direct answer to the question on screen
-            return;
+            return true;
         }
         lock (_gate) { StartUserTurn(); _userTurn.Append(text.Trim()); _lastUserWords = _time.GetUtcNow(); }
         MarkUserEnd();
@@ -384,6 +386,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         _speaker.Clear();
         SetState(CompanionState.Thinking, "typed");
         await t.SendTextAsync(text.Trim(), _cts?.Token ?? CancellationToken.None).ConfigureAwait(false);
+        return true;
     }
 
     // ---------------- connection ----------------

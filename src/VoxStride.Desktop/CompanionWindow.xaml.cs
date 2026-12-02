@@ -832,7 +832,10 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         Input.Text = "";
         if (_app.Host?.CanTalkLive != true) { await _app.ClassicTypedAsync(text); return; }
         if (_companion?.IsOn != true) await _app.StartCompanionAsync();
-        if (_companion is { IsOn: true } c) await c.SendTextAsync(text);
+        if (_companion is { IsOn: true } c && await c.SendTextAsync(text)) return;
+        // P7: not sent (reconnecting or no connection): the text goes back into the box instead of disappearing
+        if (Input.Text.Length == 0) Input.Text = text;
+        ShowStatusNotice(_companion?.State == CompanionState.Reconnecting ? "Reconnecting… your message is still in the box" : "Not sent — your message is still in the box");
     }
 
     private void Yes_Click(object sender, RoutedEventArgs e) { _app.Host?.LiveApprovals.AnswerByVoice(true); ClearQuestion(); }

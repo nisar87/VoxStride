@@ -275,3 +275,57 @@ public sealed class MicButtonPolicyTests
         Assert.Equal(VoxStride.Core.Ux.MicAction.OpenProviders, VoxStride.Core.Ux.MicButtonPolicy.Decide(false, false, null, false));
     }
 }
+
+public sealed class MuteAcrossRestartTests
+{
+    [Theory]
+    [InlineData(false, true, true, true)]    // muted, then sleep/wake: still muted
+    [InlineData(false, false, true, false)]  // muted, then the user clicks the mic: they want to talk
+    [InlineData(true, false, false, true)]   // the whole app is muted
+    [InlineData(false, true, false, false)]  // wasn't muted: not muted
+    public void ADeliberateMuteSurvivesAnAutomaticRestart(bool appMuted, bool automatic, bool mutedBefore, bool expected) =>
+        Assert.Equal(expected, VoxStride.Core.Ux.MicButtonPolicy.StartMuted(appMuted, automatic, mutedBefore));
+}
+
+public sealed class TypedTextWhileDisconnectedTests : IAsyncDisposable
+{
+    private sealed class NeverApproves : IUserApproval
+    {
+        public Task<Approval?> RequestAsync(ApprovalRequest request, CancellationToken ct) => Task.FromResult<Approval?>(null);
+    }
+
+    private sealed class Mic : IAudioCaptureDevice
+    {
+        public string Label => "m"; public int SampleRate => 16000;
+        public event Action<byte[]>? DataAvailable; public event Action<string>? Error;
+        public void Start() { _ = DataAvailable; _ = Error; } public void Stop() { } public void Dispose() { }
+    }
+
+    private readonly FakeTransports _t = new();
+    private readonly LiveCompanion _c;
+
+    public TypedTextWhileDisconnectedTests()
+    {
+        var reg = new ToolRegistry(); var auth = new RunAuthority(TimeProvider.System); var ap = new LiveApproval(new NeverApproves(), TimeProvider.System);
+        _c = new LiveCompanion(_t.Create, new AudioHub(() => new Mic()) { AutoGainEnabled = false }, new FakeSpeaker(), reg,
+            new ToolBroker(reg, auth, new InMemoryJournal(), ap, new NoStandingRules(), new RecordingSink(), TimeProvider.System), auth, ap, null, new LiveOptions(), TimeProvider.System);
+    }
+
+    public async ValueTask DisposeAsync() => await _c.DisposeAsync();
+
+    [Fact]
+    public async Task TextIsReportedAsNotSentWhenThereIsNoConnection()
+    {
+        _t.Fail = (_, _) => new LiveConnectException(new LiveFailure(LiveFailureKind.Network, "offline"));
+        await _c.StartAsync();
+        Assert.False(await _c.SendTextAsync("make a pdf"));                // before: silently dropped
+    }
+
+    [Fact]
+    public async Task TextIsSentWhenConnected()
+    {
+        await _c.StartAsync();
+        Assert.True(await _c.SendTextAsync("hello"));
+        Assert.Contains("text:hello", _t[^1].Sent);
+    }
+}

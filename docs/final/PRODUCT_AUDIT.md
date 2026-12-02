@@ -461,6 +461,12 @@ Implemented = code complete, needs physical/live evidence). Later intelligence-t
 | R-076 | Twitch co-host; viewers are untrusted context that can't authorize | Verified (parser + safety) | Real Twitch server not reachable from CI |
 | R-077 | Offline AI through Ollama; companion follows the classic pipeline without Gemini | Implemented | Needs a real Ollama model |
 | R-078 | Live usage display; 30 voices; speakers-mode barge-in | Verified | — |
+| R-080 | Correction P1 (2026-12-02): mic button works in every state; reconnect after drops, expired sessions, sleep/wake; mic released on error; real reason shown; safe diagnostics | Implemented (fixtures) | Real microphone, network and Gemini: OV-MIC-1 |
+| R-081 | Correction P2: PDF output; several separate deliverables; per-item content; format/count/content verified | Verified (fixtures) | Real provider + web search: OV-DOC-1; PDF holds Latin script only (others refused with the reason) |
+| R-082 | Correction P3: the named browser does the work; no silent Edge fallback | Implemented | Real Chrome automation on the owner's PC: OV-BROWSER-1; the extension's browser is unknown, so a named browser uses VoxStride's own window |
+| R-083 | Correction P4: app discovery beyond the Start menu (Desktop, OneDrive Desktop, installed programs, named folder), tolerant names, approval for portable programs | Implemented | Owner's apps: OV-APP-1; packaged Store apps without a Start-menu shortcut are not yet enumerated |
+| R-084 | Correction P5: task-level acceptance (requirements kept for the whole assignment; verified/partial/unverified/failed/blocked/cancelled; no repeated identical actions) | Verified (fixtures) | Requirement reading is pattern-based (formats, counts, lists, browsers, folders); unusual phrasings fall back to the AI's own judgement |
+| R-085 | Correction P6: experimental 3D never shown as the finished character | Implemented | OV-3D-1; production 3D Nova not started (needs owner decision) |
 
 ## 6. Registered tools, grouped by what a user can do
 
