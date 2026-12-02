@@ -20,7 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The Windows SDK projection (from the windows10.0.19041 target) is only used by OCR and loads on first OCR use.
-         Precompiling it with ReadyToRun more than doubled the installer (89 -> 220 MB), so it stays IL (JIT on first use). -->
+         It stays IL (JIT on first use) instead of being precompiled with ReadyToRun: about 5 MB smaller installer. -->
     <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
   </ItemGroup>
   <ItemGroup>

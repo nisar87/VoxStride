@@ -159,7 +159,8 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
 - **OCR** (item 1): `IOcrEngine` + `DocumentOcr` in Core; `WindowsOcrEngine` (Windows.Media.Ocr, Windows.Data.Pdf render).
   `files_read_document` reads pictures (png/jpg/bmp/gif/tif) and scanned PDF pages (≤ 20 per read), text marked
   "ocr-text", page status `ocr` ("text from OCR, may contain errors"), still untrusted. Windows/Desktop/Tests.Windows TFM
-  `net10.0-windows10.0.19041.0`; the SDK projection is excluded from ReadyToRun (with it the installer went 89 → 220 MB).
+  `net10.0-windows10.0.19041.0`. That TFM made Playwright ship Node.js for every OS (installer 89 → 220 MB, run
+  46768170360); fixed by pinning `PlaywrightPlatform=win` in Desktop; the SDK projection is also kept out of ReadyToRun (~5 MB).
   Evidence: 12 core tests (scripted engine); 4 Windows CI tests with real Windows OCR (rendered PDF page, PNG, damaged
   picture, truly scanned PDF end to end) — run 46768170360. The plan said "scanned OCR opt-in": implemented as "only when
   the user asks to read that file, on the PC" (no setting) — owner may want a setting; ask.
