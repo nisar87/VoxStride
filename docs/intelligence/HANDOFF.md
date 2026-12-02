@@ -75,9 +75,8 @@ OCR tested on Windows CI); startup deferral of the task/workflow system and web 
 
 Engineering (no owner decision needed):
 1. ~~OCR~~ done (opt-in = the user's request, ADR-0014).
-2. **Startup**: task/workflow + web deferred (done; run 46776501976 p95 +10.1 %, p50 +9.1 %). Next: the app catalogue is
-   ~9 ms slower than baseline d133566 in every series (`app-catalog` phase) — find why; then tools-files-apps (16.5 ms),
-   broker/usage (2.6), SDK template (1.5). OCR lives in `src/VoxStride.Ocr`, loaded from `ocr\` on first use — never
+2. **Startup**: deferrals + parallel shortcut resolution (finding 1). CI 46812422057: p50 −18.3 %, p95 −14.2 % vs
+   d133566. Catalogue parts are timed in every startup series (`catalog:*`). Next if needed: tools-files-apps (15.6 ms). OCR lives in `src/VoxStride.Ocr`, loaded from `ocr\` on first use — never
    reference it from the app (the Windows SDK projection next to the app loads at startup via Microsoft.Data.Sqlite).
 3. ~~More local phrasings~~ done (holdout-u13 74/79, 0 wrong; spent). Next router work needs a NEW holdout, ideally from
    another author, and real Windows speech-to-text samples.

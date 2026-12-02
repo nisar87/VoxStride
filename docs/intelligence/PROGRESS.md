@@ -189,3 +189,18 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
 - **B42 flake root cause**: one failed task-start save killed the background runner loop; fixed (loop survives, retries;
   task-file rename retries). Reproduced by `TaskRunnerSaveFailureTests` on the old runner.
 - Capability inventory now counts tools in deferred groups (105 tools, all registered).
+
+## Checkpoint 2026-12-02 (owner findings after the audit; release 0.11.0 published at the owner's request)
+- **Release 0.11.0** published (release run 46808311884; installer 93.8 MB, SHA256SUMS, SBOM).
+- **Finding 1, startup:** catalogue timed in the installed smoke test (CI 46809388398): 124 ms, of which 104 ms resolving 164
+  shortcuts serially and 5.8 ms launch policy (the post-baseline addition). Shortcuts now resolved in parallel by Windows'
+  own shell-link object (same order and checks; no own parser, no disk cache); exact installer-word prefilter
+  (`AppLaunchPolicyPrefilterTests`). CI 46812422057: startup p50 −18.3 %, p95 −14.2 % vs d133566; catalogue 158 → 109 ms.
+- **Finding 2:** both versions of the sealed item-3 holdout kept (`holdout-u13-original.tsv`, seal 93c92bd6, and the
+  revised set); new separate dev set `dev-u14.tsv` (speech robustness, 25 rows, all exact); 0 wrong on every set.
+- **Finding 3:** `delegation-u14.tsv` (development set, 38 unfamiliar commands): 38/38 delegated to the reasoning engine,
+  right tool family up front 38/38 (36 before two generic keywords), loader always offered (`U14DelegationTests`).
+- **Finding 4:** Store hand-off off by default (§10), Permissions switch, wording "hand-off only, not an installation";
+  OV-STORE-1.
+- **Audit:** `docs/final/PRODUCT_AUDIT.md` generated from committed evidence (phases, cases, gates, R-* requirements,
+  105 tools in 13 groups, workflows, remaining work). README brought up to date.
