@@ -58,6 +58,23 @@ With a Gemini key, VoxStride appears as a character on your desktop and you just
 ## 3a. Files anywhere you allow
 VoxStride can list, search, create folders, move, rename, copy and recycle files, but only inside the folders you allow. By default that's Desktop, Documents, Downloads, Pictures, Music and Videos. Add or remove folders under **Settings › Permissions**. Every change shows the exact list for approval first. "Undo that" puts things back. Deleting always goes to the Recycle Bin.
 
+## 3a-2. Documents, pictures and PDFs
+- **Read**: "read the contract in Documents", "what does this receipt say" (a photo or screenshot). Word, Excel, PowerPoint,
+  PDF, text and CSV are read with page/sheet references. Pictures and **scanned PDF pages** are read with Windows' own text
+  recognition (OCR), on your PC, only when you ask; VoxStride says when text came from OCR because it can contain mistakes.
+  Up to 20 scanned pages per request. Windows OCR has no Urdu. If your Windows has no OCR language installed, VoxStride
+  tells you where to add it in Windows Settings.
+- **Combine / split PDFs**: "combine these three PDFs in this order", "split the report into pages 1-3 and 4-end" or
+  "one file per page". Always new files, never overwritten; the originals stay unchanged. Bookmarks to the document's own
+  pages are kept; form fields and signatures are not.
+
+## 3a-3. Installing apps
+- "Install VLC" / "update VLC": VoxStride finds the app with Windows' **winget**, shows an approval card with the exact
+  app, version, publisher and download site, and starts the installer only after you approve. It checks Windows' list of
+  installed apps afterwards. Works on English Windows and the 10 other languages winget supports.
+- "Get WhatsApp from the Microsoft Store": VoxStride opens the **Store** at a search for it; you choose the app and press
+  Get yourself (VoxStride never accepts Store terms or buys anything; check the price).
+
 ## 3b. Controlling other apps
 With an AI key, VoxStride can read and operate the windows of other apps: "in Calculator press 7 plus 5 equals", "fill the name field in this form with Ali". It reads the app's controls through Windows accessibility, so nothing is guessed from pixels.
 - It never touches Windows security prompts, sign-in screens, password boxes, VoxStride itself or apps you've blocked under **Permissions › Blocked apps**.

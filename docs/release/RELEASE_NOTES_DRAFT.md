@@ -21,18 +21,29 @@ recorded in the phase files (`docs/intelligence/phases/U00.md`–`U06.md`, `G02-
   clean-up only to the Recycle Bin with an exact list you approve; opens the right Settings page or an app's own
   uninstaller. (U6; owner check OV-11, OV-12)
 
+- **Installing apps** with winget after your approval (exact app, version, publisher, download site), checked against
+  Windows' installed-apps list; details read in winget's 10 UI languages. Microsoft Store apps: VoxStride opens the
+  Store at a search and you install. (U11-D, 2026-12-02; owner check OV-13)
+- **Pictures and scanned PDFs** are read with Windows' own OCR, on the PC, only when asked; text is labelled as OCR.
+  (2026-12-02)
+- **PDF combine and split** into new files, keeping bookmarks to the document's own pages. (U11-D, 2026-12-02)
+- **More ways to say local commands** ("get notepad up and running", "list every drive", Urdu "سی میں کتنی جگہ") run on
+  the PC without the AI. (2026-12-02)
+
 ## Changed / fixed
 
 - Clearer results: an action whose effect could not be confirmed is reported as "couldn't check", never as done (U1).
 - Lower idle memory work (G-02) — measured on CI in `SYSTEM_REQUIREMENTS.md`.
 - Updater: only accepts an installer whose file name matches the release version (this branch, IU-03).
 - Uninstall removes the "Start with Windows" entry even when it was switched on inside VoxStride (this branch, IU-01).
+- Background tasks no longer stop for the rest of the session when the task list can't be saved once (2026-12-02).
+- Faster start: background tasks, workflows and web tools are prepared on first use (2026-12-02).
 
 ## Known limitations
 
 See `KNOWN_LIMITATIONS.md`. In short: the installer is not code-signed (Windows shows an "unknown publisher" warning);
-real-PC voice, multi-monitor and live-provider behaviour are not yet verified by the owner; no software installation via
-winget yet; character art for five of six characters is still pending.
+real-PC voice, multi-monitor and live-provider behaviour are not yet verified by the owner; real app installs not yet
+tried on the owner's PC (OV-13); character art for five of six characters is still pending.
 
 ## Before this can be published (owner)
 
