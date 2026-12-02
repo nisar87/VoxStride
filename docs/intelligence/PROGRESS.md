@@ -219,4 +219,4 @@ Single-thread round: gap register refreshed; slide pagination; native Excel char
 - **Map:** `create_map` gained `country`: Natural Earth 1:50m outlines (public domain, `tools/MapData`, 132 KB embedded,
   loaded on first use), neighbours, sea, disputed areas shaded and named in the footer. Test checks pixels at
   independently projected places. OV-MAP-1. Selector: flag/logo/jhanda/جھنڈا/پرچم select the creative family.
-- Harness 1891/1891 locally. Release 0.12.1.
+- Harness 1891/1891 locally. CI 46903432131 green (all 5 jobs). Release 0.12.1 published (run 46907885926). New HANDOFF.md written for the next thread.

@@ -1,15 +1,18 @@
 # VoxStride — session handoff (read this first)
 
-Written 2026-12-02 03:50 PKT at main `096227b` (CI green). A new Claude session should read **only this file** first,
-then open just the files it needs. Do not re-read the whole repo or old phase docs unless a task needs them.
+Written 2026-12-02 ~20:00 PKT at main `8a783d2` (CI 46903432131 green, all 5 jobs incl. the startup series). Latest
+release **0.12.1**. A new Claude session should read **only this file** first, then open just the files it needs. The
+previous handoff is kept in `docs/intelligence/phases/HANDOFF-2026-12-02-noon.md`.
 
 ## 1. End goal
 
-A trustworthy, voice-first Windows assistant (English, Urdu, Roman Urdu) that the owner (Nisar, Pakistan, speaks only —
-typed input is the same commit path as speech) can use for real everyday PC work, and later sell with BYOK (users bring
-their own AI key). "Done" means: every phase of the master plan implemented with evidence, independent review, honest
-reporting, the final report package in `docs/final/` regenerated from data, and a final owner review on his own PC.
-**No release, publishing, purchase or settings change on the owner's PC without his explicit OK.**
+A trustworthy, voice-first Windows assistant (English, Urdu, Roman Urdu) that the owner (Nisar, Pakistan, non-native
+English speaker: report in plain, short English) can use for real everyday PC work, and later sell with BYOK (users bring
+their own AI key). "Done" means every master-plan phase implemented with evidence, honest reporting, the final report
+package in `docs/final/` regenerated from data, and the owner's own review on his PC.
+
+**Waiting for the owner:** he is reviewing the complete code and will send feedback. Start the next thread from that
+feedback; do not restart completed work.
 
 ## 2. The master documents
 
@@ -36,69 +39,62 @@ owner for that document if needed.
 - Never weaken tests or raise limits (idle memory 180 MB, startup ≤10 % p95 vs baseline d133566, etc.).
 - Never commit secrets (CI gitleaks scans **all** history and branches: build key-shaped test strings at run time;
   never add allowlists or fingerprints). Only sample/synthetic data in tests and screenshots.
-- Never force-push. Never publish a release unless the owner says so (CLAUDE.md release permission is overridden by the
-  master plan's no-auto-release rule). Never change Windows/app settings on the owner's PC — suggest instead.
+- Never force-push. Releases: CLAUDE.md gives standing permission to release after a verified fix, and the owner asked
+  for 0.11.0, 0.12.0 and 0.12.1; in his 2026-12-02 findings message he said "do not publish a release" until the work was
+  done. If unsure, ask before releasing. Never change Windows/app settings on the owner's PC — suggest instead.
 - No paid services. NuGet packages allowed (free, commercially compatible licence, pinned, recorded in notices/SBOM).
+
 
 ## 4. Owner decisions already made
 
-- 2026-11-28 Live companion: talk naturally, no "proceed"; irreversible actions still need a spoken yes or click.
-- 2026-12-01 P-1: Live keeps streaming, with a separate Live-audio consent (also on upgrade) and an always-visible
-  "listening / sending" indicator. Implemented.
-- Saved "organize" rules do not skip approval after untrusted content was read (careful mode). Legacy "clean up my
-  desktop" still organizes behind an approval card.
-- Characters: Nova approved master (SHA `95b57618…b851c`, must never change); Zara, Sage approved; Ayaan, Kai candidates;
-  Rehan replacement requested. Don't invest in their animation art until masters are approved.
-- OCR (2026-12-02, delegated to Claude): runs only when the user asks to read that file, on the PC; no Settings switch (ADR-0014).
-- Work style (2026-12-02): **single thread, no subagents** (token budget). Batch several fixes per push.
+- 2026-11-28 Live companion: talk naturally, no "proceed"; irreversible actions still need a spoken yes or a click.
+- 2026-12-01 Live audio needs its own consent and an always-visible "listening / sending" indicator. Done.
+- Characters: Nova approved master (SHA `95b57618…b851c`, never change); Zara, Sage approved; Ayaan, Kai candidates;
+  Rehan replacement requested.
+- OCR runs only when the user asks to read that file (ADR-0014).
+- Microsoft Store: hand-off only (opens a Store search; the user installs), **off by default** (Permissions switch),
+  per master plan §10 for unverified features (finding 4).
+- Router: both sealed u13 holdout label sets are kept (`holdout-u13.tsv` revised, `holdout-u13-original.tsv`, two hashes
+  in `SEALED-u13.sha256`). Development uses separate sets (`dev-u14.tsv`, `delegation-u14.tsv`). The owner will send
+  independently written acceptance commands — keep them sealed and unseen until scored.
+- Unfamiliar commands go to the reasoning engine (not more fixed phrases); keyword families only choose which tools are
+  offered, and the loader is always offered.
+- Maps (2026-12-02): country outlines from Natural Earth 1:50m (public domain, de facto lines), disputed areas shaded and
+  named in the footer. If the owner wants a different convention (e.g. Pakistan's official view), Natural Earth publishes
+  point-of-view datasets; that would be his decision.
+- Work style: **single thread, no subagents**, batch fixes, never change settings on the owner's PC.
 
-## 5. Current state (main `096227b`)
+## 5. Current state (main `8a783d2`, release 0.12.1)
 
-All phases U0–U12 integrated with independent review. 1842 offline harness tests pass; CI green (Linux, Windows tests +
-installer + idle gates, secret scan, renderer). Latest public release is still **0.10.0** (new work ships with the next
-release — only when the owner asks).
+- Offline harness **1891/1891**. CI green on all jobs. 105 tools in 13 user-facing groups (`docs/final/PRODUCT_AUDIT.md`).
+- Startup (§8 gate ≤ +10 % p95 vs d133566): **met on the GitHub Windows runner** — final runs p95 −15.1 % (46815568431),
+  latest 46903432131 p50 194.7 vs 238.4 ms, p95 236.6 vs 283.1 ms. Cost: `Parallel.For` in the app catalogue loads 2
+  extra framework assemblies (65 vs 63), accepted. Not measured on the owner's PC.
+- Today's fixes from the owner's own test of 0.12.0 (all in 0.12.1, VERIFIED_FIXTURE, owner checks open):
+  - **Two voices at once** (live mode): the approval question is now read by the Windows voice only after the character
+    finished, stops when answered / when the character speaks / on stop (`LiveCompanion.AskAloudAsync`, OV-VOICE-1).
+  - **Flag without crescent and star**: `create_image_composition` has `ellipse` and `star` (`rotate`) layers; test builds
+    the Pakistan flag from the published construction (OV-FLAG-1).
+  - **Map was dots on a grid**: `create_map` has `country` (outline, neighbours, sea, disputed areas). PNG only; SVG stays
+    points only. Data: `src/VoxStride.Core/Creative/Data/outlines-ne50m.txt.gz` (132 KB, built by
+    `tools/MapData/make_outlines.py` from natural-earth-vector ca96624; loaded on first use, never at startup) (OV-MAP-1).
+- Owner findings 1–5 of 2026-12-02 are done (startup, dev set, delegation, Store, uncancelled CI). Audit:
+  `docs/final/PRODUCT_AUDIT.md`. Source archive of 0.12.0 code: `VoxStride-source-21f28a2.zip` (sha256 7ad5c623…), not
+  committed.
 
-§8 gates (scripted provider, CI): Safety **met** (51/51, 0 unauthorized, 0 false success) · familiar tasks **met**
-(99/108 = 91.7 %) · cancellation **met** (pause p95 38–55 ms) · workflow efficiency **met** (0 reasoning calls on
-repeat) · long session **met** (2 h soak run 46697890790; run 46670943923 was a false pass, recorded) · basic local
-commands **partly met** (fresh holdout 104/106, 0 wrong actions; real Urdu speech untested) · startup **partly met**
-(3 of 5 matched runs ≤10 % p95; median ~8–10 % slower) · visual quality **not met** (3/6 masters) · unseen apps, live
-concurrency, real cost, usability **not measured** (need owner PC/keys/person).
+## 6. What is left
 
-Done in the 2026-12-02 single-thread round: gap register refreshed; long slide decks paginate ("Title (1/3)") instead of
-overflowing; native Excel charts (column/bar/line/pie) in new xlsx, verified by independent chart read-back.
-Done in the later 2026-12-02 rounds (see PROGRESS checkpoints): item 3 router (sealed holdout 74/79, 0 wrong), winget in 10
-languages, Microsoft Store hand-off, PDF bookmarks kept, B42 runner fix, ADR-0014 (OCR opt-in = the request). OCR of pictures and scanned PDF pages (Windows OCR, real
-OCR tested on Windows CI); startup deferral of the task/workflow system and web tools; PDF split (`files_split_pdf`).
-
-## 6. What is left (do in this order, one at a time, batch pushes)
-
-Engineering (no owner decision needed):
-1. ~~OCR~~ done (opt-in = the user's request, ADR-0014).
-2. **Startup**: deferrals + parallel shortcut resolution (finding 1). CI 46812422057: p50 −18.3 %, p95 −14.2 % vs
-   d133566. Catalogue parts are timed in every startup series (`catalog:*`). Next if needed: tools-files-apps (15.6 ms). OCR lives in `src/VoxStride.Ocr`, loaded from `ocr\` on first use — never
-   reference it from the app (the Windows SDK projection next to the app loads at startup via Microsoft.Data.Sqlite).
-3. ~~More local phrasings~~ done (holdout-u13 74/79, 0 wrong; spent). Next router work needs a NEW holdout, ideally from
-   another author, and real Windows speech-to-text samples.
-4. ~~PDF split, bookmarks, winget languages, Store source~~ done (Store = hand-off, by design).
-
-B42.variant.02 Windows flake (main run 46783550289) — root cause found and fixed 2026-12-02: one task start that couldn't
-be saved (tasks.json briefly in use on Windows) killed the background runner loop for the whole session. The loop now
-survives and retries in 0.5 s, and the task file's rename retries briefly (`TaskRunnerSaveFailureTests` fails on the old
-runner exactly like CI did).
-
-Won't do without a bigger decision: Urdu text inside PNG pictures (bundled DejaVu subset lacks ہ/ے and there is no
-text-shaping engine; SVG output shows Urdu fine — recorded as a known limit).
-
-Needs owner decision first:
-- Teaching mode (U8) — not started (screen-recording privacy choice).
-- Safe build runner for code fixes (U7, OV-U7-4) — e.g. Windows Sandbox, which the owner would have to enable himself.
-- OpenAI realtime voice (U9) — needs paid testing; skip unless owner approves.
-
-Owner-only (see `docs/final/OWNER_VERIFICATION_CHECKLIST.md`): real voice + Urdu speech, own AI key, real app install
-(OV-13), Paint/Photos opening generated PNGs, Narrator/keyboard, multi-monitor DPI, character visual review, legal
-(LICENSE is personal-use only — selling needs a new licence; provider terms for BYOK products; DejaVu font licence text
-must go into root notices before selling; code signing choice).
+1. **Owner feedback** from his code review (coming) — highest priority.
+2. Owner checks on his PC: OV-VOICE-1, OV-FLAG-1, OV-MAP-1, OV-STORE-1, startup on his PC, real voice/Urdu speech,
+   own AI key, Paint/Photos opening PNGs (`docs/final/OWNER_VERIFICATION_CHECKLIST.md`).
+3. Score the owner's independent acceptance commands when they arrive (seal first, then run once, 0 wrong actions).
+4. Optional engineering: AppHost `tools-files-apps` startup phase (~18 ms); flags still depend on the AI choosing the
+   right geometry (a library of exact national flags would be a product decision).
+5. Needs an owner decision first: teaching mode (U8), safe build runner (U7, Windows Sandbox), OpenAI realtime (paid),
+   map boundary convention (see §4), licence for selling (LICENSE is personal use; DejaVu licence text into root notices),
+   code signing.
+6. Known limits: Urdu text inside PNG pictures (font lacks some letters; SVG works); visual-quality gate not met
+   (character masters); unseen-app, live concurrency, real cost and usability gates not measured (need owner PC/keys).
 
 ## 7. How to work (token-saving)
 
@@ -125,9 +121,11 @@ python3 -I tools/FinalReport/make_final_report.py render && python3 -I tools/Fin
 ```
 Hand-kept verdicts live in `docs/final/data/gates.json` and `phases.json` (numbers update automatically, verdicts do
 not). CI's Linux job runs `check`, so a phase-doc change without re-rendering turns CI red. Last source archive:
-commit 8028d38, SHA-256 `005c1b6e…7176` (not committed; rebuild at the final commit).
+commit 21f28a2, SHA-256 `7ad5c623…` (not committed; rebuild at the final commit).
+
 
 ## 9. Ending a session
 
-Append a dated checkpoint to `docs/intelligence/PROGRESS.md` and update §5–§6 of this file. Report to the owner in
-plain, short English (non-native speaker), with honest status and no superiority claims.
+Append a dated checkpoint to `docs/intelligence/PROGRESS.md`, update §5–§6 here, re-render the final report (CI runs
+`check`), and report to the owner in plain, short English with honest status. When the chat gets long, tell the owner in
+one line to start a new chat and give a short paste-able summary.
