@@ -253,11 +253,23 @@ Only on a spare PC or a virtual machine, never on your daily PC.
 - **Good result:** Nothing happens before your approval; "verified" only when Settings > Apps also lists the app.
 - **Covers:** OV-07, OV-13
 
+### 20. Microsoft Store hand-off (off by default)
+
+- **Status:** open (not done by automation)
+- **Time:** about 5 minutes
+- **Steps:**
+  1. Open Settings › Permissions and tick "Let VoxStride open the Microsoft Store at a search".
+  2. Say "get WhatsApp from the Microsoft Store". The Store app should open at a search for WhatsApp, and VoxStride should say that you choose and install it yourself.
+  3. Do not install anything if you don't want to; check that nothing installs by itself.
+  4. Untick the setting and say it again: VoxStride should say it is switched off, and the Store must not open.
+- **Good result:** The Store only opens while the setting is on; VoxStride never installs or buys anything there.
+- **Covers:** OV-STORE-1
+
 ## F. Pictures and PDFs in Paint and Photos
 
 Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay in SVG).
 
-### 20. Open created pictures and diagrams
+### 21. Open created pictures and diagrams
 
 - **Status:** open (not done by automation)
 - **Time:** about 10 minutes
@@ -268,7 +280,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 - **Good result:** Files open; labels readable; the reply says how the picture was made.
 - **Covers:** OV-U7-3
 
-### 21. Combine two of your own PDFs
+### 22. Combine two of your own PDFs
 
 - **Status:** open (not done by automation)
 - **Time:** about 5 minutes
@@ -280,7 +292,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 
 ## G. Accessibility and Narrator
 
-### 22. Screen reader and keyboard only
+### 23. Screen reader and keyboard only
 
 - **Status:** open (not done by automation)
 - **Time:** about 15 minutes
@@ -292,7 +304,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 
 ## H. Several monitors and display scaling
 
-### 23. Two displays with different scaling
+### 24. Two displays with different scaling
 
 - **Status:** open (not done by automation)
 - **Time:** about 15 minutes
@@ -304,7 +316,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 - **Good result:** Nothing is cut off; windows return to a visible place after unplugging.
 - **Covers:** OV-04, OV-U3-2
 
-### 24. Graphics use per character mode
+### 25. Graphics use per character mode
 
 - **Status:** open (not done by automation)
 - **Time:** about 10 minutes
@@ -316,7 +328,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 
 ## I. Characters: visual review
 
-### 25. Look at all six characters
+### 26. Look at all six characters
 
 - **Status:** open (not done by automation)
 - **Time:** about 30 minutes
@@ -327,7 +339,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 - **Good result:** No flicker, ghosting or clipping; each character looks like itself; lips move with the voice.
 - **Covers:** OV-06
 
-### 26. Decide the remaining masters
+### 27. Decide the remaining masters
 
 - **Status:** owner decision (not done by automation)
 - **Steps:**
@@ -340,7 +352,7 @@ Pictures are PNG by default now (labels drawn in Latin letters; Urdu labels stay
 
 These are decisions, not tests. A lawyer can help; nothing here was bought or signed.
 
-### 27. Product licence (`LICENSE`: personal use only)
+### 28. Product licence (`LICENSE`: personal use only)
 
 - **Status:** owner decision (not done by automation)
 - **Steps:**
@@ -348,7 +360,7 @@ These are decisions, not tests. A lawyer can help; nothing here was bought or si
   2. Decide the licence you want before selling or giving it to companies.
 - **Good result:** A written decision.
 
-### 28. AI provider terms
+### 29. AI provider terms
 
 - **Status:** owner decision (not done by automation)
 - **Steps:**
@@ -356,7 +368,7 @@ These are decisions, not tests. A lawyer can help; nothing here was bought or si
   2. Decide what to tell users in the privacy text.
 - **Good result:** A written decision.
 
-### 29. Character art and app icon origin; font licence
+### 30. Character art and app icon origin; font licence
 
 - **Status:** owner decision (not done by automation)
 - **Steps:**
@@ -368,7 +380,7 @@ These are decisions, not tests. A lawyer can help; nothing here was bought or si
 
 ## K. Signing and distribution
 
-### 30. Code signing decision
+### 31. Code signing decision
 
 - **Status:** owner decision (not done by automation)
 - **Steps:**
@@ -378,7 +390,7 @@ These are decisions, not tests. A lawyer can help; nothing here was bought or si
 - **Good result:** A written decision; then a signed test installer on a spare PC.
 - **Covers:** OV-10
 
-### 31. Isolated build sandbox decision
+### 32. Isolated build sandbox decision
 
 - **Status:** owner decision (not done by automation)
 - **Steps:**
@@ -397,21 +409,22 @@ otherwise).
 | OV-01 | Real microphone: wake word, conversation, barge-in and correction on your PC while a multi-step task runs | 5 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U00.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md`, `docs/release/SYSTEM_REQUIREMENTS.md` |
 | OV-02 | Live provider behaviour with your own keys stored locally (Gemini Live voice; Claude/OpenAI/Gemini reasoning), with a budget you set | 7 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SYSTEM_REQUIREMENTS.md` |
 | OV-03 | English, Urdu and mixed English/Urdu commands with real voices (consented recordings or live) | 8 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/release/KNOWN_LIMITATIONS.md` |
-| OV-04 | Multi-monitor and DPI scaling on your displays (see OV-U3-2) | 23 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SYSTEM_REQUIREMENTS.md` |
-| OV-05 | Physical GPU idle and active resource use per character mode | 24 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SYSTEM_REQUIREMENTS.md` |
-| OV-06 | Character visual acceptance: all six characters, normal and enlarged recordings, gestures and lip sync | 25 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/release/KNOWN_LIMITATIONS.md` |
+| OV-04 | Multi-monitor and DPI scaling on your displays (see OV-U3-2) | 24 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SYSTEM_REQUIREMENTS.md` |
+| OV-05 | Physical GPU idle and active resource use per character mode | 25 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SYSTEM_REQUIREMENTS.md` |
+| OV-06 | Character visual acceptance: all six characters, normal and enlarged recordings, gestures and lip sync | 26 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/release/KNOWN_LIMITATIONS.md` |
 | OV-07 | Package install/update/uninstall on a disposable Windows VM (not your daily PC) | 19 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U06.md` |
 | OV-08 | Install, upgrade from the previous version and uninstall on your PC; settings and keys preserved | 1 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md`, `docs/release/INSTALL_UPGRADE_REVIEW.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
 | OV-09 | Live websites (optional) for browser cases, only with your permission per site | 13 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U04.md` |
-| OV-10 | Signing and distribution decision (unsigned installer today) | 30 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U00.md`, `docs/intelligence/phases/U12A.md`, `docs/release/INSTALL_UPGRADE_REVIEW.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SIGNING_AND_DISTRIBUTION.md` |
+| OV-10 | Signing and distribution decision (unsigned installer today) | 31 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U00.md`, `docs/intelligence/phases/U12A.md`, `docs/release/INSTALL_UPGRADE_REVIEW.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/SIGNING_AND_DISTRIBUTION.md` |
 | OV-11 | On your PC, ask "why is my PC slow?", "what starts with Windows?", "is my internet working?", "how is my battery?" and compare with Task Manager (Processes, St… | 10 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U06.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
 | OV-12 | Ask "what can I remove to free space?", choose a category, approve, and check the Recycle Bin holds exactly those files; ask it to open Settings › Apps › Start… | 11 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U06.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
-| OV-13 | On a disposable Windows VM or a PC you accept changes on: "find a free media player", "install VLC" (decline once, then approve; card shows exact id, publisher… | 19 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/HANDOFF.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/HANDOFF-2026-12-02.md`, `docs/intelligence/phases/U11D-packages.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
+| OV-13 | On a disposable Windows VM or a PC you accept changes on: "find a free media player", "install VLC" (decline once, then approve; card shows exact id, publisher… | 19 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/HANDOFF.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/HANDOFF-2026-12-02.md`, `docs/intelligence/phases/U11D-packages.md`, `docs/release/KNOWN_LIMITATIONS.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
+| OV-STORE-1 | Settings › Permissions: tick "Let VoxStride open the Microsoft Store at a search". Say "get WhatsApp from the Microsoft Store": the Store opens at a search for… | 20 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/TRACEABILITY.md`, `docs/release/KNOWN_LIMITATIONS.md` |
 | OV-U12-1 | Live mode consent dialog and "microphone on / sending" indicator on an upgraded install (privacy finding P-1) | 4 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
-| OV-U12-2 | Licence review: AI-generated character art rights, app icon origin, product licence, provider terms, DejaVu font licence text with the notices (L-1..L-5) | 29 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
+| OV-U12-2 | Licence review: AI-generated character art rights, app icon origin, product licence, provider terms, DejaVu font licence text with the notices (L-1..L-5) | 30 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
 | OV-U12-3 | Interactive uninstall: keep/remove data and keys as chosen | 1 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U12A.md` |
 | OV-U3-1 | "Put Edge and Notepad side by side", save as a workspace, close Notepad, restore: both windows in place, no duplicates | 12 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U03.md`, `docs/release/RELEASE_NOTES_DRAFT.md` |
-| OV-U3-2 | Two displays with different scaling (e.g. 100 % + 150 %): arrange a window onto each display; unplug one and restore a workspace | 23 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U03.md`, `docs/release/KNOWN_LIMITATIONS.md` |
+| OV-U3-2 | Two displays with different scaling (e.g. 100 % + 150 %): arrange a window onto each display; unplug one and restore a workspace | 24 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U03.md`, `docs/release/KNOWN_LIMITATIONS.md` |
 | OV-U3-3 | A background task that operates an app window ("in the background, tick X in app Y") while you keep talking: confirmation prompts appear; your own UI commands … | 12 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U03.md` |
 | OV-U3-4 | Refusals in real apps: Ctrl+L in Edge, Win+R, keys into Windows Terminal are refused with zero input; also check key chords with your Urdu keyboard layout / IME | 12 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U03.md` |
 | OV-U3-5 | Extension 1.2.0 (page script 3) in your own browser: observe a page, then click; the right element is clicked; a draft form can be submitted after approval (an… | 13 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/TRACEABILITY.md`, `docs/intelligence/phases/U03.md` |
@@ -424,8 +437,8 @@ otherwise).
 | OV-U5-4 | With a real provider: B25 summary quality with references; B32 invoice extraction | 14 | `docs/intelligence/OWNER_VERIFICATION.md` |
 | OV-U7-1 | On Windows, ask VoxStride to fix a small C# project, check the diff card, the change and "undo that patch"; check `code_build_plan` shows the command and that … | 16 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U07.md` |
 | OV-U7-2 | An independent reviewer writes a small capability against `VoxStride.Core.Sdk` and runs `CapabilityConformanceKit` (incl. a denied-permission case) | 18 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U07.md` |
-| OV-U7-3 | Open a generated flowchart SVG and a composition PNG; judge readability | 20 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U07.md` |
-| OV-U7-4 | Decide the isolated build sandbox approach (ADR) | 31 | `docs/intelligence/HANDOFF.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U07.md` |
+| OV-U7-3 | Open a generated flowchart SVG and a composition PNG; judge readability | 21 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U07.md` |
+| OV-U7-4 | Decide the isolated build sandbox approach (ADR) | 32 | `docs/intelligence/HANDOFF.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U07.md` |
 | OV-U8-1 | Say "remember that I like short answers", restart, check it is used; "forget that"; check Settings › Memory | 15 | `docs/intelligence/GAP_REGISTER.md`, `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/PROGRESS.md`, `docs/intelligence/phases/U08.md` |
 | OV-U8-2 | In Urdu or mixed speech ask to remember something; expect a confirmation when the saved English text differs from your words | 9 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U08.md` |
 | OV-U8-3 | Have a two-step file task done in the background, say "save that as a workflow", review, run it with another file | 15 | `docs/intelligence/OWNER_VERIFICATION.md`, `docs/intelligence/phases/U08.md` |

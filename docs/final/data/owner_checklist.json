@@ -301,6 +301,20 @@
             "OV-07",
             "OV-13"
           ]
+        },
+        {
+          "title": "Microsoft Store hand-off (off by default)",
+          "time": "5 minutes",
+          "steps": [
+            "Open Settings › Permissions and tick \"Let VoxStride open the Microsoft Store at a search\".",
+            "Say \"get WhatsApp from the Microsoft Store\". The Store app should open at a search for WhatsApp, and VoxStride should say that you choose and install it yourself.",
+            "Do not install anything if you don't want to; check that nothing installs by itself.",
+            "Untick the setting and say it again: VoxStride should say it is switched off, and the Store must not open."
+          ],
+          "expect": "The Store only opens while the setting is on; VoxStride never installs or buys anything there.",
+          "covers": [
+            "OV-STORE-1"
+          ]
         }
       ]
     },
