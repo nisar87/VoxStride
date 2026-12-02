@@ -366,7 +366,7 @@ public sealed unsafe class D3DAvatarRenderer : IDisposable
     private static AvatarMaterialState? State(AvatarPoser pose, int material) => (uint)material < pose.MaterialStates.Length ? pose.MaterialStates[material] : null;
 
     // `s` carries the VRM material colour / texture transform binds of the current expressions (null = the material's own values)
-    internal static MaterialData MaterialFor(AvatarMaterial? m, bool outline, Vector3 tint, AvatarMaterialState? s = null)
+    private static MaterialData MaterialFor(AvatarMaterial? m, bool outline, Vector3 tint, AvatarMaterialState? s = null)
     {
         if (m is null) return new MaterialData { BaseColor = Vector4.One, Shade = new Vector3(0.8f), Toony = 0.9f, AlphaCutoff = 0.5f, RimPower = 5, UvST = new Vector4(1, 1, 0, 0) };
         var st = s ?? new AvatarMaterialState { BaseColor = m.BaseColor, Emissive = m.Emissive, Shade = m.ShadeColor, Rim = m.RimColor, Outline = m.OutlineColor, UvST = new Vector4(1, 1, 0, 0) };
