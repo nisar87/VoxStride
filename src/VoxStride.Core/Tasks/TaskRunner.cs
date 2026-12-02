@@ -194,7 +194,7 @@ public sealed class TaskRunner : IAsyncDisposable
         while (!stop.IsCancellationRequested)
         {
             // a task whose previous attempt is still stopping is never started twice
-            while (_running.Count < MaxConcurrent && _tasks.StartNext(id => !_running.ContainsKey(id)) is { } t)
+            while (_running.Count < MaxConcurrent && TryStartNext() is { } t)
             {
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -202,7 +202,32 @@ public sealed class TaskRunner : IAsyncDisposable
                 _running[t.Id] = (cts, attempt);                       // registered before the attempt can finish and unregister
                 go.SetResult();
             }
-            try { await _wake.WaitAsync(TimeSpan.FromSeconds(5), stop); } catch (OperationCanceledException) { break; }
+            // a start that couldn't be saved (the task file was briefly in use) is retried soon, not after the next change
+            var wait = _startFailed ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromSeconds(5);
+            try { await _wake.WaitAsync(wait, stop); } catch (OperationCanceledException) { break; }
+        }
+    }
+
+    private bool _startFailed;
+
+    /// <summary>
+    /// The next queued task, marked running. If that change can't be saved (StartNext rolls memory back to the file, so the
+    /// task stays queued) the loop must not die: before this, one failed save stopped every background task until restart
+    /// (B42 Windows flake, main run 46783550289: a resumed task stayed "Queued").
+    /// </summary>
+    private TaskRecord? TryStartNext()
+    {
+        try
+        {
+            var t = _tasks.StartNext(id => !_running.ContainsKey(id));
+            _startFailed = false;
+            return t;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!_startFailed) Log.Warn("tasks", $"couldn't save a task start ({ex.GetType().Name}); trying again shortly");
+            _startFailed = true;
+            return null;
         }
     }
 

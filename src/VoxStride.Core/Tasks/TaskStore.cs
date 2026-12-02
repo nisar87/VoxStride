@@ -86,7 +86,15 @@ public sealed class JsonFileTaskStore(string path) : ITaskStore
                     JsonSerializer.Serialize(fs, keep, Json);
                     fs.Flush(flushToDisk: true);
                 }
-                File.Move(tmp, path, overwrite: true);
+                // Windows can hold a just-written file for a moment (antivirus scan, indexer, backup): retry briefly
+                for (var attempt = 1; ; attempt++)
+                {
+                    try { File.Move(tmp, path, overwrite: true); break; }
+                    catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 5)
+                    {
+                        Thread.Sleep(40 * attempt);
+                    }
+                }
             }
             finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } }
         }

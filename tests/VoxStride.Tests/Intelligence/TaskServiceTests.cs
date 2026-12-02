@@ -1,6 +1,7 @@
 using VoxStride.Contracts;
 using VoxStride.Core.Execution;
 using VoxStride.Core.Tasks;
+using VoxStride.Core.Voice;
 using Xunit;
 
 namespace VoxStride.Tests.Intelligence;
@@ -366,5 +367,48 @@ public sealed class TaskServiceTests : IDisposable
         Assert.True(await Overlaps(ResourceClaim.Folder(Path.Combine(Docs, "A"), ResourceAccess.Write), ResourceClaim.Folder(Path.Combine(Docs, "B"), ResourceAccess.Write)));
         Assert.True(await Overlaps(ResourceClaim.Folder(Docs, ResourceAccess.Read), ResourceClaim.Folder(sub, ResourceAccess.Read)));
         Assert.True(locks.AllIdle);
+    }
+}
+
+/// <summary>B42 Windows flake (main run 46783550289): one task start that couldn't be saved stopped the background runner
+/// for the rest of the session, so a resumed task stayed "Queued". The runner now keeps going and retries shortly.</summary>
+public sealed class TaskRunnerSaveFailureTests
+{
+    private sealed class FailStartsStore : ITaskStore
+    {
+        private readonly InMemoryTaskStore _inner = new();
+        public int FailuresLeft;
+        public IReadOnlyList<TaskRecord> Load() => _inner.Load();
+        public void Save(IReadOnlyList<TaskRecord> tasks)
+        {
+            if (FailuresLeft > 0 && tasks.Any(t => t.State == TaskState.Running)) { FailuresLeft--; throw new IOException("The process cannot access the file because it is being used by another process."); }
+            _inner.Save(tasks);
+        }
+    }
+
+    private sealed class DonePlanner : ITaskPlanner
+    {
+        public int Runs;
+        public Task<RunSummary> RunAsync(CommandEnvelope prompt, CancellationToken ct) { Interlocked.Increment(ref Runs); return Task.FromResult(new RunSummary(true, "done")); }
+    }
+
+    [Fact]
+    public async Task A_start_that_cannot_be_saved_is_retried_and_the_runner_keeps_working()
+    {
+        var time = TimeProvider.System;
+        var store = new FailStartsStore { FailuresLeft = 2 };
+        var grants = new TaskGrantIssuer(time);
+        var tasks = new TaskService(store, grants, time);
+        var planner = new DonePlanner();
+        await using var runner = new TaskRunner(tasks, new RunAuthority(time) { Exclusive = false }, planner, time);
+        runner.Start();
+        var said = "back up my photos";
+        var cmd = new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), said, RunAuthority.HashTranscript(said), "en-US", [], DateTimeOffset.UtcNow, InputMode.Typed, null, null);
+        var t = tasks.Accept(cmd);
+        tasks.Authorize(t.Id, grants.Issue(cmd, t.Id, ["files_list"], [], TimeSpan.FromHours(1)));
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (planner.Runs == 0 && DateTime.UtcNow < until) await Task.Delay(50);
+        Assert.True(planner.Runs == 1, $"runs {planner.Runs}, failures left {store.FailuresLeft}, state {tasks.Get(t.Id)!.State}");   // started after two failed saves, without a new change to wake it
+        Assert.Equal(0, store.FailuresLeft);
     }
 }
