@@ -205,21 +205,20 @@ public partial class MainWindow
         }
     }
 
-    private void StudioUse_Click(object sender, RoutedEventArgs e) => StudioSave_Click(sender, e);
+    /// <summary>"Use this character": the one explicit choice on the Studio page (picking in the list only previews).</summary>
+    private async void StudioUse_Click(object sender, RoutedEventArgs e)
+    {
+        StudioApply(fromAuto: false);
+        await ApplyVoiceAsync(fromAuto: false);   // switches to the chosen character (and its voice)
+        if (CharacterBox.SelectedItem is CompanionCharacter ch) ShowApplied($"Applied: character {ch}");
+    }
 
-    private void StudioSave_Click(object sender, RoutedEventArgs e)
+    private void StudioApply(bool fromAuto)
     {
         var s = _app.Settings;
         s.CompanionScale = Math.Round(StudioSizeSlider.Value, 2);
         s.CompanionOpacity = Math.Round(StudioOpacitySlider.Value, 2);
         _app.ApplyCompanionLook();
-        SaveVoice_Click(sender, e); // saves the character (and its voice), personality and the rest, as before
-    }
-
-    private void SaveIntegrations_Click(object sender, RoutedEventArgs e)
-    {
-        SaveVoice_Click(sender, e);   // Twitch
-        SavePrivacy_Click(sender, e); // browser extension
     }
 
     // ---------- Appearance ----------
@@ -250,13 +249,14 @@ public partial class MainWindow
                 _app.Settings.Theme = id;
                 _app.Settings.Save();
                 ThemeManager.Apply(id);
+                ShowApplied($"Applied: {name} theme");
                 BuildThemeCards();
             };
             ThemeCards.Items.Add(card);
         }
     }
 
-    private void SaveAppearance_Click(object sender, RoutedEventArgs e)
+    private void ApplyAppearance()
     {
         var s = _app.Settings;
         s.AnimationIntensity = Math.Round(IntensitySlider.Value, 2);
@@ -271,7 +271,6 @@ public partial class MainWindow
         _app.ApplyCompanionLook();
         _app.RefreshTaskCue();
         ModeStatus.Text = _app.CinematicStatusText();
-        _vm.AddActivity("Appearance saved.");
     }
 
     /// <summary>The Interactive 3D gallery: one card per character manifest (portrait, name, style, what it can do, credit).

@@ -31,6 +31,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = vm;
         _pages = [HomePage, TasksPage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
+        WireAutoApply();   // settings apply as soon as they change (MainWindow.AutoApply.cs)
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) { HideStudio(); return; }
@@ -198,7 +199,7 @@ public partial class MainWindow : Window
     }
 
     // ---------- Providers ----------
-    private void LoadSettingsIntoUi()
+    private void LoadSettingsIntoUiCore()
     {
         var s = _app.Settings;
         foreach (ComboBoxItem item in ActiveProviderBox.Items)
@@ -367,14 +368,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveLimits_Click(object sender, RoutedEventArgs e)
+    private void ApplyLimits()
     {
         var s = _app.Settings;
         if (long.TryParse(DailyBudgetBox.Text, out var d) && d >= 0) s.DailyTokenBudget = d;
         if (long.TryParse(RunBudgetBox.Text, out var r) && r > 0) s.MaxTokensPerRun = r;
         if (int.TryParse(MaxStepsBox.Text, out var m) && m is > 0 and <= 100) s.MaxSteps = m;
         s.Save();
-        _vm.AddActivity("Limits saved. Step and per-task limits apply after restart.");
     }
 
     private async Task RefreshUsageAsync()
@@ -389,7 +389,9 @@ public partial class MainWindow : Window
     }
 
     // ---------- Voice ----------
-    private async void SaveVoice_Click(object sender, RoutedEventArgs e)
+    /// <param name="fromAuto">A setting changed on its own (auto-apply): the character is only switched by "Use this character",
+    /// and problems show in the applied message rather than a dialog.</param>
+    private async Task ApplyVoiceAsync(bool fromAuto)
     {
         var s = _app.Settings;
         var wakeChanged = s.WakeWordEnabled != (WakeBox.IsChecked == true);
@@ -398,7 +400,11 @@ public partial class MainWindow : Window
         var liveBefore = (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel);
         var channel = TwitchChannelBox.Text.Trim();
         if (TwitchBox.IsChecked == true && !VoxStride.Core.Live.TwitchIrc.IsValidChannel(channel))
-        { MessageBox.Show(this, "Enter your Twitch channel name (letters, numbers and _ only).", "VoxStride"); return; }
+        {
+            if (fromAuto) { ShowApplied("Enter your Twitch channel name (letters, numbers and _ only) to turn on the co-host.", problem: true); TwitchBox.IsChecked = false; }
+            else MessageBox.Show(this, "Enter your Twitch channel name (letters, numbers and _ only).", "VoxStride");
+            return;
+        }
         s.TwitchCoHost = TwitchBox.IsChecked == true;
         s.TwitchChannel = channel.Length > 0 ? VoxStride.Core.Live.TwitchIrc.NormalizeChannel(channel) : null;
         s.LiveScreenComments = LiveScreenBox.IsChecked == true;
@@ -441,7 +447,7 @@ public partial class MainWindow : Window
         if (_app.Host!.Speech is { } sp) { sp.Enabled = s.SpeakResults; sp.CuesEnabled = s.AudioCues; }
         if (wakeChanged) { if (s.WakeWordEnabled) await _app.Host.StartWakeAsync(); else await _app.Host.StopWakeAsync(); }
         _app.ApplyOverlayVisibility();
-        if (CharacterBox.SelectedItem is CompanionCharacter ch && ch.Id != characterBefore)
+        if (!fromAuto && CharacterBox.SelectedItem is CompanionCharacter ch && ch.Id != characterBefore)
         {
             await _app.ChooseCharacterAsync(ch.Id); // also sets its voice and restarts the conversation
             LoadSettingsIntoUi();
@@ -452,7 +458,6 @@ public partial class MainWindow : Window
             else if (_app.Companion is { IsOn: true }) await _app.RestartCompanionAsync(); // new voice, name or personality
             else if (!liveBefore.LiveMode) { _app.ShowCompanion(); await _app.StartCompanionAsync(); }
         }
-        _vm.AddActivity("Voice settings saved.");
     }
 
     private void CharacterBox_Changed(object sender, SelectionChangedEventArgs e)
@@ -683,15 +688,17 @@ public partial class MainWindow : Window
         var list = ExtraFoldersList.Items.OfType<string>().ToList();
         if (!list.Contains(path, StringComparer.OrdinalIgnoreCase)) list.Add(path);
         ExtraFoldersList.ItemsSource = list;
+        QueueApply(PrivacyPage, "Allowed folders updated");
     }
 
     private void RemoveFolder_Click(object sender, RoutedEventArgs e)
     {
         if (ExtraFoldersList.SelectedItem is not string sel) return;
         ExtraFoldersList.ItemsSource = ExtraFoldersList.Items.OfType<string>().Where(x => x != sel).ToList();
+        QueueApply(PrivacyPage, "Allowed folders updated");
     }
 
-    private async void SavePrivacy_Click(object sender, RoutedEventArgs e)
+    private async Task ApplyPrivacyAsync(bool fromAuto)
     {
         var s = _app.Settings;
         var micBefore = s.MicrophoneConsent;
@@ -713,7 +720,6 @@ public partial class MainWindow : Window
         _app.Host.ApplyStartup(s.LaunchAtLogon);
         if (micBefore && !s.MicrophoneConsent) { await _app.Host.StopWakeAsync(); _app.Host.Conversation.SetMuted(true); }
         if (!micBefore && s.MicrophoneConsent) { _app.Host.Conversation.SetMuted(false); await _app.Host.StartWakeAsync(); }
-        _vm.AddActivity("Privacy settings saved.");
     }
 
     private async Task RefreshRulesAsync()

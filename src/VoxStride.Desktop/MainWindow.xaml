@@ -368,7 +368,6 @@
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="120,0,0,0" Text="Drag the character to move it; Ctrl + mouse wheel also resizes it." />
                         </StackPanel>
                     </Border>
-                    <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,4,0,18" Click="StudioSave_Click" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -413,7 +412,6 @@
                         <TextBlock Grid.Row="2" Text="Max tool steps per task" VerticalAlignment="Center" />
                         <TextBox x:Name="MaxStepsBox" AutomationProperties.Name="Max tool steps per task" Grid.Row="2" Grid.Column="1" Margin="0,2" />
                     </Grid>
-                    <Button Content="Save limits" Style="{StaticResource PlainButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="SaveLimits_Click" />
                     <TextBlock x:Name="UsageText" Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </ScrollViewer>
@@ -489,7 +487,6 @@
                     <TextBlock Text="Offline Windows voice (used when the natural voice isn't available)" FontWeight="SemiBold" Margin="0,14,0,4" />
                     <ComboBox x:Name="VoiceBox" AutomationProperties.Name="Offline Windows voice" Width="360" HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                        <Button Content="Save" Style="{StaticResource PrimaryButton}" Click="SaveVoice_Click" />
                         <Button Content="Test voice" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="TestVoice_Click" />
                         <Button Content="Restart VoxStride" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="Restart_Click" ToolTip="Speech engine changes apply after a restart" />
                     </StackPanel>
@@ -553,7 +550,6 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,4,0,18" Click="SaveVoice_Click" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -582,7 +578,6 @@
                                        Text="Chat is read anonymously; VoxStride never posts. Viewers can't make it do anything on your PC." />
                         </StackPanel>
                     </Border>
-                    <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,4,0,18" Click="SaveIntegrations_Click" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -619,7 +614,6 @@
                         </ComboBox>
                     </StackPanel>
                     <CheckBox x:Name="LogTextBox" Content="Include what I say and VoxStride's replies in the diagnostics log (kept only on this PC; helps fix recognition problems)" Margin="0,4" />
-                    <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,10,0,18" Click="SavePrivacy_Click" />
                     <TextBlock Text="Saved permissions" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
                                Text="Rules you created by ticking &quot;Always allow&quot;. They only cover reversible organizing of a specific folder. Deleting files and other changes always ask." />
@@ -697,7 +691,6 @@
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Text="The character only animates smoothly while something is happening and rests (using almost no CPU) otherwise. It pauses completely when hidden." />
                         </StackPanel>
                     </Border>
-                    <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,4,0,18" Click="SaveAppearance_Click" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -723,7 +716,6 @@
                             <TextBlock Text="Startup and shortcuts" Style="{StaticResource CardTitle}" />
                             <CheckBox x:Name="StartupBox" Content="Start VoxStride when I sign in" Margin="0,4" />
                             <CheckBox x:Name="ShortcutsBox" Content="Use the Ctrl+Alt shortcuts (V talk, X stop, M mute, P pause). Turn off if they block AltGr letters like µ or € on your keyboard; takes effect after restart" Margin="0,4" />
-                            <Button Content="Save" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="SavePrivacy_Click" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">
@@ -744,6 +736,12 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+            <!-- what a settings change just applied (settings apply as soon as they change; there are no Save buttons) -->
+            <Border x:Name="AppliedToast" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,4" Padding="14,8"
+                    CornerRadius="10" MaxWidth="560" Background="{DynamicResource Vx.Surface}" BorderBrush="{DynamicResource Vx.Accent}" BorderThickness="1"
+                    IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite">
+                <TextBlock x:Name="AppliedText" TextWrapping="Wrap" Foreground="{DynamicResource Vx.Text}" />
+            </Border>
         </Grid>
     </Grid>
 </Window>

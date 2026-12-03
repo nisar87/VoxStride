@@ -836,6 +836,17 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         _app.Settings.Save();
     }
 
+    /// <summary>Drag the bar (its handle, status chip or empty parts) to any monitor; buttons and the text box keep their clicks.</summary>
+    private void Bar_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled || e.ChangedButton != MouseButton.Left) return;
+        try { DragMove(); } catch (InvalidOperationException) { return; }
+        e.Handled = true;
+        _app.Settings.CompanionLeft = Left; _app.Settings.CompanionTop = Top;
+        _app.Settings.Save();
+        Log.Info("companion", "bar moved by dragging");
+    }
+
     private void Character_RightClick(object sender, MouseButtonEventArgs e) => ShowMenu();
     private void Menu_Click(object sender, RoutedEventArgs e) => ShowMenu();
 

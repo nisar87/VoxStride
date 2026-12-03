@@ -35,7 +35,7 @@ public sealed class InteractiveActor : IDisposable
     private IntPtr _hwnd;
     private double _last = -1, _lastMonitors = -100, _dragStartX, _dragFeetX;
     private Point _dragCursor;
-    private bool _dragging, _clickThrough = true;
+    private bool _dragging, _clickThrough = true, _menuOpen;
     private (int X, int Y, int W, int H) _rect;
     private CinematicCharacter.Quality _quality;
 
@@ -167,7 +167,8 @@ public sealed class InteractiveActor : IDisposable
         if ((x, y, wPx, hPx) != _rect)
         {
             _rect = (x, y, wPx, hPx);
-            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, wPx, hPx, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            // while its menu is open the window keeps its place in the z-order, so the menu stays on top and readable
+            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, wPx, hPx, SWP_NOACTIVATE | SWP_NOOWNERZORDER | (_menuOpen ? SWP_NOZORDER : 0));
         }
         UpdateClickThrough(rw, rh);
     }
@@ -227,7 +228,11 @@ public sealed class InteractiveActor : IDisposable
         menu.Items.Add(new Separator());
         Add("Choose a character…", () => Command?.Invoke("gallery"));
         Add("Credits and licence", () => Command?.Invoke("credits"));
-        menu.PlacementTarget = _win; menu.IsOpen = true;
+        // beside the character, not over it (WPF flips it to the other side at the screen edge)
+        menu.PlacementTarget = _win; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
+        menu.Opened += (_, _) => _menuOpen = true;
+        menu.Closed += (_, _) => _menuOpen = false;
+        menu.IsOpen = true;
     }
 
     private void Changed(AppSettings s) { UseSettings(s); SettingsChanged?.Invoke(); }
@@ -269,7 +274,7 @@ public sealed class InteractiveActor : IDisposable
 
     // ---------------- Win32 ----------------
     private const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
-    private const uint SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
+    private const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }

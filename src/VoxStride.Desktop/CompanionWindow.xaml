@@ -193,7 +193,7 @@
 
         <!-- status chip -->
         <Border Grid.Row="2" HorizontalAlignment="Center" Margin="0,2,0,5" Padding="10,3" CornerRadius="10" Background="{DynamicResource Vx.Surface}"
-                BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+                BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1" MouseLeftButtonDown="Bar_MouseDown">
             <StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#FF3CE08C" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -213,10 +213,16 @@
 
         <!-- the capsule: mic orb, input, live waveform, send, menu (one glass surface; a static shadow, no blur) -->
         <Border Grid.Row="3" Margin="12,4,8,4" CornerRadius="28" Background="{DynamicResource Vx.Shadow}" IsHitTestVisible="False"/>
-        <Border x:Name="Bar" Grid.Row="3" Margin="8,0,8,8" CornerRadius="28" Background="{DynamicResource Vx.Surface}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+        <Border x:Name="Bar" Grid.Row="3" Margin="8,0,8,8" CornerRadius="28" Background="{DynamicResource Vx.Surface}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1"
+                MouseLeftButtonDown="Bar_MouseDown">
             <Grid>
                 <Border CornerRadius="27,27,8,8" Background="{DynamicResource Vx.Sheen}" Height="26" VerticalAlignment="Top" IsHitTestVisible="False"/>
                 <DockPanel LastChildFill="True" Margin="6">
+                    <!-- drag handle: the bar can be moved to any monitor even when the character lives on the desktop -->
+                    <Border DockPanel.Dock="Left" Width="14" Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="Bar_MouseDown"
+                            ToolTip="Drag to move (any screen)" AutomationProperties.Name="Move the bar">
+                        <TextBlock Text="⋮⋮" Foreground="{DynamicResource Vx.SubtleText}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
                     <Grid DockPanel.Dock="Left" Width="44" Height="44">
                         <Ellipse x:Name="MicRing" Width="44" Height="44" Stroke="#FF3CE08C" StrokeThickness="2.5" Opacity="0.4">
                             <Ellipse.RenderTransform><ScaleTransform x:Name="MicRingScale" CenterX="22" CenterY="22"/></Ellipse.RenderTransform>
