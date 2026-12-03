@@ -22,7 +22,24 @@ namespace VoxStride.Desktop;
 /// </summary>
 public partial class App
 {
+    private static readonly JsonSerializerOptions DemoJson = new() { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
+
     private async Task<int> RunInteractiveDemoAsync(string[] args)
+    {
+        var outDir0 = args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault() ?? Path.Combine(Path.GetTempPath(), "voxstride-interactive");
+        var partial = new Dictionary<string, object?>();
+        try { return await InteractiveDemoCoreAsync(args, partial); }
+        catch (Exception ex)
+        {
+            Log.Error("interactive", "interactive demo failed", ex);
+            partial["error"] = ex.ToString();
+            try { Directory.CreateDirectory(outDir0); await File.WriteAllTextAsync(Path.Combine(outDir0, "demo.json"), JsonSerializer.Serialize(partial, DemoJson)); }
+            catch (Exception inner) { Log.Error("interactive", "demo.json not written", inner); }
+            return 5;
+        }
+    }
+
+    private async Task<int> InteractiveDemoCoreAsync(string[] args, Dictionary<string, object?> report)
     {
         string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
         var outDir = Arg("--out") ?? Path.Combine(Path.GetTempPath(), "voxstride-interactive");
@@ -30,7 +47,7 @@ public partial class App
         var id = Arg("--character") ?? "orion";
         Directory.CreateDirectory(Path.Combine(outDir, "frames"));
         DiagnosticsLog.Start(includeContent: false);
-        var report = new Dictionary<string, object?> { ["character"] = id, ["fps"] = fps };
+        report["character"] = id; report["fps"] = fps;
         var area = SystemParameters.WorkArea;                                 // DIP; converted with the DPI below
         Settings = new AppSettings { ActiveProvider = null, SpeakResults = false, WakeWordEnabled = false, LiveMode = true, CompanionVisible = true,
             CharacterMode = "interactive", InteractiveCharacter = id, InteractiveMoveFrequency = 0, InteractiveSize = 300 };
@@ -43,7 +60,7 @@ public partial class App
         window.ApplyLook();
         window.DemoBegin();
         var actor = window.Actor;
-        if (actor is null) { report["error"] = window.CinematicStatus ?? "no actor"; await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), JsonSerializer.Serialize(report)); return 3; }
+        if (actor is null) { report["error"] = window.CinematicStatus ?? "no actor"; await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), JsonSerializer.Serialize(report, DemoJson)); return 3; }
         report["renderer"] = actor.RenderInfo;
         var dpi = VisualTreeHelperDpi(window);
         var workLeft = area.Left * dpi; var workRight = area.Right * dpi; var workBottom = area.Bottom * dpi;
@@ -107,7 +124,7 @@ public partial class App
         }
         proc.Refresh();
         report["liveWalking"] = new { seconds = 10, frames = liveMs.Count, cpuPercentOfOneCore = Math.Round((proc.TotalProcessorTime - cpuW).TotalSeconds / wallW.Elapsed.TotalSeconds * 100, 1),
-            renderMsMean = Math.Round(liveMs.Average(), 2), cores = Environment.ProcessorCount, renderer = actor.RenderInfo.Adapter, software = actor.RenderInfo.Software };
+            renderMsMean = liveMs.Count > 0 ? Math.Round(liveMs.Average(), 2) : -1, cores = Environment.ProcessorCount, renderer = actor.RenderInfo.Adapter, software = actor.RenderInfo.Software };
         proc.Refresh();
         report["captureRegion"] = new[] { 0, capTop, capW, capH };
         report["workArea"] = new[] { workLeft, workBottom, width, dpi };
@@ -134,7 +151,7 @@ public partial class App
             switches.Add(new { round = k + 1, actorDisposed = dropped, workingSetMbIn25D = wsArt, managedMbIn25D = managed, actorBack = window.Actor is not null, workingSetMbBack = proc.WorkingSet64 >> 20 });
         }
         report["switching"] = switches;
-        await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+        await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), JsonSerializer.Serialize(report, DemoJson));
         window.Close();
         return seen.Contains("Walking") && seen.Contains("Sitting") ? 0 : 4;
     }
