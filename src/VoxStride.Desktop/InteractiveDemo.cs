@@ -70,23 +70,24 @@ public partial class App
         report["home"] = Math.Round(home); report["companionWindow"] = new[] { Math.Round(window.Left * dpi), Math.Round((window.Left + window.ActualWidth) * dpi) };
 
         // the script: (time, action)
-        var talking = new List<(double From, double To)> { (8.5, 11), (23, 26.5), (27, 30.5) };
+        var talking = new List<(double From, double To)> { (21.5, 25), (26, 29.5), (32.5, 35) };
+        var away = home - workLeft > width * 0.3 ? workLeft + width * 0.12 : workLeft + width * 0.88;   // away from the companion bar side
         var steps = new List<(double T, string What, Action A)>
         {
-            (2, "walk across the desktop", () => actor.Behaviour.WalkTo(home > workLeft + width / 2 ? workLeft + width * 0.12 : workLeft + width * 0.88, 2)),
-            (7.6, "sit down", () => actor.Behaviour.SitNow(7.6)),
-            (8.5, "speaking seated", () => window.DemoState(CompanionState.Speaking)),
-            (11.2, "stop speaking", () => window.DemoState(CompanionState.Off)),
-            (12, "stand up", () => actor.Behaviour.StandNow(12)),
-            (14, "dance", () => actor.Behaviour.DanceNow(14)),
-            (22.5, "listening: walk home and face the user", () => window.DemoState(CompanionState.Listening)),
-            (23, "speaking while walking home", () => window.DemoState(CompanionState.Speaking)),
-            (27, "speaking with gestures", () => window.DemoState(CompanionState.Speaking)),
-            (28.5, "gesture", () => window.DemoPoke()),
-            (31, "conversation over", () => window.DemoState(CompanionState.Off)),
-            (32, "sit down", () => actor.Behaviour.SitNow(32)),
-            (34.5, "sleep", () => actor.Behaviour.SleepNow(34.5)),
-            (38.5, "wake: listening", () => window.DemoState(CompanionState.Listening)),
+            (2, "walk across the desktop", () => actor.Behaviour.WalkTo(away, 2)),
+            (7.6, "sit down (away from home)", () => actor.Behaviour.SitNow(7.6)),
+            (10.5, "stand up", () => actor.Behaviour.StandNow(10.5)),
+            (12.5, "dance", () => actor.Behaviour.DanceNow(12.5)),
+            (21, "listening: walk home and face the user", () => window.DemoState(CompanionState.Listening)),
+            (21.5, "speaking while walking home", () => window.DemoState(CompanionState.Speaking)),
+            (26, "speaking with gestures at home", () => window.DemoState(CompanionState.Speaking)),
+            (27.5, "gesture", () => window.DemoPoke()),
+            (30, "conversation over", () => window.DemoState(CompanionState.Off)),
+            (30.5, "sit down at home", () => actor.Behaviour.SitNow(30.5)),
+            (32.5, "speaking seated", () => window.DemoState(CompanionState.Speaking)),
+            (35.2, "quiet", () => window.DemoState(CompanionState.Off)),
+            (36, "sleep", () => actor.Behaviour.SleepNow(36)),
+            (39, "wake: listening", () => window.DemoState(CompanionState.Listening)),
         };
         var duration = 42.0;
         var capTop = (int)Math.Max(0, workBottom - 470 * dpi); var capH = (int)(SystemParameters.PrimaryScreenHeight * dpi) - capTop;

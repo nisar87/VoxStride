@@ -135,6 +135,16 @@ public sealed class DesktopBehaviourTests
     }
 
     [Fact]
+    public void Never_wandering_means_no_spontaneous_sitting_or_walking_after_a_requested_sit()
+    {
+        var b = new DesktopBehaviour(new DesktopBehaviourSettings { MoveFrequency = 0, HomeX = 1000, SleepAfterSeconds = 10000 }, Clips, seed: 21);
+        b.SetMonitors([Main]);
+        Run(b, 0, 1); b.SitNow(1); Run(b, 1, 3); b.StandNow(4);
+        var after = Run(b, 4, 600);
+        Assert.DoesNotContain(after.Skip(60), f => f.Activity is DesktopActivity.SittingDown or DesktopActivity.Walking or DesktopActivity.Dancing);
+    }
+
+    [Fact]
     public void Busy_user_and_pointer_stop_wandering_and_dancing()
     {
         var b = new DesktopBehaviour(new DesktopBehaviourSettings { MoveFrequency = 1, HomeX = 1000, SleepAfterSeconds = 5000 }, Clips, seed: 13);

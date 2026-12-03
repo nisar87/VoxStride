@@ -29,7 +29,7 @@ def main(demo, out_mp4, out_sheet, times):
     def label(t):
         best = min(marks, key=lambda e: abs(e["t"] - t)) if marks else {}
         return f"{t:.1f}s {best.get('activity', '')} {best.get('clip', '')}"
-    times = [float(x) for x in times] or [0.5, 3.5, 5.5, 8, 10, 13, 16, 19, 24, 29, 33, 37, 40]
+    times = [float(x) for x in times] or [0.5, 3.5, 6, 9, 11.5, 15, 18, 23, 28, 31.5, 34, 38, 41]
     cell_w = 640; cell_h = int(h * cell_w / w)
     cols = 2; rows = (len(times) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * cell_w, rows * (cell_h + 18)), (20, 20, 24)); d = ImageDraw.Draw(sheet)

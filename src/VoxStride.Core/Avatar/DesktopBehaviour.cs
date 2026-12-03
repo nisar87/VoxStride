@@ -173,9 +173,9 @@ public sealed class DesktopBehaviour
             case DesktopActivity.Sitting when !_conversation && now - _quietSince > _s.SleepAfterSeconds:
                 Begin(DesktopActivity.Sleeping, now);
                 break;
-            case DesktopActivity.Sitting when !_conversation && _s.Interactive && !_userBusy && now >= _nextIdea:
+            case DesktopActivity.Sitting when !_conversation && _s.Interactive && !_userBusy && _s.MoveFrequency > 0 && now >= _nextIdea:
                 Begin(DesktopActivity.StandingUp, now);                       // an idle sit ends after a while
-                _nextIdea = now + 8 + _rng.NextDouble() * 15;
+                _nextIdea = _s.MoveFrequency <= 0 ? double.PositiveInfinity : now + 8 + _rng.NextDouble() * 15;   // "never wanders" stays never
                 break;
             case DesktopActivity.Standing when !_conversation && _s.Interactive && !_userBusy && now >= _nextIdea:
                 Idea(now, hipPx, canMove);
@@ -205,6 +205,7 @@ public sealed class DesktopBehaviour
     {
         var f = Math.Clamp(_s.MoveFrequency, 0, 1);
         _nextIdea = now + (f <= 0 ? double.PositiveInfinity : 25 + 60 * (1 - f) + _rng.NextDouble() * 30);
+        if (f <= 0) return;                                                   // never wanders: no spontaneous walking, sitting or dancing
         if (now - _quietSince > _s.SleepAfterSeconds) { Begin(DesktopActivity.SittingDown, now); return; }
         var roll = _rng.NextDouble();
         if (canMove && roll < 0.55)
