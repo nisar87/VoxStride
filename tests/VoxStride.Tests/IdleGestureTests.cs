@@ -78,8 +78,34 @@ public sealed class IdleGestureTests
         for (var i = 1; i < seq.Count; i++) Assert.NotEqual(seq[i - 1], seq[i]);
 
         var talk = new DesktopBehaviour(For("curious", MovementLevel.Energetic), Clips, 5); talk.SetMonitors([Main]);
-        talk.SetState(CompanionState.Listening, 0);
+        talk.SetState(CompanionState.Speaking, 0);                           // an exchange in progress: attentive, no idle gestures
         for (var t = 0.0; t < 600; t += 0.1) Assert.Equal(Gesture.None, talk.Update(t, 0.1).Gesture);
+    }
+
+    [Fact]
+    public void In_a_quiet_live_conversation_idle_life_returns_and_speaking_brings_it_home()
+    {
+        var b = new DesktopBehaviour(For("playful", MovementLevel.Energetic), Clips, 7); b.SetMonitors([Main]);
+        b.Update(0, 0.1);
+        b.SetState(CompanionState.Listening, 0.1); b.SetState(CompanionState.Hearing, 1); b.SetState(CompanionState.Speaking, 3);
+        b.SetState(CompanionState.Listening, 6);                            // Live between turns: listening for minutes
+        var gestures = 0; var away = 0.0; var during = new List<DesktopFrame>();
+        for (var t = 6.0; t < 600; t += 0.1)
+        {
+            var f = b.Update(t, 0.1);
+            if (t < 6 + DesktopBehaviour.QuietSeconds - 0.5) during.Add(f);
+            if (f.Gesture != Gesture.None) gestures++;
+            away = Math.Max(away, Math.Abs(f.FeetX - b.HomeX));
+        }
+        Assert.All(during, f => Assert.Equal(Gesture.None, f.Gesture));     // right after a turn: still attentive
+        Assert.True(gestures >= 5, $"only {gestures} idle gestures in ten quiet minutes");
+        Assert.True(away > 50, "it should move about a little");
+        Assert.True(away <= 1920 * 0.2 + 1, $"walked {away:F0} px from home while Live is on");
+        b.SetState(CompanionState.Hearing, 600);                             // the user speaks: home, facing them
+        DesktopFrame last = default;
+        for (var t = 600.0; t < 640; t += 0.1) last = b.Update(t, 0.1);
+        Assert.Equal(b.HomeX, last.FeetX, 0);
+        Assert.Equal(0, last.FacingYawDeg, 3);
     }
 
     [Fact]

@@ -113,7 +113,15 @@ public sealed class DesktopBehaviour
     private double _x = double.NaN, _target, _actT, _nextIdea, _quietSince, _yaw, _turnFrom, _turnTo, _turnLen = QuarterTurnSeconds, _arms = 1;
     private double _walkT, _stopV;                                          // when the steps began; velocity when stopping began
     private int _mon;
-    private bool _conversation, _userBusy, _teleport, _stopping, _pendingGoal, _userHeld;
+    private bool _conversation, _userBusy, _teleport, _stopping, _pendingGoal, _userHeld, _listeningOnly;
+    private double _lastExchange = double.NegativeInfinity;
+
+    /// <summary>Live mode keeps the conversation open between turns (Listening for minutes). Only an exchange in progress (the
+    /// user speaking; thinking, speaking, working, asking) and the next <see cref="QuietSeconds"/> hold the character home
+    /// and attentive; after that quiet gap it has its own idle life again (gestures, short walks near home, sitting, dancing)
+    /// until the user speaks.</summary>
+    public const double QuietSeconds = 15;
+    private bool Engaged(double now) => _conversation && !(_listeningOnly && now - _lastExchange > QuietSeconds);
     private DesktopActivity _pendingAct = DesktopActivity.Standing;   // Standing = nothing pending
     private DesktopActivity _afterTurn;
     private double _actNow;
@@ -149,7 +157,10 @@ public sealed class DesktopBehaviour
         var talk = state is CompanionState.Listening or CompanionState.Hearing or CompanionState.Thinking or CompanionState.Speaking or CompanionState.Working or CompanionState.AwaitingYes;
         if (talk && !_conversation) { _quietSince = now; _userHeld = false; if (_act == DesktopActivity.Sleeping) Begin(DesktopActivity.StandingUp, now); }
         if (!talk && _conversation) { _quietSince = now; _userHeld = false; }
+        if (talk && state != CompanionState.Listening) _lastExchange = now;  // someone is talking, thinking or working right now
+        else if (talk && !_conversation) _lastExchange = now;
         _conversation = talk;
+        _listeningOnly = state == CompanionState.Listening;
     }
 
     /// <summary>The user dragged the character: stop, stay where dropped (the window code moves it), make that home if asked.</summary>
@@ -219,7 +230,8 @@ public sealed class DesktopBehaviour
         var canMove = _s.Interactive && !_s.Stationary;
 
         // conversation: home and facing the user beats everything else
-        if (_conversation)
+        var engaged = Engaged(now);
+        if (engaged)
         {
             if (_act is DesktopActivity.Dancing && !_userHeld) Begin(DesktopActivity.Standing, now);
             if (canMove && !_userHeld && Math.Abs(_x - Home()) > hipPx * 0.4 && _act is DesktopActivity.Standing && _pendingAct == DesktopActivity.Standing) GoTo(Home(), now);
@@ -261,9 +273,9 @@ public sealed class DesktopBehaviour
                 }
                 break;
             case DesktopActivity.Dancing:
-                if (now - _actT >= 8 || _userBusy || (_conversation && !_userHeld)) Begin(DesktopActivity.Standing, now);
+                if (now - _actT >= 8 || _userBusy || (engaged && !_userHeld)) Begin(DesktopActivity.Standing, now);
                 break;
-            case DesktopActivity.Sitting when _conversation && !_userHeld && canMove && Math.Abs(_x - Home()) > hipPx * 0.4:
+            case DesktopActivity.Sitting when engaged && !_userHeld && canMove && Math.Abs(_x - Home()) > hipPx * 0.4:
                 Begin(DesktopActivity.StandingUp, now);
                 break;
             case DesktopActivity.Sleeping when _conversation || _userBusy:
@@ -272,7 +284,7 @@ public sealed class DesktopBehaviour
             case DesktopActivity.Sitting when !_conversation && now - _quietSince > _s.SleepAfterSeconds:
                 Begin(DesktopActivity.Sleeping, now);
                 break;
-            case DesktopActivity.Sitting when !_conversation && _s.Interactive && !_userBusy && _s.MoveFrequency > 0 && now >= _nextIdea:
+            case DesktopActivity.Sitting when !engaged && _s.Interactive && !_userBusy && _s.MoveFrequency > 0 && now >= _nextIdea:
                 Begin(DesktopActivity.StandingUp, now);                       // an idle sit ends after a while
                 _nextIdea = _s.MoveFrequency <= 0 ? double.PositiveInfinity : now + 8 + _rng.NextDouble() * 15;   // "never wanders" stays never
                 break;
@@ -281,7 +293,7 @@ public sealed class DesktopBehaviour
                 if (next == DesktopActivity.Dancing && (!_s.Interactive || _s.Stationary)) break;
                 Begin(next, now);
                 break;
-            case DesktopActivity.Standing when !_conversation && _s.Interactive && !_userBusy && now >= _nextIdea:
+            case DesktopActivity.Standing when !engaged && _s.Interactive && !_userBusy && now >= _nextIdea:
                 Idea(now, hipPx, canMove);
                 break;
         }
@@ -291,11 +303,11 @@ public sealed class DesktopBehaviour
             DesktopActivity.Walking => Walk,
             DesktopActivity.Turning when _afterTurn == DesktopActivity.Walking => Walk,  // steps through the turn (no spinning on the spot)
             DesktopActivity.SittingDown => SitDown,
-            DesktopActivity.Sitting => _conversation ? SitTalk : Sit,
+            DesktopActivity.Sitting => engaged ? SitTalk : Sit,
             DesktopActivity.Sleeping => Sit,
             DesktopActivity.StandingUp => StandUp,
             DesktopActivity.Dancing => Dance,
-            _ => _conversation ? Talk : Idle,
+            _ => engaged ? Talk : Idle,
         };
         // arms: the conversation gestures (wave, thumbs-up, celebrate, talking hands) only while standing still; a stationary
         // character keeps only small talking hands (no unnecessary body gestures)
@@ -315,7 +327,7 @@ public sealed class DesktopBehaviour
     {
         if (_pendingGesture != Gesture.None && _act is DesktopActivity.Standing)   // asked for (voice, menu, QA script): plays even in a conversation
         { var p = _pendingGesture; _pendingGesture = Gesture.None; return p; }
-        if (_act != DesktopActivity.Standing || _conversation || _userBusy || !_s.Interactive || !_s.IdleAnimations
+        if (_act != DesktopActivity.Standing || Engaged(now) || _userBusy || !_s.Interactive || !_s.IdleAnimations
             || _s.Level == MovementLevel.Stationary || _s.MoveFrequency <= 0) { if (_nextGesture < now + 4) _nextGesture = now + 4; return Gesture.None; }
         if (now < _nextGesture) return Gesture.None;
         var gap = _s.Level switch { MovementLevel.Relaxed => 40, MovementLevel.Energetic => 12, _ => 22 };
@@ -348,6 +360,7 @@ public sealed class DesktopBehaviour
         if (roll < walk)
         {
             var m = _monitors[_mon]; var lo = Math.Max(m.Left, _s.Bounds?.Left ?? m.Left) + hipPx; var hi = Math.Min(m.Right, _s.Bounds?.Right ?? m.Right) - hipPx;
+            if (_conversation) { var h = Home(); lo = Math.Max(lo, h - m.Width * 0.2); hi = Math.Min(hi, h + m.Width * 0.2); }   // Live is on: never far from the bar
             if (hi > lo) GoTo(lo + _rng.NextDouble() * (hi - lo), now);
         }
         else if (roll < walk + sit) Begin(DesktopActivity.SittingDown, now);

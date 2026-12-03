@@ -25,6 +25,10 @@ This is **not** a claim that everything has been verified on a physical PC.
   through the shared procedural gesture system. More often on Energetic, rarer on Relaxed, none when Stationary, with idle
   animations off, during a conversation or with reduced motion. Tests: `IdleGestureTests` (5). CC0 clips for these will
   replace the procedural ones once the owner downloads UAL2 Standard / KayKit animations (blocked from the cloud session).
+- **Live mode idle life:** with Live on, the conversation stays open between turns, which kept the character home and
+  still. Now only an exchange in progress (and the next 15 s) holds it; then gestures, short walks within 20 % of the
+  screen width from home, sitting and dancing return until the user speaks (`DesktopBehaviour.QuietSeconds`). Test:
+  `IdleGestureTests.In_a_quiet_live_conversation_idle_life_returns_and_speaking_brings_it_home`.
 - **Movement by voice, locally (no AI):** "come here", "sit down", "stand up", "dance", "stay there", "move around", "wave",
   in English, Roman Urdu ("idhar aao", "baith jao", "khade ho jao", "naacho", "wahin raho") and Urdu script
   (`CharacterCommands`). Only a whole short utterance counts ("sit down and write a letter" and "stop" still go to the
