@@ -155,7 +155,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     /// bar, captions and mic. False (and a reason in CinematicStatus) when no character is chosen or it can't start.</summary>
     private bool EnsureInteractive(AppSettings s)
     {
-        var info = InteractiveCharacters.Find(s.InteractiveCharacter);
+        var info = InteractiveCharacters.FindOrDefault(s.InteractiveCharacter);
         if (info is null) { DropInteractive(); CinematicStatus = "Interactive 3D: choose a character in Appearance → Interactive 3D characters. Showing the Classic character until then."; return false; }
         if (_actor?.Info.Id != info.Id)
         {

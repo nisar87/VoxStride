@@ -13,6 +13,24 @@ public sealed record InteractiveCharacterInfo(
     string Id, string DisplayName, string Style, string ModelPath, string CreditId, string Attribution, bool ValidationOnly, string? Portrait, string Folder,
     VoxStride.Providers.VoiceGender Gender = VoxStride.Providers.VoiceGender.Female)
 {
+    /// <summary>An official VoxStride Signature character (product asset; not third-party, not an import).</summary>
+    public bool Official { get; init; }
+    public int Order { get; init; } = 100;
+    public string? Edition { get; init; }
+    /// <summary>A few words for the gallery ("Cheerful and playful").</summary>
+    public string? Tagline { get; init; }
+    /// <summary>How the character talks (given to the live conversation).</summary>
+    public string? Personality { get; init; }
+    /// <summary>The voice recommended for this character (the user may choose any other).</summary>
+    public string? DefaultVoice { get; init; }
+    /// <summary>Behaviour profile name for the shared animation engine (graceful, playful, confident, energetic, calm, composed, curious).</summary>
+    public string? Behaviour { get; init; }
+    /// <summary>How the gallery describes it ("Female robotic companion"); defaults to Female/Male.</summary>
+    public string? GenderLabel { get; init; }
+    public string FullName => Edition is { Length: > 0 } e ? $"{DisplayName} {e}" : DisplayName;
+    /// <summary>Third-party character shipped with VoxStride under its own licence (credited).</summary>
+    public bool ThirdParty => !Official && !Imported;
+
     /// <summary>The user's own import (kept privately on this PC, can be removed).</summary>
     public bool Imported => Id.StartsWith("user-", StringComparison.Ordinal);
     /// <summary>The description without file-format details ("(VRM 0.x, converted on load)").</summary>
@@ -22,7 +40,24 @@ public sealed record InteractiveCharacterInfo(
 /// <summary>Active companion identity (name, gender) for whichever character style is on.</summary>
 public static class ActiveCharacter
 {
-    public static InteractiveCharacterInfo? Interactive(AppSettings s) => s.CharacterMode == "interactive" ? InteractiveCharacters.Find(s.InteractiveCharacter) : null;
+    public static InteractiveCharacterInfo? Interactive(AppSettings s) => s.CharacterMode == "interactive" ? InteractiveCharacters.FindOrDefault(s.InteractiveCharacter) : null;
+    /// <summary>How the active character talks (null for the user's own picture).</summary>
+    public static string? Personality(AppSettings s) => Interactive(s) is { } i ? i.Personality : s.CompanionImagePath is null ? CompanionCharacters.Get(s.CompanionCharacter).Personality : null;
+    /// <summary>Key under which the user's own voice choice for the active character is remembered.</summary>
+    public static string? VoiceKey(AppSettings s) => Interactive(s) is { } i ? "3d:" + i.Id : s.CompanionImagePath is null ? "classic:" + s.CompanionCharacter : null;
+    /// <summary>The voice for the active character: the user's own choice for it if they made one, else the recommended one.</summary>
+    public static string? Voice(AppSettings s, IReadOnlyList<string> available)
+    {
+        if (VoiceKey(s) is { } k && s.CharacterVoices.TryGetValue(k, out var mine) && available.Contains(mine, StringComparer.OrdinalIgnoreCase)) return mine;
+        return Recommended(s, available);
+    }
+    /// <summary>The recommended voice: the character's own default if available, else the first voice of its gender.</summary>
+    public static string? Recommended(AppSettings s, IReadOnlyList<string> available)
+    {
+        var def = Interactive(s) is { } i ? i.DefaultVoice : s.CompanionImagePath is null ? CompanionCharacters.Get(s.CompanionCharacter).Voice : null;
+        if (def is not null && available.Contains(def, StringComparer.OrdinalIgnoreCase)) return def;
+        return Gender(s) is { } g ? VoxStride.Providers.VoiceGenders.Matching(null, available, g) : null;
+    }
     public static string? Name(AppSettings s) => Interactive(s)?.DisplayName ?? (s.CompanionImagePath is null ? CompanionCharacters.Get(s.CompanionCharacter).Name : null);
     /// <summary>Null for the user's own picture (any voice may be chosen).</summary>
     public static VoxStride.Providers.VoiceGender? Gender(AppSettings s) =>
@@ -47,7 +82,8 @@ public static class InteractiveCharacters
             try { if (Parse(File.ReadAllText(manifest), dir) is { } c) list.Add(c); }
             catch (Exception ex) { Log.Warn("interactive", $"{manifest}: skipped", ex); }
         }
-        return [.. list.OrderBy(c => c.ValidationOnly).ThenBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase)];
+        // official Signature characters first (in their own order), then third-party ones, then the user's imports
+        return [.. list.OrderBy(c => c.Official ? 0 : c.Imported ? 2 : 1).ThenBy(c => c.ValidationOnly).ThenBy(c => c.Order).ThenBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>Imports a VRM (1.0, or 0.x converted on load) into the user's private collection after full validation
@@ -96,6 +132,9 @@ public static class InteractiveCharacters
         return true;
     }
 
+    /// <summary>The chosen character, or the first official one (Nova) when none is chosen or it's gone.</summary>
+    public static InteractiveCharacterInfo? FindOrDefault(string? id) => Find(id) ?? All().FirstOrDefault(c => !c.ValidationOnly);
+
     public static InteractiveCharacterInfo? Find(string? id) => id is null ? null : All().FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase));
 
     internal static InteractiveCharacterInfo? Parse(string json, string dir)
@@ -110,7 +149,14 @@ public static class InteractiveCharacters
         var style = S("style");
         var g = j["gender"]?.GetValue<string>()?.Trim().ToLowerInvariant();
         var male = g is not null ? g == "male" : style.Contains(" male", StringComparison.OrdinalIgnoreCase) && !style.Contains("female", StringComparison.OrdinalIgnoreCase);
+        string? O(string k) => j[k]?.GetValue<string>()?.Trim() is { Length: > 0 } v ? v : null;
         return new InteractiveCharacterInfo(S("id"), S("displayName"), style, path, S("creditId"), S("attribution"), j["validationOnly"]?.GetValue<bool>() == true, portrait, dir,
-            male ? VoxStride.Providers.VoiceGender.Male : VoxStride.Providers.VoiceGender.Female);
+            male ? VoxStride.Providers.VoiceGender.Male : VoxStride.Providers.VoiceGender.Female)
+        {
+            // an import can never claim to be official
+            Official = j["official"]?.GetValue<bool>() == true && !Path.GetFullPath(dir).StartsWith(Path.GetFullPath(UserFolder), StringComparison.OrdinalIgnoreCase),
+            Order = j["order"]?.GetValue<int>() ?? 100,
+            Edition = O("edition"), Tagline = O("tagline"), Personality = O("personality"), DefaultVoice = O("voice"), Behaviour = O("behaviour"), GenderLabel = O("genderLabel"),
+        };
     }
 }

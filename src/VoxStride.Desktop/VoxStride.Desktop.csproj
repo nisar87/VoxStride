@@ -28,6 +28,21 @@
     <Content Include="Assets\Credits\credits.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Interactive 3D collection: one folder per character (manifest + model). Originals stay in art/characters3d (see PROVENANCE.md). -->
     <Content Include="Assets\Interactive3D\*\character.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\nova-celestia\source\Nova_Celestia.vrm" Link="Assets\Interactive3D\nova-celestia\Nova_Celestia.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\nova-celestia\source\portrait.png" Link="Assets\Interactive3D\nova-celestia\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\zara-kitty\source\Zara_Kitty.vrm" Link="Assets\Interactive3D\zara-kitty\Zara_Kitty.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\zara-kitty\source\portrait.png" Link="Assets\Interactive3D\zara-kitty\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\ayaan-vector\source\Ayaan_Vector.vrm" Link="Assets\Interactive3D\ayaan-vector\Ayaan_Vector.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\ayaan-vector\source\portrait.png" Link="Assets\Interactive3D\ayaan-vector\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\kai-scout\source\Kai_Scout.vrm" Link="Assets\Interactive3D\kai-scout\Kai_Scout.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\kai-scout\source\portrait.png" Link="Assets\Interactive3D\kai-scout\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\sage-oracle\source\Sage_Oracle.vrm" Link="Assets\Interactive3D\sage-oracle\Sage_Oracle.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\sage-oracle\source\portrait.png" Link="Assets\Interactive3D\sage-oracle\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\rehan-regent\source\Rehan_Regent.vrm" Link="Assets\Interactive3D\rehan-regent\Rehan_Regent.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\rehan-regent\source\portrait.png" Link="Assets\Interactive3D\rehan-regent\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\vela-prism\source\Vela.vrm" Link="Assets\Interactive3D\vela-prism\Vela.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\vela-prism\source\portrait.png" Link="Assets\Interactive3D\vela-prism\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\signature\VOXSTRIDE_SIGNATURE_CHARACTER_TERMS.txt" Link="Assets\Credits\VoxStride-Signature-Character-Terms.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\art\characters3d\orion\source\Seed-san.vrm" Link="Assets\Interactive3D\orion\Seed-san.vrm" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\art\characters3d\orion\source\source_preview.png" Link="Assets\Interactive3D\orion\portrait.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\art\characters3d\rowan\source\VTubeMe-Nova.vrm" Link="Assets\Interactive3D\rowan\VTubeMe-Nova.vrm" CopyToOutputDirectory="PreserveNewest" />

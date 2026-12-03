@@ -1,0 +1,18 @@
+{
+ "id": "kai-scout",
+ "displayName": "Kai",
+ "edition": "Scout",
+ "official": true,
+ "order": 4,
+ "gender": "male",
+ "style": "Glossy lime accents, equipment pouch, energy canister, goggles, scarf and luminous sneakers.",
+ "tagline": "Adventurous and energetic",
+ "personality": "Adventurous and energetic. Enthusiastic explorer who loves finding things out; upbeat, curious and always ready to go.",
+ "voice": "Puck",
+ "behaviour": "energetic",
+ "model": "Kai_Scout.vrm",
+ "portrait": "portrait.png",
+ "creditId": "kai-scout-signature",
+ "attribution": "Kai Scout — official VoxStride Signature character. Use only within VoxStride (VoxStride Signature Character Terms).",
+ "validationOnly": false
+}

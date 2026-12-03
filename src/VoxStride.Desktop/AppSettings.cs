@@ -148,6 +148,8 @@ public sealed class AppSettings
     public string? CustomModelName { get; set; }
     /// <summary>Interactive 3D (CharacterMode "interactive"): the chosen character id from the Interactive 3D gallery (null = none chosen yet).</summary>
     public string? InteractiveCharacter { get; set; }
+    /// <summary>The user's own voice choice per character ("3d:nova-celestia", "classic:zara" → voice), kept across restarts and switches.</summary>
+    public Dictionary<string, string> CharacterVoices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Interactive 3D on the desktop: character height (DIP), wandering (0 = never … 1 = lively), stationary, interactive behaviour, home (physical px).</summary>
     public double InteractiveSize { get; set; } = 300;
     public double InteractiveMoveFrequency { get; set; } = 0.4;

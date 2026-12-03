@@ -29,55 +29,79 @@ public partial class MainWindow
         """;
     private static ControlTemplate? _cardTemplate;
 
-    /// <summary>The Interactive 3D list: one card per character (picture, name, female/male, a short description, credit).
-    /// Clicking a card uses that character straight away. The user's own imports can be removed; a validation character
-    /// is labelled and never pre-selected.</summary>
+    private readonly System.Collections.Generic.List<RadioButton> _galleryButtons = [];
+
+    /// <summary>The Interactive 3D list in three groups: VoxStride Signature characters (official), other characters (third-party,
+    /// credited) and the user's own. Each card: picture, name, female/male, personality, description and licence/credit.
+    /// Clicking a card uses that character straight away. Own imports can be removed; a validation character is labelled.</summary>
     private void BuildInteractiveGallery(AppSettings s)
     {
-        InteractiveGallery.Children.Clear();
+        InteractiveGallery.Children.Clear(); _galleryButtons.Clear();
         var all = InteractiveCharacters.All();
         if (all.Count == 0) { InteractiveGallery.Children.Add(new TextBlock { Text = "No Interactive 3D characters are installed yet.", TextWrapping = TextWrapping.Wrap }); return; }
         _cardTemplate ??= (ControlTemplate)XamlReader.Parse(CardTemplateXaml);
-        foreach (var c in all)
+        var inUse = InteractiveCharacters.FindOrDefault(s.InteractiveCharacter)?.Id;
+        foreach (var (title, note, items) in new[]
         {
-            var chosen = string.Equals(s.InteractiveCharacter, c.Id, StringComparison.OrdinalIgnoreCase);
-            var card = new StackPanel { Width = 180 };
-            var picture = new Border { Height = 170, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8) };
-            picture.SetResourceReference(Border.BackgroundProperty, "Vx.WindowBackground");
-            if (c.Portrait is { } png)
-                try { picture.Child = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(png)), Stretch = Stretch.Uniform }; }
-                catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException) { }
-            picture.Child ??= new TextBlock { Text = c.DisplayName[..1].ToUpperInvariant(), FontSize = 64, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.5 };
-            card.Children.Add(picture);
-
-            var title = new DockPanel();
-            var badge = new TextBlock { Text = "✓ In use", FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = chosen ? Visibility.Visible : Visibility.Collapsed };
-            badge.SetResourceReference(TextBlock.ForegroundProperty, "Vx.Accent");
-            DockPanel.SetDock(badge, Dock.Right);
-            title.Children.Add(badge);
-            title.Children.Add(new TextBlock { Text = c.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis });
-            card.Children.Add(title);
-            card.Children.Add(Subtle(c.Gender == VoiceGender.Male ? "Male · male voices" : "Female · female voices", 11.5));
-            card.Children.Add(new TextBlock { Text = c.ShortStyle, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 4, 0, 0) });
-            if (c.ValidationOnly) card.Children.Add(new TextBlock { Text = "Technical test character — not artistically approved", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Brushes.DarkOrange, Margin = new Thickness(0, 4, 0, 0) });
-            if (c.Imported)
-            {
-                card.Children.Add(Subtle("Your own character · private to this PC", 11));
-                var remove = new Button { Content = "Remove", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
-                remove.SetResourceReference(StyleProperty, "PlainButton");
-                remove.Click += (_, e) => { e.Handled = true; RemoveInteractive(c); };
-                card.Children.Add(remove);
-            }
-            var credit = Subtle(c.Attribution, 10.5);
-            credit.Margin = new Thickness(0, 6, 0, 0); credit.ToolTip = c.Attribution;
-            card.Children.Add(credit);
-
-            var rb = new RadioButton { GroupName = "InteractiveCharacter", Content = card, Tag = c.Id, IsChecked = chosen, Margin = new Thickness(0, 0, 12, 12), Template = _cardTemplate, VerticalAlignment = VerticalAlignment.Top };
-            rb.Checked += (_, _) => badge.Visibility = Visibility.Visible;
-            rb.Unchecked += (_, _) => badge.Visibility = Visibility.Collapsed;
-            System.Windows.Automation.AutomationProperties.SetName(rb, $"{c.DisplayName}, {(c.Gender == VoiceGender.Male ? "male" : "female")}: {c.ShortStyle}. {c.Attribution}");
-            InteractiveGallery.Children.Add(rb);
+            ("VoxStride Signature characters", "VoxStride's own characters. Use them freely inside VoxStride.", all.Where(c => c.Official).ToList()),
+            ("Other characters", "Made by other creators, shared under their own licences (credited on each card).", all.Where(c => c.ThirdParty).ToList()),
+            ("Your characters", "Imported by you and kept private on this PC.", all.Where(c => c.Imported).ToList()),
+        })
+        {
+            if (items.Count == 0) continue;
+            InteractiveGallery.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 6, 0, 0) });
+            InteractiveGallery.Children.Add(Subtle(note, 11.5));
+            var wrap = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
+            foreach (var c in items) wrap.Children.Add(CharacterCard(c, string.Equals(inUse, c.Id, StringComparison.OrdinalIgnoreCase)));
+            InteractiveGallery.Children.Add(wrap);
         }
+    }
+
+    private RadioButton CharacterCard(InteractiveCharacterInfo c, bool chosen)
+    {
+        var card = new StackPanel { Width = 190 };
+        var picture = new Border { Height = 200, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8) };
+        picture.SetResourceReference(Border.BackgroundProperty, "Vx.WindowBackground");
+        if (c.Portrait is { } png)
+            try { picture.Child = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(png)), Stretch = Stretch.Uniform }; }
+            catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException) { }
+        picture.Child ??= new TextBlock { Text = c.DisplayName[..1].ToUpperInvariant(), FontSize = 64, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.5 };
+        card.Children.Add(picture);
+
+        var head = new DockPanel();
+        var badge = new TextBlock { Text = "✓ In use", FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = chosen ? Visibility.Visible : Visibility.Collapsed };
+        badge.SetResourceReference(TextBlock.ForegroundProperty, "Vx.Accent");
+        DockPanel.SetDock(badge, Dock.Right);
+        head.Children.Add(badge);
+        var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        name.Inlines.Add(new System.Windows.Documents.Run(c.DisplayName) { FontWeight = FontWeights.SemiBold, FontSize = 16 });
+        if (c.Edition is { } ed) name.Inlines.Add(new System.Windows.Documents.Run("  " + ed) { FontSize = 12 });
+        head.Children.Add(name);
+        card.Children.Add(head);
+        var gender = c.Gender == VoiceGender.Male ? "Male" : "Female";
+        card.Children.Add(Subtle(c.GenderLabel ?? gender, 11.5));
+        if (c.Tagline is { } tag) card.Children.Add(new TextBlock { Text = tag, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        card.Children.Add(new TextBlock { Text = c.Personality ?? c.ShortStyle, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
+        if (c.Personality is not null) { var look = Subtle(c.ShortStyle, 11); look.Margin = new Thickness(0, 4, 0, 0); card.Children.Add(look); }
+        if (c.DefaultVoice is { } v) card.Children.Add(Subtle("Voice: " + v + " (you can choose another)", 11));
+        if (c.ValidationOnly) card.Children.Add(new TextBlock { Text = "Technical test character — not artistically approved", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Brushes.DarkOrange, Margin = new Thickness(0, 4, 0, 0) });
+        if (c.Imported)
+        {
+            var remove = new Button { Content = "Remove", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+            remove.SetResourceReference(StyleProperty, "PlainButton");
+            remove.Click += (_, e) => { e.Handled = true; RemoveInteractive(c); };
+            card.Children.Add(remove);
+        }
+        var credit = Subtle(c.Official ? "Official VoxStride character" : c.Attribution, 10.5);
+        credit.Margin = new Thickness(0, 6, 0, 0); credit.ToolTip = c.Attribution;
+        card.Children.Add(credit);
+
+        var rb = new RadioButton { GroupName = "InteractiveCharacter", Content = card, Tag = c.Id, IsChecked = chosen, Margin = new Thickness(0, 0, 12, 12), Template = _cardTemplate, VerticalAlignment = VerticalAlignment.Top };
+        rb.Checked += (_, _) => badge.Visibility = Visibility.Visible;
+        rb.Unchecked += (_, _) => badge.Visibility = Visibility.Collapsed;
+        System.Windows.Automation.AutomationProperties.SetName(rb, $"{c.FullName}, {gender.ToLowerInvariant()}{(c.Tagline is { } t ? ", " + t : "")}. {c.Attribution}");
+        _galleryButtons.Add(rb);
+        return rb;
     }
 
     private static TextBlock Subtle(string text, double size)
@@ -166,23 +190,54 @@ public partial class MainWindow
     private System.Collections.Generic.List<string> AvailableVoices(bool hasGemini, bool hasOpenAi) =>
         (hasGemini ? GeminiVoice.Voices : Array.Empty<string>()).Concat(hasOpenAi || !hasGemini ? OpenAIVoice.Voices : Array.Empty<string>()).ToList();
 
-    /// <summary>Keeps the chosen voice matching the active character (a male character never keeps a female voice).</summary>
-    private void EnsureVoiceMatchesCharacter()
+    private (bool Gemini, bool OpenAi) VoiceKeys() =>
+        (_app.Host!.Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini)) is { Length: > 0 },
+         _app.Host.Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI)) is { Length: > 0 });
+
+    /// <summary>When the character changes: its voice is the user's own choice for that character, else the recommended one.</summary>
+    private void ApplyCharacterVoice()
     {
         var s = _app.Settings;
-        if (ActiveCharacter.Gender(s) is not { } g || _app.Host is null) return;
-        var hasOpenAi = _app.Host.Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI)) is { Length: > 0 };
-        var hasGemini = _app.Host.Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini)) is { Length: > 0 };
-        if (VoiceGenders.Matching(s.CloudVoiceName, AvailableVoices(hasGemini, hasOpenAi), g) is not { } v || v == s.CloudVoiceName) return;
-        Log.Info("tts", $"voice {s.CloudVoiceName} doesn't match the {g} character; using {v}");
+        if (_app.Host is null) return;
+        var (g, o) = VoiceKeys();
+        if (ActiveCharacter.Voice(s, AvailableVoices(g, o)) is not { } v || v == s.CloudVoiceName) return;
+        Log.Info("tts", $"character voice {s.CloudVoiceName} → {v}");
         s.CloudVoiceName = v; s.Save();
         _app.Host.RefreshVoice();
+    }
+
+    /// <summary>All voices, the recommended one first, then the character's own gender, then the others (any can be chosen).</summary>
+    private void FillVoiceList(bool hasGemini, bool hasOpenAi)
+    {
+        var s = _app.Settings;
+        var voices = AvailableVoices(hasGemini, hasOpenAi);
+        var rec = ActiveCharacter.Recommended(s, voices);
+        var gender = ActiveCharacter.Gender(s);
+        var who = ActiveCharacter.Name(s) ?? "your companion";
+        string G(string v) => VoiceGenders.Of(v) == VoiceGender.Male ? "male" : "female";
+        var ordered = voices.OrderBy(v => v == rec ? 0 : gender is { } g && VoiceGenders.Of(v) == g ? 1 : 2).ToList();
+        CloudVoiceBox.ItemsSource = ordered.Select(v => new ComboBoxItem
+        {
+            Content = (v == rec ? "★ Recommended for " + who + ": " : "") + GeminiVoice.Describe(v) + $" ({G(v)})",
+            Tag = v,
+        }).ToList();
+        CloudVoiceBox.SelectedItem = CloudVoiceBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CloudVoiceName) ?? CloudVoiceBox.Items[0];
+        CloudVoiceBox.ToolTip = $"Voice for {who}. Any voice can be chosen; picking one plays a short sample and is remembered for {who}.";
+    }
+
+    /// <summary>The user picked a voice: remember it for this character (kept across restarts and character switches).</summary>
+    private void RememberCharacterVoice()
+    {
+        var s = _app.Settings;
+        if (ActiveCharacter.VoiceKey(s) is not { } key) return;
+        s.CharacterVoices[key] = s.CloudVoiceName; s.Save();
     }
 
     /// <summary>After the user picks a voice: the character says a line in it, so the user knows which voice it is.</summary>
     private async System.Threading.Tasks.Task PreviewChosenVoiceAsync()
     {
         var s = _app.Settings;
+        RememberCharacterVoice();
         var who = ActiveCharacter.Name(s) ?? "your companion";
         var played = await _app.Host!.PreviewVoiceAsync(s.CloudVoiceName, $"Hi, I'm {who}. This is my new voice, {s.CloudVoiceName}.", System.Threading.CancellationToken.None);
         if (!played) ShowApplied($"Applied: voice {s.CloudVoiceName}. Add a Gemini or OpenAI key to hear natural voices.");

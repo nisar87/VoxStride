@@ -1,0 +1,12 @@
+VOXSTRIDE SIGNATURE 3D COLLECTION 4.0
+Product asset terms — approved by the VoxStride owner on 3 December 2026.
+These terms cover only the seven VoxStride Signature characters. They are separate from the VoxStride software licence (LICENSE).
+
+To the extent the VoxStride owner holds the applicable rights, the intended grant is:
+
+1. The VoxStride owner and authorized contributors may use, modify, integrate and distribute the upgraded models as part of the VoxStride product, its development and its authorized test builds.
+2. Authorized customers may use the bundled characters within VoxStride, including ordinary commercial use of the software under its applicable product terms.
+3. No separate right to extract, resell, redistribute, republish, sublicense or modify the model assets for other products is granted, except with the rights holder's express permission or where required by applicable law. This notice does not restrict rights separately obtained from another valid grant.
+4. The VRM metadata identifies the VoxStride product-only intent: separately licensed users, commercial usage permitted for the authorized product, redistribution false, modification prohibited for end users. Owner-authorized development and product distribution are covered by the separate proposed grant above. Retain the required VRM 1.0 licenseUrl field; it is part of the format, not a CC0 grant.
+5. The earlier Vela and previous collection files may have different permissions. This new notice does not revoke rights previously granted on those files. It does not apply to user-imported VRMs, third-party software, libraries, animations, or other assets; their own licenses must be preserved.
+6. No guarantee of exclusive copyright or enforceability is made for AI-assisted content. Metadata is descriptive and is not DRM.

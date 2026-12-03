@@ -259,11 +259,11 @@ public partial class MainWindow
         s.CompanionShowsTaskTitles = TaskTitlesBox.IsChecked == true;
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
-        s.InteractiveCharacter = InteractiveGallery.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
+        s.InteractiveCharacter = _galleryButtons.FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
         s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : "classic";
         s.Save();
         var voiceBefore = s.CloudVoiceName;
-        EnsureVoiceMatchesCharacter();                           // the new character gets a voice of its own gender
+        ApplyCharacterVoice();                                   // the character's own voice: the user's choice for it, else the recommended one
         if (voiceBefore != s.CloudVoiceName) { _loadingUi++; try { LoadSettingsIntoUiCore(); } finally { _loadingUi--; } }
         _app.ApplyCompanionLook();
         _app.RefreshTaskCue();

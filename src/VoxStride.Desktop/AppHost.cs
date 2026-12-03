@@ -458,7 +458,7 @@ public sealed class AppHost : IAsyncDisposable
             HalfDuplex = Settings.LiveUsingSpeakers,
             UserName = Settings.UserName,
             AssistantName = ActiveCharacter.Name(Settings),   // an imported Interactive 3D character talks under the name the user gave it
-            Personality = Settings.CompanionPersonality ?? (ActiveCharacter.Interactive(Settings) is null && Settings.CompanionImagePath is null ? CompanionCharacters.Get(Settings.CompanionCharacter).Personality : null),
+            Personality = Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings),
             Memory = Memory.AsPrompt,
             ScreenForComments = Settings.LiveScreenComments && Settings.ScreenCapture == Core.Policy.ScreenCapturePolicy.WhenNeeded
                 ? async ct => await UiAutomation.CaptureScreenAsync(ct) is { } shot ? (shot.Image, shot.MimeType) : null

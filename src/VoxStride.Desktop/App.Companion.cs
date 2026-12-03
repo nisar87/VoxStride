@@ -374,7 +374,8 @@ public partial class App
         var ch = CompanionCharacters.Get(id);
         Settings.CompanionCharacter = ch.Id;
         Settings.CompanionImagePath = null;
-        Settings.CloudVoiceName = ch.Voice;
+        // the user's own voice for this character if they chose one, else its recommended voice
+        Settings.CloudVoiceName = Settings.CharacterVoices.TryGetValue("classic:" + ch.Id, out var mine) ? mine : ch.Voice;
         Settings.Save();
         Log.Info("live", $"character changed to {ch.Name} (voice {ch.Voice})");
         _companionWindow?.ApplyLook();

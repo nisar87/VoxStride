@@ -1,0 +1,18 @@
+{
+ "id": "rehan-regent",
+ "displayName": "Rehan",
+ "edition": "Regent",
+ "official": true,
+ "order": 6,
+ "gender": "male",
+ "style": "Regal burgundy brocade coat, gold clasp, double jewelry chains and faceted crest.",
+ "tagline": "Composed and sophisticated",
+ "personality": "Composed and sophisticated. Polished, courteous and measured; refined manners with quiet confidence.",
+ "voice": "Algieba",
+ "behaviour": "composed",
+ "model": "Rehan_Regent.vrm",
+ "portrait": "portrait.png",
+ "creditId": "rehan-regent-signature",
+ "attribution": "Rehan Regent — official VoxStride Signature character. Use only within VoxStride (VoxStride Signature Character Terms).",
+ "validationOnly": false
+}
