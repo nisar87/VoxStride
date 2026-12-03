@@ -75,11 +75,29 @@ class Model:
             for c in n.get('children', []): self.parent[c] = i
         self.rest = []
         for n in self.nodes:
-            if 'matrix' in n: raise ValueError('matrix nodes not supported in preview')
+            if 'matrix' in n:                                   # column-major TRS matrix -> translation, rotation, scale
+                from scipy.spatial.transform import Rotation as _R
+                M = np.array(n['matrix'], np.float64).reshape(4, 4).T
+                sc = np.linalg.norm(M[:3, :3], axis=0); rot = _R.from_matrix(M[:3, :3] / sc).as_quat()
+                self.rest.append((M[:3, 3].astype(np.float32), rot.astype(np.float32), sc.astype(np.float32))); continue
             self.rest.append((np.array(n.get('translation', [0, 0, 0]), np.float32), np.array(n.get('rotation', [0, 0, 0, 1]), np.float32), np.array(n.get('scale', [1, 1, 1]), np.float32)))
-        v = j['extensions']['VRMC_vrm']
-        self.bones = {k: b['node'] for k, b in v['humanoid']['humanBones'].items()}
-        self.expressions = v.get('expressions', {}).get('preset', {}) | v.get('expressions', {}).get('custom', {})
+        v = j['extensions'].get('VRMC_vrm')
+        if v is not None:
+            self.bones = {k: b['node'] for k, b in v['humanoid']['humanBones'].items()}
+            self.expressions = v.get('expressions', {}).get('preset', {}) | v.get('expressions', {}).get('custom', {})
+        else:   # VRM 0.x: preview through pose_from_dump (the C# loader converts; world matrices come from the app's poser)
+            v0 = j['extensions']['VRM']
+            self.bones = {b['bone']: b['node'] for b in v0['humanoid']['humanBones']}
+            self.expressions = {}
+            # mirror Vrm0Converter for shading: VRM 0.x MToon properties -> VRMC_materials_mtoon (else glTF's metallic default 1 makes them look like metal)
+            props = {mp.get('name'): mp for mp in v0.get('materialProperties', []) if mp.get('shader') == 'VRM/MToon'}
+            for mat in j.get('materials', []):
+                mp = props.get(mat.get('name'))
+                if mp is None: continue
+                fl, vec = mp.get('floatProperties', {}), mp.get('vectorProperties', {})
+                mat.setdefault('extensions', {})['VRMC_materials_mtoon'] = {
+                    'shadeColorFactor': (vec.get('_ShadeColor') or [0.9, 0.9, 0.9])[:3], 'shadingToonyFactor': fl.get('_ShadeToony', 0.9),
+                    'shadingShiftFactor': max(-1, min(1, fl.get('_ShadeShift', 0))), 'parametricRimColorFactor': (vec.get('_RimColor') or [0, 0, 0])[:3]}
         self.prims = []
         for ni, n in enumerate(self.nodes):
             if 'mesh' not in n: continue

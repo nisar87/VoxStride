@@ -31,6 +31,66 @@
    "sha256": "624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23",
    "shipped": true,
    "notes": "VoxStride display name: Orion. Technical validation character in the Interactive 3D collection; not artistically approved, never the default. VoxStride did not create this character and does not own it."
+  },
+  {
+   "id": "rowan-vtubeme",
+   "kind": "character",
+   "displayName": "Rowan",
+   "original": "VTubeMe Nova (MetaPerson Avatar)",
+   "creator": "VTubeMe",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "\"VTubeMe Nova\" (MetaPerson Avatar) by VTubeMe — CC BY 4.0 — https://vtubeme.com/free-vrm-avatars/nova",
+   "creditRequired": true,
+   "source": "https://vtubeme.com/free-vrm-avatars/nova (supplied by the owner, model (3).vrm)",
+   "sha256": "faa19b681dc3bd477e34bf80033770f65f581eeedd998e18f3d1b1c6375d5cd1",
+   "shipped": true,
+   "notes": "VoxStride display name: Rowan. Converted from VRM 0.x on load; no hair/cloth physics. VoxStride did not create this character and does not own it."
+  },
+  {
+   "id": "mira-vtubeme",
+   "kind": "character",
+   "displayName": "Mira",
+   "original": "VTubeMe Ember (MetaPerson Avatar)",
+   "creator": "VTubeMe",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "\"VTubeMe Ember\" (MetaPerson Avatar) by VTubeMe — CC BY 4.0 — https://vtubeme.com/free-vrm-avatars/ember",
+   "creditRequired": true,
+   "source": "https://vtubeme.com/free-vrm-avatars/ember (supplied by the owner, model.vrm)",
+   "sha256": "dff23446a87b81710c6e33d633a306da37b0dd7524dfec21e509053bdd3564fa",
+   "shipped": true,
+   "notes": "VoxStride display name: Mira. Converted from VRM 0.x on load; no hair/cloth physics. VoxStride did not create this character and does not own it."
+  },
+  {
+   "id": "aria-vtubeme",
+   "kind": "character",
+   "displayName": "Aria",
+   "original": "VTubeMe Sky (MetaPerson Avatar)",
+   "creator": "VTubeMe",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "\"VTubeMe Sky\" (MetaPerson Avatar) by VTubeMe — CC BY 4.0 — https://vtubeme.com/free-vrm-avatars/sky",
+   "creditRequired": true,
+   "source": "https://vtubeme.com/free-vrm-avatars/sky (supplied by the owner, model (2).vrm)",
+   "sha256": "454f8b39d33004ceb1f0bca02f0abc121ce39a4c4448f93fa65bca5f6787ecbd",
+   "shipped": true,
+   "notes": "VoxStride display name: Aria. Converted from VRM 0.x on load; no hair/cloth physics. VoxStride did not create this character and does not own it."
+  },
+  {
+   "id": "eden-vtubeme",
+   "kind": "character",
+   "displayName": "Eden",
+   "original": "VTubeMe Kai (MetaPerson Avatar)",
+   "creator": "VTubeMe",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "\"VTubeMe Kai\" (MetaPerson Avatar) by VTubeMe — CC BY 4.0 — https://vtubeme.com/free-vrm-avatars/kai",
+   "creditRequired": true,
+   "source": "https://vtubeme.com/free-vrm-avatars/kai (supplied by the owner, model (1).vrm)",
+   "sha256": "430ac6e7303c5f9779071c4bb31dcd673fa11bb90c44f1f8f6521088eefb6d3d",
+   "shipped": true,
+   "notes": "VoxStride display name: Eden. Converted from VRM 0.x on load; no hair/cloth physics. VoxStride did not create this character and does not own it."
   }
  ]
 }

@@ -1,0 +1,10 @@
+{
+ "id": "rowan",
+ "displayName": "Rowan",
+ "style": "Realistic male companion: casual teal sweater and jeans (VRM 0.x, converted on load)",
+ "model": "VTubeMe-Nova.vrm",
+ "portrait": "portrait.png",
+ "creditId": "rowan-vtubeme",
+ "attribution": "Based on \"VTubeMe Nova\" (MetaPerson Avatar) by VTubeMe — CC BY 4.0 — https://vtubeme.com/free-vrm-avatars/nova",
+ "validationOnly": false
+}

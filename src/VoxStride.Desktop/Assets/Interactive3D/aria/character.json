@@ -1,0 +1,10 @@
+{
+ "id": "aria",
+ "displayName": "Aria",
+ "style": "Realistic female companion: patterned top and jeans (VRM 0.x, converted on load)",
+ "model": "VTubeMe-Sky.vrm",
+ "portrait": "portrait.png",
+ "creditId": "aria-vtubeme",
+ "attribution": "Based on \"VTubeMe Sky\" (MetaPerson Avatar) by VTubeMe — CC BY 4.0 — https://vtubeme.com/free-vrm-avatars/sky",
+ "validationOnly": false
+}
