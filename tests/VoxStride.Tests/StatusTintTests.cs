@@ -29,13 +29,14 @@ public sealed class StatusTintTests
         var lit = 0;
         for (var i = 0; i < before.Length; i++)
         {
-            Assert.Equal(before[i].BaseColor, poser.MaterialStates[i].BaseColor);           // never recolours surfaces
             var e = poser.MaterialStates[i].Emissive;
-            if (Math.Max(before[i].Emissive.X, Math.Max(before[i].Emissive.Y, before[i].Emissive.Z)) > 0.05f)
-            { lit++; Assert.True(e.X > e.Y * 3 && e.X > e.Z * 3, $"material {i} not red: {e}"); }
+            var glows = Math.Max(before[i].Emissive.X, Math.Max(before[i].Emissive.Y, before[i].Emissive.Z)) > 0.05f;
+            if (!glows || !model.Materials[i].Unlit) Assert.Equal(before[i].BaseColor, poser.MaterialStates[i].BaseColor);   // lit surfaces never change
+            if (glows) { lit++; Assert.True(e.X > e.Y * 3 && e.X > e.Z * 3, $"material {i} not red: {e}"); }
+            if (glows && model.Materials[i].Unlit) { var b = poser.MaterialStates[i].BaseColor; Assert.True(b.X >= b.Y * 3 && b.X >= b.Z * 3, $"display {i} not red: {b}"); }
         }
         Assert.True(lit > 0);
         poser.EmissiveTintAmount = 0; poser.Update(new AvatarRigPose(), 1 / 30f);
-        for (var i = 0; i < before.Length; i++) Assert.Equal(before[i].Emissive, poser.MaterialStates[i].Emissive);
+        for (var i = 0; i < before.Length; i++) { Assert.Equal(before[i].Emissive, poser.MaterialStates[i].Emissive); Assert.Equal(before[i].BaseColor, poser.MaterialStates[i].BaseColor); }
     }
 }

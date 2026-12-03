@@ -305,8 +305,9 @@ public sealed class AvatarPoser
 
     private readonly List<(AvatarExpression E, float W)> _matExprs = [];
 
-    /// <summary>Status tint for luminous (emissive) parts only, e.g. a digital face and light accents turning red while the
-    /// microphone is muted. Base colours (skin, cloth) are never changed. Amount 0 = original colours.</summary>
+    /// <summary>Status tint for luminous parts only (materials with emission: a digital face, eye lights, light accents), e.g.
+    /// red while the microphone is muted. Lit surfaces (skin, cloth, metal) never change; unlit display lights change their
+    /// base colour too, as that is what shows. Amount 0 = original colours.</summary>
     public Vector3 EmissiveTint { get; set; } = new(1f, 0.13f, 0.1f);
     public float EmissiveTintAmount { get; set; }
 
@@ -352,7 +353,15 @@ public sealed class AvatarPoser
             ref var st = ref MaterialStates[i];
             st.BaseColor = Vector4.Clamp(st.BaseColor, Vector4.Zero, new Vector4(float.MaxValue));
             var glow = MathF.Max(st.Emissive.X, MathF.Max(st.Emissive.Y, st.Emissive.Z));
-            if (tint > 0 && glow > 0.05f) st.Emissive = Vector3.Lerp(st.Emissive, EmissiveTint * glow, tint);   // same brightness, status colour
+            if (tint <= 0 || glow <= 0.05f) continue;
+            st.Emissive = Vector3.Lerp(st.Emissive, EmissiveTint * glow, tint);                  // same brightness, status colour
+            if (Model.Materials[i].Unlit)
+            {
+                // display lights drawn unlit (a digital face, eye lights) show their base colour: tint that too
+                var b = new Vector3(st.BaseColor.X, st.BaseColor.Y, st.BaseColor.Z);
+                var v = Vector3.Lerp(b, EmissiveTint * MathF.Max(b.X, MathF.Max(b.Y, b.Z)), tint);
+                st.BaseColor = new Vector4(v, st.BaseColor.W);
+            }
         }
     }
 
