@@ -56,6 +56,10 @@ jobs:
           (Get-Item $iscc).VersionInfo.ProductVersion | ForEach-Object { "Inno Setup $_" }
           & $iscc /DAppVersion=${{ steps.ver.outputs.version }} "/DSourceDir=$PWD\artifacts\publish\win-x64" installer\VoxStride.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Python packages for the demo recordings (evidence only)
+        shell: pwsh
+        continue-on-error: true
+        run: python -m pip install --quiet numpy pillow imageio-ffmpeg
       - name: Verify installer (install, smoke test, uninstall)
         shell: pwsh
         run: scripts/Test-Installer.ps1 -Installer (Get-ChildItem artifacts/installer/*.exe | Select-Object -First 1).FullName -Evidence artifacts/installer-evidence.json
