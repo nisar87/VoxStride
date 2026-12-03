@@ -55,6 +55,12 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
+        if (e.Args.Contains("--interactive-demo"))
+        {
+            var code = await RunInteractiveDemoAsync(e.Args);
+            Shutdown(code);
+            return;
+        }
         if (e.Args.Contains("--companion-demo"))
         {
             var code = await RunCompanionDemoAsync(e.Args);

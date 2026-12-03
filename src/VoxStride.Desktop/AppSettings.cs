@@ -146,6 +146,14 @@ public sealed class AppSettings
     /// <summary>3D quality: "auto", "economy" (no anti-aliasing, lower resolution, 20 fps), "balanced" (4× AA, 30 fps) or "high" (4× AA, sharper, 60 fps while active).</summary>
     public string CinematicQuality { get; set; } = "auto";
     public string? CustomModelName { get; set; }
+    /// <summary>Interactive 3D (CharacterMode "interactive"): the chosen character id from the Interactive 3D gallery (null = none chosen yet).</summary>
+    public string? InteractiveCharacter { get; set; }
+    /// <summary>Interactive 3D on the desktop: character height (DIP), wandering (0 = never … 1 = lively), stationary, interactive behaviour, home (physical px).</summary>
+    public double InteractiveSize { get; set; } = 300;
+    public double InteractiveMoveFrequency { get; set; } = 0.4;
+    public bool InteractiveStationary { get; set; }
+    public bool InteractiveBehaviour { get; set; } = true;
+    public double? InteractiveHomeX { get; set; }
     /// <summary>Colour customisation for 3D characters ("#RRGGBB", null = the character's own colours).</summary>
     public string? HairTint { get; set; }
     public string? EyeTint { get; set; }

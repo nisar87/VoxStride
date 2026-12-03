@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -264,12 +265,37 @@ public partial class MainWindow
         s.CompanionShowsTaskTitles = TaskTitlesBox.IsChecked == true;
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
-        s.CharacterMode = ModeArtistic.IsChecked == true ? "artistic" : ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
+        s.InteractiveCharacter = InteractiveGallery.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
+        s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : ModeArtistic.IsChecked == true ? "artistic" : ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
         s.Save();
         _app.ApplyCompanionLook();
         _app.RefreshTaskCue();
         ModeStatus.Text = _app.CinematicStatusText();
         _vm.AddActivity("Appearance saved.");
+    }
+
+    /// <summary>The Interactive 3D gallery: one card per character manifest (portrait, name, style, what it can do, credit).
+    /// A validation character is labelled as such and is never pre-selected.</summary>
+    private void BuildInteractiveGallery(AppSettings s)
+    {
+        InteractiveGallery.Children.Clear();
+        var all = InteractiveCharacters.All();
+        if (all.Count == 0) { InteractiveGallery.Children.Add(new TextBlock { Text = "No Interactive 3D characters are installed yet.", TextWrapping = TextWrapping.Wrap }); return; }
+        foreach (var c in all)
+        {
+            var card = new StackPanel { Width = 200, Margin = new Thickness(0, 0, 10, 10) };
+            if (c.Portrait is { } png)
+                try { card.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(png)), Height = 150, Stretch = System.Windows.Media.Stretch.Uniform }); }
+                catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException) { }
+            card.Children.Add(new TextBlock { Text = c.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 14 });
+            card.Children.Add(new TextBlock { Text = c.Style, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+            card.Children.Add(new TextBlock { Text = "Walks, turns, sits, dances, sleeps, talks with lip sync and gestures", TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.7 });
+            card.Children.Add(new TextBlock { Text = c.Attribution, TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.7 });
+            if (c.ValidationOnly) card.Children.Add(new TextBlock { Text = "Technical validation character — not artistically approved", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = System.Windows.Media.Brushes.DarkOrange });
+            var rb = new RadioButton { GroupName = "InteractiveCharacter", Content = card, Tag = c.Id, IsChecked = string.Equals(s.InteractiveCharacter, c.Id, StringComparison.OrdinalIgnoreCase), Margin = new Thickness(0, 0, 8, 8) };
+            System.Windows.Automation.AutomationProperties.SetName(rb, $"{c.DisplayName}: {c.Style}. {c.Attribution}");
+            InteractiveGallery.Children.Add(rb);
+        }
     }
 
     /// <summary>Loads the Studio and Appearance controls from the settings.</summary>
@@ -285,7 +311,9 @@ public partial class MainWindow
         OsMotionText.Text = SystemParameters.ClientAreaAnimation
             ? "Windows animations are on."
             : "Windows animations are off (Settings › Accessibility › Visual effects), so VoxStride already uses reduced motion.";
-        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium" or "artistic");
+        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium" or "artistic" or "interactive");
+        ModeInteractive.IsChecked = s.CharacterMode == "interactive";
+        BuildInteractiveGallery(s);
         ModeArtistic.IsChecked = s.CharacterMode == "artistic";
         ModePremium.IsChecked = s.CharacterMode == "premium";
         QualityBox.SelectedItem = QualityBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CinematicQuality) ?? QualityBox.Items[0];

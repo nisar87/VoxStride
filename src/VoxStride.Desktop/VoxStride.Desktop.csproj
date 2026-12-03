@@ -26,6 +26,10 @@
     <Content Include="Assets\Characters2D\*.vxart" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Animations\*.vxanim.json.gz" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Credits\credits.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Interactive 3D collection: one folder per character (manifest + model). Originals stay in art/characters3d (see PROVENANCE.md). -->
+    <Content Include="Assets\Interactive3D\*\character.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\orion\source\Seed-san.vrm" Link="Assets\Interactive3D\orion\Seed-san.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\orion\source\source_preview.png" Link="Assets\Interactive3D\orion\portrait.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Nova's 2.5D package built from the approved master and kit (art/characters/nova/build, see its README).
          Linked, not copied, so the shipped file is always the reviewed build. Owner direction 2026-12-03. -->
     <Content Include="..\..\art\characters\nova\build\nova_review.vxart" Link="Assets\Characters2D\nova.vxart" CopyToOutputDirectory="PreserveNewest" />

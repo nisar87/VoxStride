@@ -82,6 +82,23 @@ try {
     } catch { Write-Host "COMPANION-DEMO failed: $_" }
     finally { Remove-Item Env:VOXSTRIDE_FORCE_WARP -ErrorAction SilentlyContinue }
   }
+  # Interactive 3D on the real desktop: walk, talk while walking, sit, talk seated, stand, dance, walk home, gesture, sleep, wake
+  try {
+    $iDir = Join-Path $env:TEMP 'voxstride-interactive'
+    $env:VOXSTRIDE_FORCE_WARP = '1'
+    $i = Start-Process -FilePath $exe -ArgumentList '--interactive-demo', '--character', 'orion', '--out', $iDir, '--fps', '12' -Wait -PassThru
+    $iJson = Join-Path $iDir 'demo.json'
+    Write-Host "INTERACTIVE-DEMO exit=$($i.ExitCode) frames=$((Get-ChildItem (Join-Path $iDir 'frames') -Filter *.png -ErrorAction SilentlyContinue).Count)"
+    if (Test-Path $iJson) { Write-Host '----- interactive demo -----'; Get-Content $iJson -Raw | Write-Host }
+    $iMp4 = Join-Path $iDir 'interactive-desktop.mp4'; $iSheet = Join-Path $iDir 'interactive-desktop.png'
+    & python -I (Join-Path $PSScriptRoot '..\tools\Avatar3D\anim\encode_desktop.py') $iDir $iMp4 $iSheet
+    foreach ($f in @($iSheet)) { if (Test-Path $f) { Write-Host "BEGIN-PNG interactive-desktop.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host "PNG:$_" }; Write-Host "END-PNG interactive-desktop.png" } }
+    if (Test-Path $iMp4) { Write-Host "BEGIN-MP4 interactive-desktop.mp4"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($iMp4)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host "MP4:$_" }; Write-Host "END-MP4 interactive-desktop.mp4" }
+    if ($DemoOut) { $keep = Join-Path ([IO.Path]::GetFullPath($DemoOut)) 'interactive'; New-Item -ItemType Directory -Force $keep | Out-Null; Copy-Item $iJson, $iMp4, $iSheet $keep -ErrorAction SilentlyContinue }
+    if ($i.ExitCode -ne 0) { $log = Join-Path $env:LOCALAPPDATA 'VoxStride\logs\voxstride.log'; if (Test-Path $log) { Select-String -Path $log -Pattern 'interactive|cinematic' | Select-Object -Last 20 | ForEach-Object { Write-Host $_.Line } } }
+    Step 'interactive-3d-desktop-demo' ($i.ExitCode -eq 0) "exit $($i.ExitCode)"
+  } catch { Write-Host "INTERACTIVE-DEMO failed: $_"; throw }
+  finally { Remove-Item Env:VOXSTRIDE_FORCE_WARP -ErrorAction SilentlyContinue }
   $result.companion = if (Test-Path $selfJson) { Get-Content $selfJson -Raw | ConvertFrom-Json } else { @{ status = 'missing' } }
   Write-Host '----- companion self-test -----'
   if (Test-Path $selfJson) { Get-Content $selfJson -Raw | Write-Host }

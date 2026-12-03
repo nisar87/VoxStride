@@ -36,6 +36,9 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     private double _lastTyping = -10, _lookX, _lookY;
     private CharacterRig? _rig;
     private CinematicCharacter? _cine;
+    private InteractiveActor? _actor;
+    /// <summary>The Interactive 3D desktop character (null in other modes).</summary>
+    internal InteractiveActor? Actor => _actor;
     private ArtisticCharacter? _art;
     private double _artLastFrame = -1;
     public RenderInfoSnapshot? ArtisticInfo => _art is null ? null : new RenderInfoSnapshot(_art.Info.Adapter, _art.Info.Software, _art.Info.Msaa, _art.LastFrameMs);
@@ -82,7 +85,9 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         var picture = LoadPicture(s.CompanionImagePath);
         PictureAvatar.Visibility = picture is null ? Visibility.Collapsed : Visibility.Visible;
         Character.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
-        if (picture is not null) { DropCinematic(); DropArtistic(); PictureImage.Source = picture; return; }
+        if (picture is not null) { DropCinematic(); DropArtistic(); DropInteractive(); PictureImage.Source = picture; return; }
+        if (s.CharacterMode == "interactive" && EnsureInteractive(s)) return;
+        DropInteractive();
 
         var c = CompanionCharacters.Get(s.CompanionCharacter);
         var intensity = Math.Clamp(s.AnimationIntensity, 0.5, 1.3) * (s.EffectiveReducedMotion ? 0.6 : 1);
@@ -144,7 +149,41 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     private static string? WantCinematic(string? mode, string id, string? modelPath) =>
         VoxStride.Core.Ux.CharacterModes.Why3DNot(mode, CompanionCharacters.Get(id).Name, modelPath, VoxStride.Core.Ux.CharacterModes.ProductionReady3D(id)); // P6
 
-    public void RestartCinematic() { DropCinematic(); DropArtistic(); ApplyLook(); }
+    public void RestartCinematic() { DropCinematic(); DropArtistic(); DropInteractive(); ApplyLook(); }
+
+    /// <summary>Interactive 3D: the chosen gallery character walks the desktop in its own window; this window keeps the
+    /// bar, captions and mic. False (and a reason in CinematicStatus) when no character is chosen or it can't start.</summary>
+    private bool EnsureInteractive(AppSettings s)
+    {
+        var info = InteractiveCharacters.Find(s.InteractiveCharacter);
+        if (info is null) { DropInteractive(); CinematicStatus = "Interactive 3D: choose a character in Appearance → Interactive 3D characters. Showing the Classic character until then."; return false; }
+        if (_actor?.Info.Id != info.Id)
+        {
+            DropInteractive();
+            _actor = InteractiveActor.TryCreate(info, s, out var error);
+            if (_actor is null) { CinematicStatus = error + " Showing the Classic character."; return false; }
+            _actor.UseSettings(s);
+            _actor.SetState(_state, Now);
+            _actor.SettingsChanged += () => _app.Settings.Save();
+            _actor.Command += c =>
+            {
+                if (c == "poke") _motion.OnPoke(Now);
+                else _app.ShowMain(c == "credits" ? Pages.System : Pages.Appearance);
+            };
+        }
+        else _actor.UseSettings(s);
+        DropCinematic(); DropArtistic();
+        CinematicStatus = info.ValidationOnly ? $"{info.DisplayName} is a technical validation character (not artistically approved)." : null;
+        Character.Visibility = Visibility.Collapsed;                         // the character is on the desktop now, not in this window
+        return true;
+    }
+
+    private void DropInteractive()
+    {
+        if (_actor is null) return;
+        _actor.Dispose(); _actor = null;                                     // the previous character's GPU resources go with it
+        Character.Visibility = PictureAvatar.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void DropArtistic()
     {
@@ -182,6 +221,18 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     }
 
     /// <summary>Frees the 3D renderer (switching to Classic, another character, or on failure).</summary>
+    private void RenderInteractive(CompanionPose pose, double t, double lid)
+    {
+        if (_actor is null) return;
+        try { _actor.Frame(pose, t, (float)Math.Clamp((1 - lid) / 0.88, 0, 1), (float)_app.Settings.AnimationIntensity); }
+        catch (Exception ex)
+        {
+            Log.Warn("interactive", "Interactive 3D stopped; showing the Classic character", ex);
+            CinematicStatus = $"Interactive 3D stopped ({ex.Message}); showing the Classic character.";
+            DropInteractive();
+        }
+    }
+
     private void DropCinematic()
     {
         if (_cine is null) return;
@@ -432,6 +483,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         _lastRealEvent = DateTime.UtcNow;
         if (Bubble.Visibility == Visibility.Visible && CaptionPolicy.HideOnState(_bubbleKind, from, s)) HideBubble();
         _motion.OnState(s, Now);
+        _actor?.SetState(s, Now);
         if (s is CompanionState.Hearing) _userSoFar = "";
         WakeAnimation();
         var muted = _companion?.MicMuted == true;
@@ -612,8 +664,9 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         }
         var classicTalking = _companion is null && _app.Host?.Speech?.IsSpeaking == true; // classic mode: the Windows voice is talking
         var busy = _motion.IsAnimating(t) || classicTalking || _state is CompanionState.Connecting or CompanionState.Reconnecting || t - _lastTyping < 2
-            || _art?.WantsSmoothFrames(t) == true; // 2.5D: speed up just before a blink or glance, rest in between
-        var wanted = TimeSpan.FromMilliseconds(busy ? 40 : 150); // 25 fps when something is happening, ~7 fps at rest
+            || _art?.WantsSmoothFrames(t) == true // 2.5D: speed up just before a blink or glance, rest in between
+            || _actor?.WantsSmoothFrames == true; // Interactive 3D: walking, turning, sitting down, dancing
+        var wanted = TimeSpan.FromMilliseconds(busy ? 40 : _actor is not null ? 80 : 150); // 25 fps when something is happening, ~12 fps for a resting 3D character, ~7 fps otherwise
         if (_frame.Interval != wanted) _frame.Interval = wanted;
         if (_forcedMouth is not null) { _blinkUntil = -1; _nextBlink = Math.Max(_nextBlink, t + 5); } // eyes open in snapshots
 
@@ -679,6 +732,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         _rig?.Apply(pose, lid, new Pt(_lookX, _lookY), ledPulse);
         RenderCinematic(pose, t, lid, busy);
         RenderArtistic(pose, t, lid, busy);
+        RenderInteractive(pose, t, lid);
         var aura = _state switch { CompanionState.Off => 0.25, CompanionState.Hearing or CompanionState.Speaking => Math.Round(0.55 + _micLevel + _mouth * 0.3, 2), _ => 0.55 };
         if (Aura.Opacity != aura) Aura.Opacity = Math.Min(1, aura);
 
@@ -905,6 +959,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     protected override void OnClosed(EventArgs e)
     {
         _frame.Stop();
+        DropInteractive();
         base.OnClosed(e);
     }
 }

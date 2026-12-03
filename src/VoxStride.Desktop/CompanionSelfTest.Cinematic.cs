@@ -150,7 +150,7 @@ public partial class App
         return new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = 60, Top = 60, Width = 600, Height = 500, Content = canvas, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
     }
 
-    private static BitmapSource CaptureScreen(int x, int y, int w, int h)
+    internal static BitmapSource CaptureScreen(int x, int y, int w, int h)
     {
         using var bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using (var g = System.Drawing.Graphics.FromImage(bmp))

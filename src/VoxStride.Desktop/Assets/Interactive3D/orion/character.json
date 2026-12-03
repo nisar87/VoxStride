@@ -1,0 +1,10 @@
+{
+ "id": "orion",
+ "displayName": "Orion",
+ "style": "Anime-style futuristic companion with a robotic backpack arm (VRM 1.0)",
+ "model": "Seed-san.vrm",
+ "portrait": "portrait.png",
+ "creditId": "orion-seed-san",
+ "attribution": "Based on \"Seed-san\" © VirtualCast, Inc. — VRM Public License 1.0",
+ "validationOnly": true
+}

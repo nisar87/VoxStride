@@ -36,6 +36,9 @@ public partial class CompanionWindow
         return bmp;
     }
 
+    /// <summary>Advances to <paramref name="t"/> and animates one frame exactly as the live window does (no snapshot).</summary>
+    internal void DemoTick(double t, (double Level, double Bright, VoiceShape Shape) voice) { DemoTime = t; DemoVoice = voice; Animate(null, EventArgs.Empty); }
+
     internal (long Drawn, long Skipped)? DemoArtisticFrames => _art?.FrameStats;
     internal float? DemoArtisticChannel(string name) => _art?.Channel(name);
     internal bool BubbleShown => Bubble.Visibility == Visibility.Visible;

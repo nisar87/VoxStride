@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using VoxStride.Contracts;
+using VoxStride.Core.Avatar;
+using VoxStride.Core.Live;
+
+namespace VoxStride.Desktop;
+
+/// <summary>
+/// Interactive 3D: a full-body character that lives on the desktop in its own transparent, topmost, click-through window
+/// (only the character's own pixels take the mouse). The same pieces drive every character: the shared clip library
+/// (HumanoidClipPlayer), the shared desktop behaviour (DesktopBehaviour), the conversation animator (face, lip sync,
+/// gestures) mixed on top (HumanoidMotionMixer) and the shared Direct3D renderer. Voice and tasks run elsewhere (the
+/// companion and its bar); this window only follows their state, so moving never blocks listening, speaking or work.
+/// Monitor work areas are read with read-only Windows APIs; no other window is ever moved or resized.
+/// </summary>
+public sealed class InteractiveActor : IDisposable
+{
+    private const float FootMargin = 0.04f;
+    private readonly CinematicCharacter _cine;
+    private readonly HumanoidClipLibrary _lib;
+    private readonly HumanoidClipPlayer _player;
+    private readonly DesktopBehaviour _behaviour;
+    private readonly Window _win;
+    private readonly float _bodyHeight;
+    private IntPtr _hwnd;
+    private double _last = -1, _lastMonitors = -100, _dragStartX, _dragFeetX;
+    private Point _dragCursor;
+    private bool _dragging, _clickThrough = true;
+    private (int X, int Y, int W, int H) _rect;
+    private CinematicCharacter.Quality _quality;
+
+    public InteractiveCharacterInfo Info { get; }
+    public DesktopFrame LastFrame { get; private set; }
+    public double LastFrameMs => _cine.LastFrameMs;
+    public RenderInfoSnapshot RenderInfo => new(_cine.Info.Adapter, _cine.Info.Software, _cine.Info.Msaa, _cine.LastFrameMs);
+    public (int X, int Y, int W, int H) WindowRect => _rect;
+    public long FramesDrawn { get; private set; }
+    /// <summary>Raised when the user changes a movement control from the character's own menu (the app saves settings).</summary>
+    public event Action? SettingsChanged;
+    /// <summary>Raised when the user asks to open the companion or the gallery from the character's menu.</summary>
+    public event Action<string>? Command;
+
+    private InteractiveActor(InteractiveCharacterInfo info, CinematicCharacter cine, HumanoidClipLibrary lib, AppSettings s)
+    {
+        Info = info; _cine = cine; _lib = lib;
+        _player = new HumanoidClipPlayer(cine.Model);
+        _bodyHeight = _player.HipHeight / 0.53f;
+        var clips = lib.Clips.ToDictionary(kv => kv.Key, kv => (kv.Value.Duration, (double)kv.Value.Speed));
+        _behaviour = new DesktopBehaviour(Settings(s), clips, Environment.TickCount);
+        _quality = CinematicCharacter.QualityFor(s.CinematicQuality, cine.Info.Software);
+        cine.ShadowMapSize = 0;                                               // no floor to cast on: shadows cost without showing
+        _win = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false,
+            Topmost = true, ResizeMode = ResizeMode.NoResize, ShowActivated = false, Title = $"VoxStride — {info.DisplayName}",
+            Width = 10, Height = 10, Left = -10000, Top = -10000, Content = cine.View, Focusable = false,
+        };
+        AutomationPropertiesHelper(info);
+        _win.SourceInitialized += (_, _) =>
+        {
+            _hwnd = new WindowInteropHelper(_win).Handle;
+            var ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
+            SetWindowLong(_hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED);
+        };
+        _win.MouseLeftButtonDown += (_, e) => { _dragging = true; CursorPos(out var p); _dragCursor = new Point(p.X, p.Y); _dragStartX = _rect.X; _dragFeetX = LastFrame.FeetX; _win.CaptureMouse(); e.Handled = true; };
+        _win.MouseLeftButtonUp += (_, _) => EndDrag();
+        _win.LostMouseCapture += (_, _) => EndDrag();
+        _win.MouseEnter += (_, _) => _behaviour.PointerOver(_last);
+        _win.MouseRightButtonUp += (_, e) => { ShowMenu(); e.Handled = true; };
+        _win.Show();
+    }
+
+    private void AutomationPropertiesHelper(InteractiveCharacterInfo info) =>
+        System.Windows.Automation.AutomationProperties.SetName(_win, $"{info.DisplayName}, Interactive 3D character");
+
+    /// <summary>Loads the character (validated VRM 1.0) and the shared clip library; null and a reason on any failure.</summary>
+    public static InteractiveActor? TryCreate(InteractiveCharacterInfo info, AppSettings s, out string? error)
+    {
+        error = null;
+        CinematicCharacter? cine = null;
+        try
+        {
+            var libPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Animations", "ual_standard.vxanim.json.gz");
+            var lib = HumanoidClipLibrary.Load(libPath);
+            var soft = Environment.GetEnvironmentVariable("VOXSTRIDE_FORCE_WARP") == "1";
+            cine = CinematicCharacter.TryCreateFrom(info.ModelPath, info.Id, out error, soft, s.CinematicQuality == "economy" ? 1 : 4);
+            if (cine is null) return null;
+            Log.Info("interactive", $"{info.Id}: {lib.Clips.Count} shared clips; adapter {cine.Info.Adapter} (software={cine.Info.Software})");
+            return new InteractiveActor(info, cine, lib, s);
+        }
+        catch (Exception ex)
+        {
+            cine?.Dispose();
+            error = $"Interactive 3D couldn't start ({ex.GetType().Name}: {ex.Message})";
+            Log.Warn("interactive", $"{info.Id}: not started", ex);
+            return null;
+        }
+    }
+
+    private static DesktopBehaviourSettings Settings(AppSettings s) => new()
+    {
+        Interactive = s.InteractiveBehaviour, Stationary = s.InteractiveStationary, MoveFrequency = Math.Clamp(s.InteractiveMoveFrequency, 0, 1),
+        SizeDip = Math.Clamp(s.InteractiveSize, 160, 700) / 1.12, HomeX = s.InteractiveHomeX ?? double.NaN,   // body = 1/1.12 of the window (FullBodyView)
+    };
+
+    public void ApplySettings(AppSettings s)
+    {
+        _behaviour.SetSettings(Settings(s));
+        _quality = CinematicCharacter.QualityFor(s.CinematicQuality, _cine.Info.Software);
+    }
+
+    public void SetState(CompanionState state, double now) => _behaviour.SetState(state, now);
+    public void ComeHome(double now) => _behaviour.ComeHome(now);
+    public void SetUserBusy(bool busy) => _behaviour.SetUserBusy(busy);
+    /// <summary>For QA scripts (demo recordings): drop the character at a position as if the user dragged it there.</summary>
+    internal void PlaceAt(double feetX, double now, bool makeHome) => _behaviour.Dragged(feetX, now, makeHome);
+    internal DesktopBehaviour Behaviour => _behaviour;
+
+    /// <summary>True while walking, turning, sitting down/standing up or dancing: the caller keeps frames smooth.</summary>
+    public bool WantsSmoothFrames => LastFrame.Activity is not (DesktopActivity.Standing or DesktopActivity.Sitting or DesktopActivity.Sleeping) || _player.Current is { Loop: false };
+
+    /// <summary>One frame: behaviour → clip → mix with the conversation pose → render → place the window.</summary>
+    public void Frame(CompanionPose pose, double t, float blink, float intensity)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        var dt = _last < 0 ? 1 / 30.0 : Math.Clamp(t - _last, 0, 0.25);
+        _last = t;
+        if (t - _lastMonitors > 5) { _behaviour.SetMonitors(Monitors()); _lastMonitors = t; }
+        var f = _behaviour.Update(t, dt);
+        LastFrame = f;
+        if (_lib[f.Clip] is { } clip && !ReferenceEquals(clip, _player.Current)) _player.Play(clip, f.Activity == DesktopActivity.Walking ? 0.3 : 0.4);
+        _player.Update(dt);
+        var clipPose = new AvatarRigPose(); _player.Apply(clipPose);
+        var sleepyBlink = f.Sleepy ? 1f : blink;
+        var mixed = HumanoidMotionMixer.Compose(clipPose, _cine.ProceduralPose(pose, t, sleepyBlink, intensity), f.ArmsProcedural);
+        // facing: the whole body turns about the hips (+90° = toward the screen's right), hips offset turns with it
+        var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(f.FacingYawDeg * Math.PI / 180));
+        mixed.Bones["hips"] = yaw * (mixed.Bones.TryGetValue("hips", out var h) ? h : Quaternion.Identity);
+        mixed.HipsOffset = Vector3.Transform(mixed.HipsOffset, yaw);
+        if (f.Activity is not DesktopActivity.Standing) { mixed.LookYaw *= 0.3f; mixed.LookPitch *= 0.3f; }
+
+        // window size and place (physical pixels): the feet stand on the work-area bottom; seated, the seat is the taskbar edge
+        var scale = MonitorScaleAt(f.FeetX);
+        var hPx = (int)Math.Round(Math.Clamp(SettingsSnapshot?.InteractiveSize ?? 300, 160, 700) * scale);
+        var wPx = (int)Math.Round(hPx * 0.72);
+        var pxPerM = hPx / (_bodyHeight * 1.12);
+        var drop = Math.Max(0, -clipPose.HipsOffset.Y);
+        var sit = Math.Clamp(drop / (0.3 * _player.HipHeight), 0, 1);
+        var seat = Math.Max(0, _player.HipHeight - drop - 0.12 * _player.HipHeight);
+        var feetY = f.FeetY + sit * seat * pxPerM;
+        var x = _dragging ? _rect.X : (int)Math.Round(f.FeetX - wPx / 2.0);
+        var y = (int)Math.Round(feetY + FootMargin * hPx - hPx);
+        var rw = (int)Math.Round(wPx * _quality.Resolution); var rh = (int)Math.Round(hPx * _quality.Resolution);
+        _cine.RenderRig(mixed, (float)dt, rw, rh, CinematicCharacter.FullBodyView(_bodyHeight, wPx / (float)hPx, FootMargin));
+        FramesDrawn++;
+        if (_dragging && CursorPos(out var c)) x = (int)Math.Round(_dragStartX + c.X - _dragCursor.X);
+        if ((x, y, wPx, hPx) != _rect)
+        {
+            _rect = (x, y, wPx, hPx);
+            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, wPx, hPx, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+        UpdateClickThrough(rw, rh);
+    }
+
+    /// <summary>The settings this actor was last given (null until <see cref="UseSettings"/>).</summary>
+    public AppSettings? SettingsSnapshot { get; private set; }
+    public void UseSettings(AppSettings s) { SettingsSnapshot = s; ApplySettings(s); }
+
+    // only the character's own (non-transparent) pixels take the mouse; everything around it clicks through to the desktop
+    private void UpdateClickThrough(int rw, int rh)
+    {
+        if (_dragging || !CursorPos(out var p)) return;
+        var inside = p.X >= _rect.X && p.X < _rect.X + _rect.W && p.Y >= _rect.Y && p.Y < _rect.Y + _rect.H;
+        var opaque = false;
+        if (inside)
+        {
+            var px = (int)((p.X - _rect.X) * (double)rw / _rect.W); var py = (int)((p.Y - _rect.Y) * (double)rh / _rect.H);
+            var buf = _cine.Pixels;
+            var i = (py * rw + px) * 4 + 3;
+            opaque = i >= 0 && i < buf.Length && buf[i] > 40;
+        }
+        if (opaque == !_clickThrough) return;
+        _clickThrough = !opaque;
+        var ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
+        SetWindowLong(_hwnd, GWL_EXSTYLE, _clickThrough ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+    }
+
+    private void EndDrag()
+    {
+        if (!_dragging) return;
+        _dragging = false;
+        if (_win.IsMouseCaptured) _win.ReleaseMouseCapture();
+        var feetX = _rect.X + _rect.W / 2.0;
+        if (Math.Abs(feetX - _dragFeetX) < 4) { Command?.Invoke("poke"); return; }    // a click, not a drag
+        _behaviour.Dragged(feetX, _last, makeHome: true);
+        if (SettingsSnapshot is { } s) { s.InteractiveHomeX = feetX; SettingsChanged?.Invoke(); }
+    }
+
+    private void ShowMenu()
+    {
+        var s = SettingsSnapshot ?? new AppSettings();
+        var menu = new ContextMenu();
+        void Add(string header, Action a, bool check = false) { var i = new MenuItem { Header = header, IsCheckable = check, IsChecked = check }; i.Click += (_, _) => a(); menu.Items.Add(i); }
+        Add("Come back", () => _behaviour.ComeHome(_last));
+        var pause = new MenuItem { Header = "Stay in one place", IsCheckable = true, IsChecked = s.InteractiveStationary };
+        pause.Click += (_, _) => { s.InteractiveStationary = pause.IsChecked; Changed(s); }; menu.Items.Add(pause);
+        var interactive = new MenuItem { Header = "Walk, sit and react on the desktop", IsCheckable = true, IsChecked = s.InteractiveBehaviour };
+        interactive.Click += (_, _) => { s.InteractiveBehaviour = interactive.IsChecked; Changed(s); }; menu.Items.Add(interactive);
+        var size = new MenuItem { Header = "Size" };
+        foreach (var (name, v) in new[] { ("Small", 220.0), ("Medium", 300.0), ("Large", 420.0) })
+        { var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = Math.Abs(s.InteractiveSize - v) < 1 }; i.Click += (_, _) => { s.InteractiveSize = v; Changed(s); }; size.Items.Add(i); }
+        menu.Items.Add(size);
+        var move = new MenuItem { Header = "Movement" };
+        foreach (var (name, v) in new[] { ("Calm", 0.15), ("Normal", 0.4), ("Lively", 0.8) })
+        { var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = Math.Abs(s.InteractiveMoveFrequency - v) < 0.01 }; i.Click += (_, _) => { s.InteractiveMoveFrequency = v; Changed(s); }; move.Items.Add(i); }
+        menu.Items.Add(move);
+        menu.Items.Add(new Separator());
+        Add("Choose a character…", () => Command?.Invoke("gallery"));
+        Add("Credits and licence", () => Command?.Invoke("credits"));
+        menu.PlacementTarget = _win; menu.IsOpen = true;
+    }
+
+    private void Changed(AppSettings s) { UseSettings(s); SettingsChanged?.Invoke(); }
+
+    public void Dispose()
+    {
+        try { _win.Close(); } catch (InvalidOperationException) { }
+        _cine.Dispose();                                                     // GPU buffers, textures and the bitmap go with it
+    }
+
+    // ---------------- monitors (read-only) ----------------
+    private readonly List<DesktopMonitor> _mons = [];
+    private double MonitorScaleAt(double x) { foreach (var m in _mons) if (x >= m.Left && x < m.Right) return m.Scale; return _mons.Count > 0 ? _mons[0].Scale : 1; }
+
+    private List<DesktopMonitor> Monitors()
+    {
+        var list = new List<(bool Primary, DesktopMonitor M)>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (h, _, _, _) =>
+        {
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfo(h, ref mi))
+            {
+                double sc = 1;
+                try { if (GetDpiForMonitor(h, 0, out var dx, out _) == 0 && dx > 0) sc = dx / 96.0; } catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
+                var w = mi.rcWork;
+                list.Add(((mi.dwFlags & 1) != 0, new DesktopMonitor(w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top, sc)));
+            }
+            return true;
+        }, IntPtr.Zero);
+        _mons.Clear(); _mons.AddRange(list.OrderByDescending(m => m.Primary).Select(m => m.M));   // the primary monitor first: home defaults there
+        return [.. _mons];
+    }
+
+    // ---------------- Win32 ----------------
+    private const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
+    private const uint SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
+    private static readonly IntPtr HWND_TOPMOST = new(-1);
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdc, IntPtr rect, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc proc, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO mi);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr hMonitor, int type, out uint dpiX, out uint dpiY);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+    private static bool CursorPos(out Point p) { var ok = GetCursorPos(out POINT q); p = new Point(q.X, q.Y); return ok; }
+}

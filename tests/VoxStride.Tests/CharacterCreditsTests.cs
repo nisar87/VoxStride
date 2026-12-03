@@ -26,7 +26,8 @@ public sealed class CharacterCreditsTests
         var c = Shipped();
         var text = c.Describe();
         Assert.Contains("Quaternius", text);
-        Assert.DoesNotContain("Seed-san", text);                             // not bundled yet: not listed as shipped
+        Assert.Contains("Seed-san", text);                                   // Orion ships in the Interactive 3D collection
+        Assert.Contains("VirtualCast", text);
     }
 
     [Fact]
@@ -48,6 +49,25 @@ public sealed class CharacterCreditsTests
         var anims = Directory.EnumerateFiles(Path.Combine(Repo(), "src", "VoxStride.Desktop", "Assets", "Animations"), "*.vxanim.json.gz").ToList();
         Assert.NotEmpty(anims);
         Assert.Contains(Shipped().Shipped, e => e.Kind == "animation");
+    }
+
+    [Fact]
+    public void Every_Interactive_3D_character_ships_with_a_credit_and_a_matching_original()
+    {
+        var c = Shipped();
+        var dir = Path.Combine(Repo(), "src", "VoxStride.Desktop", "Assets", "Interactive3D");
+        var manifests = Directory.EnumerateFiles(dir, "character.json", SearchOption.AllDirectories).ToList();
+        Assert.NotEmpty(manifests);
+        foreach (var m in manifests)
+        {
+            var j = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(m))!;
+            var credit = c.Entries.FirstOrDefault(e => e.Id == j["creditId"]!.GetValue<string>());
+            Assert.True(credit is { Shipped: true, Kind: "character" }, $"{m}: no shipped credits entry");
+            Assert.False(string.IsNullOrWhiteSpace(j["attribution"]?.GetValue<string>()), $"{m}: no attribution");
+            var model = j["model"]!.GetValue<string>();
+            var original = Directory.EnumerateFiles(Path.Combine(Repo(), "art", "characters3d"), model, SearchOption.AllDirectories).Single();
+            Assert.Equal(credit!.Sha256, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(original))).ToLowerInvariant());
+        }
     }
 
     [Theory]

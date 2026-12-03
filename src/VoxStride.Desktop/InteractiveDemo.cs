@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using VoxStride.Contracts;
+using VoxStride.Core.Avatar;
+
+namespace VoxStride.Desktop;
+
+/// <summary>
+/// QA recording of Interactive 3D on the real desktop (--interactive-demo --character orion --out dir [--fps 12]):
+/// the installed app runs the real companion window and the real actor window; a script makes the character walk, talk
+/// while walking, sit, talk seated, stand, dance, walk home for a conversation, gesture, sit, sleep and wake. Each frame
+/// is captured from the screen (BitBlt with CAPTUREBLT: what the user sees, layered windows included) and the run writes
+/// demo.json with the measurements. No provider, microphone or speaker is used: the voice is a scripted level.
+/// </summary>
+public partial class App
+{
+    private async Task<int> RunInteractiveDemoAsync(string[] args)
+    {
+        string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+        var outDir = Arg("--out") ?? Path.Combine(Path.GetTempPath(), "voxstride-interactive");
+        var fps = double.TryParse(Arg("--fps"), System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 12;
+        var id = Arg("--character") ?? "orion";
+        Directory.CreateDirectory(Path.Combine(outDir, "frames"));
+        DiagnosticsLog.Start(includeContent: false);
+        var report = new Dictionary<string, object?> { ["character"] = id, ["fps"] = fps };
+        var area = SystemParameters.WorkArea;                                 // DIP; converted with the DPI below
+        Settings = new AppSettings { ActiveProvider = null, SpeakResults = false, WakeWordEnabled = false, LiveMode = true, CompanionVisible = true,
+            CharacterMode = "interactive", InteractiveCharacter = id, InteractiveMoveFrequency = 0, InteractiveSize = 300 };
+        Host = new AppHost(Settings, new NoClickApprovals(), enableSpeech: false);
+        var proc = Process.GetCurrentProcess();
+        var window = new CompanionWindow(this) { Left = 40, Top = 40 };
+        window.Show();
+        await Task.Delay(500);
+        var cpu0 = proc.TotalProcessorTime; proc.Refresh(); var ws0 = proc.WorkingSet64;
+        window.ApplyLook();
+        window.DemoBegin();
+        var actor = window.Actor;
+        if (actor is null) { report["error"] = window.CinematicStatus ?? "no actor"; await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), JsonSerializer.Serialize(report)); return 3; }
+        report["renderer"] = actor.RenderInfo;
+        var dpi = VisualTreeHelperDpi(window);
+        var workLeft = area.Left * dpi; var workRight = area.Right * dpi; var workBottom = area.Bottom * dpi;
+        var width = workRight - workLeft;
+        var home = workLeft + width * 0.75;
+        actor.PlaceAt(home, 0, makeHome: true);
+        Settings.InteractiveHomeX = home; actor.UseSettings(Settings);
+
+        // the script: (time, action)
+        var talking = new List<(double From, double To)> { (4, 7.5), (8.5, 11), (27, 30.5) };
+        var steps = new List<(double T, string What, Action A)>
+        {
+            (2, "walk left", () => actor.Behaviour.WalkTo(workLeft + width * 0.28, 2)),
+            (4, "speaking while walking", () => window.DemoState(CompanionState.Speaking)),
+            (7.6, "sit down", () => { window.DemoState(CompanionState.Off); actor.Behaviour.SitNow(7.6); }),
+            (8.5, "speaking seated", () => window.DemoState(CompanionState.Speaking)),
+            (11.2, "stop speaking", () => window.DemoState(CompanionState.Off)),
+            (12, "stand up", () => actor.Behaviour.StandNow(12)),
+            (14, "dance", () => actor.Behaviour.DanceNow(14)),
+            (22.5, "listening: walk home and face the user", () => window.DemoState(CompanionState.Listening)),
+            (27, "speaking with gestures", () => window.DemoState(CompanionState.Speaking)),
+            (28.5, "gesture", () => window.DemoPoke()),
+            (31, "conversation over", () => window.DemoState(CompanionState.Off)),
+            (32, "sit down", () => actor.Behaviour.SitNow(32)),
+            (34.5, "sleep", () => actor.Behaviour.SleepNow(34.5)),
+            (38.5, "wake: listening", () => window.DemoState(CompanionState.Listening)),
+        };
+        var duration = 42.0;
+        var capTop = (int)Math.Max(0, workBottom - 470 * dpi); var capH = (int)(SystemParameters.PrimaryScreenHeight * dpi) - capTop;
+        var capW = (int)(SystemParameters.PrimaryScreenWidth * dpi);
+        var timeline = new List<object>(); var frameMs = new List<double>();
+        var seen = new HashSet<string>(); double minX = double.MaxValue, maxX = double.MinValue, sitLift = 0;
+        var next = 0; var n = (int)(duration * fps);
+        var wall = Stopwatch.StartNew();
+        for (var i = 0; i < n; i++)
+        {
+            var t = i / fps;
+            while (next < steps.Count && steps[next].T <= t) { steps[next].A(); timeline.Add(new { t = Math.Round(t, 2), step = steps[next].What }); next++; }
+            var speaking = talking.Any(r => t >= r.From && t < r.To);
+            var level = speaking ? 0.25 + 0.3 * Math.Abs(Math.Sin(t * 9.1) * Math.Sin(t * 3.7)) : 0;
+            window.DemoTick(t, (level, speaking ? 0.4 : 0, VoiceShape.Unknown));
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
+            await Task.Delay(30);                                            // let the desktop compositor show the moved window
+            var fr = actor.LastFrame; var rect = actor.WindowRect;
+            frameMs.Add(actor.LastFrameMs);
+            seen.Add(fr.Activity.ToString());
+            minX = Math.Min(minX, fr.FeetX); maxX = Math.Max(maxX, fr.FeetX);
+            if (fr.Activity == DesktopActivity.Sitting) sitLift = Math.Max(sitLift, rect.Y + rect.H - workBottom);
+            if (i % (int)Math.Max(1, fps / 2) == 0) timeline.Add(new { t = Math.Round(t, 2), activity = fr.Activity.ToString(), clip = fr.Clip, feetX = Math.Round(fr.FeetX), yaw = Math.Round(fr.FacingYawDeg), rect = new[] { rect.X, rect.Y, rect.W, rect.H } });
+            var png = CaptureScreen(0, capTop, capW, capH);
+            var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(png));
+            await using (var fs = File.Create(Path.Combine(outDir, "frames", $"{i:D5}.png"))) enc.Save(fs);
+        }
+        var last = actor.LastFrame;
+        proc.Refresh();
+        report["captureRegion"] = new[] { 0, capTop, capW, capH };
+        report["workArea"] = new[] { workLeft, workBottom, width, dpi };
+        report["activitiesSeen"] = seen.OrderBy(x => x).ToArray();
+        report["walkedPx"] = Math.Round(maxX - minX);
+        report["seatBelowWorkAreaPx"] = sitLift;
+        report["endsHome"] = Math.Abs(last.FeetX - home) < 4;
+        report["endsFacingUser"] = Math.Abs(last.FacingYawDeg) < 1;
+        report["renderMs"] = new { mean = Math.Round(frameMs.Average(), 2), p95 = Math.Round(frameMs.OrderBy(x => x).ElementAt((int)(frameMs.Count * 0.95)), 2), max = Math.Round(frameMs.Max(), 2) };
+        report["framesDrawn"] = actor.FramesDrawn;
+        report["wallSeconds"] = Math.Round(wall.Elapsed.TotalSeconds, 1);
+        report["cpuSecondsDuringRun"] = Math.Round((proc.TotalProcessorTime - cpu0).TotalSeconds, 2);
+        report["workingSetMb"] = new { before = ws0 >> 20, after = proc.WorkingSet64 >> 20 };
+        report["timeline"] = timeline;
+
+        // switching and disposal: drop the 3D character (Artistic 2.5D mode) and bring it back three times
+        var switches = new List<object>();
+        for (var k = 0; k < 3; k++)
+        {
+            Settings.CharacterMode = "artistic"; window.ApplyLook(); GC.Collect(); GC.WaitForPendingFinalizers(); proc.Refresh();
+            var dropped = window.Actor is null; var wsArt = proc.WorkingSet64 >> 20; var managed = GC.GetTotalMemory(true) >> 20;
+            Settings.CharacterMode = "interactive"; window.ApplyLook(); proc.Refresh();
+            switches.Add(new { round = k + 1, actorDisposed = dropped, workingSetMbIn25D = wsArt, managedMbIn25D = managed, actorBack = window.Actor is not null, workingSetMbBack = proc.WorkingSet64 >> 20 });
+        }
+        report["switching"] = switches;
+        await File.WriteAllTextAsync(Path.Combine(outDir, "demo.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+        window.Close();
+        return seen.Contains("Walking") && seen.Contains("Sitting") ? 0 : 4;
+    }
+
+    private static double VisualTreeHelperDpi(Window w) => PresentationSource.FromVisual(w)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+}

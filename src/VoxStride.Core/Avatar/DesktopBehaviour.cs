@@ -106,6 +106,13 @@ public sealed class DesktopBehaviour
         if (_act == DesktopActivity.Sleeping) Begin(DesktopActivity.StandingUp, now);
     }
 
+    // direct requests (the user's own words or menu, and QA scripts); each only starts from a state where it makes sense
+    public void WalkTo(double feetX, double now) { _quietSince = now; GoTo(feetX, now); }
+    public void SitNow(double now) { _quietSince = now; if (_act == DesktopActivity.Standing) Begin(DesktopActivity.SittingDown, now); }
+    public void StandNow(double now) { _quietSince = now; if (_act is DesktopActivity.Sitting or DesktopActivity.Sleeping) Begin(DesktopActivity.StandingUp, now); }
+    public void DanceNow(double now) { _quietSince = now; if (_act == DesktopActivity.Standing && !_conversation && _s.Interactive) Begin(DesktopActivity.Dancing, now); }
+    public void SleepNow(double now) { if (_act == DesktopActivity.Sitting && !_conversation) Begin(DesktopActivity.Sleeping, now); }
+
     /// <summary>Return to the preferred position now (menu command "Come back").</summary>
     public void ComeHome(double now) { _quietSince = now; GoTo(Home(), now); }
 

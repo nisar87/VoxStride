@@ -657,6 +657,7 @@
                             <RadioButton x:Name="ModePremium" GroupName="CharMode" Content="Premium illustrated (preview): richer painted 2D art for all six characters" Margin="0,2" />
                             <RadioButton x:Name="ModeCinematic" GroupName="CharMode" Content="Cinematic 3D (experimental preview, not the final design): a real-time 3D test model; Nova only, needs a graphics card" Margin="0,2" />
                             <RadioButton x:Name="ModeArtistic" GroupName="CharMode" Content="Artistic 2.5D (preview): Nova's approved artwork, animated; some mouth shapes and gestures still use development art" Margin="0,2" />
+                            <RadioButton x:Name="ModeInteractive" GroupName="CharMode" Content="Interactive 3D (preview): a full-body character that walks, sits and reacts on your desktop" Margin="0,2" />
                             <RadioButton x:Name="ModeAuto" GroupName="CharMode" Content="Automatic: Classic until a 3D character is finished (experimental 3D is never chosen automatically)" Margin="0,2" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <TextBlock Text="3D quality" Width="90" VerticalAlignment="Center" />
@@ -668,6 +669,14 @@
                                 </ComboBox>
                             </StackPanel>
                             <TextBlock x:Name="ModeStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Interactive 3D characters" Style="{StaticResource CardTitle}" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="Choose who lives on your desktop in Interactive 3D. Right-click the character for size, movement, stay in one place and come back. These characters are made by other creators; see their credits below each card and in System &amp; diagnostics." />
+                            <WrapPanel x:Name="InteractiveGallery" AutomationProperties.Name="Interactive 3D characters" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">

@@ -152,6 +152,39 @@ public sealed class CinematicCharacter : IDisposable
         _bitmap.WritePixels(new Int32Rect(0, 0, width, height), _buffer, width * 4, 0);
     }
 
+    /// <summary>The conversation pose (face, lip sync, gaze, gestures) from the shared <see cref="AvatarAnimator"/>.</summary>
+    public AvatarRigPose ProceduralPose(CompanionPose pose, double t, float blink, float intensity = 1) => _animator.Pose(pose, t, blink, intensity);
+
+    /// <summary>Poses the character with an already mixed rig pose (Interactive 3D: clip + conversation) and draws it.</summary>
+    public void RenderRig(AvatarRigPose rig, float dt, int width, int height, AvatarView view)
+    {
+        width = Math.Clamp(width, 16, 2048); height = Math.Clamp(height, 16, 2048);
+        _poser.Update(rig, dt);
+        if (_bitmap is null || _bitmap.PixelWidth != width || _bitmap.PixelHeight != height)
+        {
+            _bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
+            _buffer = new byte[width * height * 4];
+            View.Source = _bitmap;
+        }
+        LastFrameMs = _renderer.Render(_poser, view, width, height, _buffer).TotalMilliseconds;
+        _bitmap.WritePixels(new Int32Rect(0, 0, width, height), _buffer, width * 4, 0);
+    }
+
+    /// <summary>Full-body framing for a desktop actor: the feet sit <paramref name="footMargin"/> (share of the height)
+    /// above the image bottom and the whole standing body fits; the character's height in metres is <paramref name="bodyHeight"/>.</summary>
+    public static AvatarView FullBodyView(float bodyHeight, float aspect, float footMargin = 0.04f)
+    {
+        const float fov = 24;                                                // narrow: little perspective, feet map to the image bottom
+        var half = MathF.Tan(fov * MathF.PI / 360);
+        var visible = bodyHeight * 1.12f;                                    // head room and foot margin
+        var dist = visible / 2 / half;
+        var centreY = visible / 2 - footMargin * visible;
+        var target = new Vector3(0, centreY, 0);
+        var eye = target + new Vector3(0, 0, dist);
+        _ = aspect;
+        return new AvatarView(eye, target, fov, Vector3.Normalize(new Vector3(-0.4f, 0.6f, 0.8f)), new Vector3(1.0f, 0.97f, 1.0f), new Vector3(0.06f, 0.05f, 0.08f), new Vector3(0.62f, 0.5f, 1.0f), 0.55f);
+    }
+
     /// <summary>The last frame's pixels (premultiplied BGRA), e.g. for hit-testing or snapshots.</summary>
     public ReadOnlySpan<byte> Pixels => _buffer;
     public WriteableBitmap? Bitmap => _bitmap;

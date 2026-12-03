@@ -116,6 +116,25 @@ public sealed class DesktopBehaviourTests
     }
 
     [Fact]
+    public void Direct_requests_walk_sit_stand_dance_and_sleep()
+    {
+        var b = new DesktopBehaviour(new DesktopBehaviourSettings { MoveFrequency = 0, HomeX = 1500, SizeDip = 300 }, Clips);
+        b.SetMonitors([Main]);
+        Run(b, 0, 1);
+        b.WalkTo(500, 1);
+        var walk = Run(b, 1, 12);
+        Assert.Contains(walk, f => f.Activity == DesktopActivity.Walking && f.FacingYawDeg < -89);   // turned toward the left
+        Assert.Equal(500, walk[^1].FeetX, 0);
+        b.SitNow(13); var sit = Run(b, 13, 3);
+        Assert.Equal(DesktopActivity.Sitting, sit[^1].Activity);
+        Assert.Equal(DesktopBehaviour.Sit, sit[^1].Clip);
+        b.SleepNow(16); Assert.True(Run(b, 16, 1)[^1].Sleepy);
+        b.StandNow(17); Assert.Equal(DesktopActivity.Standing, Run(b, 17, 3)[^1].Activity);
+        b.DanceNow(20); Assert.Equal(DesktopBehaviour.Dance, Run(b, 20, 1)[^1].Clip);
+        Assert.Equal(DesktopActivity.Standing, Run(b, 21, 9)[^1].Activity);    // a dance ends by itself
+    }
+
+    [Fact]
     public void Busy_user_and_pointer_stop_wandering_and_dancing()
     {
         var b = new DesktopBehaviour(new DesktopBehaviourSettings { MoveFrequency = 1, HomeX = 1000, SleepAfterSeconds = 5000 }, Clips, seed: 13);

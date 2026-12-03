@@ -29,8 +29,8 @@
    "creditRequired": true,
    "source": "https://github.com/vrm-c/vrm-specification/blob/master/samples/Seed-san/vrm/Seed-san.vrm (commit 94e82dd)",
    "sha256": "624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23",
-   "shipped": false,
-   "notes": "Technical validation character; not bundled yet and not artistically approved."
+   "shipped": true,
+   "notes": "VoxStride display name: Orion. Technical validation character in the Interactive 3D collection; not artistically approved, never the default. VoxStride did not create this character and does not own it."
   }
  ]
 }
