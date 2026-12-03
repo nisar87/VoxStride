@@ -677,6 +677,8 @@
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Text="Choose who lives on your desktop in Interactive 3D. Right-click the character for size, movement, stay in one place and come back. These characters are made by other creators; see their credits below each card and in System &amp; diagnostics." />
                             <WrapPanel x:Name="InteractiveGallery" AutomationProperties.Name="Interactive 3D characters" />
+                            <Button Content="Import a VRM character…" Style="{StaticResource PlainButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="ImportInteractive_Click"
+                                    ToolTip="VRM 1.0 or 0.x. VoxStride checks the file first (size, rig, textures, face shapes, licence) and keeps it private on this PC." />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">

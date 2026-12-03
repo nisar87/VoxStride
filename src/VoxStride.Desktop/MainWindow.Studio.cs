@@ -298,6 +298,25 @@ public partial class MainWindow
         }
     }
 
+    private void ImportInteractive_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "VRM avatar (*.vrm)|*.vrm", Title = "Import a VRM character" };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            var m = VoxStride.Core.Avatar.AvatarModel.Load(File.ReadAllBytes(dlg.FileName));
+            var lic = $"\"{m.Meta.Name}\" by {string.Join(", ", m.Meta.Authors.DefaultIfEmpty("unknown"))}\nLicence: {m.Meta.LicenseUrl ?? "not stated"}\nCommercial use: {m.Meta.CommercialUsage}; redistribution {(m.Meta.AllowRedistribution ? "allowed" : "not allowed")}; credit: {m.Meta.CreditNotation}.";
+            var notes = m.Warnings.Count > 0 ? "\n\nNotes:\n• " + string.Join("\n• ", m.Warnings.Take(6)) : "";
+            if (MessageBox.Show(this, $"{lic}{notes}\n\nUse this character only if you have the right to (it's yours, or its licence allows it). It stays private on this PC. Import it?", "VoxStride", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            var c = InteractiveCharacters.Import(dlg.FileName);
+            _app.Settings.InteractiveCharacter = c.Id;
+            BuildInteractiveGallery(_app.Settings);
+            _vm.AddActivity($"Imported {c.DisplayName} into Interactive 3D. Choose Interactive 3D above and Save to use it.");
+        }
+        catch (VoxStride.Core.Avatar.AvatarFormatException ex) { MessageBox.Show(this, "This file can't be used: " + ex.Message, "VoxStride"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, "The file couldn't be read: " + ex.Message, "VoxStride"); }
+    }
+
     /// <summary>Loads the Studio and Appearance controls from the settings.</summary>
     private void LoadStudioSettings()
     {

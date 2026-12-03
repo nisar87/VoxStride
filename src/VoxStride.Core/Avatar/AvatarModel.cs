@@ -112,10 +112,11 @@ public sealed class AvatarModel
         var j = g.Json;
         var warnings = new List<string>();
         var ext = j["extensions"] as JsonObject;
+        var converted = Vrm0Converter.IsVrm0(j);
+        if (converted) Vrm0Converter.Convert(j, warnings);       // VRM 0.x → VRM 1.0 runtime form, then validated like any 1.0 model
         var vrm = ext?["VRMC_vrm"] as JsonObject;
         if (vrm is null)
         {
-            if (ext?["VRM"] is not null) throw new AvatarFormatException("This is a VRM 0.x model. Only VRM 1.0 is supported for now: open it in a VRM editor (e.g. VRoid Studio or UniVRM) and export as VRM 1.0.");
             throw new AvatarFormatException("This model has no humanoid rig (VRM 1.0 'VRMC_vrm'), so it can't be animated. Export it as a VRM 1.0 avatar.");
         }
 
@@ -355,7 +356,7 @@ public sealed class AvatarModel
         return new AvatarModel
         {
             Nodes = nodes, Skins = skins, Primitives = [.. prims], Materials = mats, TextureSource = texSrc, Images = imgs, Humanoid = humanoid,
-            Expressions = exprs, Springs = springs, Colliders = colliders, Constraints = [.. constraints], LookAt = lookAt, Meta = am, Format = "VRM 1.0", Warnings = warnings,
+            Expressions = exprs, Springs = springs, Colliders = colliders, Constraints = [.. constraints], LookAt = lookAt, Meta = am, Format = converted ? "VRM 0.x (converted)" : "VRM 1.0", Warnings = warnings,
         };
     }
 

@@ -160,7 +160,7 @@ public sealed class AvatarModelTests
     }
 
     [Fact]
-    public void RejectsVrm0WithAHelpfulMessage() => Assert.Contains("VRM 0.x", Assert.Throws<AvatarFormatException>(() => AvatarModel.Load(SyntheticVrm.Build(vrm0: true))).Message);
+    public void RejectsAVrm0FileWithoutAHumanoidRig() => Assert.Contains("humanoid", Assert.Throws<AvatarFormatException>(() => AvatarModel.Load(SyntheticVrm.Build(vrm0: true))).Message);
 
     [Fact]
     public void RejectsAnIncompleteRig() => Assert.Contains("leftHand", Assert.Throws<AvatarFormatException>(() => AvatarModel.Load(SyntheticVrm.Build(dropBones: ["leftHand"]))).Message);
