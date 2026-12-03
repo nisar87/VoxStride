@@ -85,6 +85,9 @@ public sealed class InteractiveActor : IDisposable
         _win.SourceInitialized += (_, _) =>
         {
             _hwnd = new WindowInteropHelper(_win).Handle;
+            // the window's size is set in physical pixels every frame; WPF still believes it is 10×10 and would shrink it to
+            // that on a DPI change (moving between monitors with different scaling): a tiny, unclickable character. Keep WPF out.
+            HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
             var ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
             SetWindowLong(_hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED);
         };
@@ -146,7 +149,7 @@ public sealed class InteractiveActor : IDisposable
     private float _tintTarget;
 
     /// <summary>Microphone / connection status shown on the character, from the real app state: muted = the digital face and
-    /// light accents turn red (skin and cloth never change) plus a "mic off" badge; not connected = amber badge with the
+    /// light accents turn red (skin and cloth never change; a "mic off" badge only on a character without glowing parts); not connected = amber badge with the
     /// reason; reconnecting = a quiet badge. None = original colours.</summary>
     public void SetIndicator(CharacterIndicator kind, string? reason = null)
     {
@@ -154,10 +157,13 @@ public sealed class InteractiveActor : IDisposable
         string? text = null; var bg = Colors.Transparent;
         switch (kind)
         {
-            case CharacterIndicator.Muted: text = "\uEC54|Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
+            // muted: the glowing face and accents turn red, no label (owner 2026-12-03); a character with no glowing parts
+            // would show nothing, so only that one keeps the "Mic off" label
+            case CharacterIndicator.Muted when !_cine.HasLuminousParts: text = "\uEC54|Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
             case CharacterIndicator.Disconnected: text = "\uE7BA|Not connected"; bg = Color.FromArgb(0xE6, 0xB0, 0x6A, 0x00); break;
             case CharacterIndicator.Reconnecting: text = "\uE72C|Reconnecting…"; bg = Color.FromArgb(0xB4, 0x50, 0x50, 0x60); break;
         }
+        System.Windows.Automation.AutomationProperties.SetHelpText(_win, kind == CharacterIndicator.Muted ? "Microphone off" : "");   // screen readers still hear it
         _badge.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         if (text is null) return;
         // icon from Windows' own symbol font (mic off, warning, refresh), then the words: symbol + text, not colour alone
@@ -218,6 +224,12 @@ public sealed class InteractiveActor : IDisposable
         _cine.RenderRig(mixed, (float)dt, rw, rh, CinematicCharacter.FullBodyView(_bodyHeight, wPx / (float)hPx, FootMargin));
         FramesDrawn++;
         if (_dragging && CursorPos(out var c)) x = (int)Math.Round(_dragStartX + c.X - _dragCursor.X);
+        if (++_rectCheck % 30 == 0 && GetWindowRect(_hwnd, out var real)
+            && (real.Left, real.Top, real.Right - real.Left, real.Bottom - real.Top) != _rect)
+        {
+            Log.Warn("interactive", $"window was resized behind our back to {real.Right - real.Left}x{real.Bottom - real.Top}; restoring {_rect.W}x{_rect.H}");
+            _rect = default;                                                  // self-heal: placed again just below
+        }
         if ((x, y, wPx, hPx) != _rect)
         {
             _rect = (x, y, wPx, hPx);
@@ -337,7 +349,17 @@ public sealed class InteractiveActor : IDisposable
         return [.. _mons];
     }
 
+    private int _rectCheck;
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_DPICHANGED) { handled = true; _rect = default; }      // we size the window ourselves on the next frame
+        return IntPtr.Zero;
+    }
+
     // ---------------- Win32 ----------------
+    private const int WM_DPICHANGED = 0x02E0;
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     private const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
     private const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
     private static readonly IntPtr HWND_TOPMOST = new(-1);

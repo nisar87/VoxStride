@@ -100,6 +100,22 @@ public static class WindowPlacement
         return BottomRight(window.Width, window.Height, ordered[(current + 1) % ordered.Count]);
     }
 
+    /// <summary>
+    /// Size and place a large window (the Control Center) so it is never bigger than the monitor it opens on: the preferred
+    /// size if it fits with a small margin, otherwise as much as fits, centred; maximised when even its minimum size doesn't fit.
+    /// </summary>
+    public static (double Left, double Top, double Width, double Height, bool Maximize) Fit(ScreenRect work, double width, double height, double minWidth, double minHeight, double margin = 16)
+    {
+        var availW = work.Width - 2 * margin; var availH = work.Height - 2 * margin;
+        if (availW < minWidth || availH < minHeight) return (work.X, work.Y, work.Width, work.Height, true);
+        var w = Math.Min(width, availW); var h = Math.Min(height, availH);
+        return (work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h, false);
+    }
+
+    /// <summary>True when the window lies completely inside the work area (a little tolerance for rounding).</summary>
+    public static bool Inside(ScreenRect win, ScreenRect area) =>
+        win.X >= area.X - 2 && win.Y >= area.Y - 2 && win.Right <= area.Right + 2 && win.Bottom <= area.Bottom + 2;
+
     public static (double Left, double Top) Clamp(ScreenRect win, ScreenRect area)
     {
         var left = Math.Min(Math.Max(win.X, area.X), Math.Max(area.X, area.Right - win.Width));

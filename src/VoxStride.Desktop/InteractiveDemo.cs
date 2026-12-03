@@ -90,7 +90,7 @@ public partial class App
             (35.2, "quiet", () => window.DemoState(CompanionState.Off)),
             (36, "sleep", () => actor.Behaviour.SleepNow(36)),
             (39, "wake: listening", () => window.DemoState(CompanionState.Listening)),
-            (41, "mic muted: luminous face and accents red, 'mic off' badge", () => actor.SetIndicator(CharacterIndicator.Muted, "demo")),
+            (41, "mic muted: luminous face and accents red (no label)", () => actor.SetIndicator(CharacterIndicator.Muted, "demo")),
             (44, "mic unmuted: original colours", () => actor.SetIndicator(CharacterIndicator.None)),
             (45, "connection failure: amber badge", () => actor.SetIndicator(CharacterIndicator.Disconnected, "demo: provider unreachable")),
             (47, "reconnecting", () => actor.SetIndicator(CharacterIndicator.Reconnecting, "demo")),

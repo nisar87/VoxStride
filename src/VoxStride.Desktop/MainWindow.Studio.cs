@@ -260,9 +260,10 @@ public partial class MainWindow
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         s.InteractiveMovementLevel = (MovementLevelBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "active";
         s.InteractiveIdleAnimations = IdleAnimationsBox.IsChecked == true;
-        if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.InteractiveCharacter = _galleryButtons.FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
         s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : "classic";
+        // a new quality rebuilds the character once, with the character and mode already chosen (never the old one first)
+        if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.Save();
         var voiceBefore = s.CloudVoiceName;
         ApplyCharacterVoice();                                   // the character's own voice: the user's choice for it, else the recommended one

@@ -407,6 +407,7 @@ public partial class App : Application
         var main = ControlCenter;
         main.Show();
         if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        main.FitToScreen();                                                  // never larger than (or off) its screen
         main.Activate();
         main.ShowPage(page);
     }

@@ -85,7 +85,8 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         var s = _app.Settings;
         var picture = LoadPicture(s.CompanionImagePath);
         PictureAvatar.Visibility = picture is null ? Visibility.Collapsed : Visibility.Visible;
-        Character.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
+        // while a 3D character is on the desktop the Classic one stays hidden, even for the moment a switch takes
+        Character.Visibility = picture is null && !(s.CharacterMode == "interactive" && _actor is not null) ? Visibility.Visible : Visibility.Collapsed;
         if (picture is not null) { DropCinematic(); DropArtistic(); DropInteractive(); PictureImage.Source = picture; return; }
         if (s.CharacterMode == "interactive" && EnsureInteractive(s)) return;
         DropInteractive();
@@ -150,7 +151,15 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     private static string? WantCinematic(string? mode, string id, string? modelPath) =>
         VoxStride.Core.Ux.CharacterModes.Why3DNot(mode, CompanionCharacters.Get(id).Name, modelPath, VoxStride.Core.Ux.CharacterModes.ProductionReady3D(id)); // P6
 
-    public void RestartCinematic() { DropCinematic(); DropArtistic(); DropInteractive(); ApplyLook(); }
+    /// <summary>Rebuilds the character (e.g. a new quality level). An Interactive 3D character is replaced in place, so the
+    /// Classic one never flashes up in between.</summary>
+    public void RestartCinematic()
+    {
+        DropCinematic(); DropArtistic();
+        _recreateInteractive = true;
+        try { ApplyLook(); } finally { _recreateInteractive = false; }
+    }
+    private bool _recreateInteractive;
 
     /// <summary>Interactive 3D: the chosen gallery character walks the desktop in its own window; this window keeps the
     /// bar, captions and mic. False (and a reason in CinematicStatus) when no character is chosen or it can't start.</summary>
@@ -158,13 +167,19 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     {
         var info = InteractiveCharacters.FindOrDefault(s.InteractiveCharacter);
         if (info is null) { DropInteractive(); CinematicStatus = "Interactive 3D: choose a character in Appearance → Interactive 3D characters. Showing the Classic character until then."; return false; }
-        if (_actor?.Info.Id != info.Id)
+        if (_actor?.Info.Id != info.Id || _recreateInteractive)
         {
-            DropInteractive();
-            _actor = InteractiveActor.TryCreate(info, s, out var error);
-            if (_actor is null) { CinematicStatus = error + " Showing the Classic character."; return false; }
+            // switching characters: the new one is loaded first and takes the old one's place; the old one goes only then,
+            // so the Classic character never shows in between (owner report 2026-12-03)
+            var old = _actor;
+            var next = InteractiveActor.TryCreate(info, s, out var error);
+            if (next is null) { DropInteractive(); CinematicStatus = error + " Showing the Classic character."; return false; }
+            var oldFeet = old?.LastFrame.FeetX;
+            _actor = null; old?.Dispose();
+            _actor = next;
             _actor.UseSettings(s);
-            if (s.InteractiveHomeX is double hx && double.IsFinite(hx)) _actor.PlaceAt(hx, Now, makeHome: false);
+            if (oldFeet is double ox && double.IsFinite(ox) && ox != 0) _actor.PlaceAt(ox, Now, makeHome: false);
+            else if (s.InteractiveHomeX is double hx && double.IsFinite(hx)) _actor.PlaceAt(hx, Now, makeHome: false);
             _actor.SetState(_state, Now);
             UpdateCharacterIndicator(_companion?.MicMuted == true || _classicMuted);
             _actor.SettingsChanged += () => _app.Settings.Save();
@@ -174,6 +189,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
                 if (c == "poke") _motion.OnPoke(Now);
                 else _app.ShowMain(c == "credits" ? Pages.System : Pages.Appearance);
             };
+            WakeAnimation();                                                 // its first frame now, not at the next slow tick
         }
         else _actor.UseSettings(s);
         DropCinematic(); DropArtistic();
