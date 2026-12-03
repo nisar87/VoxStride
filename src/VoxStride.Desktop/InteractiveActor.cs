@@ -234,9 +234,15 @@ public sealed class InteractiveActor : IDisposable
 
     public void Dispose()
     {
-        try { _win.Close(); } catch (InvalidOperationException) { }
+        SettingsChanged = null; Command = null;                             // nothing outside keeps a closed actor alive
+        try { _win.Content = null; _win.Close(); } catch (InvalidOperationException) { }
         _cine.Dispose();                                                     // GPU buffers, textures and the bitmap go with it
     }
+
+    /// <summary>A first home next to the companion bar (never on top of it): left of it when there is room, else right.</summary>
+    internal static double SuggestHome(double workLeft, double workRight, double barLeft, double barRight, double charWidth) =>
+        barLeft - workLeft > charWidth * 1.3 ? barLeft - charWidth * 0.65
+        : Math.Min(workRight - charWidth * 0.6, barRight + charWidth * 0.65);
 
     // ---------------- monitors (read-only) ----------------
     private readonly List<DesktopMonitor> _mons = [];

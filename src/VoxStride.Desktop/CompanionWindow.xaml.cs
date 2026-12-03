@@ -162,7 +162,14 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             DropInteractive();
             _actor = InteractiveActor.TryCreate(info, s, out var error);
             if (_actor is null) { CinematicStatus = error + " Showing the Classic character."; return false; }
+            if (s.InteractiveHomeX is null)
+            {
+                var dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+                var work = SystemParameters.WorkArea;
+                s.InteractiveHomeX = InteractiveActor.SuggestHome(work.Left * dpi, work.Right * dpi, Left * dpi, (Left + ActualWidth) * dpi, s.InteractiveSize * dpi * 0.72);
+            }
             _actor.UseSettings(s);
+            _actor.PlaceAt(s.InteractiveHomeX.Value, Now, makeHome: false);
             _actor.SetState(_state, Now);
             _actor.SettingsChanged += () => _app.Settings.Save();
             _actor.Command += c =>
