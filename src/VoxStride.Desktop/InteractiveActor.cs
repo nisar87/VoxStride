@@ -79,7 +79,9 @@ public sealed class InteractiveActor : IDisposable
         };
         System.Windows.Automation.AutomationProperties.SetLiveSetting(_badge, System.Windows.Automation.AutomationLiveSetting.Polite);
         var root = new Grid();
-        root.Children.Add(cine.View); root.Children.Add(_badge);
+        // hearts, sparkles and "?" float around the character itself (scaled with it), wherever it is on the desktop
+        var fx = new Viewbox { Stretch = Stretch.Uniform, IsHitTestVisible = false, Child = CompanionFx.CreateLayer(out _fx) };
+        root.Children.Add(cine.View); root.Children.Add(fx); root.Children.Add(_badge);
         _win.Content = root;
         AutomationPropertiesHelper(info);
         _win.SourceInitialized += (_, _) =>
@@ -145,6 +147,11 @@ public sealed class InteractiveActor : IDisposable
     public void SetState(CompanionState state, double now) => _behaviour.SetState(state, now);
 
     private readonly Border _badge;
+    private readonly TextBlock[] _fx;
+
+    /// <summary>Draws the companion's current effect (hearts on a click, sparkles on a success, "?" while asking) on this
+    /// character's window.</summary>
+    public void ShowFx(string? fx, double progress, double t) => CompanionFx.Apply(_fx, fx, progress, t);
     private readonly TextBlock _badgeText;
     private float _tintTarget;
 

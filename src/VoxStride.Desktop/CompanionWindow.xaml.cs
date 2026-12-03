@@ -186,7 +186,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             _actor.GestureRequested += g => { if (_motion.PerformIdle(g, Now)) WakeAnimation(); };
             _actor.Command += c =>
             {
-                if (c == "poke") _motion.OnPoke(Now);
+                if (c == "poke") { _motion.OnPoke(Now); WakeAnimation(); }   // hearts float up around the character
                 else _app.ShowMain(c == "credits" ? Pages.System : Pages.Appearance);
             };
             WakeAnimation();                                                 // its first frame now, not at the next slow tick
@@ -826,39 +826,12 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         ShowFx(p.Fx, p.FxProgress, t);
     }
 
-    /// <summary>Hearts float up, sparkles twinkle, a "?" bobs while asking.</summary>
+    /// <summary>Hearts, sparkles or "?": on the Interactive 3D character's own window when one is on the desktop (so they
+    /// appear where it stands), otherwise on the Classic character here.</summary>
     private void ShowFx(string? fx, double k, double t)
     {
-        TextBlock[] all = [Fx1, Fx2, Fx3];
-        if (fx is null) { foreach (var f in all) if (f.Visibility != Visibility.Collapsed) f.Visibility = Visibility.Collapsed; return; }
-        (string Glyph, Color Colour, double X, double Y, double Delay)[] parts = fx switch
-        {
-            "hearts" => [("♥", Color.FromRgb(0xFF, 0x5C, 0x8A), 62, 196, 0), ("♥", Color.FromRgb(0xFF, 0x86, 0xA8), 176, 190, 0.18), ("♥", Color.FromRgb(0xFF, 0x3E, 0x6C), 120, 40, 0.34)],
-            "sparkles" => [("✦", Color.FromRgb(0xFF, 0xD1, 0x4A), 40, 70, 0), ("✦", Color.FromRgb(0x9B, 0x8C, 0xFF), 196, 54, 0.2), ("✧", Color.FromRgb(0xFF, 0xE5, 0x8A), 206, 150, 0.4)],
-            "question" => [("?", Color.FromRgb(0xF5, 0xB7, 0x3B), 186, 30, 0), ("", Colors.Transparent, 0, 0, 0), ("", Colors.Transparent, 0, 0, 0)],
-            _ => [],
-        };
-        for (var i = 0; i < all.Length; i++)
-        {
-            var f = all[i];
-            if (i >= parts.Length || parts[i].Glyph.Length == 0) { f.Visibility = Visibility.Collapsed; continue; }
-            var (glyph, colour, x, y, delay) = parts[i];
-            var q = Math.Clamp((k - delay) / (1 - delay), 0, 1);
-            double dx = 0, dy = 0, opacity, size = 1;
-            switch (fx)
-            {
-                case "hearts": dy = -60 * q; dx = 6 * Math.Sin(q * 9 + i); opacity = q is > 0 and < 1 ? Math.Sin(Math.PI * q) : 0; size = 0.8 + 0.4 * q; break;
-                case "sparkles": opacity = q is > 0 and < 1 ? Math.Abs(Math.Sin(Math.PI * q * 2)) : 0; size = 0.7 + 0.6 * Math.Sin(Math.PI * q); break;
-                default: dy = -4 * Math.Abs(Math.Sin(t * 3)); opacity = 1; break; // question mark bobs
-            }
-            if (f.Text != glyph) f.Text = glyph;
-            if (f.Foreground is not SolidColorBrush b || b.Color != colour) f.Foreground = new SolidColorBrush(colour);
-            Canvas.SetLeft(f, Math.Round(x + dx, 1)); Canvas.SetTop(f, Math.Round(y + dy, 1));
-            f.Opacity = Math.Round(Math.Max(0, opacity), 2);
-            var sz = Math.Round(size, 2);
-            if (f.Tag is not double was || was != sz) { f.Tag = sz; f.RenderTransform = Math.Abs(sz - 1) < 0.02 ? Transform.Identity : new ScaleTransform(sz, sz); } // only when it changes
-            f.Visibility = f.Opacity > 0.01 ? Visibility.Visible : Visibility.Hidden;
-        }
+        if (_actor is not null) { _actor.ShowFx(fx, k, t); fx = null; }
+        CompanionFx.Apply([Fx1, Fx2, Fx3], fx, k, t);
     }
 
     // ---------------- interaction ----------------
