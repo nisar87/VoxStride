@@ -425,6 +425,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     /// <summary>Draws the next frame now (and at full speed) instead of waiting for the slow idle tick.</summary>
     private void WakeAnimation()
     {
+        if (_frame is null) return;                                          // during construction (ApplyLook runs before the timer exists)
         if (_frame.Interval > TimeSpan.FromMilliseconds(40)) _frame.Interval = TimeSpan.FromMilliseconds(40);
     }
 
