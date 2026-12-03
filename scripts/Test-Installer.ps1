@@ -83,7 +83,8 @@ try {
     finally { Remove-Item Env:VOXSTRIDE_FORCE_WARP -ErrorAction SilentlyContinue }
   }
   # Interactive 3D on the real desktop: walk, talk while walking, sit, talk seated, stand, dance, walk home, gesture, sleep, wake
-  foreach ($ch in 'rowan', 'mira', 'aria', 'eden', 'orion') {
+  # the seven official VoxStride Signature characters, plus one third-party character (Rowan) for regression
+  foreach ($ch in 'nova-celestia', 'zara-kitty', 'ayaan-vector', 'kai-scout', 'sage-oracle', 'rehan-regent', 'vela-prism', 'rowan') {
   try {
     $iDir = Join-Path $env:TEMP "voxstride-interactive-$ch"
     $env:VOXSTRIDE_FORCE_WARP = '1'

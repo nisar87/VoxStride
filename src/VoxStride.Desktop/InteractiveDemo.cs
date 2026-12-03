@@ -88,8 +88,15 @@ public partial class App
             (35.2, "quiet", () => window.DemoState(CompanionState.Off)),
             (36, "sleep", () => actor.Behaviour.SleepNow(36)),
             (39, "wake: listening", () => window.DemoState(CompanionState.Listening)),
+            (41, "mic muted: luminous face and accents red, 'mic off' badge", () => actor.SetIndicator(CharacterIndicator.Muted, "demo")),
+            (44, "mic unmuted: original colours", () => actor.SetIndicator(CharacterIndicator.None)),
+            (45, "connection failure: amber badge", () => actor.SetIndicator(CharacterIndicator.Disconnected, "demo: provider unreachable")),
+            (47, "reconnecting", () => actor.SetIndicator(CharacterIndicator.Reconnecting, "demo")),
+            (48.5, "connected again", () => actor.SetIndicator(CharacterIndicator.None)),
+            (49, "Stationary level: a walk request is ignored", () => { Settings.InteractiveMovementLevel = "stationary"; actor.UseSettings(Settings); actor.Behaviour.WalkTo(away, 49); }),
+            (51, "back to Active", () => { Settings.InteractiveMovementLevel = "scripted"; actor.UseSettings(Settings); }),
         };
-        var duration = 42.0;
+        var duration = 52.0;
         var capTop = (int)Math.Max(0, workBottom - 470 * dpi); var capH = (int)(SystemParameters.PrimaryScreenHeight * dpi) - capTop;
         var capW = (int)(SystemParameters.PrimaryScreenWidth * dpi);
         var timeline = new List<object>(); var frameMs = new List<double>();
