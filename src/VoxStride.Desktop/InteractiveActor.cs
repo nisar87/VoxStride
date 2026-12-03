@@ -149,13 +149,18 @@ public sealed class InteractiveActor : IDisposable
         string? text = null; var bg = Colors.Transparent;
         switch (kind)
         {
-            case CharacterIndicator.Muted: text = "🎙\u0338 Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
-            case CharacterIndicator.Disconnected: text = "⚠ Not connected"; bg = Color.FromArgb(0xE6, 0xB0, 0x6A, 0x00); break;
-            case CharacterIndicator.Reconnecting: text = "⟳ Reconnecting…"; bg = Color.FromArgb(0xB4, 0x50, 0x50, 0x60); break;
+            case CharacterIndicator.Muted: text = "\uEC54|Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
+            case CharacterIndicator.Disconnected: text = "\uE7BA|Not connected"; bg = Color.FromArgb(0xE6, 0xB0, 0x6A, 0x00); break;
+            case CharacterIndicator.Reconnecting: text = "\uE72C|Reconnecting…"; bg = Color.FromArgb(0xB4, 0x50, 0x50, 0x60); break;
         }
         _badge.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         if (text is null) return;
-        _badgeText.Text = text;
+        // icon from Windows' own symbol font (mic off, warning, refresh), then the words: symbol + text, not colour alone
+        var parts = text.Split('|');
+        _badgeText.Inlines.Clear();
+        _badgeText.Inlines.Add(new System.Windows.Documents.Run(parts[0]) { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), BaselineAlignment = BaselineAlignment.Center });
+        _badgeText.Inlines.Add(new System.Windows.Documents.Run(" " + parts[1]));
+        text = parts[1];
         _badge.Background = new SolidColorBrush(bg);
         _badge.ToolTip = reason;
         System.Windows.Automation.AutomationProperties.SetName(_badge, reason is null ? text : $"{text}: {reason}");
