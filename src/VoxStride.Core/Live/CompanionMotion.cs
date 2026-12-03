@@ -28,7 +28,7 @@ public sealed record MotionStyle(double Energy = 1.0, double Tempo = 1.0, double
 }
 
 /// <summary>Short body animations played on top of the current state.</summary>
-public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands }
+public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands, HeadTilt, Think }
 
 /// <summary>Everything the window needs to draw one frame. Angles in degrees, positions in drawing units.</summary>
 public readonly record struct CompanionPose
@@ -332,7 +332,16 @@ public sealed class CompanionMotion
                 break;
             case Gesture.Glance:
                 look = new Pt((gp < 0.5 ? -3.5 : 3.5) * env * 1.6, -1);
-                tilt = (gp < 0.5 ? -3 : 3) * env;
+                tilt = (gp < 0.5 ? -5 : 5) * env;
+                break;
+            case Gesture.HeadTilt:                                                       // a curious, friendly tilt to one side
+                tilt = _tiltSide * 17 * env; lean = _tiltSide * 1.5 * env; browL = browR = -2.5 * env; smile = Math.Max(smile, 0.5);
+                look = new Pt(_tiltSide * 1.2 * env, -0.5);
+                break;
+            case Gesture.Think:                                                          // hand to the chin, eyes up and aside
+                targetR = Pt.Lerp(RestR, new Pt(128, 176), env); shapeR = HandShape.Relaxed;
+                targetL = Pt.Lerp(RestL, new Pt(112, 236), env * 0.8);                  // the other arm across the waist
+                tilt = 5 * env; look = new Pt(2.5 * env, -3 * env); browL = -3 * env; smile = Math.Min(smile, 0.3);
                 break;
         }
 
@@ -403,6 +412,24 @@ public sealed class CompanionMotion
         var speed = 0.87 + 0.26 * _rng.NextDouble();
         _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6) / speed;
     }
+
+    /// <summary>An idle gesture chosen by the desktop behaviour for an Interactive 3D character that is not in a conversation
+    /// (wave, stretch, look around, head tilt, celebrate, think). The usual policy applies: cooldowns, the expressive budget,
+    /// never the same idle habit twice running, nothing with reduced motion. True when it started.</summary>
+    public bool PerformIdle(Gesture g, double t)
+    {
+        if (ReducedMotion || g == Gesture.None) return false;
+        var seconds = g switch
+        {
+            Gesture.Wave => 1.8, Gesture.Stretch => 2.2, Gesture.Glance => 2.4, Gesture.HeadTilt => 1.8, Gesture.Think => 3.2,
+            Gesture.Celebrate => 1.4, _ => 1.6,
+        };
+        var end = _gestureEnd;
+        if (g == Gesture.HeadTilt) _tiltSide = _rng.NextDouble() < 0.5 ? -1 : 1;
+        Play(g, t, seconds);
+        return _gestureEnd != end;
+    }
+    private double _tiltSide = 1;
 
     /// <summary>Gesture priorities, cooldowns and state rules (see <see cref="GesturePolicy"/>).</summary>
     public GesturePolicy Policy { get; } = new();

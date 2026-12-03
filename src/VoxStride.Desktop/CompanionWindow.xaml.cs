@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using VoxStride.Contracts;
 using Shape = System.Windows.Shapes.Shape;
 using VoxStride.Core.Live;
+using VoxStride.Core.Avatar;
 
 namespace VoxStride.Desktop;
 
@@ -167,6 +168,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             _actor.SetState(_state, Now);
             UpdateCharacterIndicator(_companion?.MicMuted == true || _classicMuted);
             _actor.SettingsChanged += () => _app.Settings.Save();
+            _actor.GestureRequested += g => { if (_motion.PerformIdle(g, Now)) WakeAnimation(); };
             _actor.Command += c =>
             {
                 if (c == "poke") _motion.OnPoke(Now);
@@ -418,10 +420,14 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             case CaptionSpeaker.User:
                 if (Input.Text.Length == 0) Placeholder.Text = "You: " + c.Text;
                 if (NewPart(ref _userSoFar, c.Text) is { Length: > 0 } heard) { _motion.OnUserText(heard, Now); WakeAnimation(); }
-                if (c.TurnEnded) _userSoFar = "";
+                _heardTurn = c.Text;
+                if (c.TurnEnded) { _userSoFar = ""; _heardTurn = null; TryCharacterCommand(c.Text); }
                 break;
             case CaptionSpeaker.Assistant:
                 var start = _assistantSoFar.Length == 0 || !c.Text.StartsWith(_assistantSoFar, StringComparison.Ordinal);
+                // the user's spoken turn is complete once the reply starts: a movement command in it is done locally now
+                // (spoken captions grow word by word, so "sit down" isn't acted on before "…and open Chrome" could follow)
+                if (start && _heardTurn is { } spoken) { _heardTurn = null; TryCharacterCommand(spoken); }
                 if (NewPart(ref _assistantSoFar, c.Text) is { Length: > 0 } said) { _motion.OnAssistantText(said, start, Now); WakeAnimation(); }
                 if (c.TurnEnded) _assistantSoFar = "";
                 goto case CaptionSpeaker.System;
@@ -921,11 +927,54 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         else if (e.Key == Key.Escape) { Input.Text = ""; e.Handled = true; }
     }
 
+    /// <summary>
+    /// Movement commands for the Interactive 3D character ("come here", "sit down", "stand up", "dance", "stay there",
+    /// "baith jao", "idhar aao"…), handled here without the AI. Returns the acknowledgement, or null when the text is not
+    /// such a command or no 3D character is on screen (the text then goes to the assistant as usual).
+    /// </summary>
+    private string? _heardTurn;
+
+    internal string? TryCharacterCommand(string text)
+    {
+        if (_actor is null) return null;
+        var cmd = CharacterCommands.Parse(text, _actor.Info.DisplayName);
+        if (cmd == CharacterCommand.None) return null;
+        var s = _app.Settings; var now = Now; string? problem = null;
+        var stationaryLevel = s.InteractiveMovementLevel == "stationary";
+        void Paused(bool paused) { if (s.InteractiveStationary == paused) return; s.InteractiveStationary = paused; _actor.UseSettings(s); s.Save(); }
+        switch (cmd)
+        {
+            case CharacterCommand.ComeHere:
+                Paused(false);
+                if (stationaryLevel) problem = "Character movement is set to Stationary. Change it in the character's right-click menu to let it walk.";
+                else _actor.ComeHome(now);
+                break;
+            case CharacterCommand.SitDown: _actor.Behaviour.SitNow(now); break;
+            case CharacterCommand.StandUp: _actor.Behaviour.StandNow(now); break;
+            case CharacterCommand.Dance:
+                if (stationaryLevel || s.InteractiveStationary) problem = "Movement is paused, so no dancing. Say \"move around\" first.";
+                else _actor.Behaviour.DanceNow(now);
+                break;
+            case CharacterCommand.StayThere: Paused(true); break;
+            case CharacterCommand.MoveFreely:
+                Paused(false);
+                if (stationaryLevel) problem = "Character movement is set to Stationary. Change it in the character's right-click menu.";
+                break;
+            case CharacterCommand.Wave: _actor.Behaviour.GestureNow(Gesture.Wave, now); break;
+        }
+        WakeAnimation();
+        var line = problem ?? CharacterCommands.Acknowledge(cmd);
+        Log.Info("interactive", $"character command {cmd} handled locally{(problem is null ? "" : " (not done: movement paused/stationary)")}");
+        ShowStatusNotice(line);
+        return line;
+    }
+
     private async void SendTyped()
     {
         var text = Input.Text.Trim();
         if (text.Length == 0) return;
         Input.Text = "";
+        if (TryCharacterCommand(text) is not null) return;                  // "sit down", "idhar aao"…: done locally, no AI
         if (_app.Host?.CanTalkLive != true) { await _app.ClassicTypedAsync(text); return; }
         if (_companion?.IsOn != true) await _app.StartCompanionAsync();
         if (_companion is { IsOn: true } c && await c.SendTextAsync(text)) return;

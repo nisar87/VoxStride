@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using VoxStride.Contracts;
 using VoxStride.Core.Avatar;
+using VoxStride.Core.Live;
 
 namespace VoxStride.Desktop;
 
@@ -75,6 +76,7 @@ public partial class App
         var steps = new List<(double T, string What, Action A)>
         {
             (2, "walk across the desktop", () => actor.Behaviour.WalkTo(away, 2)),
+            (4.8, "idle gesture: head tilt", () => actor.Behaviour.GestureNow(Gesture.HeadTilt, 4.8)),
             (7.6, "sit down (away from home)", () => actor.Behaviour.SitNow(7.6)),
             (10.5, "stand up", () => actor.Behaviour.StandNow(10.5)),
             (12.5, "dance", () => actor.Behaviour.DanceNow(12.5)),
@@ -83,7 +85,7 @@ public partial class App
             (26, "speaking with gestures at home", () => window.DemoState(CompanionState.Speaking)),
             (27.5, "gesture", () => window.DemoPoke()),
             (30, "conversation over", () => window.DemoState(CompanionState.Off)),
-            (30.5, "sit down at home", () => actor.Behaviour.SitNow(30.5)),
+            (30.5, "typed command 'baith jao': sits down at home (local, no AI)", () => report["command:baith jao"] = window.TryCharacterCommand("baith jao")),
             (32.5, "speaking seated", () => window.DemoState(CompanionState.Speaking)),
             (35.2, "quiet", () => window.DemoState(CompanionState.Off)),
             (36, "sleep", () => actor.Behaviour.SleepNow(36)),
@@ -95,8 +97,11 @@ public partial class App
             (48.5, "connected again", () => actor.SetIndicator(CharacterIndicator.None)),
             (49, "Stationary level: a walk request is ignored", () => { Settings.InteractiveMovementLevel = "stationary"; actor.UseSettings(Settings); actor.Behaviour.WalkTo(away, 49); }),
             (51, "back to Active", () => { Settings.InteractiveMovementLevel = "scripted"; actor.UseSettings(Settings); }),
+            (51.5, "idle gesture: think", () => actor.Behaviour.GestureNow(Gesture.Think, 51.5)),
+            (55, "spoken command 'naacho': dances (local, no AI)", () => report["command:naacho"] = window.TryCharacterCommand("naacho")),
+            (60, "command 'idhar aao': comes home", () => report["command:idhar aao"] = window.TryCharacterCommand("idhar aao")),
         };
-        var duration = 52.0;
+        var duration = 63.0;
         var capTop = (int)Math.Max(0, workBottom - 470 * dpi); var capH = (int)(SystemParameters.PrimaryScreenHeight * dpi) - capTop;
         var capW = (int)(SystemParameters.PrimaryScreenWidth * dpi);
         var timeline = new List<object>(); var frameMs = new List<double>();

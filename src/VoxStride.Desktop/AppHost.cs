@@ -459,6 +459,7 @@ public sealed class AppHost : IAsyncDisposable
             UserName = Settings.UserName,
             AssistantName = ActiveCharacter.Name(Settings),   // an imported Interactive 3D character talks under the name the user gave it
             Personality = Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings),
+            CharacterMoves = Settings.CharacterMode == "interactive",
             Memory = Memory.AsPrompt,
             ScreenForComments = Settings.LiveScreenComments && Settings.ScreenCapture == Core.Policy.ScreenCapturePolicy.WhenNeeded
                 ? async ct => await UiAutomation.CaptureScreenAsync(ct) is { } shot ? (shot.Image, shot.MimeType) : null

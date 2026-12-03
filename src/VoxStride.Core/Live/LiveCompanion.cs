@@ -28,6 +28,8 @@ public sealed record LiveOptions
     /// <summary>The character's name ("Nova", "Ayaan"…); it is still VoxStride.</summary>
     public string? AssistantName { get; init; }
     public string? Personality { get; init; }
+    /// <summary>The character on screen walks, sits and dances when asked (Interactive 3D): the app does it locally.</summary>
+    public bool CharacterMoves { get; init; }
     public Func<string>? Memory { get; init; }
     /// <summary>Every so often, show the model the screen and let it comment if something is interesting (opt-in).</summary>
     public Func<CancellationToken, Task<(byte[] Image, string Mime)?>>? ScreenForComments { get; init; }
@@ -233,6 +235,8 @@ public sealed class LiveCompanion : IAsyncDisposable
         You are {(o.AssistantName is { Length: > 0 } an ? an + ", the VoxStride companion" : "VoxStride")}, a companion who lives on the user's Windows PC and talks with them by voice, like a good friend sitting next to them.
         {(o.UserName is { Length: > 0 } n ? $"The user's name is {n}." : "")}
         {(o.Personality is { Length: > 0 } p ? "Your personality: " + p : "Personality: friendly, curious, a little playful, encouraging; you enjoy chatting and helping.")}
+
+        {(o.CharacterMoves ? "You have a body on the user's screen. When they ask you to come here, sit down, stand up, dance, wave, stay there or move around (in English or Urdu), the app moves you by itself: just acknowledge it in a few friendly words and never call a tool for it." : "")}
 
         How to talk:
         - Speak naturally and briefly, like a real conversation: usually one to three sentences, then let them talk. Never read out lists, file paths, IDs or URLs unless asked.

@@ -31,7 +31,7 @@ public sealed class InteractiveActor : IDisposable
     private readonly HumanoidClipPlayer _player;
     private readonly DesktopBehaviour _behaviour;
     private readonly Window _win;
-    private readonly float _bodyHeight;
+    private readonly float _bodyHeight, _standDrop, _seatDrop;
     private IntPtr _hwnd;
     private double _last = -1, _lastMonitors = -100, _dragStartX, _dragFeetX;
     private Point _dragCursor;
@@ -47,6 +47,8 @@ public sealed class InteractiveActor : IDisposable
     public long FramesDrawn { get; private set; }
     /// <summary>Raised when the user changes a movement control from the character's own menu (the app saves settings).</summary>
     public event Action? SettingsChanged;
+    /// <summary>Raised when the desktop behaviour starts a small idle gesture (the window's gesture system plays it).</summary>
+    public event Action<Gesture>? GestureRequested;
     /// <summary>Raised when the user asks to open the companion or the gallery from the character's menu.</summary>
     public event Action<string>? Command;
 
@@ -55,6 +57,9 @@ public sealed class InteractiveActor : IDisposable
         Info = info; _cine = cine; _lib = lib;
         _player = new HumanoidClipPlayer(cine.Model);
         _bodyHeight = _player.HipHeight / 0.53f;
+        // the seat lift is measured between the sitting clip's standing start and its seated pose (metres for this character)
+        _standDrop = -(lib[DesktopBehaviour.SitDown]?.Hips[0].Y ?? 0) * _player.HipHeight;
+        _seatDrop = -(lib[DesktopBehaviour.Sit]?.Hips[0].Y ?? 0) * _player.HipHeight;
         var clips = lib.Clips.ToDictionary(kv => kv.Key, kv => (kv.Value.Duration, (double)kv.Value.Speed));
         _behaviour = new DesktopBehaviour(Settings(s), clips, Environment.TickCount);
         _quality = CinematicCharacter.QualityFor(s.CinematicQuality, cine.Info.Software);
@@ -183,7 +188,8 @@ public sealed class InteractiveActor : IDisposable
         if (t - _lastMonitors > 5) { _behaviour.SetMonitors(Monitors()); _lastMonitors = t; }
         var f = _behaviour.Update(t, dt);
         LastFrame = f;
-        if (_lib[f.Clip] is { } clip && !ReferenceEquals(clip, _player.Current)) _player.Play(clip, f.Activity == DesktopActivity.Walking ? 0.3 : 0.4);
+        if (f.Gesture != Gesture.None) GestureRequested?.Invoke(f.Gesture);
+        if (_lib[f.Clip] is { } clip && !ReferenceEquals(clip, _player.Current)) _player.Play(clip, f.Clip == DesktopBehaviour.Walk ? 0.3 : 0.4);   // into the walk matches the 0.3 s step ease-in
         // "Disable idle animations": the idle loop holds still (blinking, lip-sync and expressions still run)
         var still = !_behaviour.Settings.IdleAnimations && f.Activity is DesktopActivity.Standing or DesktopActivity.Sitting or DesktopActivity.Sleeping && _player.Current is { Loop: true };
         _player.Update(still ? 0 : dt);
@@ -203,7 +209,7 @@ public sealed class InteractiveActor : IDisposable
         var wPx = (int)Math.Round(hPx * 0.72);
         var pxPerM = hPx / (_bodyHeight * 1.12);
         var drop = Math.Max(0, -clipPose.HipsOffset.Y);
-        var sit = Math.Clamp(drop / (0.3 * _player.HipHeight), 0, 1);
+        var sit = DesktopBehaviour.SeatBlend(f.Activity, drop, _standDrop, _seatDrop);
         var seat = Math.Max(0, _player.HipHeight - drop - 0.12 * _player.HipHeight);
         var feetY = f.FeetY + sit * seat * pxPerM;
         var x = _dragging ? _rect.X : (int)Math.Round(f.FeetX - wPx / 2.0);

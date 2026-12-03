@@ -17,14 +17,14 @@ public sealed class GesturePolicy
         Gesture.Giggle or Gesture.HeartHands => 2,                                     // emotional reactions
         Gesture.Wave => 2,                                                             // greeting
         Gesture.Nod => 1,                                                              // acknowledgement
-        _ => 0,                                                                        // idle habits: Yawn, Stretch, Glance
+        _ => 0,                                                                        // idle habits: Yawn, Stretch, Glance, HeadTilt, Think
     };
 
     public static double Cooldown(Gesture g) => g switch
     {
         Gesture.Wave => 20, Gesture.Celebrate or Gesture.ThumbsUp or Gesture.Hop => 5, Gesture.Shrug => 5,
         Gesture.Giggle => 4, Gesture.HeartHands => 8, Gesture.Nod => 1.2,
-        Gesture.Yawn => 120, Gesture.Stretch or Gesture.Glance => 20, _ => 0,
+        Gesture.Yawn => 120, Gesture.Stretch or Gesture.Glance => 20, Gesture.HeadTilt => 15, Gesture.Think => 25, _ => 0,
     };
 
     private readonly Dictionary<Gesture, double> _lastStart = [];

@@ -126,7 +126,9 @@ public partial class App
         h.Conversation.StateChanged += s => Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassic(s, s == AgentState.Speaking ? lastReply : null); });
         h.Conversation.TranscriptChanged += (f, i) => Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassicHeard((f + " " + i).Trim()); });
         h.Events.Published += ev => { if (ev.State == AgentState.Speaking && ev.Message is { Length: > 0 } m && ev.Phase is not ("draft" or "waiting")) { lastReply = m; Dispatcher.BeginInvoke(() => { if (Companion is null) _companionWindow?.ShowClassic(AgentState.Speaking, m); }); } };
-        h.Conversation.StateChanged += s => { if (s == AgentState.Committed) Dispatcher.BeginInvoke(DismissTaskCue); };   // a new turn: old task news is seen
+        h.Conversation.StateChanged += s => { if (s == AgentState.Committed) Dispatcher.BeginInvoke(DismissTaskCue); };
+        // Classic voice: a committed "sit down" / "idhar aao" moves the 3D character locally instead of starting a task
+        h.Conversation.LocalCommand = text => Dispatcher.Invoke(() => _companionWindow?.TryCharacterCommand(text));   // a new turn: old task news is seen
         h.LiveApprovals.Asking += q => Dispatcher.BeginInvoke(() => _companionWindow?.ShowQuestion(q.Title + " Say yes or no."));
         h.LiveApprovals.Answered += _ => Dispatcher.BeginInvoke(() => _companionWindow?.ClearQuestion());
         if (!Settings.LiveMode) { Log.Info("live", "live mode is off in settings"); return; }

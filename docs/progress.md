@@ -9,6 +9,29 @@ Some items **can't be verified by automation**: they need the owner's physical P
 
 This is **not** a claim that everything has been verified on a physical PC.
 
+## Interactive 3D, Signature collection (3 December 2026, CI test builds only, no release)
+- **M7 movement defects** (found in the real-desktop recordings of run 47139644993 and in offline foot measurements on all
+  seven Signature models): the whole character sank about 19 px into the taskbar while standing and bobbed while walking
+  (the hips drop was read as "sitting"); it turned on the spot with planted feet (180° in 0.35 s); it stopped dead
+  mid-stride; it kept a side-on facing when dropped mid-walk; and a walk request while seated was lost. Fixed in the shared
+  engine: the seat lift only applies while sitting down, seated, asleep or standing up (`DesktopBehaviour.SeatBlend`);
+  the window moves at the clip pace × sin(facing), so walking starts during the turn, a U-turn slows through zero and a
+  stop is timed to land exactly on the goal while turning to the user. Tests: `MovementQualityTests` (7).
+  Measured walk: stance-foot speed 0.85–1.06 m/s against a window pace of 0.96 m/s (Nova), so about ±10 % slip within a
+  step remains. **Not fixed (model data):** seated, the long coat panels of Rehan, Sage and Nova follow the thighs as rigid
+  plates; that needs re-weighting in the model files, which stay unchanged.
+- **M4 animation variety** (owner chose "both"): standing idle on the desktop, each character now waves, stretches, looks
+  around, tilts its head, thinks (hand to chin) or celebrates in its own proportions (`BehaviourProfile.Gestures`),
+  through the shared procedural gesture system. More often on Energetic, rarer on Relaxed, none when Stationary, with idle
+  animations off, during a conversation or with reduced motion. Tests: `IdleGestureTests` (5). CC0 clips for these will
+  replace the procedural ones once the owner downloads UAL2 Standard / KayKit animations (blocked from the cloud session).
+- **Movement by voice, locally (no AI):** "come here", "sit down", "stand up", "dance", "stay there", "move around", "wave",
+  in English, Roman Urdu ("idhar aao", "baith jao", "khade ho jao", "naacho", "wahin raho") and Urdu script
+  (`CharacterCommands`). Only a whole short utterance counts ("sit down and write a letter" and "stop" still go to the
+  assistant). Typed text, Live speech (acted on when the reply starts) and Classic voice commits
+  (`ConversationCoordinator.LocalCommand`). Requests made during a conversation hold (no pull back home) until "come here"
+  or the conversation ends. Tests: `CharacterCommandTests` (33). The real-desktop demo now records them.
+
 ## In progress on `feature/cinematic` → `main`: Cinematic Intelligence (not released)
 Report: [VoxStride_Cinematic_Intelligence_Edition.md](VoxStride_Cinematic_Intelligence_Edition.md).
 - A real-time 3D character core (validated VRM 1.0 loader, IK, constraints, spring bones, expressions, visemes) and a Direct3D 11 renderer. The 3D character is verified on CI (WARP) in every state, in rotation, with real alpha over desktop windows, and in the floating companion.

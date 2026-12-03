@@ -88,6 +88,9 @@ public sealed class ConversationCoordinator : IAsyncDisposable
     public event Action<string, string>? TranscriptChanged; // (final, interim)
     public event Action<string>? Notice;
     public event Action<CommandEnvelope>? Committed;
+    /// <summary>Local handler tried on a committed utterance before the run (e.g. "sit down" for the on-screen character):
+    /// returns the line to say when it handled the utterance itself, or null to run it as usual. Runs only after a commit.</summary>
+    public Func<string, string?>? LocalCommand { get; set; }
 
     public ConversationCoordinator(ISpeechRecognizer recognizer, ISpeechSynthesizer? speech, ICommandSink sink, ControlPhraseDetector control, CoordinatorOptions options, TimeProvider time)
     {
@@ -474,7 +477,12 @@ public sealed class ConversationCoordinator : IAsyncDisposable
         _ = Task.Run(async () =>
         {
             RunSummary summary;
-            try { summary = await _sink.RunAsync(envelope, _life.Token).ConfigureAwait(false); }
+            try
+            {
+                string? local = null;
+                try { local = LocalCommand?.Invoke(text); } catch (Exception ex) { Log.Warn("voice", "local command handler failed", ex); }
+                summary = local is not null ? new RunSummary(true, local) : await _sink.RunAsync(envelope, _life.Token).ConfigureAwait(false);
+            }
             catch (Exception ex) { Log.Error("voice", "run threw", ex); summary = new RunSummary(false, "The task failed: " + ex.Message); }
             lock (_context)
             {
