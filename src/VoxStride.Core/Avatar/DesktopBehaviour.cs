@@ -16,9 +16,46 @@ public readonly record struct DesktopMonitor(double Left, double Top, double Wid
 
 public enum DesktopActivity { Standing, Turning, Walking, SittingDown, Sitting, StandingUp, Dancing, Sleeping }
 
+/// <summary>How much a character does on its own (Appearance and the character's right-click menu). Energetic means more
+/// natural activity, never faster playback.</summary>
+public enum MovementLevel { Stationary, Relaxed, Active, Energetic }
+
+/// <summary>A character's behavioural personality for the shared engine: how it likes to spend idle time (weights for
+/// walking, sitting and dancing) and its pace (gap between ideas ×). No per-character code.</summary>
+public sealed record BehaviourProfile(string Name, double Walk, double Sit, double Dance, double Pace)
+{
+    public static readonly BehaviourProfile Default = new("default", 0.55, 0.30, 0.15, 1.0);
+    private static readonly Dictionary<string, BehaviourProfile> Known = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["graceful"] = new("graceful", 0.45, 0.30, 0.25, 1.0),     // Nova: graceful, expressive
+        ["playful"] = new("playful", 0.40, 0.15, 0.45, 0.8),       // Zara: cheerful, playful
+        ["confident"] = new("confident", 0.55, 0.30, 0.15, 1.1),   // Ayaan: confident, professional
+        ["energetic"] = new("energetic", 0.60, 0.10, 0.30, 0.7),   // Kai: adventurous, energetic
+        ["calm"] = new("calm", 0.25, 0.65, 0.10, 1.4),             // Sage: elegant, calm, thoughtful
+        ["composed"] = new("composed", 0.40, 0.50, 0.10, 1.25),    // Rehan: composed, sophisticated
+        ["curious"] = new("curious", 0.55, 0.20, 0.25, 0.85),      // Vela: friendly, curious
+    };
+    public static BehaviourProfile For(string? name) => name is not null && Known.TryGetValue(name, out var p) ? p : Default;
+
+    /// <summary>Wander frequency (0 = never … 1 = lively) for a movement level.</summary>
+    public static double Frequency(MovementLevel level) => level switch
+    {
+        MovementLevel.Stationary => 0, MovementLevel.Relaxed => 0.15, MovementLevel.Energetic => 0.85, _ => 0.4,
+    };
+
+    public static MovementLevel ParseLevel(string? s) => s?.Trim().ToLowerInvariant() switch
+    {
+        "stationary" => MovementLevel.Stationary, "relaxed" => MovementLevel.Relaxed, "energetic" => MovementLevel.Energetic, _ => MovementLevel.Active,
+    };
+}
+
 /// <summary>User controls (Appearance → On your desktop). Movement frequency 0 = never wanders, 1 = lively.</summary>
 public sealed record DesktopBehaviourSettings
 {
+    public MovementLevel Level { get; init; } = MovementLevel.Active;
+    public BehaviourProfile Profile { get; init; } = BehaviourProfile.Default;
+    /// <summary>False = an almost completely still character (no idle body animation; blinking, lip-sync and expressions stay).</summary>
+    public bool IdleAnimations { get; init; } = true;
     public bool Interactive { get; init; } = true;
     public bool Stationary { get; init; }
     public double MoveFrequency { get; init; } = 0.4;
@@ -75,6 +112,7 @@ public sealed class DesktopBehaviour
     public void SetSettings(DesktopBehaviourSettings s)
     {
         _s = s;
+        if (double.IsPositiveInfinity(_nextIdea) && s.MoveFrequency > 0) _nextIdea = 0;   // a livelier level starts now, not after a restart
         if ((!s.Interactive || s.Stationary) && _act is DesktopActivity.Walking or DesktopActivity.Turning or DesktopActivity.Dancing) Begin(DesktopActivity.Standing, 0);
     }
 
@@ -139,8 +177,10 @@ public sealed class DesktopBehaviour
                 if (Math.Sign(Home() - _x) == Math.Sign(_target - _x)) _target = Home();   // same direction: keep walking, new goal
                 else GoTo(Home(), now);                                                  // turn round
             }
-            if (!canMove && _act is DesktopActivity.Walking or DesktopActivity.Turning) Begin(DesktopActivity.Standing, now);
         }
+        // stationary or paused takes effect at once: no walking or dancing continues
+        if (!canMove && _act is DesktopActivity.Walking or DesktopActivity.Turning) { _yaw = 0; Begin(DesktopActivity.Standing, now); }
+        if (_act is DesktopActivity.Dancing && (_s.Stationary || _s.Level == MovementLevel.Stationary)) Begin(DesktopActivity.Standing, now);
 
         switch (_act)
         {
@@ -170,6 +210,9 @@ public sealed class DesktopBehaviour
             case DesktopActivity.Sitting when _conversation && canMove && Math.Abs(_x - Home()) > hipPx * 0.4:
                 Begin(DesktopActivity.StandingUp, now);
                 break;
+            case DesktopActivity.Sleeping when _conversation || _userBusy:
+                Begin(DesktopActivity.Sitting, now);                          // attentive at once when the user turns to it
+                break;
             case DesktopActivity.Sitting when !_conversation && now - _quietSince > _s.SleepAfterSeconds:
                 Begin(DesktopActivity.Sleeping, now);
                 break;
@@ -192,8 +235,9 @@ public sealed class DesktopBehaviour
             DesktopActivity.Dancing => Dance,
             _ => _conversation ? Talk : Idle,
         };
-        // arms: the conversation gestures (wave, thumbs-up, celebrate, talking hands) only while standing still
-        var armsTarget = _act is DesktopActivity.Standing or DesktopActivity.Turning ? 1f : 0f;
+        // arms: the conversation gestures (wave, thumbs-up, celebrate, talking hands) only while standing still; a stationary
+        // character keeps only small talking hands (no unnecessary body gestures)
+        var armsTarget = _act is DesktopActivity.Standing or DesktopActivity.Turning ? (_s.Level == MovementLevel.Stationary ? 0.35f : 1f) : 0f;
         _arms += (armsTarget - _arms) * (float)Math.Min(1, dt / 0.3);
         var lo = _s.Bounds?.Left ?? m.Left; var hi = _s.Bounds?.Right ?? m.Right;
         _x = Math.Clamp(_x, lo + hipPx * 0.5, Math.Max(lo + hipPx * 0.5, hi - hipPx * 0.5));
@@ -204,17 +248,22 @@ public sealed class DesktopBehaviour
     private void Idea(double now, double hipPx, bool canMove)
     {
         var f = Math.Clamp(_s.MoveFrequency, 0, 1);
-        _nextIdea = now + (f <= 0 ? double.PositiveInfinity : 25 + 60 * (1 - f) + _rng.NextDouble() * 30);
+        var p = _s.Profile;
+        _nextIdea = now + (f <= 0 ? double.PositiveInfinity : (25 + 60 * (1 - f) + _rng.NextDouble() * 30) * p.Pace);
         if (f <= 0) return;                                                   // never wanders: no spontaneous walking, sitting or dancing
         if (now - _quietSince > _s.SleepAfterSeconds) { Begin(DesktopActivity.SittingDown, now); return; }
-        var roll = _rng.NextDouble();
-        if (canMove && roll < 0.55)
+        // the character's own taste (profile) shaped by the level: Relaxed rarely walks and never dances, Energetic dances more
+        var walk = canMove ? p.Walk * _s.Level switch { MovementLevel.Relaxed => 0.4, MovementLevel.Energetic => 1.2, _ => 1.0 } : 0;
+        var dance = _userBusy ? 0 : p.Dance * _s.Level switch { MovementLevel.Relaxed => 0, MovementLevel.Energetic => 1.6, _ => 1.0 };
+        var sit = p.Sit;
+        var roll = _rng.NextDouble() * (walk + sit + dance);
+        if (roll < walk)
         {
             var m = _monitors[_mon]; var lo = Math.Max(m.Left, _s.Bounds?.Left ?? m.Left) + hipPx; var hi = Math.Min(m.Right, _s.Bounds?.Right ?? m.Right) - hipPx;
             if (hi > lo) GoTo(lo + _rng.NextDouble() * (hi - lo), now);
         }
-        else if (roll < 0.85) Begin(DesktopActivity.SittingDown, now);
-        else if (!_userBusy) Begin(DesktopActivity.Dancing, now);
+        else if (roll < walk + sit) Begin(DesktopActivity.SittingDown, now);
+        else if (dance > 0) Begin(DesktopActivity.Dancing, now);
     }
 
     private void GoTo(double x, double now)

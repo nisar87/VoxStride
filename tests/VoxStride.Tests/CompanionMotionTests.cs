@@ -104,13 +104,13 @@ public sealed class CompanionMotionTests
     }
 
     [Fact]
-    public void ItFallsAsleepWhenOffForAMinute()
+    public void ItRestsWithoutFloatingSymbolsWhenOffForAMinute()
     {
         var m = new CompanionMotion();
         m.OnState(CompanionState.Listening, 0);
         m.OnState(CompanionState.Off, 1);
         var p = Run(m, 60, 62);
-        Assert.Equal("zzz", p.Fx);
+        Assert.Null(p.Fx);                                      // no Zzz (removed 2026-12-03): eyes closed, relaxed posture only
         Assert.Equal(0, p.Lid);
         Assert.False(m.IsAnimating(62.1), "sleeping must not need smooth (CPU-heavy) drawing");
         m.OnState(CompanionState.Listening, 63);                // wakes up and waves

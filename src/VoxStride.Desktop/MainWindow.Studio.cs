@@ -258,6 +258,8 @@ public partial class MainWindow
         s.CompanionAlwaysOnTop = OnTopBox.IsChecked == true;
         s.CompanionShowsTaskTitles = TaskTitlesBox.IsChecked == true;
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
+        s.InteractiveMovementLevel = (MovementLevelBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "active";
+        s.InteractiveIdleAnimations = IdleAnimationsBox.IsChecked == true;
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.InteractiveCharacter = _galleryButtons.FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
         s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : "classic";
@@ -289,6 +291,8 @@ public partial class MainWindow
         ModeInteractive.IsChecked = s.CharacterMode == "interactive";
         BuildInteractiveGallery(s);
         QualityBox.SelectedItem = QualityBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CinematicQuality) ?? QualityBox.Items[0];
+        MovementLevelBox.SelectedItem = MovementLevelBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.InteractiveMovementLevel) ?? MovementLevelBox.Items[2];
+        IdleAnimationsBox.IsChecked = s.InteractiveIdleAnimations;
         _lastQuality = s.CinematicQuality;
         ModeStatus.Text = _app.CinematicStatusText();
         // previews are rebuilt in the new style next time they're shown

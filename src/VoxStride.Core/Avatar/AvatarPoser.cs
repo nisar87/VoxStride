@@ -305,6 +305,14 @@ public sealed class AvatarPoser
 
     private readonly List<(AvatarExpression E, float W)> _matExprs = [];
 
+    /// <summary>Status tint for luminous (emissive) parts only, e.g. a digital face and light accents turning red while the
+    /// microphone is muted. Base colours (skin, cloth) are never changed. Amount 0 = original colours.</summary>
+    public Vector3 EmissiveTint { get; set; } = new(1f, 0.13f, 0.1f);
+    public float EmissiveTintAmount { get; set; }
+
+    /// <summary>True when the model has luminous parts to carry a status colour (a digital face or light accents).</summary>
+    public bool HasLuminousParts => Model.Materials.Any(m => MathF.Max(m.Emissive.X, MathF.Max(m.Emissive.Y, m.Emissive.Z)) > 0.05f);
+
     private void ResetMaterials()
     {
         for (var i = 0; i < MaterialStates.Length; i++)
@@ -338,10 +346,13 @@ public sealed class AvatarPoser
                 st.UvST += new Vector4((b.Scale.X - 1) * w, (b.Scale.Y - 1) * w, b.Offset.X * w, b.Offset.Y * w);
             }
         }
+        var tint = Math.Clamp(EmissiveTintAmount, 0, 1);
         for (var i = 0; i < MaterialStates.Length; i++)
         {
             ref var st = ref MaterialStates[i];
             st.BaseColor = Vector4.Clamp(st.BaseColor, Vector4.Zero, new Vector4(float.MaxValue));
+            var glow = MathF.Max(st.Emissive.X, MathF.Max(st.Emissive.Y, st.Emissive.Z));
+            if (tint > 0 && glow > 0.05f) st.Emissive = Vector3.Lerp(st.Emissive, EmissiveTint * glow, tint);   // same brightness, status colour
         }
     }
 

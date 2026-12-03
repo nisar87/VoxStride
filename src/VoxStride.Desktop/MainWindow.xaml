@@ -628,6 +628,16 @@
                                     <ComboBoxItem Tag="high" Content="High: 60 fps while active, sharper" />
                                 </ComboBox>
                             </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Text="Character movement" Width="150" VerticalAlignment="Center" />
+                                <ComboBox x:Name="MovementLevelBox" Width="300" AutomationProperties.Name="Character movement">
+                                    <ComboBoxItem Tag="stationary" Content="Stationary: stays where you put it" />
+                                    <ComboBoxItem Tag="relaxed" Content="Relaxed: gentle and infrequent" />
+                                    <ComboBoxItem Tag="active" Content="Active: natural and regular (default)" />
+                                    <ComboBoxItem Tag="energetic" Content="Energetic: more walking, gestures and dancing" />
+                                </ComboBox>
+                            </StackPanel>
+                            <CheckBox x:Name="IdleAnimationsBox" Content="Idle animations (turn off for an almost still character)" Margin="0,8,0,0" />
                             <TextBlock x:Name="ModeStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>

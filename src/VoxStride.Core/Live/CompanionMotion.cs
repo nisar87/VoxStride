@@ -57,7 +57,7 @@ public readonly record struct CompanionPose
     public double HairSway { get; init; }     // degrees: hair follows head movement with a little lag
     public double BrowTiltL { get; init; }    // degrees: positive lifts the inner end (worried, sad)
     public double BrowTiltR { get; init; }
-    public string? Fx { get; init; }          // "hearts", "sparkles", "zzz", "question" or null
+    public string? Fx { get; init; }          // "hearts", "sparkles", "question" or null
     public double FxProgress { get; init; }   // 0..1 for rising effects
     public Gesture Gesture { get; init; }
     public Mood Mood { get; init; }
@@ -115,7 +115,7 @@ public sealed class CompanionMotion
     public Mood CurrentMood(double t) => t < _moodUntil ? _mood : Mood.Neutral;
 
     /// <summary>True while something moves, so the window draws smoothly; false when the character is at rest.</summary>
-    public bool IsAnimating(double t) => t < _gestureEnd || (t < _fxEnd && _fx != "zzz") || t < _typingUntil || t < _moodUntil
+    public bool IsAnimating(double t) => t < _gestureEnd || t < _fxEnd || t < _typingUntil || t < _moodUntil
         || _state is CompanionState.Hearing or CompanionState.Speaking or CompanionState.Thinking or CompanionState.Working or CompanionState.AwaitingYes
         || Distance(_handL, RestL) > 0.5 || Distance(_handR, RestR) > 0.5 || Math.Abs(_sway) > 0.05;
 
@@ -270,8 +270,8 @@ public sealed class CompanionMotion
                 look = new Pt(3 * Math.Sin(t * 2), -2);
                 break;
         }
-        if (asleep) { lid = 0; tilt = 8; nod = 4; smile = 0.15; _fx = "zzz"; _fxStart = _stateSince + 60; _fxEnd = double.MaxValue; }
-        else if (_fx == "zzz") { _fx = null; _fxEnd = 0; }
+        // resting after a long quiet time: relaxed posture, eyes gently closed, no floating symbols (owner decision 2026-12-03)
+        if (asleep) { lid = 0; tilt = 8; nod = 4; smile = 0.15; }
 
         // ---- the mood colours the face ----
         switch (mood)

@@ -63,8 +63,19 @@ public sealed class InteractiveActor : IDisposable
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false,
             Topmost = true, ResizeMode = ResizeMode.NoResize, ShowActivated = false, Title = $"VoxStride — {info.DisplayName}",
-            Width = 10, Height = 10, Left = -10000, Top = -10000, Content = cine.View, Focusable = false,
+            Width = 10, Height = 10, Left = -10000, Top = -10000, Focusable = false,
         };
+        // status badge above the head: symbol + text (not colour alone); never takes the mouse
+        _badgeText = new TextBlock { Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold };
+        _badge = new Border
+        {
+            Child = _badgeText, CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 2, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+        };
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(_badge, System.Windows.Automation.AutomationLiveSetting.Polite);
+        var root = new Grid();
+        root.Children.Add(cine.View); root.Children.Add(_badge);
+        _win.Content = root;
         AutomationPropertiesHelper(info);
         _win.SourceInitialized += (_, _) =>
         {
@@ -107,9 +118,13 @@ public sealed class InteractiveActor : IDisposable
         }
     }
 
-    private static DesktopBehaviourSettings Settings(AppSettings s) => new()
+    private DesktopBehaviourSettings Settings(AppSettings s) => new()
     {
-        Interactive = s.InteractiveBehaviour, Stationary = s.InteractiveStationary, MoveFrequency = Math.Clamp(s.InteractiveMoveFrequency, 0, 1),
+        Interactive = s.InteractiveBehaviour,
+        Level = BehaviourProfile.ParseLevel(s.InteractiveMovementLevel),
+        Stationary = s.InteractiveStationary || s.InteractiveMovementLevel == "stationary",
+        MoveFrequency = s.InteractiveMovementLevel == "scripted" ? 0 : BehaviourProfile.Frequency(BehaviourProfile.ParseLevel(s.InteractiveMovementLevel)),
+        Profile = BehaviourProfile.For(Info.Behaviour), IdleAnimations = s.InteractiveIdleAnimations,
         SizeDip = Math.Clamp(s.InteractiveSize, 160, 700) / 1.12, HomeX = s.InteractiveHomeX ?? double.NaN,   // body = 1/1.12 of the window (FullBodyView)
     };
 
@@ -120,6 +135,31 @@ public sealed class InteractiveActor : IDisposable
     }
 
     public void SetState(CompanionState state, double now) => _behaviour.SetState(state, now);
+
+    private readonly Border _badge;
+    private readonly TextBlock _badgeText;
+    private float _tintTarget;
+
+    /// <summary>Microphone / connection status shown on the character, from the real app state: muted = the digital face and
+    /// light accents turn red (skin and cloth never change) plus a "mic off" badge; not connected = amber badge with the
+    /// reason; reconnecting = a quiet badge. None = original colours.</summary>
+    public void SetIndicator(CharacterIndicator kind, string? reason = null)
+    {
+        _tintTarget = kind == CharacterIndicator.Muted && _cine.HasLuminousParts ? 1f : 0f;
+        string? text = null; var bg = Colors.Transparent;
+        switch (kind)
+        {
+            case CharacterIndicator.Muted: text = "🎙\u0338 Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
+            case CharacterIndicator.Disconnected: text = "⚠ Not connected"; bg = Color.FromArgb(0xE6, 0xB0, 0x6A, 0x00); break;
+            case CharacterIndicator.Reconnecting: text = "⟳ Reconnecting…"; bg = Color.FromArgb(0xB4, 0x50, 0x50, 0x60); break;
+        }
+        _badge.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        if (text is null) return;
+        _badgeText.Text = text;
+        _badge.Background = new SolidColorBrush(bg);
+        _badge.ToolTip = reason;
+        System.Windows.Automation.AutomationProperties.SetName(_badge, reason is null ? text : $"{text}: {reason}");
+    }
     public void ComeHome(double now) => _behaviour.ComeHome(now);
     public void SetUserBusy(bool busy) => _behaviour.SetUserBusy(busy);
     /// <summary>For QA scripts (demo recordings): drop the character at a position as if the user dragged it there.</summary>
@@ -139,9 +179,12 @@ public sealed class InteractiveActor : IDisposable
         var f = _behaviour.Update(t, dt);
         LastFrame = f;
         if (_lib[f.Clip] is { } clip && !ReferenceEquals(clip, _player.Current)) _player.Play(clip, f.Activity == DesktopActivity.Walking ? 0.3 : 0.4);
-        _player.Update(dt);
+        // "Disable idle animations": the idle loop holds still (blinking, lip-sync and expressions still run)
+        var still = !_behaviour.Settings.IdleAnimations && f.Activity is DesktopActivity.Standing or DesktopActivity.Sitting or DesktopActivity.Sleeping && _player.Current is { Loop: true };
+        _player.Update(still ? 0 : dt);
         var clipPose = new AvatarRigPose(); _player.Apply(clipPose);
         var sleepyBlink = f.Sleepy ? 1f : blink;
+        _cine.StatusTint += (_tintTarget - _cine.StatusTint) * (float)Math.Min(1, dt / 0.25);   // a short fade, no flashing
         var mixed = HumanoidMotionMixer.Compose(clipPose, _cine.ProceduralPose(pose, t, sleepyBlink, intensity), f.ArmsProcedural);
         // facing: the whole body turns about the hips (+90° = toward the screen's right), hips offset turns with it
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(f.FacingYawDeg * Math.PI / 180));
@@ -213,18 +256,29 @@ public sealed class InteractiveActor : IDisposable
         var menu = new ContextMenu();
         void Add(string header, Action a, bool check = false) { var i = new MenuItem { Header = header, IsCheckable = check, IsChecked = check }; i.Click += (_, _) => a(); menu.Items.Add(i); }
         Add("Come back", () => _behaviour.ComeHome(_last));
-        var pause = new MenuItem { Header = "Stay in one place", IsCheckable = true, IsChecked = s.InteractiveStationary };
-        pause.Click += (_, _) => { s.InteractiveStationary = pause.IsChecked; Changed(s); }; menu.Items.Add(pause);
-        var interactive = new MenuItem { Header = "Walk, sit and react on the desktop", IsCheckable = true, IsChecked = s.InteractiveBehaviour };
-        interactive.Click += (_, _) => { s.InteractiveBehaviour = interactive.IsChecked; Changed(s); }; menu.Items.Add(interactive);
+        Add(s.InteractiveStationary ? "▶ Resume movement" : "⏸ Pause movement", () => { s.InteractiveStationary = !s.InteractiveStationary; Changed(s); });
+        var level = new MenuItem { Header = "Character movement" };
+        foreach (var (name, v, tip) in new[]
+        {
+            ("Stationary", "stationary", "Stays where you put it: no walking, dancing or extra gestures"),
+            ("Relaxed", "relaxed", "Gentle, infrequent movement"),
+            ("Active (default)", "active", "Natural, regular movement"),
+            ("Energetic", "energetic", "More walking, gestures, dancing and celebrations"),
+        })
+        {
+            var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = s.InteractiveMovementLevel == v, ToolTip = tip };
+            i.Click += (_, _) => { s.InteractiveMovementLevel = v; Changed(s); };
+            level.Items.Add(i);
+        }
+        level.Items.Add(new Separator());
+        var idle = new MenuItem { Header = "Idle animations", IsCheckable = true, IsChecked = s.InteractiveIdleAnimations, ToolTip = "Off = an almost still character" };
+        idle.Click += (_, _) => { s.InteractiveIdleAnimations = idle.IsChecked; Changed(s); };
+        level.Items.Add(idle);
+        menu.Items.Add(level);
         var size = new MenuItem { Header = "Size" };
         foreach (var (name, v) in new[] { ("Small", 220.0), ("Medium", 300.0), ("Large", 420.0) })
         { var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = Math.Abs(s.InteractiveSize - v) < 1 }; i.Click += (_, _) => { s.InteractiveSize = v; Changed(s); }; size.Items.Add(i); }
         menu.Items.Add(size);
-        var move = new MenuItem { Header = "Movement" };
-        foreach (var (name, v) in new[] { ("Calm", 0.15), ("Normal", 0.4), ("Lively", 0.8) })
-        { var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = Math.Abs(s.InteractiveMoveFrequency - v) < 0.01 }; i.Click += (_, _) => { s.InteractiveMoveFrequency = v; Changed(s); }; move.Items.Add(i); }
-        menu.Items.Add(move);
         menu.Items.Add(new Separator());
         Add("Choose a character…", () => Command?.Invoke("gallery"));
         Add("Credits and licence", () => Command?.Invoke("credits"));
@@ -289,3 +343,6 @@ public sealed class InteractiveActor : IDisposable
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
     private static bool CursorPos(out Point p) { var ok = GetCursorPos(out POINT q); p = new Point(q.X, q.Y); return ok; }
 }
+
+/// <summary>What the character shows about the microphone and connection.</summary>
+public enum CharacterIndicator { None, Muted, Disconnected, Reconnecting }

@@ -50,7 +50,7 @@ public partial class App
         report["character"] = id; report["fps"] = fps;
         var area = SystemParameters.WorkArea;                                 // DIP; converted with the DPI below
         Settings = new AppSettings { ActiveProvider = null, SpeakResults = false, WakeWordEnabled = false, LiveMode = true, CompanionVisible = true,
-            CharacterMode = "interactive", InteractiveCharacter = id, InteractiveMoveFrequency = 0, InteractiveSize = 300 };
+            CharacterMode = "interactive", InteractiveCharacter = id, InteractiveMovementLevel = "scripted", InteractiveSize = 300 };
         Host = new AppHost(Settings, new NoClickApprovals(), enableSpeech: false);
         var proc = Process.GetCurrentProcess();
         var window = new CompanionWindow(this) { Left = 40, Top = 40 };

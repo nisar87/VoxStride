@@ -153,7 +153,12 @@ public sealed class AppSettings
     /// <summary>Interactive 3D on the desktop: character height (DIP), wandering (0 = never … 1 = lively), stationary, interactive behaviour, home (physical px).</summary>
     public double InteractiveSize { get; set; } = 300;
     public double InteractiveMoveFrequency { get; set; } = 0.4;
+    /// <summary>"Pause movement" (right-click menu): stays where it is; the movement level is kept for when it resumes.</summary>
     public bool InteractiveStationary { get; set; }
+    /// <summary>Movement level: "stationary", "relaxed", "active" (default) or "energetic". "scripted" = QA demos (no spontaneous moves).</summary>
+    public string InteractiveMovementLevel { get; set; } = "active";
+    /// <summary>False = "Disable idle animations": an almost still character (blinking, lip-sync and expressions stay).</summary>
+    public bool InteractiveIdleAnimations { get; set; } = true;
     public bool InteractiveBehaviour { get; set; } = true;
     public double? InteractiveHomeX { get; set; }
     /// <summary>Colour customisation for 3D characters ("#RRGGBB", null = the character's own colours).</summary>

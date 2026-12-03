@@ -165,6 +165,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             _actor.UseSettings(s);
             if (s.InteractiveHomeX is double hx && double.IsFinite(hx)) _actor.PlaceAt(hx, Now, makeHome: false);
             _actor.SetState(_state, Now);
+            UpdateCharacterIndicator(_companion?.MicMuted == true || _classicMuted);
             _actor.SettingsChanged += () => _app.Settings.Save();
             _actor.Command += c =>
             {
@@ -468,6 +469,8 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             AgentState.Failed => "Couldn't finish that",
             _ => StatusText.Text,
         };
+        _classicMuted = s == AgentState.Muted;
+        UpdateCharacterIndicator(_classicMuted);
         if (s == AgentState.Muted) SetMic(off: true, muted: true);
         else if (s == AgentState.Standby) { SetMic(off: false, muted: false); MicButton.ToolTip = "Talk (Ctrl+Alt+V)"; }
         if (reply is { Length: > 0 })
@@ -490,6 +493,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         StatusDot.Fill = Brushes.Gray;
         StatusText.Text = _app.Host?.CanTalkLive == true ? "Click the mic to talk" : "Add a Gemini key to talk (click the mic)";
         SetLeds(Color.FromRgb(0x80, 0x80, 0x90));
+        UpdateCharacterIndicator(_classicMuted);
     }
 
     internal void ApplyState(CompanionState s)
@@ -520,9 +524,23 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         StatusDot.Fill = new SolidColorBrush(color);
         SetLeds(color);
         SetMic(off: muted || s is CompanionState.Off or CompanionState.Error, muted: muted);
+        UpdateCharacterIndicator(muted || _classicMuted);
         MicButton.ToolTip = s is CompanionState.Off or CompanionState.Error ? "Start talking (Ctrl+Alt+V)" : muted ? "Unmute (Ctrl+Alt+M)" : "Mute the mic (Ctrl+Alt+M)";
         ThinkDots.Visibility = s is CompanionState.Thinking or CompanionState.Working or CompanionState.Connecting ? Visibility.Visible : Visibility.Collapsed;
         if (s != CompanionState.AwaitingYes && AskButtons.Visibility == Visibility.Visible) ClearQuestion();
+    }
+
+    private bool _classicMuted;
+
+    /// <summary>The 3D character's own status display, from the real state: an intentional mute (red) is never confused with a
+    /// failed connection (amber, with the reason) or a reconnect.</summary>
+    private void UpdateCharacterIndicator(bool muted)
+    {
+        if (_actor is null) return;
+        if (muted) _actor.SetIndicator(CharacterIndicator.Muted, "The microphone is muted. Click the mic or press Ctrl+Alt+M to unmute.");
+        else if (_state == CompanionState.Error) _actor.SetIndicator(CharacterIndicator.Disconnected, _companion?.LastFailure?.StatusText ?? "Couldn't connect — click the mic to retry");
+        else if (_state is CompanionState.Reconnecting) _actor.SetIndicator(CharacterIndicator.Reconnecting, "Reconnecting to the voice service");
+        else _actor.SetIndicator(CharacterIndicator.None);
     }
 
     /// <summary>Mic orb: theme gradient when on, red when muted, quiet glass when off.</summary>
@@ -786,7 +804,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         ShowFx(p.Fx, p.FxProgress, t);
     }
 
-    /// <summary>Hearts float up, sparkles twinkle, Zzz drift away while asleep, a "?" bobs while asking.</summary>
+    /// <summary>Hearts float up, sparkles twinkle, a "?" bobs while asking.</summary>
     private void ShowFx(string? fx, double k, double t)
     {
         TextBlock[] all = [Fx1, Fx2, Fx3];
@@ -795,7 +813,6 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         {
             "hearts" => [("♥", Color.FromRgb(0xFF, 0x5C, 0x8A), 62, 196, 0), ("♥", Color.FromRgb(0xFF, 0x86, 0xA8), 176, 190, 0.18), ("♥", Color.FromRgb(0xFF, 0x3E, 0x6C), 120, 40, 0.34)],
             "sparkles" => [("✦", Color.FromRgb(0xFF, 0xD1, 0x4A), 40, 70, 0), ("✦", Color.FromRgb(0x9B, 0x8C, 0xFF), 196, 54, 0.2), ("✧", Color.FromRgb(0xFF, 0xE5, 0x8A), 206, 150, 0.4)],
-            "zzz" => [("Z", Color.FromRgb(0x9A, 0xA4, 0xC8), 176, 70, 0), ("z", Color.FromRgb(0x9A, 0xA4, 0xC8), 190, 50, 0.33), ("z", Color.FromRgb(0x9A, 0xA4, 0xC8), 202, 32, 0.66)],
             "question" => [("?", Color.FromRgb(0xF5, 0xB7, 0x3B), 186, 30, 0), ("", Colors.Transparent, 0, 0, 0), ("", Colors.Transparent, 0, 0, 0)],
             _ => [],
         };
@@ -804,14 +821,12 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             var f = all[i];
             if (i >= parts.Length || parts[i].Glyph.Length == 0) { f.Visibility = Visibility.Collapsed; continue; }
             var (glyph, colour, x, y, delay) = parts[i];
-            var q = fx == "zzz" ? (k + delay) % 1.0 : Math.Clamp((k - delay) / (1 - delay), 0, 1);
-            if (fx == "zzz") q = Math.Round(q * 6) / 6; // the Zzz move in small steps: cheap to draw while asleep
+            var q = Math.Clamp((k - delay) / (1 - delay), 0, 1);
             double dx = 0, dy = 0, opacity, size = 1;
             switch (fx)
             {
                 case "hearts": dy = -60 * q; dx = 6 * Math.Sin(q * 9 + i); opacity = q is > 0 and < 1 ? Math.Sin(Math.PI * q) : 0; size = 0.8 + 0.4 * q; break;
                 case "sparkles": opacity = q is > 0 and < 1 ? Math.Abs(Math.Sin(Math.PI * q * 2)) : 0; size = 0.7 + 0.6 * Math.Sin(Math.PI * q); break;
-                case "zzz": dx = 14 * q; dy = -20 * q; opacity = Math.Sin(Math.PI * q) * 0.9; size = 0.8 + 0.5 * q; break;
                 default: dy = -4 * Math.Abs(Math.Sin(t * 3)); opacity = 1; break; // question mark bobs
             }
             if (f.Text != glyph) f.Text = glyph;
