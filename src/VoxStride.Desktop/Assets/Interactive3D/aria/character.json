@@ -1,6 +1,7 @@
 {
  "id": "aria",
  "displayName": "Aria",
+ "gender": "female",
  "style": "Realistic female companion: patterned top and jeans (VRM 0.x, converted on load)",
  "model": "VTubeMe-Sky.vrm",
  "portrait": "portrait.png",

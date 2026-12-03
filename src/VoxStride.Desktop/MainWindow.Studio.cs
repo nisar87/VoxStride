@@ -92,9 +92,6 @@ public partial class MainWindow
 
     private void ShowStudio()
     {
-        BuildSwatches();
-        ModelReport.Text = _app.Settings.CustomModelName is { } cm ? $"Using your imported avatar: {cm}." : "";
-        RemoveModelButton.IsEnabled = _app.Settings.CustomModelPath is not null;
         if (StudioGallery.Items.Count == 0) BuildGallery();
         SelectStudio(_studioSelected ?? CompanionCharacters.Get(_app.Settings.CompanionCharacter));
         _stageTimer ??= new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
@@ -107,7 +104,6 @@ public partial class MainWindow
     private void HideStudio()
     {
         _stageTimer?.Stop();
-        if (StudioView3D.IsChecked == true) StudioView3D.IsChecked = false; // frees the 3D preview whenever the Studio isn't showing
         if (IsVisible) return;
         StudioGallery.Items.Clear(); _gallery.Clear();
         StudioStage.Content = null; _stageRig = null; _stageMotion = null;
@@ -152,7 +148,6 @@ public partial class MainWindow
         {
             _stageRig = CharacterRig.LoadCopy(ch.Id, _app.Settings.CharacterMode == "premium");
             StudioStage.Content = _stageRig.Visual;
-            if (StudioView3D.IsChecked == true) Show3DStage();
             _stageMotion = new CompanionMotion(Environment.TickCount) { Style = ch.Style };
             _stageStart = DateTime.UtcNow;
             _stageMotion.OnState(CompanionState.Connecting, 0);
@@ -176,8 +171,7 @@ public partial class MainWindow
         if (_stageMicUntil > 0 && t >= _stageMicUntil) { _stageMicUntil = -1; _stageMotion.OnState(CompanionState.Listening, t); }
         var p = _stageMotion.Update(t, voice, mic, bright);
         var blink = (t % 4.3) < 0.13 ? 0.12 : p.Lid;
-        if (_stage3D is not null) Render3DStage(p, t, (t % 4.3) < 0.13 ? 1 : 0);
-        else _stageRig.Apply(p, blink, p.Look ?? new Pt(Math.Sin(t * 0.4) * 1.5, 0.5), 0.9);
+        _stageRig.Apply(p, blink, p.Look ?? new Pt(Math.Sin(t * 0.4) * 1.5, 0.5), 0.9);
         if (_hovered is { } id && _gallery.TryGetValue(id, out var g))
         {
             var gp = g.Motion.Update(t, 0, 0);
@@ -266,55 +260,17 @@ public partial class MainWindow
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.InteractiveCharacter = InteractiveGallery.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
-        s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : ModeArtistic.IsChecked == true ? "artistic" : ModeCinematic.IsChecked == true ? "cinematic" : ModeAuto.IsChecked == true ? "auto" : ModePremium.IsChecked == true ? "premium" : "classic";
+        s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : "classic";
         s.Save();
+        var voiceBefore = s.CloudVoiceName;
+        EnsureVoiceMatchesCharacter();                           // the new character gets a voice of its own gender
+        if (voiceBefore != s.CloudVoiceName) { _loadingUi++; try { LoadSettingsIntoUiCore(); } finally { _loadingUi--; } }
         _app.ApplyCompanionLook();
         _app.RefreshTaskCue();
         ModeStatus.Text = _app.CinematicStatusText();
     }
 
-    /// <summary>The Interactive 3D gallery: one card per character manifest (portrait, name, style, what it can do, credit).
-    /// A validation character is labelled as such and is never pre-selected.</summary>
-    private void BuildInteractiveGallery(AppSettings s)
-    {
-        InteractiveGallery.Children.Clear();
-        var all = InteractiveCharacters.All();
-        if (all.Count == 0) { InteractiveGallery.Children.Add(new TextBlock { Text = "No Interactive 3D characters are installed yet.", TextWrapping = TextWrapping.Wrap }); return; }
-        foreach (var c in all)
-        {
-            var card = new StackPanel { Width = 200, Margin = new Thickness(0, 0, 10, 10) };
-            if (c.Portrait is { } png)
-                try { card.Children.Add(new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(png)), Height = 150, Stretch = System.Windows.Media.Stretch.Uniform }); }
-                catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException) { }
-            card.Children.Add(new TextBlock { Text = c.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 14 });
-            card.Children.Add(new TextBlock { Text = c.Style, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
-            card.Children.Add(new TextBlock { Text = "Walks, turns, sits, dances, sleeps, talks with lip sync and gestures", TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.7 });
-            card.Children.Add(new TextBlock { Text = c.Attribution, TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.7 });
-            if (c.ValidationOnly) card.Children.Add(new TextBlock { Text = "Technical validation character — not artistically approved", TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = System.Windows.Media.Brushes.DarkOrange });
-            var rb = new RadioButton { GroupName = "InteractiveCharacter", Content = card, Tag = c.Id, IsChecked = string.Equals(s.InteractiveCharacter, c.Id, StringComparison.OrdinalIgnoreCase), Margin = new Thickness(0, 0, 8, 8) };
-            System.Windows.Automation.AutomationProperties.SetName(rb, $"{c.DisplayName}: {c.Style}. {c.Attribution}");
-            InteractiveGallery.Children.Add(rb);
-        }
-    }
 
-    private void ImportInteractive_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "VRM avatar (*.vrm)|*.vrm", Title = "Import a VRM character" };
-        if (dlg.ShowDialog(this) != true) return;
-        try
-        {
-            var m = VoxStride.Core.Avatar.AvatarModel.Load(File.ReadAllBytes(dlg.FileName));
-            var lic = $"\"{m.Meta.Name}\" by {string.Join(", ", m.Meta.Authors.DefaultIfEmpty("unknown"))}\nLicence: {m.Meta.LicenseUrl ?? "not stated"}\nCommercial use: {m.Meta.CommercialUsage}; redistribution {(m.Meta.AllowRedistribution ? "allowed" : "not allowed")}; credit: {m.Meta.CreditNotation}.";
-            var notes = m.Warnings.Count > 0 ? "\n\nNotes:\n• " + string.Join("\n• ", m.Warnings.Take(6)) : "";
-            if (MessageBox.Show(this, $"{lic}{notes}\n\nUse this character only if you have the right to (it's yours, or its licence allows it). It stays private on this PC. Import it?", "VoxStride", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            var c = InteractiveCharacters.Import(dlg.FileName);
-            _app.Settings.InteractiveCharacter = c.Id;
-            BuildInteractiveGallery(_app.Settings);
-            _vm.AddActivity($"Imported {c.DisplayName} into Interactive 3D. Choose Interactive 3D above and Save to use it.");
-        }
-        catch (VoxStride.Core.Avatar.AvatarFormatException ex) { MessageBox.Show(this, "This file can't be used: " + ex.Message, "VoxStride"); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, "The file couldn't be read: " + ex.Message, "VoxStride"); }
-    }
 
     /// <summary>Loads the Studio and Appearance controls from the settings.</summary>
     private void LoadStudioSettings()
@@ -329,15 +285,11 @@ public partial class MainWindow
         OsMotionText.Text = SystemParameters.ClientAreaAnimation
             ? "Windows animations are on."
             : "Windows animations are off (Settings › Accessibility › Visual effects), so VoxStride already uses reduced motion.";
-        ModeClassic.IsChecked = s.CharacterMode is not ("cinematic" or "auto" or "premium" or "artistic" or "interactive");
+        ModeClassic.IsChecked = s.CharacterMode != "interactive";
         ModeInteractive.IsChecked = s.CharacterMode == "interactive";
         BuildInteractiveGallery(s);
-        ModeArtistic.IsChecked = s.CharacterMode == "artistic";
-        ModePremium.IsChecked = s.CharacterMode == "premium";
         QualityBox.SelectedItem = QualityBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CinematicQuality) ?? QualityBox.Items[0];
         _lastQuality = s.CinematicQuality;
-        ModeCinematic.IsChecked = s.CharacterMode == "cinematic";
-        ModeAuto.IsChecked = s.CharacterMode == "auto";
         ModeStatus.Text = _app.CinematicStatusText();
         // previews are rebuilt in the new style next time they're shown
         StudioGallery.Items.Clear(); _gallery.Clear(); _overviewId = null; _stageRig = null;

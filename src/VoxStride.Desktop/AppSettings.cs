@@ -174,6 +174,7 @@ public sealed class AppSettings
             {
                 var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
                 if (loaded.SpeechEngine == SpeechEngine.WindowsOnline) loaded.SpeechEngine = SpeechEngine.Auto;
+                if (loaded.CharacterMode != "interactive") loaded.CharacterMode = "classic";   // only Classic and Interactive 3D are offered now
                 loaded._saved = loaded.Snapshot();
                 return loaded;
             }

@@ -1,6 +1,7 @@
 {
  "id": "eden",
  "displayName": "Eden",
+ "gender": "male",
  "style": "Realistic male companion: purple jacket and jeans (VRM 0.x, converted on load)",
  "model": "VTubeMe-Kai.vrm",
  "portrait": "portrait.png",

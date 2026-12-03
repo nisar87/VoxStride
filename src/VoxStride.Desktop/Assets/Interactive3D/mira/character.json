@@ -1,6 +1,7 @@
 {
  "id": "mira",
  "displayName": "Mira",
+ "gender": "female",
  "style": "Realistic female companion: navy hoodie and jeans (VRM 0.x, converted on load)",
  "model": "VTubeMe-Ember.vrm",
  "portrait": "portrait.png",

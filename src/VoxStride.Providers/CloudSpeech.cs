@@ -269,3 +269,26 @@ public sealed class GeminiVoice(string apiKey, string voice = GeminiVoice.Defaul
         return ms.ToArray();
     }
 }
+
+public enum VoiceGender { Female, Male }
+
+/// <summary>Whether each natural voice (Gemini prebuilt and OpenAI) sounds female or male, so a character only offers
+/// voices that match it. Gemini genders follow Google's voice list; OpenAI's neutral "alloy" is offered as female.</summary>
+public static class VoiceGenders
+{
+    private static readonly HashSet<string> Male = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Achird", "Algenib", "Algieba", "Alnilam", "Charon", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck", "Rasalgethi", "Sadachbia",
+        "Sadaltager", "Schedar", "Umbriel", "Zubenelgenubi",
+        "cedar", "ash", "ballad", "echo", "verse",
+    };
+
+    public static VoiceGender Of(string voice) => Male.Contains(voice) ? VoiceGender.Male : VoiceGender.Female;
+
+    /// <summary>The voices of one gender, in the order given.</summary>
+    public static IEnumerable<string> Only(IEnumerable<string> voices, VoiceGender gender) => voices.Where(v => Of(v) == gender);
+
+    /// <summary>A voice of the right gender: the current one if it matches, else the first matching one (null if none).</summary>
+    public static string? Matching(string? current, IReadOnlyList<string> available, VoiceGender gender) =>
+        current is not null && available.Contains(current, StringComparer.OrdinalIgnoreCase) && Of(current) == gender ? current : Only(available, gender).FirstOrDefault();
+}

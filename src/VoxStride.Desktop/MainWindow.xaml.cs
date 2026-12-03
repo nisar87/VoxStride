@@ -235,7 +235,15 @@ public partial class MainWindow : Window
         NaturalVoiceBox.IsChecked = s.NaturalVoice;
         var hasOpenAi = _app.Host!.Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI)) is { Length: > 0 };
         var hasGemini = _app.Host.Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini)) is { Length: > 0 };
-        var cloudVoices = (hasGemini ? GeminiVoice.Voices : Array.Empty<string>()).Concat(hasOpenAi || !hasGemini ? OpenAIVoice.Voices : Array.Empty<string>()).ToList();
+        EnsureVoiceMatchesCharacter();
+        var cloudVoices = AvailableVoices(hasGemini, hasOpenAi);
+        // only voices that match the character: female characters get female voices, male characters male ones
+        if (ActiveCharacter.Gender(s) is { } gender && VoiceGenders.Only(cloudVoices, gender).ToList() is { Count: > 0 } matching)
+        {
+            cloudVoices = matching;
+            CloudVoiceBox.ToolTip = $"{(gender == VoiceGender.Male ? "Male" : "Female")} voices for {ActiveCharacter.Name(s)}. Picking one plays a short sample.";
+        }
+        else CloudVoiceBox.ToolTip = "Picking a voice plays a short sample.";
         CloudVoiceBox.ItemsSource = cloudVoices.Select(v => new ComboBoxItem { Content = GeminiVoice.Describe(v), Tag = v }).ToList();
         CloudVoiceBox.SelectedItem = CloudVoiceBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CloudVoiceName) ?? CloudVoiceBox.Items[0];
         EngineInfo.Text = $"Currently using: {_app.Host.SpeechEngineLabel}. " + (_app.Host.UsingBasicEngine

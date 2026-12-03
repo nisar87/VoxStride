@@ -1,6 +1,7 @@
 {
  "id": "rowan",
  "displayName": "Rowan",
+ "gender": "male",
  "style": "Realistic male companion: casual teal sweater and jeans (VRM 0.x, converted on load)",
  "model": "VTubeMe-Nova.vrm",
  "portrait": "portrait.png",

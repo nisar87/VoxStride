@@ -1,6 +1,7 @@
 {
  "id": "orion",
  "displayName": "Orion",
+ "gender": "female",
  "style": "Anime-style futuristic companion with a robotic backpack arm (VRM 1.0)",
  "model": "Seed-san.vrm",
  "portrait": "portrait.png",

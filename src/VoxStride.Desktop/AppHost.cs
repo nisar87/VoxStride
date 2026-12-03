@@ -452,11 +452,13 @@ public sealed class AppHost : IAsyncDisposable
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Log.Error("live", "no speaker output", ex); return null; }
         var options = new LiveOptions
         {
-            Voice = GeminiVoice.NormalizeVoice(Settings.CloudVoiceName),
+            // Live talks with a Gemini voice: an OpenAI voice choice maps to a Gemini voice of the same gender
+            Voice = GeminiVoice.Voices.Contains(Settings.CloudVoiceName) ? Settings.CloudVoiceName
+                : VoiceGenders.Matching(null, GeminiVoice.Voices, VoiceGenders.Of(Settings.CloudVoiceName)) ?? GeminiVoice.DefaultVoice,
             HalfDuplex = Settings.LiveUsingSpeakers,
             UserName = Settings.UserName,
-            AssistantName = Settings.CompanionImagePath is null ? CompanionCharacters.Get(Settings.CompanionCharacter).Name : null,
-            Personality = Settings.CompanionPersonality ?? (Settings.CompanionImagePath is null ? CompanionCharacters.Get(Settings.CompanionCharacter).Personality : null),
+            AssistantName = ActiveCharacter.Name(Settings),   // an imported Interactive 3D character talks under the name the user gave it
+            Personality = Settings.CompanionPersonality ?? (ActiveCharacter.Interactive(Settings) is null && Settings.CompanionImagePath is null ? CompanionCharacters.Get(Settings.CompanionCharacter).Personality : null),
             Memory = Memory.AsPrompt,
             ScreenForComments = Settings.LiveScreenComments && Settings.ScreenCapture == Core.Policy.ScreenCapturePolicy.WhenNeeded
                 ? async ct => await UiAutomation.CaptureScreenAsync(ct) is { } shot ? (shot.Image, shot.MimeType) : null
@@ -540,23 +542,37 @@ public sealed class AppHost : IAsyncDisposable
         try { Microphone.Reopen(); } catch (Exception ex) { Log.Error("mic", "re-opening the microphone failed", ex); }
     }
 
-    private ICloudVoice? CreateCloudVoice()
+    private ICloudVoice? CreateCloudVoice() => Settings.NaturalVoice ? CreateCloudVoice(Settings.CloudVoiceName) : null;
+
+    private ICloudVoice? CreateCloudVoice(string voiceName)
     {
-        if (!Settings.NaturalVoice) return null;
         var openAi = Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI));
         var gemini = Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini));
-        var useGemini = !string.IsNullOrEmpty(gemini) && (string.IsNullOrEmpty(openAi) || !OpenAIVoice.Voices.Contains(Settings.CloudVoiceName));
+        var useGemini = !string.IsNullOrEmpty(gemini) && (string.IsNullOrEmpty(openAi) || !OpenAIVoice.Voices.Contains(voiceName));
         if (useGemini)
         {
-            Log.Info("tts", $"natural voice: Gemini \"{GeminiVoice.NormalizeVoice(Settings.CloudVoiceName)}\"");
-            return new GeminiVoice(gemini!, Settings.CloudVoiceName);
+            Log.Info("tts", $"natural voice: Gemini \"{GeminiVoice.NormalizeVoice(voiceName)}\"");
+            return new GeminiVoice(gemini!, voiceName);
         }
-        if (!string.IsNullOrEmpty(openAi)) { Log.Info("tts", $"natural voice: OpenAI \"{Settings.CloudVoiceName}\""); return new OpenAIVoice(openAi, Settings.CloudVoiceName); }
+        if (!string.IsNullOrEmpty(openAi)) { Log.Info("tts", $"natural voice: OpenAI \"{voiceName}\""); return new OpenAIVoice(openAi, voiceName); }
         Log.Info("tts", "natural voice needs an OpenAI or Gemini key; using the Windows voice");
         return null;
     }
 
     public void RefreshVoice() { if (Speech is not null) Speech.Cloud = CreateCloudVoice(); }
+
+    /// <summary>Says a short sample in the given natural voice (even when spoken results are off), so the user hears
+    /// which voice they picked. False when there is no key for natural voices.</summary>
+    public async Task<bool> PreviewVoiceAsync(string voiceName, string text, CancellationToken ct)
+    {
+        if (Speech is null || CreateCloudVoice(voiceName) is not { } voice) return false;
+        var enabled = Speech.Enabled;
+        Speech.Cloud = voice; Speech.Enabled = true;
+        try { await Speech.SpeakAsync(text, ct); }
+        finally { Speech.Enabled = enabled; RefreshVoice(); }
+        Log.Info("tts", $"voice preview played ({voiceName})");
+        return true;
+    }
 
     public async Task StartAsync(CancellationToken ct)
     {

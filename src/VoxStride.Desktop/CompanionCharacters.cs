@@ -18,6 +18,9 @@ public sealed record CompanionCharacter(
     /// <summary>Body language: how big and fast it moves, how it talks with its hands and celebrates.</summary>
     public Core.Live.MotionStyle Style => Motion ?? Core.Live.MotionStyle.Default;
 
+    /// <summary>Female or male, from the character's own default voice; only voices of this gender are offered for it.</summary>
+    public VoxStride.Providers.VoiceGender Gender => VoxStride.Providers.VoiceGenders.Of(Voice);
+
     public override string ToString() => $"{Name} — {Tagline}";
 }
 

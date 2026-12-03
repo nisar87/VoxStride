@@ -29,7 +29,7 @@ public partial class MainWindow
     private static readonly HashSet<string> AfterRestart = new(StringComparer.Ordinal) { "RunBudgetBox", "MaxStepsBox" };
 
     private int _loadingUi;
-    private bool _applyBusy;
+    private bool _applyBusy, _previewVoice;
     private readonly List<string> _pendingNotes = [];
     private readonly Dictionary<FrameworkElement, Func<Task>> _applyFor = [];
     private readonly HashSet<FrameworkElement> _pendingPages = [];
@@ -78,6 +78,7 @@ public partial class MainWindow
         // the user's own change only: a pointer or keyboard on the control (a list's drop-down counts)
         var byUser = typed || c.IsMouseOver || c.IsKeyboardFocusWithin || c is ComboBox { IsDropDownOpen: true };
         if (!byUser) return;
+        if (ReferenceEquals(c, CloudVoiceBox)) _previewVoice = true;
         var note = Describe(c);
         _pendingNotes.Remove(_pendingNotes.FirstOrDefault(n => n.StartsWith(Label(c) + ":", StringComparison.Ordinal)) ?? "\0");   // a slider drag gives one line
         _pendingNotes.Add(note);
@@ -107,6 +108,7 @@ public partial class MainWindow
         {
             foreach (var p in pages) await _applyFor[p]();
             ShowApplied("Applied: " + string.Join("; ", notes));
+            if (_previewVoice) { _previewVoice = false; await PreviewChosenVoiceAsync(); }
             Log.Info("settings", $"auto-applied {notes.Count} change(s) on {string.Join(", ", pages.Select(p => p.Name))}");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException or ArgumentException or FormatException)
