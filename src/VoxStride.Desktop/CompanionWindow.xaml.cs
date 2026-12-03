@@ -162,13 +162,6 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             DropInteractive();
             _actor = InteractiveActor.TryCreate(info, s, out var error);
             if (_actor is null) { CinematicStatus = error + " Showing the Classic character."; return false; }
-            if (s.InteractiveHomeX is null)
-            {
-                var dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
-                var work = SystemParameters.WorkArea;
-                var home = InteractiveActor.SuggestHome(work.Left * dpi, work.Right * dpi, Left * dpi, (Left + ActualWidth) * dpi, s.InteractiveSize * dpi * 0.72);
-                if (double.IsFinite(home)) s.InteractiveHomeX = home;          // the window may not be placed yet: then the default home is used
-            }
             _actor.UseSettings(s);
             if (s.InteractiveHomeX is double hx && double.IsFinite(hx)) _actor.PlaceAt(hx, Now, makeHome: false);
             _actor.SetState(_state, Now);
@@ -184,6 +177,20 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         CinematicStatus = info.ValidationOnly ? $"{info.DisplayName} is a technical validation character (not artistically approved)." : null;
         Character.Visibility = Visibility.Collapsed;                         // the character is on the desktop now, not in this window
         return true;
+    }
+
+    /// <summary>First use: a home beside this window (never under the bar), once the window has its real place on screen.</summary>
+    private void SuggestInteractiveHome()
+    {
+        var s = _app.Settings;
+        if (_actor is null || s.InteractiveHomeX is not null || !double.IsFinite(Left) || ActualWidth <= 0) return;
+        var dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+        var work = SystemParameters.WorkArea;
+        var home = InteractiveActor.SuggestHome(work.Left * dpi, work.Right * dpi, Left * dpi, (Left + ActualWidth) * dpi, s.InteractiveSize * dpi * 0.72);
+        if (!double.IsFinite(home)) return;
+        s.InteractiveHomeX = home;
+        _actor.UseSettings(s);
+        _actor.PlaceAt(home, Now, makeHome: false);
     }
 
     private void DropInteractive()
@@ -232,6 +239,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     private void RenderInteractive(CompanionPose pose, double t, double lid)
     {
         if (_actor is null) return;
+        SuggestInteractiveHome();
         try { _actor.Frame(pose, t, (float)Math.Clamp((1 - lid) / 0.88, 0, 1), (float)_app.Settings.AnimationIntensity); }
         catch (Exception ex)
         {
