@@ -79,6 +79,22 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
 
     // ---------------- look ----------------
 
+    /// <summary>Body language for the 3D character's persona and Conversation Style: winks, hand-to-heart, blown kisses and
+    /// blushing only for a persona character (scaled by the style; none in Professional, which also drops hearts). Every
+    /// other character gets the plain default, so switching away removes Scarlett's body language too.</summary>
+    public void ApplyPersonaMotion()
+    {
+        var s = _app.Settings;
+        if (s.CharacterMode != "interactive" || _actor is null) return;
+        var persona = _actor.Info.Persona;
+        var style = persona is null ? ConversationStyle.Charming : ActiveCharacter.Style(s, _actor.Info);
+        var flirt = persona is null ? 0 : ConversationPersona.FlirtLevel(style) * persona.AnimationFrequency;
+        // only the persona cues change: everything else about the body language stays exactly as before for every character
+        _motion.Style = _motion.Style with { Flirt = flirt, Reserved = persona is not null && style == ConversationStyle.Professional };
+        _actor.BlushScale = persona is null ? 0 : ConversationPersona.FlirtLevel(style) * persona.ExpressionIntensity;
+        Log.Info("interactive", $"{_actor.Info.Id}: body language flirt={flirt:0.00} style={(persona is null ? "-" : style.ToString())}");
+    }
+
     /// <summary>Shows the chosen character, or the user's own picture when one is set.</summary>
     public void ApplyLook()
     {
@@ -187,11 +203,13 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             _actor.Command += c =>
             {
                 if (c == "poke") { _motion.OnPoke(Now); WakeAnimation(); }   // hearts float up around the character
+                else if (c == "persona") _ = _app.CharacterIdentityChangedAsync(greet: false);   // Conversation Style changed: applies now
                 else _app.ShowMain(c == "credits" ? Pages.System : Pages.Appearance);
             };
             WakeAnimation();                                                 // its first frame now, not at the next slow tick
         }
         else _actor.UseSettings(s);
+        ApplyPersonaMotion();
         DropCinematic(); DropArtistic();
         CinematicStatus = info.ValidationOnly ? $"{info.DisplayName} is a technical validation character (not artistically approved)." : null;
         Character.Visibility = Visibility.Collapsed;                         // the character is on the desktop now, not in this window

@@ -23,6 +23,10 @@ public partial class CompanionWindow
     internal void DemoToolStarted(string what) { OnActivity(what, true); Pump(); }
     internal void DemoToolFinished(bool ok, bool changed) { OnToolFinished("demo", ok, changed); Pump(); }
     internal void DemoPoke() => _motion.OnPoke(Now);
+    /// <summary>QA: what the user said / the companion says, through the same local reaction code as a real conversation.</summary>
+    internal void DemoUserSays(string text) => _motion.OnUserText(text, Now);
+    internal void DemoAssistantSays(string text) => _motion.OnAssistantText(text, true, Now);
+    internal bool DemoGesture(Gesture g) { var ok = _motion.PerformIdle(g, Now, force: true); Pump(); return ok; }
 
     /// <summary>Advances to <paramref name="t"/>, animates one frame exactly as the live window does, and renders it.</summary>
     internal BitmapSource DemoFrame(double t, (double Level, double Bright, VoiceShape Shape) voice)

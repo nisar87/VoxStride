@@ -638,6 +638,20 @@
                                 </ComboBox>
                             </StackPanel>
                             <CheckBox x:Name="IdleAnimationsBox" Content="Idle animations (turn off for an almost still character)" Margin="0,8,0,0" />
+                            <StackPanel x:Name="ConversationStylePanel" Visibility="Collapsed" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="ConversationStyleLabel" Text="Conversation style" Width="150" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="ConversationStyleBox" Width="300" AutomationProperties.Name="Conversation style"
+                                              ToolTip="How this character talks. Independent of movement. Professional turns off flirting, affectionate names and romantic gestures.">
+                                        <ComboBoxItem Tag="Charming" Content="Charming: warm, occasional compliments" />
+                                        <ComboBoxItem Tag="Flirty" Content="Flirty: affectionate, playful teasing" />
+                                        <ComboBoxItem Tag="Bold" Content="Bold: confident and highly flirtatious" />
+                                        <ComboBoxItem Tag="Professional" Content="Professional: no flirting" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <CheckBox x:Name="NicknamesBox" Content="Affectionate names (darling, handsome…)" Margin="0,6,0,0"
+                                          ToolTip="Off: the character keeps its personality but never uses affectionate names." />
+                            </StackPanel>
                             <TextBlock x:Name="ModeStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>

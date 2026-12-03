@@ -138,6 +138,14 @@ public sealed class AvatarAnimator
         // eyelids: CompanionPose.Lid (sleepy) and the window's blink
         var closed = Math.Clamp(Math.Max(1 - (float)p.Lid, blink), 0, 1);
         if (!p.HappyEyes) r.Express("blink", closed);
+        // a wink closes one eye with the model's own blinkLeft/blinkRight; a model without them gets a smiling squint instead
+        // (never a fake one-eyed blink built from the two-eyed shape)
+        foreach (var (amount, shape) in new[] { ((float)p.WinkL, "blinkLeft"), ((float)p.WinkR, "blinkRight") })
+        {
+            if (amount <= 0.01f) continue;
+            if (_m.Expressions.ContainsKey(shape)) r.Express(shape, Math.Clamp(amount, 0, 1));
+            else r.Express("happy", Math.Clamp(amount * 0.5f, 0, 0.5f));
+        }
         // mouth from the viseme chosen from the real audio
         var open = (float)Math.Clamp(p.MouthOpen, 0, 1);
         switch (p.Mouth)

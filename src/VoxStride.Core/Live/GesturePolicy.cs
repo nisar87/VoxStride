@@ -14,7 +14,7 @@ public sealed class GesturePolicy
     public static int Priority(Gesture g) => g switch
     {
         Gesture.Celebrate or Gesture.ThumbsUp or Gesture.Shrug or Gesture.Hop => 3,   // task results
-        Gesture.Giggle or Gesture.HeartHands => 2,                                     // emotional reactions
+        Gesture.Giggle or Gesture.HeartHands or Gesture.Wink or Gesture.BlowKiss or Gesture.HandToHeart => 2,   // emotional reactions
         Gesture.Wave => 2,                                                             // greeting
         Gesture.Nod => 1,                                                              // acknowledgement
         _ => 0,                                                                        // idle habits: Yawn, Stretch, Glance, HeadTilt, Think
@@ -24,6 +24,7 @@ public sealed class GesturePolicy
     {
         Gesture.Wave => 20, Gesture.Celebrate or Gesture.ThumbsUp or Gesture.Hop => 5, Gesture.Shrug => 5,
         Gesture.Giggle => 4, Gesture.HeartHands => 8, Gesture.Nod => 1.2,
+        Gesture.Wink => 25, Gesture.HandToHeart => 30, Gesture.BlowKiss => 120,     // flirtatious cues stay occasional, never a loop
         Gesture.Yawn => 120, Gesture.Stretch or Gesture.Glance => 20, Gesture.HeadTilt => 15, Gesture.Think => 25, _ => 0,
     };
 

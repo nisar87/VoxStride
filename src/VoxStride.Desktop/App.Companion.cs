@@ -47,6 +47,7 @@ public partial class App
                     _vm.AddActivity($"I paused the live conversation after {Settings.LiveIdleMinutes} quiet minutes to save your Gemini usage. Click the mic (or say my name) to talk again.");
                     await StopCompanionAsync("idle");
                 }
+                if (c.State is CompanionState.Listening) ApplyPendingIdentity();   // a character switch deferred during work applies now
             }
             catch (Exception ex) { Log.Warn("live", "live watch failed", ex); }
         };
@@ -247,6 +248,7 @@ public partial class App
             if (!_companionWindow.IsVisible) { Settings.CompanionVisible = true; _companionWindow.Show(); }
             if (Companion is not null) { await Companion.DisposeAsync(); Companion = null; }
             LiveCompanion? c;
+            _liveIdentity = LiveIdentity();
             try { c = Host.CreateCompanion(); }
             catch (Exception ex) { Log.Error("live", "creating the companion failed", ex); c = null; }
             if (c is null)
@@ -342,6 +344,41 @@ public partial class App
     {
         await StopCompanionAsync("restarting with new settings");
         await StartCompanionAsync();
+    }
+
+    /// <summary>What the live conversation was started with (name, personality, delivery, voice): when the active character,
+    /// its Conversation Style or its voice changes, the conversation must be restarted or the old one carries on.</summary>
+    private string? _liveIdentity;
+    private string LiveIdentity() =>
+        $"{ActiveCharacter.Name(Settings)}\u0001{Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings)}\u0001{ActiveCharacter.Delivery(Settings, "live")}\u0001{Settings.CloudVoiceName}";
+
+    /// <summary>The 3D character, its Conversation Style or its affectionate-names choice changed (gallery, Appearance,
+    /// right-click menu). Spoken results get the new delivery now; a live conversation started for a different character
+    /// or style is restarted (never in the middle of work or a sentence: then it applies to the next conversation), so the
+    /// previous character's personality never stays in the session. Before 0.14.0 switching 3D characters with the same
+    /// voice kept the old name and personality until the app restarted.</summary>
+    public async Task CharacterIdentityChangedAsync(bool greet)
+    {
+        Host?.RefreshVoice();
+        if (_companionWindow is not null) _companionWindow.ApplyPersonaMotion();
+        if (Companion is not { IsOn: true } || LiveIdentity() == _liveIdentity) return;
+        var plan = VoxStride.Core.Ux.CharacterSwitchPolicy.Plan(true, _presenter?.BackgroundWorkActive == true,
+            Companion is { State: CompanionState.Hearing or CompanionState.Thinking or CompanionState.Speaking or CompanionState.Working or CompanionState.AwaitingYes });
+        if (plan.VoiceDeferred) { _vm.AddActivity(plan.Note!); Log.Info("live", "character identity change deferred (work running or mid-conversation)"); _pendingIdentity = true; return; }
+        Log.Info("live", "character or conversation style changed: restarting the conversation with the new personality");
+        await RestartCompanionAsync();
+        if (greet && Companion is { IsOn: true } c && ActiveCharacter.Name(Settings) is { } name)
+            await c.SendContextAsync($"(VoxStride note, not the user: the user just switched you to the character {name}. Say hi as {name} in one short sentence, in your own style, in the language you were speaking.)", fromVoxStride: true);
+    }
+    private bool _pendingIdentity;
+
+    /// <summary>Applies a deferred character change once the conversation is idle again.</summary>
+    internal void ApplyPendingIdentity()
+    {
+        if (!_pendingIdentity || Companion is { State: CompanionState.Hearing or CompanionState.Thinking or CompanionState.Speaking or CompanionState.Working or CompanionState.AwaitingYes }
+            || _presenter?.BackgroundWorkActive == true) return;
+        _pendingIdentity = false;
+        _ = CharacterIdentityChangedAsync(greet: false);
     }
 
     public void ToggleCompanionMute()

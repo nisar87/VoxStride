@@ -132,9 +132,10 @@ public sealed class GeminiTranscriber(string apiKey, string model, Uri? baseUri 
 }
 
 /// <summary>OpenAI /v1/audio/speech (gpt-4o-mini-tts) natural voice, steered to sound warm and conversational.</summary>
-public sealed class OpenAIVoice(string apiKey, string voice = "marin", string model = "gpt-4o-mini-tts", Uri? baseUri = null, HttpMessageHandler? handler = null) : ICloudVoice
+public sealed class OpenAIVoice(string apiKey, string voice = "marin", string model = "gpt-4o-mini-tts", Uri? baseUri = null, HttpMessageHandler? handler = null, string? delivery = null) : ICloudVoice
 {
     private readonly HttpClient _http = SpeechHttp.Client(handler);
+    public const string DefaultInstructions = "Speak like a warm, friendly personal assistant having a relaxed conversation. Natural pace, light and positive tone. If the text is in Urdu or Roman Urdu, pronounce it naturally in Urdu.";
     public static readonly string[] Voices = ["marin", "cedar", "coral", "sage", "alloy", "ash", "ballad", "echo", "shimmer", "verse"];
 
     public async Task<byte[]?> SynthesizeAsync(string text, CancellationToken ct)
@@ -145,7 +146,8 @@ public sealed class OpenAIVoice(string apiKey, string voice = "marin", string mo
             ["model"] = model,
             ["voice"] = voice,
             ["input"] = text.Length > 4000 ? text[..4000] : text,
-            ["instructions"] = "Speak like a warm, friendly personal assistant having a relaxed conversation. Natural pace, light and positive tone. If the text is in Urdu or Roman Urdu, pronounce it naturally in Urdu.",
+            // gpt-4o-mini-tts takes speaking-style instructions: a character with a persona brings its own (same request, no extra call)
+            ["instructions"] = delivery ?? DefaultInstructions,
             ["response_format"] = "wav",
         };
         using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri ?? new Uri(OpenAIProvider.DefaultBase), "v1/audio/speech"))
@@ -174,9 +176,10 @@ public sealed class OpenAIVoice(string apiKey, string voice = "marin", string mo
 /// voice. Gemini returns raw 16-bit mono PCM at 24 kHz, which is wrapped in a WAV header for playback. If the newest
 /// TTS model isn't available to the key, the previous generation is tried once.
 /// </summary>
-public sealed class GeminiVoice(string apiKey, string voice = GeminiVoice.DefaultVoice, Uri? baseUri = null, HttpMessageHandler? handler = null, IReadOnlyList<string>? models = null) : ICloudVoice
+public sealed class GeminiVoice(string apiKey, string voice = GeminiVoice.DefaultVoice, Uri? baseUri = null, HttpMessageHandler? handler = null, IReadOnlyList<string>? models = null, string? delivery = null) : ICloudVoice
 {
     public const string DefaultVoice = "Sulafat";
+    public const string DefaultDirection = "Say this like a warm, friendly person in a relaxed conversation, at a natural pace. If parts are in Urdu or Roman Urdu, pronounce them naturally in Urdu:";
     /// <summary>All 30 prebuilt Gemini voices with Google's one-word character for each.</summary>
     public static readonly IReadOnlyList<(string Name, string Style)> Catalogue =
     [
@@ -220,7 +223,8 @@ public sealed class GeminiVoice(string apiKey, string voice = GeminiVoice.Defaul
             {
                 ["parts"] = new JsonArray(new JsonObject
                 {
-                    ["text"] = "Say this like a warm, friendly person in a relaxed conversation, at a natural pace. If parts are in Urdu or Roman Urdu, pronounce them naturally in Urdu:\n" + text,
+                    // Gemini TTS is steered by a natural-language direction before the words (a persona brings its own)
+                    ["text"] = (delivery is { Length: > 0 } d ? d.TrimEnd().TrimEnd(':') + ":" : DefaultDirection) + "\n" + text,
                 }),
             }),
             ["generationConfig"] = new JsonObject

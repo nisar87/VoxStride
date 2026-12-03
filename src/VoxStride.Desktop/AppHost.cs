@@ -291,7 +291,8 @@ public sealed class AppHost : IAsyncDisposable
 
         Runs = new RunCoordinator(new IntentRouter(Apps), Registry, Broker, Authority, Providers, Events, Speech, Store,
             new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults,
-                ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic", OpenTask = () => Tasks?.All().Any(t => t.State is TaskState.Running or TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention) == true }, time);
+                ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic",
+                Persona = () => ActiveCharacter.Persona(Settings) is not null ? Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings) : null, OpenTask = () => Tasks?.All().Any(t => t.State is TaskState.Running or TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention) == true }, time);
 
         StartupMark("runs");
         // Background tasks (U2): their own non-exclusive authority (a new conversation turn never revokes a task), a broker
@@ -459,6 +460,7 @@ public sealed class AppHost : IAsyncDisposable
             UserName = Settings.UserName,
             AssistantName = ActiveCharacter.Name(Settings),   // an imported Interactive 3D character talks under the name the user gave it
             Personality = Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings),
+            VoiceDelivery = ActiveCharacter.Delivery(Settings, "live"),           // Gemini Live: delivery is steered by the instructions
             CharacterMoves = Settings.CharacterMode == "interactive",
             Memory = Memory.AsPrompt,
             ScreenForComments = Settings.LiveScreenComments && Settings.ScreenCapture == Core.Policy.ScreenCapturePolicy.WhenNeeded
@@ -553,9 +555,9 @@ public sealed class AppHost : IAsyncDisposable
         if (useGemini)
         {
             Log.Info("tts", $"natural voice: Gemini \"{GeminiVoice.NormalizeVoice(voiceName)}\"");
-            return new GeminiVoice(gemini!, voiceName);
+            return new GeminiVoice(gemini!, voiceName, delivery: ActiveCharacter.Delivery(Settings, "gemini"));
         }
-        if (!string.IsNullOrEmpty(openAi)) { Log.Info("tts", $"natural voice: OpenAI \"{voiceName}\""); return new OpenAIVoice(openAi, voiceName); }
+        if (!string.IsNullOrEmpty(openAi)) { Log.Info("tts", $"natural voice: OpenAI \"{voiceName}\""); return new OpenAIVoice(openAi, voiceName, delivery: ActiveCharacter.Delivery(Settings, "openai")); }
         Log.Info("tts", "natural voice needs an OpenAI or Gemini key; using the Windows voice");
         return null;
     }

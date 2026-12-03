@@ -154,6 +154,8 @@ public sealed class InteractiveActor : IDisposable
     public void ShowFx(string? fx, double progress, double t) => CompanionFx.Apply(_fx, fx, progress, t);
     private readonly TextBlock _badgeText;
     private float _tintTarget;
+    /// <summary>How much the conversation's blush shows on this character's glowing parts (0 for characters without a persona).</summary>
+    public double BlushScale { get; set; }
 
     /// <summary>Microphone / connection status shown on the character, from the real app state: muted = the digital face and
     /// light accents turn red (skin and cloth never change; a "mic off" badge only on a character without glowing parts); not connected = amber badge with the
@@ -167,6 +169,9 @@ public sealed class InteractiveActor : IDisposable
             // muted: the glowing face and accents turn red, no label (owner 2026-12-03); a character with no glowing parts
             // would show nothing, so only that one keeps the "Mic off" label
             case CharacterIndicator.Muted when !_cine.HasLuminousParts: text = "\uEC54|Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
+            // a character whose own glow is already rose or red (Scarlett): the red face alone could read as normal, so the
+            // crossed-mic symbol is shown too (symbol only, no words, as the owner asked for the muted look)
+            case CharacterIndicator.Muted when _cine.LuminousLooksRed: text = "\uEC54|"; bg = Color.FromArgb(0xF0, 0xC8, 0x10, 0x18); break;
             case CharacterIndicator.Disconnected: text = "\uE7BA|Not connected"; bg = Color.FromArgb(0xE6, 0xB0, 0x6A, 0x00); break;
             case CharacterIndicator.Reconnecting: text = "\uE72C|Reconnecting…"; bg = Color.FromArgb(0xB4, 0x50, 0x50, 0x60); break;
         }
@@ -177,13 +182,14 @@ public sealed class InteractiveActor : IDisposable
         var parts = text.Split('|');
         _badgeText.Inlines.Clear();
         _badgeText.Inlines.Add(new System.Windows.Documents.Run(parts[0]) { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), BaselineAlignment = BaselineAlignment.Center });
-        _badgeText.Inlines.Add(new System.Windows.Documents.Run(" " + parts[1]));
-        text = parts[1];
+        if (parts[1].Length > 0) _badgeText.Inlines.Add(new System.Windows.Documents.Run(" " + parts[1]));
+        text = parts[1].Length > 0 ? parts[1] : "Microphone off";
         _badge.Background = new SolidColorBrush(bg);
         _badge.ToolTip = reason;
         System.Windows.Automation.AutomationProperties.SetName(_badge, reason is null ? text : $"{text}: {reason}");
     }
     public void ComeHome(double now) => _behaviour.ComeHome(now);
+    public bool HasExpression(string name) => _cine.Model.Expressions.ContainsKey(name);
     public void SetUserBusy(bool busy) => _behaviour.SetUserBusy(busy);
     /// <summary>For QA scripts (demo recordings): drop the character at a position as if the user dragged it there.</summary>
     internal void PlaceAt(double feetX, double now, bool makeHome) => _behaviour.Dragged(feetX, now, makeHome);
@@ -209,6 +215,9 @@ public sealed class InteractiveActor : IDisposable
         var clipPose = new AvatarRigPose(); _player.Apply(clipPose);
         var sleepyBlink = f.Sleepy ? 1f : blink;
         _cine.StatusTint += (_tintTarget - _cine.StatusTint) * (float)Math.Min(1, dt / 0.25);   // a short fade, no flashing
+        // a persona character blushes with its glowing parts (never while muted: red then means only "mic off")
+        var blushTarget = _tintTarget > 0 ? 0f : (float)Math.Clamp(pose.Blush * BlushScale, 0, 1);
+        _cine.Blush += (blushTarget - _cine.Blush) * (float)Math.Min(1, dt / 0.35);
         var mixed = HumanoidMotionMixer.Compose(clipPose, _cine.ProceduralPose(pose, t, sleepyBlink, intensity), f.ArmsProcedural);
         // facing: the whole body turns about the hips (+90° = toward the screen's right), hips offset turns with it
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(f.FacingYawDeg * Math.PI / 180));
@@ -305,6 +314,28 @@ public sealed class InteractiveActor : IDisposable
         idle.Click += (_, _) => { s.InteractiveIdleAnimations = idle.IsChecked; Changed(s); };
         level.Items.Add(idle);
         menu.Items.Add(level);
+        if (Info.Persona is not null)
+        {
+            // Conversation Style (independent of movement): saved for this character, applied at once (no app restart)
+            var current = ActiveCharacter.Style(s, Info);
+            var talk = new MenuItem { Header = "Conversation style" };
+            foreach (var st in new[] { ConversationStyle.Charming, ConversationStyle.Flirty, ConversationStyle.Bold, ConversationStyle.Professional })
+            {
+                var i = new MenuItem { Header = st + (st == Info.Persona.DefaultStyle ? $" ({Info.DisplayName}'s default)" : ""), IsCheckable = true, IsChecked = st == current, ToolTip = ConversationPersona.Describe(st) };
+                i.Click += (_, _) => { s.CharacterStyles[Info.Id] = st.ToString(); Changed(s); Command?.Invoke("persona"); };
+                talk.Items.Add(i);
+            }
+            talk.Items.Add(new Separator());
+            var names = new MenuItem { Header = "Affectionate names", IsCheckable = true, IsChecked = ActiveCharacter.Nicknames(s, Info), ToolTip = "Off: keeps the personality without darling, handsome and similar" };
+            names.Click += (_, _) =>
+            {
+                s.CharacterNicknamesOff.RemoveAll(x => string.Equals(x, Info.Id, StringComparison.OrdinalIgnoreCase));
+                if (!names.IsChecked) s.CharacterNicknamesOff.Add(Info.Id);
+                Changed(s); Command?.Invoke("persona");
+            };
+            talk.Items.Add(names);
+            menu.Items.Add(talk);
+        }
         var size = new MenuItem { Header = "Size" };
         foreach (var (name, v) in new[] { ("Small", 220.0), ("Medium", 300.0), ("Large", 420.0) })
         { var i = new MenuItem { Header = name, IsCheckable = true, IsChecked = Math.Abs(s.InteractiveSize - v) < 1 }; i.Click += (_, _) => { s.InteractiveSize = v; Changed(s); }; size.Items.Add(i); }

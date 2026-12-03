@@ -31,6 +31,9 @@ public sealed class CinematicCharacter : IDisposable
     /// <summary>0…1: luminous parts (digital face, light accents) take the status colour (red while the mic is muted).</summary>
     public float StatusTint { get => _poser.EmissiveTintAmount; set => _poser.EmissiveTintAmount = value; }
     public bool HasLuminousParts => _poser.HasLuminousParts;
+    public bool LuminousLooksRed => _poser.LuminousLooksRed;
+    /// <summary>0…1: a soft blush glow on the luminous parts (persona characters only).</summary>
+    public float Blush { get => _poser.BlushAmount; set => _poser.BlushAmount = value; }
     public RendererInfo Info => _renderer.Info;
     /// <summary>Key-light shadow map size (0 = off), from the quality preset.</summary>
     public int ShadowMapSize { get => _renderer.ShadowMapSize; set => _renderer.ShadowMapSize = value; }

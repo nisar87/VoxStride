@@ -27,6 +27,8 @@ public sealed record InteractiveCharacterInfo(
     public string? Behaviour { get; init; }
     /// <summary>How the gallery describes it ("Female robotic companion"); defaults to Female/Male.</summary>
     public string? GenderLabel { get; init; }
+    /// <summary>A persistent conversational persona with Conversation Style levels (Scarlett); null for characters without one.</summary>
+    public VoxStride.Core.Live.PersonaSpec? Persona { get; init; }
     public string FullName => Edition is { Length: > 0 } e ? $"{DisplayName} {e}" : DisplayName;
     /// <summary>Third-party character shipped with VoxStride under its own licence (credited).</summary>
     public bool ThirdParty => !Official && !Imported;
@@ -42,7 +44,19 @@ public static class ActiveCharacter
 {
     public static InteractiveCharacterInfo? Interactive(AppSettings s) => s.CharacterMode == "interactive" ? InteractiveCharacters.FindOrDefault(s.InteractiveCharacter) : null;
     /// <summary>How the active character talks (null for the user's own picture).</summary>
-    public static string? Personality(AppSettings s) => Interactive(s) is { } i ? i.Personality : s.CompanionImagePath is null ? CompanionCharacters.Get(s.CompanionCharacter).Personality : null;
+    public static string? Personality(AppSettings s) => Interactive(s) is { } i
+        ? (i.Persona is { } p ? VoxStride.Core.Live.ConversationPersona.Compose(i.FullName, p, Style(s, i), Nicknames(s, i)) : i.Personality)
+        : s.CompanionImagePath is null ? CompanionCharacters.Get(s.CompanionCharacter).Personality : null;
+    /// <summary>The Conversation Style for a character with a persona (saved per character; its own default otherwise).</summary>
+    public static VoxStride.Core.Live.ConversationStyle Style(AppSettings s, InteractiveCharacterInfo i) =>
+        VoxStride.Core.Live.ConversationPersona.Parse(s.CharacterStyles.TryGetValue(i.Id, out var v) ? v : null, i.Persona?.DefaultStyle ?? VoxStride.Core.Live.ConversationStyle.Charming);
+    /// <summary>Affectionate names allowed for this character (the user can turn them off independently of the style).</summary>
+    public static bool Nicknames(AppSettings s, InteractiveCharacterInfo i) => !s.CharacterNicknamesOff.Contains(i.Id, StringComparer.OrdinalIgnoreCase);
+    /// <summary>The active character's persona and style, or null when it has none.</summary>
+    public static (VoxStride.Core.Live.PersonaSpec Spec, VoxStride.Core.Live.ConversationStyle Style)? Persona(AppSettings s) =>
+        Interactive(s) is { Persona: { } p } i ? (p, Style(s, i)) : null;
+    /// <summary>Speaking-style direction for a voice provider ("gemini", "openai", "live") for the active character, or null.</summary>
+    public static string? Delivery(AppSettings s, string provider) => Persona(s) is { } p ? VoxStride.Core.Live.ConversationPersona.Delivery(p.Spec, provider, p.Style) : null;
     /// <summary>Key under which the user's own voice choice for the active character is remembered.</summary>
     public static string? VoiceKey(AppSettings s) => Interactive(s) is { } i ? "3d:" + i.Id : s.CompanionImagePath is null ? "classic:" + s.CompanionCharacter : null;
     /// <summary>The voice for the active character: the user's own choice for it if they made one, else the recommended one.</summary>
@@ -54,6 +68,10 @@ public static class ActiveCharacter
     /// <summary>The recommended voice: the character's own default if available, else the first voice of its gender.</summary>
     public static string? Recommended(AppSettings s, IReadOnlyList<string> available)
     {
+        // a persona names its best voice per provider; the first one available wins (Gemini first, as the voice list does)
+        if (Interactive(s)?.Persona is { } p)
+            foreach (var provider in new[] { "gemini", "openai" })
+                if (p.Voices.TryGetValue(provider, out var pv) && available.Contains(pv, StringComparer.OrdinalIgnoreCase)) return pv;
         var def = Interactive(s) is { } i ? i.DefaultVoice : s.CompanionImagePath is null ? CompanionCharacters.Get(s.CompanionCharacter).Voice : null;
         if (def is not null && available.Contains(def, StringComparer.OrdinalIgnoreCase)) return def;
         return Gender(s) is { } g ? VoxStride.Providers.VoiceGenders.Matching(null, available, g) : null;
@@ -157,6 +175,8 @@ public static class InteractiveCharacters
             Official = j["official"]?.GetValue<bool>() == true && !Path.GetFullPath(dir).StartsWith(Path.GetFullPath(UserFolder), StringComparison.OrdinalIgnoreCase),
             Order = j["order"]?.GetValue<int>() ?? 100,
             Edition = O("edition"), Tagline = O("tagline"), Personality = O("personality"), DefaultVoice = O("voice"), Behaviour = O("behaviour"), GenderLabel = O("genderLabel"),
+            Persona = VoxStride.Core.Live.ConversationPersona.FromManifest(j["persona"] as JsonObject),
         };
     }
+
 }

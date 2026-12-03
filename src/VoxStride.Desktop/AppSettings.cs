@@ -150,6 +150,10 @@ public sealed class AppSettings
     public string? InteractiveCharacter { get; set; }
     /// <summary>The user's own voice choice per character ("3d:nova-celestia", "classic:zara" → voice), kept across restarts and switches.</summary>
     public Dictionary<string, string> CharacterVoices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Conversation Style per character with a persona ("scarlett-velvet" → "Bold"), kept across restarts.</summary>
+    public Dictionary<string, string> CharacterStyles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Characters whose affectionate names the user turned off (the rest of the personality stays).</summary>
+    public List<string> CharacterNicknamesOff { get; set; } = [];
     /// <summary>Interactive 3D on the desktop: character height (DIP), wandering (0 = never … 1 = lively), stationary, interactive behaviour, home (physical px).</summary>
     public double InteractiveSize { get; set; } = 300;
     public double InteractiveMoveFrequency { get; set; } = 0.4;

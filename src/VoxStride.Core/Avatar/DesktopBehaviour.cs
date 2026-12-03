@@ -48,6 +48,9 @@ public sealed record BehaviourProfile(string Name, double Walk, double Sit, doub
         ["calm"] = new("calm", 0.25, 0.65, 0.10, 1.4) { Gestures = G(0.05, 0.15, 0.20, 0.25, 0.00, 0.35) },            // Sage: elegant, calm, thoughtful
         ["composed"] = new("composed", 0.40, 0.50, 0.10, 1.25) { Gestures = G(0.10, 0.15, 0.30, 0.15, 0.00, 0.30) },   // Rehan: composed, sophisticated
         ["curious"] = new("curious", 0.55, 0.20, 0.25, 0.85) { Gestures = G(0.15, 0.05, 0.35, 0.30, 0.05, 0.10) },     // Vela: friendly, curious
+        // Scarlett: confident and playful; graceful waves, head tilts, hand-to-chin poses and a glance around, the odd dance.
+        // No idle winks or kisses: those need a conversation to answer (owner: no flirtatious cues without context)
+        ["flirtatious"] = new("flirtatious", 0.45, 0.25, 0.30, 0.95) { Gestures = G(0.25, 0.05, 0.20, 0.30, 0.05, 0.15) },
     };
     public static BehaviourProfile For(string? name) => name is not null && Known.TryGetValue(name, out var p) ? p : Default;
 

@@ -260,17 +260,48 @@ public partial class MainWindow
         s.CinematicQuality = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         s.InteractiveMovementLevel = (MovementLevelBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "active";
         s.InteractiveIdleAnimations = IdleAnimationsBox.IsChecked == true;
+        // Conversation Style belongs to the character shown in the panel (read before the character choice below changes it)
+        if (_styleFor is { } styled && ConversationStyleBox.SelectedItem is ComboBoxItem { Tag: string st })
+        {
+            s.CharacterStyles[styled] = st;
+            s.CharacterNicknamesOff.RemoveAll(x => string.Equals(x, styled, StringComparison.OrdinalIgnoreCase));
+            if (NicknamesBox.IsChecked != true) s.CharacterNicknamesOff.Add(styled);
+        }
         s.InteractiveCharacter = _galleryButtons.FirstOrDefault(r => r.IsChecked == true)?.Tag as string ?? s.InteractiveCharacter;
         s.CharacterMode = ModeInteractive.IsChecked == true ? "interactive" : "classic";
         // a new quality rebuilds the character once, with the character and mode already chosen (never the old one first)
         if (s.CinematicQuality != _lastQuality) { _lastQuality = s.CinematicQuality; _app.RestartCinematic(); }
         s.Save();
         var voiceBefore = s.CloudVoiceName;
+        var characterBefore = _lastAppliedCharacter; _lastAppliedCharacter = s.CharacterMode + ":" + s.InteractiveCharacter;
         ApplyCharacterVoice();                                   // the character's own voice: the user's choice for it, else the recommended one
         if (voiceBefore != s.CloudVoiceName) { _loadingUi++; try { LoadSettingsIntoUiCore(); } finally { _loadingUi--; } }
         _app.ApplyCompanionLook();
         _app.RefreshTaskCue();
         ModeStatus.Text = _app.CinematicStatusText();
+        _ = _app.CharacterIdentityChangedAsync(greet: characterBefore is not null && characterBefore != _lastAppliedCharacter);
+        RefreshConversationStyleUi();
+    }
+    private string? _lastAppliedCharacter;
+    private string? _styleFor;
+
+    /// <summary>Shows Conversation Style and affectionate names for the chosen 3D character when it has a persona (Scarlett).</summary>
+    private void RefreshConversationStyleUi()
+    {
+        var s = _app.Settings;
+        var c = s.CharacterMode == "interactive" ? InteractiveCharacters.Find(s.InteractiveCharacter) : null;
+        _styleFor = c?.Persona is not null ? c.Id : null;
+        ConversationStylePanel.Visibility = _styleFor is null ? Visibility.Collapsed : Visibility.Visible;
+        if (c?.Persona is null) return;
+        _loadingUi++;
+        try
+        {
+            ConversationStyleLabel.Text = c.DisplayName + "'s style";
+            var style = ActiveCharacter.Style(s, c).ToString();
+            ConversationStyleBox.SelectedItem = ConversationStyleBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == style);
+            NicknamesBox.IsChecked = ActiveCharacter.Nicknames(s, c);
+        }
+        finally { _loadingUi--; }
     }
 
 
@@ -294,6 +325,7 @@ public partial class MainWindow
         QualityBox.SelectedItem = QualityBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CinematicQuality) ?? QualityBox.Items[0];
         MovementLevelBox.SelectedItem = MovementLevelBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.InteractiveMovementLevel) ?? MovementLevelBox.Items[2];
         IdleAnimationsBox.IsChecked = s.InteractiveIdleAnimations;
+        RefreshConversationStyleUi();
         _lastQuality = s.CinematicQuality;
         ModeStatus.Text = _app.CinematicStatusText();
         // previews are rebuilt in the new style next time they're shown

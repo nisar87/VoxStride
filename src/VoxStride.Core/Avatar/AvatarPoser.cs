@@ -313,6 +313,17 @@ public sealed class AvatarPoser
 
     /// <summary>True when the model has luminous parts to carry a status colour (a digital face or light accents).</summary>
     public bool HasLuminousParts => Model.Materials.Any(m => MathF.Max(m.Emissive.X, MathF.Max(m.Emissive.Y, m.Emissive.Z)) > 0.05f);
+    /// <summary>Some of the character's own glowing parts are already red or rose (Scarlett's pink face and ruby accents), so
+    /// the red "mic muted" tint alone could be mistaken for normal: the app then also shows the crossed-mic symbol.</summary>
+    public bool LuminousLooksRed => Model.Materials.Any(m =>
+    {
+        var e = m.Emissive; var max = MathF.Max(e.X, MathF.Max(e.Y, e.Z));
+        return max > 0.05f && e.X >= max - 1e-4f && e.Y < e.X * 0.75f;          // red-dominant hue (red, rose, pink)
+    });
+    /// <summary>0…1: a soft blush on the glowing parts (warmer and a little brighter); 0 restores them exactly. Applied before
+    /// the status tint, so a muted character is red whatever its mood.</summary>
+    public float BlushAmount { get; set; }
+    public Vector3 BlushColor { get; set; } = new(1f, 0.42f, 0.58f);
 
     private void ResetMaterials()
     {
@@ -348,11 +359,13 @@ public sealed class AvatarPoser
             }
         }
         var tint = Math.Clamp(EmissiveTintAmount, 0, 1);
+        var blush = Math.Clamp(BlushAmount, 0, 1) * (1 - tint);
         for (var i = 0; i < MaterialStates.Length; i++)
         {
             ref var st = ref MaterialStates[i];
             st.BaseColor = Vector4.Clamp(st.BaseColor, Vector4.Zero, new Vector4(float.MaxValue));
             var glow = MathF.Max(st.Emissive.X, MathF.Max(st.Emissive.Y, st.Emissive.Z));
+            if (blush > 0.001f && glow > 0.05f) { st.Emissive = Vector3.Lerp(st.Emissive, BlushColor * MathF.Min(1f, glow * 1.25f), blush * 0.45f); glow = MathF.Max(st.Emissive.X, MathF.Max(st.Emissive.Y, st.Emissive.Z)); }
             if (tint <= 0 || glow <= 0.05f) continue;
             st.Emissive = Vector3.Lerp(st.Emissive, EmissiveTint * glow, tint);                  // same brightness, status colour
             if (Model.Materials[i].Unlit)

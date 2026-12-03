@@ -26,8 +26,9 @@ public sealed class CharacterCreditsTests
         var c = Shipped();
         var text = c.Describe();
         Assert.Contains("Quaternius", text);
-        Assert.Contains("Seed-san", text);                                   // Orion ships in the Interactive 3D collection
-        Assert.Contains("VirtualCast", text);
+        Assert.Contains("Scarlett Velvet", text);                            // the eighth Signature character
+        Assert.DoesNotContain("Seed-san", text);                             // third-party characters removed (owner, 4 Dec 2026)
+        Assert.DoesNotContain("VTubeMe", text);
     }
 
     [Fact]

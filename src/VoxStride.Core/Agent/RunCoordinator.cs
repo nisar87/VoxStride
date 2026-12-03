@@ -36,6 +36,9 @@ public sealed class RunOptions
     public Func<CommandEnvelope, string?>? UsageOwner { get; init; }
     /// <summary>Output tokens reserved per request on top of the input estimate (the reply's size isn't known in advance).</summary>
     public long ReserveOutputTokens { get; init; } = 1024;
+    /// <summary>The active character's conversational persona (only characters with one, e.g. Scarlett), read at each run so a
+    /// Conversation Style change or a character switch applies to the next request; null = the plain VoxStride voice.</summary>
+    public Func<string?>? Persona { get; init; }
 }
 
 /// <summary>Supplies the user-selected reasoning provider at command boundary (null if none configured).</summary>
@@ -122,6 +125,17 @@ public sealed class RunCoordinator(
         - A tool result with verified=false or a non-success outcome means it did NOT fully work. Never claim success the tools didn't confirm; say honestly what happened and what they can do.
         """;
 
+
+    /// <summary>The persona block appended to the instructions: it shapes only the spoken reply, never the safety rules,
+    /// tool choice, tool arguments or anything the tools write.</summary>
+    internal static string PersonaNote(Func<string?>? persona)
+    {
+        string? p = null;
+        try { p = persona?.Invoke(); } catch (Exception ex) { Log.Warn("run", "persona unavailable", ex); }
+        return p is { Length: > 0 }
+            ? "\n\nCharacter persona for your spoken replies only (the rules above always win; tool arguments, documents and files stay plain and professional):\n" + p
+            : "";
+    }
 
     /// <summary>Pauses or resumes the active run. While paused no new side effect starts; Stop still works.</summary>
     public bool TogglePause()
@@ -494,13 +508,14 @@ public sealed class RunCoordinator(
             Log.Info("ai", $"run {auth.RunId.ToString("N")[..8]} tools offered={sel.ToolNames.Count}/{names.Count} families=[{string.Join(",", sel.Families)}] " +
                 $"estTokens={TokenEstimate.OfTools(tools)}/{TokenEstimate.OfTools(all)}" + (Log.IncludeContent ? " why=[" + string.Join("; ", sel.Reasons) + "]" : ""));
         }
-        var system = selector is null ? SystemInstruction : SystemInstruction + LoaderNote;
+        var persona = PersonaNote(options.Persona);
+        var system = (selector is null ? SystemInstruction : SystemInstruction + LoaderNote) + persona;
         var conv = provider.StartConversation(system, tools);
         if (selector is not null && !conv.CanChangeTools)
         {
             // this adapter can't add tools later: send them all, so nothing the user asks for is out of reach
             Log.Info("ai", $"run {auth.RunId.ToString("N")[..8]} {provider.Kind} can't change tools mid-conversation; offering all {all.Count}");
-            selector = null; offeredNames = new HashSet<string>(names, StringComparer.Ordinal); tools = all; system = SystemInstruction;
+            selector = null; offeredNames = new HashSet<string>(names, StringComparer.Ordinal); tools = all; system = SystemInstruction + persona;
             conv = provider.StartConversation(system, tools);
         }
         _allToolTokens = TokenEstimate.OfTools(all);

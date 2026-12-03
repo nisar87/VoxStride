@@ -42,17 +42,9 @@
     <Content Include="..\..\art\characters3d\rehan-regent\source\portrait.png" Link="Assets\Interactive3D\rehan-regent\portrait.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\art\characters3d\vela-prism\source\Vela.vrm" Link="Assets\Interactive3D\vela-prism\Vela.vrm" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\art\characters3d\vela-prism\source\portrait.png" Link="Assets\Interactive3D\vela-prism\portrait.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\scarlett-velvet\source\Scarlett_Velvet.vrm" Link="Assets\Interactive3D\scarlett-velvet\Scarlett_Velvet.vrm" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\art\characters3d\scarlett-velvet\source\portrait.png" Link="Assets\Interactive3D\scarlett-velvet\portrait.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\art\characters3d\signature\VOXSTRIDE_SIGNATURE_CHARACTER_TERMS.txt" Link="Assets\Credits\VoxStride-Signature-Character-Terms.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\orion\source\Seed-san.vrm" Link="Assets\Interactive3D\orion\Seed-san.vrm" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\orion\source\source_preview.png" Link="Assets\Interactive3D\orion\portrait.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\rowan\source\VTubeMe-Nova.vrm" Link="Assets\Interactive3D\rowan\VTubeMe-Nova.vrm" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\rowan\source\portrait.png" Link="Assets\Interactive3D\rowan\portrait.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\mira\source\VTubeMe-Ember.vrm" Link="Assets\Interactive3D\mira\VTubeMe-Ember.vrm" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\mira\source\portrait.png" Link="Assets\Interactive3D\mira\portrait.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\aria\source\VTubeMe-Sky.vrm" Link="Assets\Interactive3D\aria\VTubeMe-Sky.vrm" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\aria\source\portrait.png" Link="Assets\Interactive3D\aria\portrait.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\eden\source\VTubeMe-Kai.vrm" Link="Assets\Interactive3D\eden\VTubeMe-Kai.vrm" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\art\characters3d\eden\source\portrait.png" Link="Assets\Interactive3D\eden\portrait.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Nova's 2.5D package built from the approved master and kit (art/characters/nova/build, see its README).
          Linked, not copied, so the shipped file is always the reviewed build. Owner direction 2026-12-03. -->
     <Content Include="..\..\art\characters\nova\build\nova_review.vxart" Link="Assets\Characters2D\nova.vxart" CopyToOutputDirectory="PreserveNewest" />

@@ -45,7 +45,7 @@ public partial class App
         string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
         var outDir = Arg("--out") ?? Path.Combine(Path.GetTempPath(), "voxstride-interactive");
         var fps = double.TryParse(Arg("--fps"), System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 12;
-        var id = Arg("--character") ?? "orion";
+        var id = Arg("--character") ?? "nova-celestia";
         Directory.CreateDirectory(Path.Combine(outDir, "frames"));
         DiagnosticsLog.Start(includeContent: false);
         report["character"] = id; report["fps"] = fps;
@@ -102,6 +102,31 @@ public partial class App
             (60, "command 'idhar aao': comes home", () => report["command:idhar aao"] = window.TryCharacterCommand("idhar aao")),
         };
         var duration = 63.0;
+        if (actor.Info.Persona is { } persona)
+        {
+            // Scarlett (persona character): her conversational reactions, Conversation Style and the muted look on a pink face.
+            // Text goes through the same local reaction code as a real conversation; no provider, no AI call.
+            Settings.CharacterStyles[actor.Info.Id] = persona.DefaultStyle.ToString();
+            window.ApplyPersonaMotion();
+            report["persona"] = new { style = persona.DefaultStyle.ToString(), oneEyeBlinks = actor.HasExpression("blinkLeft") && actor.HasExpression("blinkRight"), instructionsChars = ActiveCharacter.Personality(Settings)?.Length ?? 0 };
+            steps.AddRange(new List<(double T, string What, Action A)>
+            {
+                (63, "listening", () => window.DemoState(CompanionState.Listening)),
+                (63.5, "user: 'you look gorgeous today' -> compliment reaction", () => window.DemoUserSays("you look gorgeous today")),
+                (66.5, "assistant: 'Careful, handsome. You're going to make me blush.'", () => window.DemoAssistantSays("Careful, handsome. You're going to make me blush.")),
+                (69, "playful wink", () => report["gesture:wink"] = window.DemoGesture(Gesture.Wink)),
+                (71, "hand to heart", () => report["gesture:handToHeart"] = window.DemoGesture(Gesture.HandToHeart)),
+                (73.5, "blown kiss", () => report["gesture:blowKiss"] = window.DemoGesture(Gesture.BlowKiss)),
+                (76, "Conversation Style: Professional", () => { Settings.CharacterStyles[actor.Info.Id] = "Professional"; window.ApplyPersonaMotion(); report["professionalInstructions"] = ActiveCharacter.Personality(Settings)?.Contains("PROFESSIONAL") == true; }),
+                (76.5, "user compliment in Professional: friendly smile only", () => { window.DemoUserSays("you look beautiful"); report["professional:winkRefused"] = !window.DemoGesture(Gesture.Wink); }),
+                (79, "mic muted: red face + crossed-mic symbol (pink glow)", () => actor.SetIndicator(CharacterIndicator.Muted, "demo")),
+                (81.5, "mic unmuted: original pink restored", () => actor.SetIndicator(CharacterIndicator.None)),
+                (82, "back to Bold", () => { Settings.CharacterStyles[actor.Info.Id] = "Bold"; window.ApplyPersonaMotion(); }),
+                (82.5, "user joke -> laughter", () => window.DemoUserSays("haha that's so funny")),
+                (85, "assistant goodbye", () => window.DemoAssistantSays("Take care, handsome. Go have a wonderful day.")),
+            });
+            duration = 88.0;
+        }
         var capTop = (int)Math.Max(0, workBottom - 470 * dpi); var capH = (int)(SystemParameters.PrimaryScreenHeight * dpi) - capTop;
         var capW = (int)(SystemParameters.PrimaryScreenWidth * dpi);
         var timeline = new List<object>(); var frameMs = new List<double>();

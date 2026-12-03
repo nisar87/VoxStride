@@ -25,10 +25,15 @@ public sealed record MotionStyle(double Energy = 1.0, double Tempo = 1.0, double
     Celebration Celebrates = Celebration.Fists, Gesture IdleHabit = Gesture.Glance, double Smile = 0.35)
 {
     public static readonly MotionStyle Default = new();
+    /// <summary>0 … 1: flirtatious body language (winks, hand to heart, a blown kiss, blushing) for a character with a
+    /// persona, scaled by its Conversation Style. 0 for every other character, so nothing changes for them.</summary>
+    public double Flirt { get; init; }
+    /// <summary>Professional style of a persona character: no hearts, heart hands or other romantic cues at all.</summary>
+    public bool Reserved { get; init; }
 }
 
 /// <summary>Short body animations played on top of the current state.</summary>
-public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands, HeadTilt, Think }
+public enum Gesture { None, Wave, Nod, Hop, Shrug, Celebrate, ThumbsUp, Giggle, Yawn, Stretch, Glance, HeartHands, HeadTilt, Think, Wink, BlowKiss, HandToHeart }
 
 /// <summary>Everything the window needs to draw one frame. Angles in degrees, positions in drawing units.</summary>
 public readonly record struct CompanionPose
@@ -45,6 +50,8 @@ public readonly record struct CompanionPose
     public bool HappyEyes { get; init; }      // ^ ^ eyes
     public double Smile { get; init; }        // −1 frown … 0 neutral … 1.5 big smile
     public double Blush { get; init; }        // 0..1
+    public double WinkL { get; init; }        // 0..1: the character's left eye closes (a wink), on top of blinking
+    public double WinkR { get; init; }
     public double ShoulderL { get; init; }    // arm angles (two-joint, solved from hand targets)
     public double ElbowL { get; init; }
     public double ShoulderR { get; init; }
@@ -139,8 +146,10 @@ public sealed class CompanionMotion
     public void OnUserText(string text, double t)
     {
         _lastUserActivity = t;
+        if (Style.Flirt > 0 && Compliment(text)) { ReactToCompliment(t); return; }
         switch (Classify(text))
         {
+            case Mood.Love when Style.Reserved: SetMood(Mood.Happy, t, 2.5); break;   // Professional: a friendly smile, nothing romantic
             case Mood.Love: SetMood(Mood.Love, t, 3.5); Effect("hearts", t, 2.2); if (CurrentGesture(t) == Gesture.None) Play(Gesture.HeartHands, t, 1.6); break;
             case Mood.Laugh: SetMood(Mood.Laugh, t, 2.5); Play(Gesture.Giggle, t, 1.2); break;
             case Mood.Sad: SetMood(Mood.Sad, t, 3); break; // sympathy
@@ -154,8 +163,17 @@ public sealed class CompanionMotion
     public void OnAssistantText(string text, bool turnStart, double t)
     {
         var mood = Classify(text);
+        if (mood == Mood.Love && Style.Reserved) mood = Mood.Happy;
         if (mood != Mood.Neutral) SetMood(mood, t, mood == Mood.Laugh ? 2.2 : 3.5);
-        if (turnStart && !_greetedThisTurn && Greeting(text) && CurrentGesture(t) is Gesture.None or Gesture.Nod) { _greetedThisTurn = true; Play(Gesture.Wave, t, 1.6); }
+        if (turnStart && !_greetedThisTurn && (Greeting(text) || Style.Flirt > 0 && Goodbye(text)) && CurrentGesture(t) is Gesture.None or Gesture.Nod)
+        {
+            _greetedThisTurn = true;
+            // a warm goodbye from a Bold character may end with a blown kiss (rare: long cooldown); otherwise an elegant wave
+            if (Style.Flirt >= 0.9 && Goodbye(text) && Chance(0.5)) { Play(Gesture.BlowKiss, t, 1.9); Effect("hearts", t, 1.8); }
+            else Play(Gesture.Wave, t, 1.6);
+        }
+        else if (Style.Flirt > 0 && turnStart && Affectionate(text) && CurrentGesture(t) is Gesture.None or Gesture.Nod && Chance(0.25 + 0.45 * Style.Flirt))
+            Play(Gesture.Wink, t, 0.9);                                       // "darling", "handsome": now and then a playful wink
         else if (mood == Mood.Laugh && CurrentGesture(t) == Gesture.None) Play(Gesture.Giggle, t, 1.2);
         else if (mood == Mood.Love) Effect("hearts", t, 2.2);
         else if (IsCelebration(text) && CurrentGesture(t) == Gesture.None) { Play(Gesture.ThumbsUp, t, 1.4); Effect("sparkles", t, 1.4); }
@@ -169,6 +187,8 @@ public sealed class CompanionMotion
     {
         _typingUntil = -1;
         if (ok && !changedSomething) { Play(Gesture.Nod, t, 0.7); return; }
+        if (ok && Style.Flirt >= 0.6 && _celebrations % 3 == 2 && Chance(0.6))
+        { _celebrations++; Play(Gesture.Wink, t, 0.9); SetMood(Mood.Happy, t, 3); Effect("sparkles", t, 1.2); return; }   // "impressed yet?"
         if (ok)
         {
             // vary it: mostly the character's own way, sometimes a quieter satisfied smile, never the same twice in a row
@@ -188,7 +208,26 @@ public sealed class CompanionMotion
     public void SleepNow(double t) { _state = CompanionState.Off; _stateSince = t - 61; _gestureEnd = 0; }
 
     /// <summary>The user clicked the character (without dragging it).</summary>
-    public void OnPoke(double t) { _lastUserActivity = t; Play(Gesture.Giggle, t, 1.0); SetMood(Mood.Laugh, t, 1.6); Effect("hearts", t, 1.4); }
+    public void OnPoke(double t)
+    {
+        _lastUserActivity = t; Play(Gesture.Giggle, t, 1.0); SetMood(Mood.Laugh, t, 1.6);
+        if (!Style.Reserved) Effect("hearts", t, 1.4);
+    }
+
+    /// <summary>A compliment to a persona character: a charming smile, a gentle tilt and a blush; a flirtier style may add a
+    /// hand to the heart or a wink (cooldowns and the expressive budget keep it from repeating).</summary>
+    private void ReactToCompliment(double t)
+    {
+        if (Style.Reserved) { SetMood(Mood.Happy, t, 2.5); Play(Gesture.Nod, t, 0.7); return; }
+        SetMood(Mood.Love, t, 3.5);
+        var roll = _rng.NextDouble();
+        var g = Style.Flirt >= 0.6 && roll < 0.35 ? Gesture.HandToHeart : Style.Flirt >= 0.6 && roll < 0.6 ? Gesture.Wink : Gesture.HeadTilt;
+        if (g == Gesture.HeadTilt) _tiltSide = _rng.NextDouble() < 0.5 ? -1 : 1;
+        if (CurrentGesture(t) is Gesture.None or Gesture.Nod) Play(g, t, g == Gesture.HandToHeart ? 1.8 : g == Gesture.Wink ? 0.9 : 1.6);
+        if (Style.Flirt >= 0.6) Effect("hearts", t, 1.6);
+    }
+
+    private bool Chance(double p) => _rng.NextDouble() < Math.Clamp(p, 0, 1);
 
     public void OnUserTyping(double t) => _lastUserActivity = t;
 
@@ -228,7 +267,7 @@ public sealed class CompanionMotion
 
         double bodyY = 0, lean = 0, squash = 1, tilt = Style.HeadTilt, nod = 0, browL = 0, browR = 0, lid = 1, smile = Style.Smile, blush = 0;
         Pt? look = null;
-        var happyEyes = false; var thumb = false;
+        var happyEyes = false; var thumb = false; double winkL = 0, winkR = 0;
         HandShape shapeL = HandShape.Relaxed, shapeR = HandShape.Relaxed;
         double browTiltL = 0, browTiltR = 0;
         var targetL = RestL; var targetR = RestR;
@@ -338,6 +377,24 @@ public sealed class CompanionMotion
                 tilt = _tiltSide * 17 * env; lean = _tiltSide * 1.5 * env; browL = browR = -2.5 * env; smile = Math.Max(smile, 0.5);
                 look = new Pt(_tiltSide * 1.2 * env, -0.5);
                 break;
+            case Gesture.Wink:                                                           // a quick, playful wink with a smile and a little tilt
+            {
+                var shut = Math.Clamp(1 - Math.Abs(gp - 0.45) / 0.3, 0, 1);
+                if (_winkSide < 0) winkL = shut; else winkR = shut;
+                tilt = _winkSide * 6 * env; smile = Math.Max(smile, 1.0); browL = _winkSide < 0 ? 1.5 * shut : -2 * env; browR = _winkSide > 0 ? 1.5 * shut : -2 * env;
+                blush = Math.Max(blush, 0.35 * Style.Flirt);
+                break;
+            }
+            case Gesture.BlowKiss:                                                       // fingertips to the lips, then sent toward the user
+                targetR = gp < 0.5 ? Pt.Lerp(RestR, new Pt(126, 176), Math.Min(1, gp * 3)) : Pt.Lerp(new Pt(126, 176), new Pt(196, 196), Math.Min(1, (gp - 0.5) * 2.5));
+                if (gp > 0.85) targetR = Pt.Lerp(targetR, RestR, (gp - 0.85) / 0.15);
+                shapeR = HandShape.Open; smile = Math.Max(smile, 0.9); tilt = -5 * env; blush = Math.Max(blush, 0.6 * Style.Flirt);
+                if (gp is > 0.45 and < 0.75) winkR = Math.Sin(Math.PI * (gp - 0.45) / 0.3);
+                break;
+            case Gesture.HandToHeart:                                                    // a touched hand over the heart, soft eyes
+                targetR = Pt.Lerp(RestR, new Pt(132, 236), Math.Min(1, env * 1.6)); shapeR = HandShape.Open;
+                tilt = 7 * env; lid = 1 - 0.2 * env; smile = Math.Max(smile, 1.1); blush = Math.Max(blush, 0.8 * Style.Flirt); browTiltL = browTiltR = 3 * env;
+                break;
             case Gesture.Think:                                                          // hand to the chin, eyes up and aside
                 targetR = Pt.Lerp(RestR, new Pt(128, 176), env); shapeR = HandShape.Relaxed;
                 targetL = Pt.Lerp(RestL, new Pt(112, 236), env * 0.8);                  // the other arm across the waist
@@ -369,6 +426,7 @@ public sealed class CompanionMotion
         Viseme mouth;
         var talking = voice > 0.02 || _state == CompanionState.Speaking && voice > 0;
         if (g == Gesture.Yawn && lid < 0.6) mouth = Viseme.Yawn;
+        else if (g == Gesture.BlowKiss && gp is > 0.2 and < 0.6 && !talking) mouth = Viseme.O;   // a small pucker
         else if (talking) mouth = mood == Mood.Laugh && voice > 0.15 ? Viseme.Laugh
             : shape == VoiceShape.Unknown ? LipSync.Choose(voice, brightness, _prevVoice, smile) : LipSync.FromShape(shape, voice, _prevVoice, smile);
         else if (happyEyes && smile >= 1.3) mouth = Viseme.Laugh;
@@ -394,7 +452,7 @@ public sealed class CompanionMotion
         {
             BodyY = Round(bodyY), BodyLean = Round(lean), Squash = Math.Round(squash, 3), HeadTilt = Round(tilt), HeadNod = Round(nod),
             BrowL = Round(browL), BrowR = Round(browR), Look = look, Lid = Math.Round(lid, 2), HappyEyes = happyEyes, Smile = Math.Round(smile, 2),
-            Blush = Math.Round(blush, 2), ShoulderL = Round(sl), ElbowL = Round(el), ShoulderR = Round(sr), ElbowR = Round(er),
+            Blush = Math.Round(blush, 2), WinkL = Math.Round(winkL, 2), WinkR = Math.Round(winkR, 2), ShoulderL = Round(sl), ElbowL = Round(el), ShoulderR = Round(sr), ElbowR = Round(er),
             HandL = shapeL, HandR = shapeR, Mouth = mouth, MouthOpen = Math.Round(Math.Clamp(voice * 1.7, 0, 1), 2),
             HairSway = Round(_sway), BrowTiltL = Round(browTiltL), BrowTiltR = Round(browTiltR),
             Fx = fx, FxProgress = Math.Round(fxp, 3), Gesture = g, Mood = mood, State = _state, Shape = shape,
@@ -410,26 +468,32 @@ public sealed class CompanionMotion
         // never the same twice: each play is a little faster or slower and bigger or smaller (±15 %)
         _gestureSize = 0.85 + 0.3 * _rng.NextDouble();
         var speed = 0.87 + 0.26 * _rng.NextDouble();
+        if (g == Gesture.Wink) _winkSide = _rng.NextDouble() < 0.5 ? -1 : 1;   // left or right, never always the same eye
         _gesture = g; _gestureStart = t; _gestureEnd = t + seconds / Math.Clamp(Style.Tempo, 0.6, 1.6) / speed;
     }
 
     /// <summary>An idle gesture chosen by the desktop behaviour for an Interactive 3D character that is not in a conversation
     /// (wave, stretch, look around, head tilt, celebrate, think). The usual policy applies: cooldowns, the expressive budget,
     /// never the same idle habit twice running, nothing with reduced motion. True when it started.</summary>
-    public bool PerformIdle(Gesture g, double t)
+    public bool PerformIdle(Gesture g, double t) => PerformIdle(g, t, force: false);
+
+    /// <param name="force">QA scripts only: ignore cooldowns and the expressive budget (Professional still refuses romantic cues).</param>
+    public bool PerformIdle(Gesture g, double t, bool force)
     {
         if (ReducedMotion || g == Gesture.None) return false;
         var seconds = g switch
         {
             Gesture.Wave => 1.8, Gesture.Stretch => 2.2, Gesture.Glance => 2.4, Gesture.HeadTilt => 1.8, Gesture.Think => 3.2,
-            Gesture.Celebrate => 1.4, _ => 1.6,
+            Gesture.Celebrate => 1.4, Gesture.Wink => 0.9, Gesture.BlowKiss => 1.9, Gesture.HandToHeart => 1.8, _ => 1.6,
         };
         var end = _gestureEnd;
         if (g == Gesture.HeadTilt) _tiltSide = _rng.NextDouble() < 0.5 ? -1 : 1;
-        Play(g, t, seconds);
+        if (Style.Reserved && g is Gesture.Wink or Gesture.BlowKiss or Gesture.HandToHeart or Gesture.HeartHands) return false;
+        Play(g, t, seconds, force);
         return _gestureEnd != end;
     }
     private double _tiltSide = 1;
+    private double _winkSide = 1;
 
     /// <summary>Gesture priorities, cooldowns and state rules (see <see cref="GesturePolicy"/>).</summary>
     public GesturePolicy Policy { get; } = new();
@@ -464,7 +528,7 @@ public sealed class CompanionMotion
     private static string HabitName(Gesture g) => g switch { Gesture.Glance => "glance", Gesture.Stretch => "stretch", Gesture.Nod => "nod", Gesture.Yawn => "yawn", _ => "habit" };
 
     private void SetMood(Mood m, double t, double seconds) { _mood = m; _moodUntil = t + seconds; }
-    private void Effect(string fx, double t, double seconds) { _fx = fx; _fxStart = t; _fxEnd = t + seconds; }
+    private void Effect(string fx, double t, double seconds) { if (Style.Reserved && fx == "hearts") return; _fx = fx; _fxStart = t; _fxEnd = t + seconds; }
 
     private static double Round(double v) => Math.Round(v, 1);
     private static double Distance(Pt a, Pt b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
@@ -551,6 +615,26 @@ public sealed class CompanionMotion
         var s = text.ToLowerInvariant();
         string[] done = ["done", "all set", "i've created", "i created", "i have created", "i've made", "here you go", "finished", "it's ready", "is ready", "saved", "i've moved", "i moved", "opened"];
         return done.Any(s.Contains);
+    }
+
+    private static readonly string[] ComplimentWords = ["you look", "you're beautiful", "you are beautiful", "beautiful", "pretty", "gorgeous", "cute", "lovely", "stunning",
+        "you're amazing", "you are amazing", "you're smart", "you are smart", "you're the best", "good job", "great job", "well done", "you're so", "i like you", "i love you",
+        "khoobsurat", "khubsurat", "pyari", "piyari", "bohat achi", "bahut achi", "kamaal", "zabardast", "😍", "😘", "❤"];
+    /// <summary>The user paid the companion a compliment (English, Roman Urdu, emoji).</summary>
+    public static bool Compliment(string text)
+    {
+        var s = " " + text.ToLowerInvariant().Replace('’', '\'') + " ";
+        return ComplimentWords.Any(s.Contains);
+    }
+
+    private static readonly string[] AffectionWords = ["darling", "handsome", "sweetheart", "gorgeous", " love,", " love.", " love!", "my love", "jaan", "janab"];
+    /// <summary>The reply calls the user something affectionate.</summary>
+    public static bool Affectionate(string text) { var s = " " + text.ToLowerInvariant() + " "; return AffectionWords.Any(s.Contains); }
+
+    public static bool Goodbye(string text)
+    {
+        var s = text.TrimStart().ToLowerInvariant();
+        return new[] { "bye", "goodbye", "see you", "good night", "take care", "allah hafiz", "khuda hafiz" }.Any(h => s.Contains(h, StringComparison.Ordinal));
     }
 
     private static bool Apology(string text) => text.Contains("sorry", StringComparison.OrdinalIgnoreCase) || text.Contains("can't", StringComparison.OrdinalIgnoreCase) || text.Contains("couldn't", StringComparison.OrdinalIgnoreCase);
