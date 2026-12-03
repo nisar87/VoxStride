@@ -65,7 +65,8 @@ public partial class App
         var dpi = VisualTreeHelperDpi(window);
         var workLeft = area.Left * dpi; var workRight = area.Right * dpi; var workBottom = area.Bottom * dpi;
         var width = workRight - workLeft;
-        var home = Settings.InteractiveHomeX ?? workLeft + width * 0.75;         // chosen beside the companion bar (EnsureInteractive)
+        actor.Frame(new VoxStride.Core.Live.CompanionPose(), 0, 0, 1);         // first frame: monitors known, home resolved
+        var home = actor.Behaviour.HomeX;                                     // beside the companion bar when its place is known
         report["home"] = Math.Round(home); report["companionWindow"] = new[] { Math.Round(window.Left * dpi), Math.Round((window.Left + window.ActualWidth) * dpi) };
 
         // the script: (time, action)

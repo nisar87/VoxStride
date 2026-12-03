@@ -91,8 +91,12 @@ public sealed class DesktopBehaviour
     }
 
     /// <summary>The user dragged the character: stop, stay where dropped (the window code moves it), make that home if asked.</summary>
+    /// <summary>The preferred position in use (the setting, or the default at the right of the primary work area).</summary>
+    public double HomeX => Home();
+
     public void Dragged(double feetX, double now, bool makeHome)
     {
+        if (!double.IsFinite(feetX)) return;
         _x = feetX; _mon = MonitorAt(_x); _target = _x; _quietSince = now;
         if (makeHome) _s = _s with { HomeX = feetX };
         if (_act is DesktopActivity.Walking or DesktopActivity.Turning or DesktopActivity.Dancing) Begin(DesktopActivity.Standing, now);
@@ -239,7 +243,7 @@ public sealed class DesktopBehaviour
     private double Home()
     {
         var m = _monitors[0];
-        var x = double.IsNaN(_s.HomeX) ? m.Right - _s.SizeDip * m.Scale * 0.6 : _s.HomeX;
+        var x = !double.IsFinite(_s.HomeX) ? m.Right - _s.SizeDip * m.Scale * 0.6 : _s.HomeX;
         return x;
     }
 

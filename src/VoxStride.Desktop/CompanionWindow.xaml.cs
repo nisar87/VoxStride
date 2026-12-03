@@ -166,10 +166,11 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             {
                 var dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
                 var work = SystemParameters.WorkArea;
-                s.InteractiveHomeX = InteractiveActor.SuggestHome(work.Left * dpi, work.Right * dpi, Left * dpi, (Left + ActualWidth) * dpi, s.InteractiveSize * dpi * 0.72);
+                var home = InteractiveActor.SuggestHome(work.Left * dpi, work.Right * dpi, Left * dpi, (Left + ActualWidth) * dpi, s.InteractiveSize * dpi * 0.72);
+                if (double.IsFinite(home)) s.InteractiveHomeX = home;          // the window may not be placed yet: then the default home is used
             }
             _actor.UseSettings(s);
-            _actor.PlaceAt(s.InteractiveHomeX.Value, Now, makeHome: false);
+            if (s.InteractiveHomeX is double hx && double.IsFinite(hx)) _actor.PlaceAt(hx, Now, makeHome: false);
             _actor.SetState(_state, Now);
             _actor.SettingsChanged += () => _app.Settings.Save();
             _actor.Command += c =>
