@@ -110,6 +110,8 @@ public sealed class LiveCompanion : IAsyncDisposable
     private int _carefulTurns;                // > 0: untrusted content was read recently, so changes need a confirmation
     private int _searchedTurns;               // > 0: the model searched the web recently (results are untrusted, but the user usually asked for them)
     private RunAuthorization? _turnAuth;      // one authorization per live turn, shared by all its tool calls
+    private Guid _traceCommand;               // §17: the trace of the current live turn (its command id) and that turn's serial
+    private long _traceSerial = -1;
     private long _turnAuthSerial = -1;
     private bool _turnAuthFull;
     private DateTimeOffset _askedAt = DateTimeOffset.MaxValue; // when the current yes/no question was shown
@@ -746,7 +748,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 lock (_gate) _contextPending = false; // the user spoke over the answer to the context
                 Interlocked.Exchange(ref _turnInterrupted, 1);
                 Log.Info("live", "interrupted by the user");
-                FinishAssistantCaption();
+                FinishAssistantCaption(interrupted: true);
                 SetState(CompanionState.Hearing, "interrupted");
                 break;
 
@@ -934,13 +936,42 @@ public sealed class LiveCompanion : IAsyncDisposable
     }
     private readonly HashSet<string> _serviceCancelled = new(StringComparer.Ordinal);
 
-    private void FinishAssistantCaption()
+    private void FinishAssistantCaption(bool interrupted = false)
     {
         if (_assistantTurn.Length == 0) return;
         var text = _assistantTurn.ToString().Trim();
         _assistantTurn.Clear();
         Say(CaptionSpeaker.Assistant, text, true);
-        Log.Info("live", "said " + Log.Text(text));
+        var traceId = TraceReply(text, interrupted);
+        Log.Info("live", $"said{(traceId is null ? "" : " trace=" + traceId)} " + Log.Text(text));
+    }
+
+    /// <summary>
+    /// §17 (handoff item 3): the reply goes into the trace of the turn it answers, so a trace reads heard → tools → reply.
+    /// A turn where the model answered the user's words without calling any tool gets its own trace too: that is exactly
+    /// the "it said it's done but nothing happened" case. Replies to context (screen updates, chat) with no user words and
+    /// no tool call are not commands and get no trace.
+    /// </summary>
+    private string? TraceReply(string text, bool interrupted)
+    {
+        Guid id;
+        string? started = null;
+        lock (_gate)
+        {
+            if (_traceSerial == _turnSerial) id = _traceCommand;
+            else
+            {
+                var words = _userTurn.ToString().Trim();
+                if (words.Length == 0) return null;
+                var cmd = new CommandEnvelope(_sessionId, Guid.NewGuid(), words, RunAuthority.HashTranscript(words), "en-US", [], _time.GetUtcNow(), InputMode.Live, "live:" + Model, null);
+                started = VoxStride.Core.Diagnostics.CommandTraces.Heard(cmd);
+                VoxStride.Core.Diagnostics.CommandTraces.Note(cmd.CommandId, "route", $"live model {Model}: answered without calling a tool");
+                id = _traceCommand = cmd.CommandId;
+                _traceSerial = _turnSerial;
+            }
+        }
+        VoxStride.Core.Diagnostics.CommandTraces.Note(id, "reply", Log.Text(text, 160) + (interrupted ? " (interrupted by the user)" : ""));
+        return started ?? VoxStride.Core.Diagnostics.CommandTraces.Find(id)?.Id;
     }
 
     // ---------------- tools ----------------
@@ -1074,6 +1105,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             _turnAuth = auth; _turnAuthSerial = serial; _turnAuthFull = full;
             // §17: the live turn's trace starts with the words that authorized it; the broker adds each tool and its outcome
             var traceId = VoxStride.Core.Diagnostics.CommandTraces.Heard(cmd);
+            _traceCommand = cmd.CommandId; _traceSerial = serial;
             VoxStride.Core.Diagnostics.CommandTraces.Note(cmd.CommandId, "route", $"live model {Model} ({(full ? "the user's words: changes allowed" : "no user words: read-only")})");
             Log.Info("live", $"turn {serial} authorized run {auth.RunId.ToString("N")[..8]} trace={traceId} tools={(full ? "all" : "read-only")} by={Log.Text(transcript, 120)}");
             return auth;

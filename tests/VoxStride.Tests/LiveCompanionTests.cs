@@ -538,6 +538,69 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         Assert.Contains(captions, c => c is { Speaker: CaptionSpeaker.Assistant, TurnEnded: true, Text: "I'm great, thanks for asking!" });
     }
 
+    private static VoxStride.Core.Diagnostics.CommandTrace? TraceHeard(string words) =>
+        VoxStride.Core.Diagnostics.CommandTraces.Recent(VoxStride.Core.Diagnostics.CommandTraces.HardCap)
+            .FirstOrDefault(t => t.Stages.Any(st => st.Stage == "heard" && st.Detail.Contains(words, StringComparison.Ordinal)));
+
+    /// <summary>§17 (handoff item 3): a live turn's trace reads heard → route → tool → reply.</summary>
+    [Fact]
+    public async Task TheLiveReplyIsInTheTraceAfterTheToolItAnswers()
+    {
+        var words = "make the weather file " + Guid.NewGuid().ToString("N")[..6];
+        await _c.StartAsync();
+        T.Raise(new LiveInputText(words));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_write", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);
+        T.Raise(new LiveOutputText("Done, the file is ready."));
+        T.Raise(new LiveTurnComplete());
+        await Until(() => TraceHeard(words)?.Stages.Any(st => st.Stage == "reply") == true);
+        var stages = TraceHeard(words)!.Stages.Select(st => st.Stage).ToList();
+        Assert.True(stages.SequenceEqual(["heard", "route", "tool test_write", "reply"]), string.Join(" | ", TraceHeard(words)!.Stages.Select(st => st.Stage + ": " + st.Detail)));
+        Assert.Contains("the file is ready", TraceHeard(words)!.Stages[^1].Detail);
+    }
+
+    /// <summary>"It said it's done but nothing happened": a reply to the user's words with no tool call is traced too.</summary>
+    [Fact]
+    public async Task AnAnswerWithoutAnyToolGetsItsOwnTrace()
+    {
+        var words = "open paint please " + Guid.NewGuid().ToString("N")[..6];
+        await _c.StartAsync();
+        T.Raise(new LiveInputText(words));
+        T.Raise(new LiveOutputText("Opening Paint now."));
+        T.Raise(new LiveTurnComplete());
+        await Until(() => TraceHeard(words) is not null);
+        var t = TraceHeard(words)!;
+        Assert.StartsWith("VX-", t.Id);
+        Assert.Equal("live voice", t.Source);
+        Assert.Contains(t.Stages, st => st.Stage == "route" && st.Detail.Contains("without calling a tool"));
+        Assert.Contains(t.Stages, st => st.Stage == "reply" && st.Detail.Contains("Opening Paint now."));
+        Assert.DoesNotContain(t.Stages, st => st.Stage.StartsWith("tool ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AReplyToContextAloneIsNotACommand()
+    {
+        var said = "Nice wallpaper " + Guid.NewGuid().ToString("N")[..6];
+        await _c.StartAsync();
+        T.Raise(new LiveOutputText(said));                                  // no user words: e.g. a screen update
+        T.Raise(new LiveTurnComplete());
+        await Task.Delay(100);
+        Assert.DoesNotContain(VoxStride.Core.Diagnostics.CommandTraces.Recent(VoxStride.Core.Diagnostics.CommandTraces.HardCap),
+            t => t.Stages.Any(st => st.Detail.Contains(said, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnInterruptedReplyIsMarkedSo()
+    {
+        var words = "tell me a long story " + Guid.NewGuid().ToString("N")[..6];
+        await _c.StartAsync();
+        T.Raise(new LiveInputText(words));
+        T.Raise(new LiveOutputText("Once upon a time"));
+        T.Raise(new LiveInterrupted());
+        await Until(() => TraceHeard(words)?.Stages.Any(st => st.Stage == "reply") == true);
+        Assert.Contains(TraceHeard(words)!.Stages, st => st.Stage == "reply" && st.Detail.EndsWith("(interrupted by the user)", StringComparison.Ordinal));
+    }
+
     /// <summary>Local (Windows) voice that "speaks" until its token is cancelled, recording what happened.</summary>
     private sealed class HeldVoice : ISpeechSynthesizer
     {

@@ -206,6 +206,16 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   mid-request, two sites never share a port. WINDOWS CI confirmation pending (flake rate was low, so one green run
   doesn't prove it; watch the next runs).
 
+## Pass 15 — live replies in the per-command trace (§17, handoff item 3)
+- Gap: live-mode traces stopped at the tools: what the companion actually said was only in a separate log line, and a
+  turn where the model answered without calling any tool ("Opening Paint now." and nothing happened) had no trace at all.
+- Now the reply is added to the trace of the turn it answers (heard → route → tool … → reply), marked "(interrupted by
+  the user)" when cut off, and the log line carries the trace id. A reply to the user's words with no tool call starts
+  its own trace with route "answered without calling a tool". Replies to context alone (screen updates, chat, no user
+  words) are not commands and get no trace. Text follows the log content setting, as before.
+- `LiveCompanionTests` (UNIT): tool then reply in order; answer without a tool is traced; context-only reply isn't;
+  interrupted reply is marked.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
 - Not started: recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
