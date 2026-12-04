@@ -244,7 +244,7 @@ public sealed class AppHost : IAsyncDisposable
         StartupMark("tools-files-apps");
         Registry
             .Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
-            .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new DictationTypeTool(Ui)).Add(new CompanionControlTool(SelfControl)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
+            .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new DictationTypeTool(Ui)).Add(new CompanionControlTool(SelfControl)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui)).Add(new DragPathUiTool(Ui))
             // U3 generic operator: scroll, state, options, key chords, drag, window arrangement and workspaces
             .Add(new ScrollUiTool(Ui)).Add(new SetStateUiTool(Ui)).Add(new SelectOptionUiTool(Ui)).Add(new PressKeysUiTool(Ui)).Add(new DragUiTool(Ui))
             .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces));

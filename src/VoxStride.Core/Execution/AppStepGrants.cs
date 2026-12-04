@@ -9,7 +9,7 @@ namespace VoxStride.Core.Execution;
 /// asked the user separately, so such work was impractical. Now the user may, on the first such question, explicitly choose
 /// "allow more in this app" (a tick on the card, or "yes to all" / "haan sab" by voice). That grant:
 /// <list type="bullet">
-/// <item>covers only clicks at a screen position and drags (<see cref="Scopable"/>), never Send/Delete/Pay presses,
+/// <item>covers only clicks at a screen position, drags and strokes along points (drawing) (<see cref="Scopable"/>), never Send/Delete/Pay presses,
 /// typing that ends with Enter, screenshots, files, the browser or anything else;</item>
 /// <item>only in the same app (process) and the same run (the same request), never another app or a later request;</item>
 /// <item>ends after <see cref="MaxSteps"/> steps or <see cref="Lifetime"/>, when the run ends, and at once in careful mode
@@ -22,7 +22,7 @@ public sealed class AppStepGrants(TimeProvider time)
     public const string EvidenceSuffix = "+app-scope";
     public const int MaxSteps = 25;
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
-    public static readonly IReadOnlySet<string> Scopable = new HashSet<string>(StringComparer.Ordinal) { "ui.click_point", "ui.drag" };
+    public static readonly IReadOnlySet<string> Scopable = new HashSet<string>(StringComparer.Ordinal) { "ui.click_point", "ui.drag", "ui.drag_path" };
 
     private sealed class Grant(DateTimeOffset expires) { public DateTimeOffset Expires = expires; public int Left = MaxSteps; }
     private readonly ConcurrentDictionary<(Guid Run, string App), Grant> _grants = new();
@@ -38,7 +38,7 @@ public sealed class AppStepGrants(TimeProvider time)
 
     /// <summary>The line the card and the spoken question add when the grant is on offer.</summary>
     public static string OfferText(ApprovalRequest r) =>
-        $"Also allow up to {MaxSteps} more clicks and drags in {AppName(r)} for this request ({(int)Lifetime.TotalMinutes} minutes). Send, Delete and Pay buttons still ask.";
+        $"Also allow up to {MaxSteps} more clicks, drags and strokes in {AppName(r)} for this request ({(int)Lifetime.TotalMinutes} minutes). Send, Delete and Pay buttons still ask.";
 
     /// <summary>After an approval: starts the grant only when the user explicitly chose it (evidence ends with the suffix).</summary>
     public bool OnApproved(ApprovalRequest r, Approval a, bool careful)

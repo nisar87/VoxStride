@@ -167,7 +167,32 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 - Live connection outcomes (key rejected, quota, network, service) now count for Gemini's provider status; microphone
   and speaker problems don't (they are the PC's, not the provider's).
 
+## Pass 13 — drawing strokes on a captured window (§9, handoff item 1)
+- Gap: Paint "draw a house" had only single clicks at a point and element-to-element drags; no way to draw a line or a
+  shape, and nothing checked that a stroke left a mark.
+- `ui_drag_path` (`DrawTools.cs`): one stroke through 2–64 points of a recent `ui_capture_window` image, straight lines
+  between them. Refused before any input for unknown/old captures, points outside the image, strokes under 3 px, a moved
+  or resized window, a covered point, a held key/button. Asks like `ui_click` (operation `ui.drag_path`, scoped to the app,
+  so it is one of the `AppStepGrants` scopable kinds). Windows: `WindowsUiAutomation.DragPathAsync` moves in ≤6 px steps
+  and stops at once if the user moves the mouse, presses a key or the window loses focus; the button is always released.
+- Verified, not assumed: after the stroke the window is captured again (locally; never sent to the AI or saved) and the
+  pixels along the path (3×3 around samples every 3 px) must have changed for ≥ 60 % of the path; otherwise Partial,
+  "the window looks the same there … the drawing tool may not be selected". The fresh capture is returned as
+  `nextCaptureId`, so further strokes don't need another screenshot question.
+- `DragPathTests` (UNIT, synthetic Paint with a real pixel canvas): stroke drawn and confirmed; nothing drawn → Partial;
+  bad/old/moved → refused with no input; careful mode asks for every stroke; draw a house in 4 strokes + Save click +
+  `files_check_saved` confirms the PNG has a drawing. `TypedWindowsAcceptanceTests.Paint_typed_command_draws_a_house_and_saves_it_as_png`
+  (WINDOWS CI, real mspaint): typed command → capture → 3 strokes each verified by re-capture → ctrl+s → Save As dialog →
+  file name → Save → `files_check_saved`; the test independently decodes the PNG and counts drawn pixels.
+- **Finding for the owner (decision needed):** in a conversation run the screenshot (and even `apps_list_windows`) is an
+  untrusted read, so careful mode starts, and "allow more in this app" is refused in careful mode by design. So in the
+  real product the grant never applies to capture → click/stroke work: every stroke of a drawing asks. Shown by
+  `WithProductCarefulModeTheCaptureMakesEveryStrokeAsk`. Not changed, because it is a non-negotiable safety rule. Options:
+  (a) keep asking every stroke; (b) let the user's explicit app grant cover coordinate steps in that same app even after
+  reading that app's own window (still never after web pages/documents, never Send/Delete/Pay); (c) a "drawing mode"
+  that asks once per drawing with the whole set of strokes shown on the card.
+
 ## Not done yet (honest list)
-- No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
-- Not started: a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
+- No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
+- Not started: recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), an in-place 0.15→0.16 installer run on Windows, provider comparison, competitor benchmark.

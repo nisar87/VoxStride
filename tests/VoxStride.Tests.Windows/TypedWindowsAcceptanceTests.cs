@@ -115,9 +115,11 @@ public sealed partial class TypedWindowsAcceptanceTests(ITestOutputHelper output
                 .Add(new ArrangeWindowsTool(session)).Add(new SaveWorkspaceTool(session, workspaces, Apps)).Add(new RestoreWorkspaceTool(session, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces))
                 .Add(new PcCheckPerformanceTool(Pc)).Add(new PcListStartupAppsTool(Pc)).Add(new PcCheckNetworkTool(Pc)).Add(new GetFreeSpaceTool(new SystemDriveInfoSource()))
                 // U11-C: installed-app inventory, the app's own uninstaller after approval, the post-check, keyboard shortcuts
-                .Add(new PcListInstalledAppsTool(Pc)).Add(new PcUninstallAppTool(Pc)).Add(new PcCheckUninstallTool(Pc)).Add(new PressKeysUiTool(session));
+                .Add(new PcListInstalledAppsTool(Pc)).Add(new PcUninstallAppTool(Pc)).Add(new PcCheckUninstallTool(Pc)).Add(new PressKeysUiTool(session))
+                // §9 drawing: capture, click and strokes on a captured window; a save through the app's own window is confirmed from the file
+                .Add(new CaptureWindowTool(session)).Add(new ClickUiTool(session)).Add(new DragPathUiTool(session)).Add(new SavedFileCheckTool(Scope));
             var events = new EventHub();
-            var broker = new ToolBroker(Registry, authority, Journal, new LiveApproval(Desk, time), new NoStandingRules(), events, time) { Locks = new ResourceLocks(), LockWaitTimeout = TimeSpan.FromSeconds(3) };
+            var broker = new ToolBroker(Registry, authority, Journal, new LiveApproval(Desk, time), new NoStandingRules(), events, time) { Locks = new ResourceLocks(), LockWaitTimeout = TimeSpan.FromSeconds(3), AppGrants = new AppStepGrants(time) };
             Providers = new CountingProviders(Model);
             var runs = new RunCoordinator(new IntentRouter(Apps), Registry, broker, authority, Providers, events, null, null, new RunOptions { MaxSteps = 30, MaxDuration = TimeSpan.FromSeconds(90), SpeakResults = false }, time);
             Tap = new Tap(runs);

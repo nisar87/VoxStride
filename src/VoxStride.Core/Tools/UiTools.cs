@@ -23,6 +23,9 @@ public sealed record UiSnapshot(string WindowId, string WindowTitle, IReadOnlyLi
 
 public sealed record UiActionResult(bool Ok, string? Error = null, string? Message = null, string? NewValue = null, bool Verified = false, string? OldValue = null);
 
+/// <summary>A point in a capture's image pixels (ui_drag_path).</summary>
+public readonly record struct UiPoint(int X, int Y);
+
 /// <summary>A window screenshot for the vision fallback; coordinates for <c>ui_click</c> are in this image's pixels.</summary>
 public sealed record UiCapture(string CaptureId, string WindowId, byte[] Png, int Width, int Height, DateTimeOffset At);
 
@@ -71,6 +74,10 @@ public interface IUiAutomation
     Task<UiActionResult> PressKeysAsync(string scope, string windowId, string? elementId, KeyChord chord, Func<UiElement, string?> focusGuard, CancellationToken ct) => Unsupported();
     /// <summary>Drags an observed element onto another element of the same window with the mouse. The button is always released.</summary>
     Task<UiActionResult> DragAsync(string scope, string windowId, string sourceId, string targetId, CancellationToken ct) => Unsupported();
+    /// <summary>Holds the left button and moves through <paramref name="points"/> (pixels of <paramref name="capture"/>, joined
+    /// by straight lines), e.g. one pencil stroke on a canvas. The window must be exactly where it was captured and every
+    /// point must be on it; the user moving the mouse or pressing a key stops the stroke. The button is always released.</summary>
+    Task<UiActionResult> DragPathAsync(string windowId, UiCapture capture, IReadOnlyList<UiPoint> points, CancellationToken ct) => Unsupported();
     Task<IReadOnlyList<UiMonitor>> ListMonitorsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<UiMonitor>>([]);
     Task<UiPlacement?> GetPlacementAsync(string windowId, CancellationToken ct) => Task.FromResult<UiPlacement?>(null);
     /// <summary>Moves/resizes (visible frame, physical pixels) or maximizes/minimizes/restores a window without activating it.</summary>
@@ -588,7 +595,7 @@ public sealed class CaptureWindowTool(UiSession session) : UiToolBase(session)
 {
     public override ToolDefinition Definition { get; } = new(
         "ui_capture_window",
-        "Last resort when ui_observe can't read a window: take a screenshot of that one window so you can see it. The user approves each screenshot. Returns a captureId for ui_click.",
+        "Last resort when ui_observe can't read a window: take a screenshot of that one window so you can see it. The user approves each screenshot. Returns a captureId for ui_click and ui_drag_path.",
         Schema.Object(
             ("windowId", Schema.Str("windowId", "^w[0-9a-f]{1,16}-[0-9]{1,10}$", 40), true),
             ("reason", Schema.Str("Why you need to see it (shown to the user)", null, 200), true)),

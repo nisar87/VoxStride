@@ -137,7 +137,7 @@ public sealed class TaskRunner : IAsyncDisposable
     /// only once <see cref="IsolateElementSessions"/> has given every attempt its own observations; careful mode still
     /// makes every change after such a read wait for the user's confirmation.</summary>
     public static bool UsesElementIds(string tool) =>
-        tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_capture_window"
+        tool is "ui_observe" or "ui_invoke" or "ui_set_value" or "ui_type_text" or "ui_click" or "ui_drag_path" or "ui_capture_window"
                 or "ui_scroll" or "ui_set_state" or "ui_select_option" or "ui_press_keys" or "ui_drag"
         || tool is "browser_observe" or "browser_click" or "browser_fill" or "browser_back";
 

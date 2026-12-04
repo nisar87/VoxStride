@@ -48,7 +48,7 @@ public sealed class ToolSelector
              @"likh\w*", @"parh\w*", @"padh\w*", "khat", "darkhwast", "dastavez", "report bana", "sheet bana",
              "دستاویز", "لکھو", "لکھ دو", "پڑھو", "خط", "درخواست", "ایکسل", "رپورٹ", "پی ڈی ایف", "خلاصہ", "ورڈ"]),   // finding 3: PDF, summary, Word in Urdu script
         new("apps", "Windows and on-screen control: list/focus/arrange windows, read and operate app controls, keys, scroll, drag, screenshots, workspaces",
-            ["apps_list_windows", "apps_focus_window", "apps_arrange_windows", "ui_observe", "ui_invoke", "ui_set_value", "ui_type_text", "dictation_type", "ui_click", "ui_capture_window",
+            ["apps_list_windows", "apps_focus_window", "apps_arrange_windows", "ui_observe", "ui_invoke", "ui_set_value", "ui_type_text", "dictation_type", "ui_click", "ui_drag_path", "ui_capture_window",
              "ui_scroll", "ui_set_state", "ui_select_option", "ui_press_keys", "ui_drag", "workspace_save", "workspace_restore", "workspace_list", "screen_look", "files_check_saved"],
             ["draw", "paint", "save as", "png", "jpe?g", "bmp", "window", "windows", "screen", "click", "button", "type", "press", "keys", "shortcut", "scroll", "drag", "checkbox", "dropdown", "menu", "focus", "arrange", "side by side", "snap", "workspace", "layout", "look at", "settings dialog", "calculator", "paint", "on the left", "on the right", "left half", "right half", "next to each other",
              @"daba\w*", "click karo", "screen par", "screen pe", "screen dekho", "khidki",

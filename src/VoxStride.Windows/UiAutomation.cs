@@ -466,6 +466,71 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
         return new UiActionResult(true, Message: "Clicked.");
     }
 
+    /// <summary>
+    /// One stroke through points of a capture (ui_drag_path). Refuses before any input if the window moved, isn't in front,
+    /// a key or the button is held, or any point is covered by another window. While drawing, the user moving the mouse,
+    /// pressing a key or another window taking focus stops it at once. The button is always released and the cursor put back.
+    /// </summary>
+    public async Task<UiActionResult> DragPathAsync(string windowId, UiCapture capture, IReadOnlyList<UiPoint> points, CancellationToken ct)
+    {
+        var w = Resolve(windowId);
+        if (w is null) return new UiActionResult(false, "window_gone", "That window has closed.");
+        if (!_captures.TryGetValue(capture.CaptureId, out var cap)) return new UiActionResult(false, "capture_stale", "Capture the window again.");
+        if (points.Count < 2) return new UiActionResult(false, "bad_points", "A stroke needs at least two points.");
+        var h = (nint)w.Hwnd;
+        UiNative.GetWindowRect(h, out var now);
+        if (now.Left != cap.Rect.Left || now.Top != cap.Rect.Top || now.Right != cap.Rect.Right || now.Bottom != cap.Rect.Bottom)
+            return new UiActionResult(false, "window_moved", "The window moved or resized since the screenshot. Capture it again.");
+        if (UiNative.AnyModifierHeld() || UiNative.LeftButtonDown()) return new UiActionResult(false, "input_held", "A key or the mouse button is held down right now, so I didn't draw.");
+        var screen = points.Select(p => (X: cap.Rect.Left + (int)Math.Round(p.X / cap.Scale), Y: cap.Rect.Top + (int)Math.Round(p.Y / cap.Scale))).ToList();
+        if (Native.GetForegroundWindow() != h && !(await FocusAsync(windowId, ct).ConfigureAwait(false)).Ok)
+            return new UiActionResult(false, "not_foreground", "That window isn't in front, so I didn't draw.");
+        if (screen.Any(p => UiNative.RootAt(p.X, p.Y) != h)) return new UiActionResult(false, "point_covered", "Something else is covering part of that stroke, so I didn't draw.");
+        UiNative.GetCursorPos(out var home);
+        var down = false;
+        var reached = 0;
+        try
+        {
+            UiNative.MoveMouse(screen[0].X, screen[0].Y);
+            await Task.Delay(40, ct).ConfigureAwait(false);
+            UiNative.LeftButton(down: true);
+            down = true;
+            await Task.Delay(10, ct).ConfigureAwait(false);                            // let our own input register before taking the baseline
+            var lastInput = UiNative.LastInputTick();
+            int lx = screen[0].X, ly = screen[0].Y;
+            for (var i = 1; i < screen.Count; i++)
+            {
+                var (tx, ty) = screen[i];
+                var steps = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Math.Pow(tx - lx, 2) + Math.Pow(ty - ly, 2)) / 6));
+                int sx = lx, sy = ly;
+                for (var k = 1; k <= steps; k++)
+                {
+                    await Task.Delay(8, ct).ConfigureAwait(false);
+                    UiNative.GetCursorPos(out var at);
+                    if (Math.Abs(at.X - lx) > 3 || Math.Abs(at.Y - ly) > 3) return new UiActionResult(false, "user_took_over", $"You moved the mouse, so I let go after {reached + 1} of {screen.Count} points.");
+                    if (Native.GetForegroundWindow() != h) return new UiActionResult(false, "focus_changed", "The window lost focus, so I let go and stopped.");
+                    if (UiNative.AnyModifierHeld() || UiNative.LastInputTick() != lastInput) return new UiActionResult(false, "user_input", "You used the keyboard or mouse, so I let go and stopped.");
+                    lx = sx + (tx - sx) * k / steps;
+                    ly = sy + (ty - sy) * k / steps;
+                    UiNative.MoveMouse(lx, ly);
+                    await Task.Delay(10, ct).ConfigureAwait(false);                // as ui_drag: our own move must register before the next baseline
+                    lastInput = UiNative.LastInputTick();
+                }
+                reached = i;
+            }
+            await Task.Delay(40, ct).ConfigureAwait(false);
+            UiNative.LeftButton(down: false);
+            down = false;
+        }
+        finally
+        {
+            if (down) UiNative.LeftButton(down: false);                          // always released: cancel, refusal or error
+        }
+        UiNative.SetCursorPos(home.X, home.Y);                                  // only when finished: never pull the mouse away from a user who took over
+        Log.Info("ui", $"drew a {screen.Count}-point stroke in {w.ProcessName} from {screen[0].X},{screen[0].Y} to {screen[^1].X},{screen[^1].Y}");
+        return new UiActionResult(true, Message: "Drew the stroke.");
+    }
+
     /// <summary>One picture of the primary screen, scaled to at most 1280 px wide (for the screen_look tool).</summary>
     public Task<ScreenShot?> CaptureScreenAsync(CancellationToken ct)
     {

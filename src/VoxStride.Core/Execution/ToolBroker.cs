@@ -54,7 +54,7 @@ public sealed class ToolBroker(
     public ResourceLocks? Locks { get; init; }
     /// <summary>A step waits at most this long for the desktop; then it is refused (nothing done), never left hanging.</summary>
     public TimeSpan LockWaitTimeout { get; init; } = TimeSpan.FromSeconds(30);
-    /// <summary>The user's explicit "allow more clicks and drags in this app for this request" grants (§9/§10); null = off.</summary>
+    /// <summary>The user's explicit "allow more clicks, drags and strokes in this app for this request" grants (§9/§10); null = off.</summary>
     public AppStepGrants? AppGrants { get; init; }
     public Func<string, JsonObject, bool, IReadOnlyList<ResourceClaim>> ClaimsFor { get; init; } = DesktopResources.ClaimsFor;
 

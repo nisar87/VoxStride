@@ -54,7 +54,7 @@ public sealed class IntegrationU7U9Tests
     /// "unknown tool" default and must be mapped.</summary>
     private static readonly HashSet<string> ForegroundOnly = new(StringComparer.Ordinal)
     {
-        "apps_launch", "apps_focus_window", "apps_arrange_windows", "ui_invoke", "ui_click", "ui_set_state", "ui_select_option", "ui_drag",
+        "apps_launch", "apps_focus_window", "apps_arrange_windows", "ui_invoke", "ui_click", "ui_drag_path", "ui_set_state", "ui_select_option", "ui_drag",
         "mail_draft_open", "pc_open_settings_page", "pc_uninstall_app", "apps_open_store",
     };
 
