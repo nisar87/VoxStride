@@ -359,8 +359,13 @@ public partial class App
     /// or style is restarted (never in the middle of work or a sentence: then it applies to the next conversation), so the
     /// previous character's personality never stays in the session. Before 0.14.0 switching 3D characters with the same
     /// voice kept the old name and personality until the app restarted.</summary>
+    /// <summary>Signature UI: the interface accents follow the selected 3D character (when chosen in Appearance).</summary>
+    public void ApplyCharacterAccent() =>
+        ThemeManager.ApplyCharacterAccent(Settings.CharacterAccents && Settings.CharacterMode == "interactive" ? Settings.InteractiveCharacter ?? "nova-celestia" : null);
+
     public async Task CharacterIdentityChangedAsync(bool greet)
     {
+        ApplyCharacterAccent();
         Host?.RefreshVoice();
         if (_companionWindow is not null) _companionWindow.ApplyPersonaMotion();
         if (Companion is not { IsOn: true } || LiveIdentity() == _liveIdentity) return;

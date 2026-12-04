@@ -117,7 +117,13 @@ public sealed class AppSettings
     /// <summary>Register the Ctrl+Alt global shortcuts. Ctrl+Alt is AltGr on many keyboards, so users can turn them off (audit F-19).</summary>
     public bool GlobalShortcuts { get; set; } = true;
     /// <summary>Visual theme: aurora (default), pearl, obsidian or system.</summary>
-    public string Theme { get; set; } = "aurora";
+    public string Theme { get; set; } = "signature-dark";
+    /// <summary>Signature UI (2026-12): the interface accents follow the selected character (off = the theme's own accents).</summary>
+    public bool CharacterAccents { get; set; } = true;
+    /// <summary>Signature UI: the left navigation shows icons only.</summary>
+    public bool NavCollapsed { get; set; }
+    /// <summary>Set once the Signature theme has been introduced; an existing install moves to it once, later choices stay.</summary>
+    public bool SignatureUiIntroduced { get; set; }
     /// <summary>Less movement: no idle gestures, smaller motions, no floating effects (accessibility).</summary>
     public bool ReducedMotion { get; set; }
     /// <summary>U10: keep the companion above other windows (default on, as before). Off lets other windows cover it.</summary>
@@ -185,6 +191,9 @@ public sealed class AppSettings
                 var loaded = JsonSerializer.Deserialize<AppSettings>(WithoutRemovedProviders(File.ReadAllText(FilePath)), Json) ?? new AppSettings();
                 if (loaded.SpeechEngine == SpeechEngine.WindowsOnline) loaded.SpeechEngine = SpeechEngine.Auto;
                 if (loaded.CharacterMode != "interactive") loaded.CharacterMode = "classic";   // only Classic and Interactive 3D are offered now
+                // Signature UI (owner request 2026-12-04): an existing install switches to the new theme once; afterwards
+                // whatever the user picks in Settings › Appearance stays (high contrast and "Follow Windows" are kept)
+                if (!loaded.SignatureUiIntroduced) { if (loaded.Theme is "aurora" or "pearl" or "obsidian") loaded.Theme = "signature-dark"; loaded.SignatureUiIntroduced = true; }
                 loaded._saved = loaded.Snapshot();
                 return loaded;
             }

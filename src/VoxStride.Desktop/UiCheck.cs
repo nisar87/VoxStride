@@ -62,7 +62,7 @@ public partial class App
             var main = new MainWindow(this, _vm) { Width = 1100, Height = 760, Left = 20, Top = 20, WindowStartupLocation = WindowStartupLocation.Manual };
             main.Show(); main.Activate();
             await Settle();
-            var pages = new[] { "Overview", "Tasks", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics" };
+            var pages = new[] { "Overview", "Tasks", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics", "Full control" };
             for (var i = 0; i < pages.Length; i++)
             {
                 main.ShowPage(i);

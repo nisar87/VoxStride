@@ -920,16 +920,27 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         chars.Items.Add(pic);
         menu.Items.Add(chars);
         menu.Items.Add(new Separator());
-        Add(_app.Settings.CompanionAlwaysOnTop ? "✓ Keep on top of other windows" : "Keep on top of other windows", () =>
+        // Signature UI: grouped instead of one long list (window placement in its own submenu)
+        var place = new MenuItem { Header = "Size & position" };
+        void AddTo(MenuItem parent, string header, Action a) { var i = new MenuItem { Header = header }; i.Click += (_, _) => a(); parent.Items.Add(i); }
+        AddTo(place, _app.Settings.CompanionAlwaysOnTop ? "✓ Keep on top of other windows" : "Keep on top of other windows", () =>
         {
             _app.Settings.CompanionAlwaysOnTop = !_app.Settings.CompanionAlwaysOnTop; _app.Settings.Save();
             Topmost = _app.Settings.CompanionAlwaysOnTop;
         });
-        if (MonitorWorkAreas().Count > 1) Add("Move to the next screen", MoveToNextScreen);
-        Add("Bigger", () => ApplyScale(_app.Settings.CompanionScale + 0.15, save: true));
-        Add("Smaller", () => ApplyScale(_app.Settings.CompanionScale - 0.15, save: true));
-        Add("Companion Studio", () => _app.ShowMain(Pages.Studio));
-        Add("Settings", () => _app.ShowMain(Pages.Overview));
+        if (MonitorWorkAreas().Count > 1) AddTo(place, "Move to the next screen", MoveToNextScreen);
+        AddTo(place, "Bigger", () => ApplyScale(_app.Settings.CompanionScale + 0.15, save: true));
+        AddTo(place, "Smaller", () => ApplyScale(_app.Settings.CompanionScale - 0.15, save: true));
+        menu.Items.Add(place);
+        if (_app.Host?.FullControl is { } fc)
+            Add(fc.IsOn ? $"Turn off Full control (on until {fc.Until?.ToLocalTime():HH:mm})" : "Full control…", () =>
+            {
+                if (fc.IsOn) fc.TurnOff("companion menu");
+                else _app.ShowMain(Pages.FullControl);
+            });
+        menu.Items.Add(new Separator());
+        Add("Companions", () => _app.ShowMain(Pages.Studio));
+        Add("Settings", () => _app.ShowMain(Pages.Appearance));
         Add("Hide character (open from the tray)", () => { _app.Settings.CompanionVisible = false; _app.Settings.Save(); Hide(); });
         menu.IsOpen = true;
     }

@@ -231,7 +231,7 @@ public partial class App
             main.Show();
             await Task.Delay(300);
             var pageShots = new List<BitmapSource>();
-            var pageNames = new[] { "Overview", "Tasks", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics" };
+            var pageNames = new[] { "Overview", "Tasks", "Companion Studio", "AI models and providers", "Voice and conversation", "Activity and history", "Memory and personality", "Integrations", "Privacy and security", "Appearance", "System and diagnostics", "Full control" };
             for (var i = 0; i < pageNames.Length; i++)
             {
                 main.ShowPage(i);

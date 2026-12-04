@@ -14,7 +14,8 @@ namespace VoxStride.Desktop;
 /// <summary>Control Center sections, in navigation order.</summary>
 public static class Pages
 {
-    public const int Overview = 0, Tasks = 1, Studio = 2, Providers = 3, Voice = 4, History = 5, Memory = 6, Integrations = 7, Privacy = 8, Appearance = 9, System = 10;
+    public const int Overview = 0, Tasks = 1, Studio = 2, Providers = 3, Voice = 4, History = 5, Memory = 6, Integrations = 7, Privacy = 8, Appearance = 9, System = 10, FullControl = 11;
+    public const int Count = 12;
 }
 
 /// <summary>Companion Studio, the Overview card and Appearance: animated previews and theme choice. Previews never run commands.</summary>
@@ -46,6 +47,8 @@ public partial class MainWindow
             _overviewId = ch.Id;
         }
         OverviewName.Text = s.CompanionImagePath is null ? ch.Name : $"{ch.Name} (your picture)";
+        var hour = DateTime.Now.Hour;
+        OverviewGreeting.Text = (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening") + (s.UserName is { Length: > 0 } who ? ", " + who : "") + " · your companion";
         var live = _app.Companion;
         OverviewMode.Text = !s.LiveMode ? "Mode: classic voice (say \"Hey VoxStride\")"
             : live is { IsOn: true } ? $"Live conversation: {Describe(live.State)}"
@@ -236,7 +239,7 @@ public partial class MainWindow
             stack.Children.Add(d);
             var card = new Button { Content = stack, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10), Tag = id };
             card.SetResourceReference(StyleProperty, "Chip");
-            card.SetResourceReference(BorderBrushProperty, (_app.Settings.Theme ?? "aurora") == id ? "Vx.Accent" : "Vx.Border");
+            card.SetResourceReference(BorderBrushProperty, (_app.Settings.Theme ?? "signature-dark") == id ? "Vx.Accent" : "Vx.Border");
             AutomationPropertiesSetName(card, $"{name} theme");
             card.Click += (_, _) =>
             {

@@ -52,6 +52,39 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="NavLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <!-- section tabs: glossy pills, the selected one lit with the accent gradient -->
+        <Style x:Key="SectionTab" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Vx.Text}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid>
+                            <Border x:Name="b" CornerRadius="18" Padding="{TemplateBinding Padding}" Background="{DynamicResource Vx.Button}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
+                                <ContentPresenter />
+                            </Border>
+                            <Border x:Name="sheen" CornerRadius="18" Background="{DynamicResource Vx.Sheen}" IsHitTestVisible="False" />
+                            <Border x:Name="focus" CornerRadius="18" BorderBrush="{DynamicResource Vx.Accent}" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Vx.ButtonHover}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Vx.AccentGradient}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Vx.OnAccent}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="focus" Property="Visibility" Value="Visible" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="NavItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="Margin" Value="0,1" />
@@ -114,27 +147,33 @@
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="248" />
+            <ColumnDefinition x:Name="NavColumn" Width="248" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Navigation -->
         <Border Background="{DynamicResource Vx.Surface}" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="0,0,1,0">
             <DockPanel Margin="16,20,16,16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,24">
-                    <Image Source="Assets/voxstride.png" Width="32" Height="32" />
-                    <StackPanel Margin="10,0,0,0">
-                        <TextBlock Text="VoxStride" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="Control Center" Style="{StaticResource Caption}" FontSize="11" />
+                <DockPanel DockPanel.Dock="Top" Margin="4,0,0,24">
+                    <Button x:Name="NavToggle" DockPanel.Dock="Right" Style="{StaticResource Chip}" Padding="8,4" Margin="0" Click="NavToggle_Click"
+                            ToolTip="Collapse or expand the navigation" AutomationProperties.Name="Collapse or expand the navigation">
+                        <TextBlock Text="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" />
+                    </Button>
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="Assets/voxstride.png" Width="32" Height="32" />
+                        <StackPanel x:Name="BrandText" Margin="10,0,0,0">
+                            <TextBlock Text="VoxStride" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Vx.Text}" />
+                            <TextBlock Text="AI Desktop Companion" FontSize="11" Foreground="{DynamicResource Vx.Accent2}" />
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Bottom">
+                </DockPanel>
+                <StackPanel x:Name="NavFooter" DockPanel.Dock="Bottom">
                     <TextBlock Text="{Binding ProviderLabel}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     <TextBlock Text="Ctrl+Alt+V  talk / proceed" Style="{StaticResource Caption}" Margin="0,8,0,0" />
                     <TextBlock Text="Ctrl+Alt+X  stop" Style="{StaticResource Caption}" />
                     <TextBlock Text="Ctrl+Alt+M  mute" Style="{StaticResource Caption}" />
                 </StackPanel>
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Grid x:Name="SearchArea" DockPanel.Dock="Top" Margin="0,0,0,12">
                     <TextBox x:Name="SearchBox" Padding="28,6,8,6" AutomationProperties.Name="Search settings" TextChanged="Search_TextChanged" KeyDown="Search_KeyDown" />
                     <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Vx.SubtleText}" />
                     <TextBlock x:Name="SearchHint" Text="Search settings" Margin="30,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Vx.SubtleText}" />
@@ -142,23 +181,27 @@
                 <ListBox x:Name="SearchResults" DockPanel.Dock="Top" Visibility="Collapsed" BorderThickness="0" Background="Transparent" MaxHeight="320" AutomationProperties.Name="Search results"
                          ItemContainerStyle="{StaticResource NavItem}" MouseUp="SearchResults_Pick" KeyDown="SearchResults_KeyDown" />
                 <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_SelectionChanged" AutomationProperties.Name="Sections" ItemContainerStyle="{StaticResource NavItem}">
-                    <ListBoxItem AutomationProperties.Name="Overview"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Overview" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Tasks" AutomationProperties.HelpText="Background tasks, their steps and results, approvals waiting for you, saved workflows and AI usage"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Tasks" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Companion Studio"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Companion Studio" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="AI models and providers"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="AI models &amp; providers" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Voice and conversation"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Voice &amp; conversation" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Activity and history"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Activity &amp; history" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Memory and personality"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Memory &amp; personality" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Integrations"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Integrations" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Privacy and security"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Privacy &amp; security" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Appearance"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Appearance" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="System and diagnostics"><StackPanel Orientation="Horizontal"><TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="26" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="System &amp; diagnostics" VerticalAlignment="Center" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Home" AutomationProperties.HelpText="Your companion, quick actions and recent activity" ToolTip="Home"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE80F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Home" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Companions" AutomationProperties.HelpText="Characters, personality, movement and how they look" ToolTip="Companions"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Companions" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Voice and AI" AutomationProperties.HelpText="AI providers, microphone, live conversation, wake word and the spoken voice" ToolTip="Voice &amp; AI"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Voice &amp; AI" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Tasks and Automation" AutomationProperties.HelpText="Background tasks, approvals waiting for you, workflows and integrations" ToolTip="Tasks &amp; Automation"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Tasks &amp; Automation" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Memory and Knowledge" AutomationProperties.HelpText="What VoxStride remembers about you and the activity history" ToolTip="Memory &amp; Knowledge"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8F1;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Memory &amp; Knowledge" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Settings" AutomationProperties.HelpText="Theme, accents, motion, performance, startup and shortcuts" ToolTip="Settings"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Settings" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Privacy and Security" AutomationProperties.HelpText="Permissions, approvals, data and Full control" ToolTip="Privacy &amp; Security"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="Privacy &amp; Security" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="System" AutomationProperties.HelpText="Diagnostics, updates and credits" ToolTip="System"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Vx.Accent2}" /><TextBlock Text="System" VerticalAlignment="Center" Style="{StaticResource NavLabel}" /></StackPanel></ListBoxItem>
                 </ListBox>
             </DockPanel>
         </Border>
 
         <!-- Pages -->
-        <Grid Grid.Column="1" Margin="28,24,28,20">
+        <DockPanel Grid.Column="1" Margin="28,18,28,20">
+            <!-- Signature UI: the tabs of the selected section (shown when it has more than one) -->
+            <ListBox x:Name="SectionTabs" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,16" BorderThickness="0" Background="Transparent"
+                     ItemContainerStyle="{StaticResource SectionTab}" SelectionChanged="SectionTabs_SelectionChanged" AutomationProperties.Name="Section tabs"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+            </ListBox>
+            <Grid>
             <!-- Home -->
             <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <DockPanel>
@@ -179,15 +222,24 @@
                     <TextBlock Text="Overview" Style="{StaticResource PageTitle}" />
                     <Border Style="{StaticResource Card}" Padding="14">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <Border CornerRadius="12" Height="140" ClipToBounds="True">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <!-- the character stage: the real selected character on soft accent light -->
+                            <Border CornerRadius="18" Height="230" ClipToBounds="True" BorderBrush="{DynamicResource Vx.Border}" BorderThickness="1">
                                 <Border.Background>
-                                    <RadialGradientBrush><GradientStop Offset="0" Color="#448A6BFF" /><GradientStop Offset="1" Color="#00000000" /></RadialGradientBrush>
+                                    <RadialGradientBrush GradientOrigin="0.5,0.85" Center="0.5,0.7" RadiusX="0.75" RadiusY="0.7">
+                                        <GradientStop Offset="0" Color="{DynamicResource Vx.AccentColor}" />
+                                        <GradientStop Offset="1" Color="#00000000" />
+                                    </RadialGradientBrush>
                                 </Border.Background>
-                                <Viewbox Stretch="Uniform"><ContentControl x:Name="OverviewStage" Width="240" Height="300" Focusable="False" /></Viewbox>
+                                <Grid>
+                                    <Ellipse Height="34" Width="150" VerticalAlignment="Bottom" Margin="0,0,0,8" Opacity="0.35" Fill="{DynamicResource Vx.Glow}" />
+                                    <Viewbox Stretch="Uniform"><ContentControl x:Name="OverviewStage" Width="240" Height="300" Focusable="False" /></Viewbox>
+                                    <Border VerticalAlignment="Top" Height="60" CornerRadius="18,18,0,0" Background="{DynamicResource Vx.Sheen}" IsHitTestVisible="False" />
+                                </Grid>
                             </Border>
                             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="OverviewName" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" />
+                                <TextBlock x:Name="OverviewGreeting" FontSize="13" Foreground="{DynamicResource Vx.Accent2}" Margin="0,0,0,2" />
+                                <TextBlock x:Name="OverviewName" FontSize="26" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" />
                                 <TextBlock x:Name="OverviewMode" Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 <TextBlock x:Name="OverviewProvider" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="OverviewMic" Style="{StaticResource Caption}" TextWrapping="Wrap" />
@@ -211,6 +263,45 @@
                         <Button Grid.Column="1" Content="Run" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Click="Run_Click" />
                         <Button Grid.Column="2" x:Name="TalkButton" Content="🎙 Talk" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="Talk_Click" />
                     </Grid>
+                    <!-- quick actions: each fills in the start of an instruction (nothing runs until you press Run or Enter) -->
+                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                        <Button Style="{StaticResource Chip}" Margin="0,0,8,8" Padding="12,10" Tag="Open " Click="QuickAction_Click" AutomationProperties.Name="Open an app" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7C4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Vx.Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel><TextBlock Text="Open an app" FontWeight="SemiBold" /><TextBlock Text="Launch any application" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" /></StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Margin="0,0,8,8" Padding="12,10" Tag="Search the web for " Click="QuickAction_Click" AutomationProperties.Name="Browse the web" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Vx.Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel><TextBlock Text="Browse the web" FontWeight="SemiBold" /><TextBlock Text="Search, research, compare" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" /></StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Margin="0,0,8,8" Padding="12,10" Tag="Create a Word document about " Click="QuickAction_Click" AutomationProperties.Name="Create a document" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Vx.Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel><TextBlock Text="Create a document" FontWeight="SemiBold" /><TextBlock Text="Write, edit and format" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" /></StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Margin="0,0,8,8" Padding="12,10" Tag="Organize the files in " Click="QuickAction_Click" AutomationProperties.Name="Manage files" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Vx.Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel><TextBlock Text="Manage files" FontWeight="SemiBold" /><TextBlock Text="Organize, move or find files" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" /></StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Margin="0,0,8,8" Padding="12,10" Tag="In the background, " Click="QuickAction_Click" AutomationProperties.Name="Do a task" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9D5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Vx.Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel><TextBlock Text="Do a task" FontWeight="SemiBold" /><TextBlock Text="Multi-step computer tasks" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" /></StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Margin="0,0,8,8" Padding="12,10" Tag="Every morning, " Click="QuickAction_Click" AutomationProperties.Name="Automate" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE916;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Vx.Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel><TextBlock Text="Automate" FontWeight="SemiBold" /><TextBlock Text="Save and schedule workflows" FontSize="11.5" Foreground="{DynamicResource Vx.SubtleText}" /></StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
                     <WrapPanel Margin="0,0,0,14">
                         <Button Content="How much space is left on C?" Style="{StaticResource PlainButton}" Margin="0,0,8,8" Click="Example_Click" />
                         <Button Content="Organize my desktop, leave shortcuts" Style="{StaticResource PlainButton}" Margin="0,0,8,8" Click="Example_Click" />
@@ -264,6 +355,7 @@
                 <StackPanel MaxWidth="900" HorizontalAlignment="Left">
                     <TextBlock Text="Companion Studio" Style="{StaticResource PageTitle}" />
                     <TextBlock Text="Meet the characters, try their expressions and make one yours. Previews are only animations: nothing runs on your PC." Style="{StaticResource PageSubtitle}" />
+                    <StackPanel Tag="tab:Characters">
                     <Grid Margin="0,0,0,14">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="320" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <!-- the stage: the selected character, animated -->
@@ -310,6 +402,8 @@
                             <Button Content="Use this character" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="StudioUse_Click" />
                         </StackPanel>
                     </Grid>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Personality &amp; voice">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Voice and personality" Style="{StaticResource CardTitle}" />
@@ -324,6 +418,8 @@
                                      ToolTip="For example: cheerful and funny, talks to me in Roman Urdu, keeps answers short" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:On your desktop">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="On your desktop" Style="{StaticResource CardTitle}" />
@@ -338,6 +434,7 @@
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="120,0,0,0" Text="Drag the character to move it; Ctrl + mouse wheel also resizes it." />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
@@ -391,7 +488,8 @@
                     <TextBlock Text="Microphone, speech recognition, live and classic conversation, wake word and the spoken voice." Style="{StaticResource PageSubtitle}" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,14"
                                Text="Speech recognition and the spoken voice use the speech engines installed in Windows and run on this PC. Pauses never end your instruction — say &quot;VoxStride, execute&quot;, click Proceed or press Ctrl+Alt+V when you're done." />
-                    <Border CornerRadius="10" Padding="14" Background="#10808080" Margin="0,0,0,14">
+                    <StackPanel Tag="tab:Microphone">
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Microphone" FontWeight="SemiBold" FontSize="15" />
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
@@ -422,7 +520,9 @@
                             <TextBlock x:Name="EngineInfo" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
-                    <Border CornerRadius="10" Padding="14" Background="#1A7C5CFF" Margin="0,0,0,14">
+                    </StackPanel>
+                    <StackPanel Tag="tab:Live conversation">
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Live conversation (talk like a person)" FontWeight="SemiBold" FontSize="15" />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
@@ -436,6 +536,8 @@
                             <TextBlock x:Name="LiveUsageText" Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Wake word &amp; classic">
                     <CheckBox x:Name="WakeBox" Content="Listen for &quot;Hey VoxStride&quot; (local, on this PC)" Margin="0,4" />
                     <CheckBox x:Name="YieldBox" Content="Release the microphone while Teams, Zoom or another app is using it" Margin="0,4" />
                     <StackPanel Orientation="Horizontal" Margin="0,4">
@@ -450,6 +552,8 @@
                     <CheckBox x:Name="SpeakBox" Content="Speak results aloud" Margin="0,4" />
                     <CheckBox x:Name="CuesBox" Content="Play short sound cues" Margin="0,4" />
                     <CheckBox x:Name="OverlayBox" Content="Show the floating assistant" Margin="0,4" />
+                    </StackPanel>
+                    <StackPanel Tag="tab:Spoken voice">
                     <TextBlock Text="Offline recognition language (Windows speech packs installed on this PC)" FontWeight="SemiBold" Margin="0,14,0,4" />
                     <ComboBox x:Name="CultureBox" AutomationProperties.Name="Offline recognition language" Width="260" HorizontalAlignment="Left" />
                     <TextBlock Text="Offline Windows voice (used when the natural voice isn't available)" FontWeight="SemiBold" Margin="0,14,0,4" />
@@ -459,6 +563,7 @@
                         <Button Content="Restart VoxStride" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="Restart_Click" ToolTip="Speech engine changes apply after a restart" />
                     </StackPanel>
                     <TextBlock x:Name="VoiceInfo" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
@@ -554,10 +659,13 @@
                 <StackPanel MaxWidth="640" HorizontalAlignment="Left">
                     <TextBlock Text="Privacy &amp; security" Style="{StaticResource PageTitle}" />
                     <TextBlock Text="What VoxStride may use, where it may act, and what always needs your OK." Style="{StaticResource PageSubtitle}" />
+                    <StackPanel Tag="tab:General">
                     <CheckBox x:Name="MicConsentBox" Content="Allow microphone (wake word and dictation)" Margin="0,4" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="50,0,0,6"
                                Text="Classic mode: the wake phrase is detected on this PC; standby audio isn't stored or uploaded. Live mode is different: while it is listening, your microphone audio is sent to Google Gemini (no wake phrase), only after you agree under Voice &amp; conversation. The companion shows a light whenever that is happening." />
                     <CheckBox x:Name="RetainBox" Content="Keep my instruction text in History (off: only results are kept)" Margin="0,4" />
+                    </StackPanel>
+                    <StackPanel Tag="tab:Permissions">
                     <TextBlock Text="Permissions" FontWeight="SemiBold" FontSize="15" Margin="0,14,0,4" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6"
                                Text="Folders VoxStride's file tools may use. Windows, Program Files, hidden and system items are always off-limits." />
@@ -581,6 +689,8 @@
                             <ComboBoxItem Content="Never" Tag="Never" />
                         </ComboBox>
                     </StackPanel>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Approvals &amp; logs">
                     <CheckBox x:Name="LogTextBox" Content="Include what I say and VoxStride's replies in the diagnostics log (kept only on this PC; helps fix recognition problems)" Margin="0,4" />
                     <TextBlock Text="Saved permissions" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
@@ -590,6 +700,8 @@
                         <Button Content="Revoke selected" Style="{StaticResource PlainButton}" Click="RevokeRule_Click" />
                         <Button Content="Revoke all" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="RevokeAll_Click" />
                     </StackPanel>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Data">
                     <TextBlock Text="Data" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                         <Button Content="Clear history" Style="{StaticResource PlainButton}" Click="ClearHistory_Click" />
@@ -597,6 +709,7 @@
                     </StackPanel>
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,14,0,0"
                                Text="Provider data policies: Google — ai.google.dev/gemini-api/terms · OpenAI — openai.com/policies/api-data-usage-policies" />
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
@@ -604,6 +717,7 @@
                 <StackPanel MaxWidth="720" HorizontalAlignment="Left">
                     <TextBlock Text="Appearance &amp; performance" Style="{StaticResource PageTitle}" />
                     <TextBlock Text="Themes, motion and resource use." Style="{StaticResource PageSubtitle}" />
+                    <StackPanel Tag="tab:Theme">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Theme" Style="{StaticResource CardTitle}" />
@@ -612,6 +726,17 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Character accents" Style="{StaticResource CardTitle}" />
+                            <CheckBox x:Name="CharacterAccentsBox" Content="Match the accent colours to the selected 3D character" Checked="CharacterAccents_Changed" Unchecked="CharacterAccents_Changed"
+                                      AutomationProperties.HelpText="Nova: amethyst and champagne gold; Scarlett: ruby and rose gold; and so on. Text, warnings and status colours never change." />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="50,0,0,0"
+                                       Text="Only the accent colours change with the character. Text, warnings, the microphone state and connection colours stay the same, so they are always easy to read." />
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Character style">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Character style" Style="{StaticResource CardTitle}" />
@@ -653,6 +778,8 @@
                             <TextBlock x:Name="ModeStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:3D characters">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Interactive 3D characters" Style="{StaticResource CardTitle}" />
@@ -663,6 +790,8 @@
                                     ToolTip="VRM 1.0 or 0.x. VoxStride checks the file first (size, rig, textures, face shapes, licence) and keeps it private on this PC." />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Motion &amp; performance">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Motion" Style="{StaticResource CardTitle}" />
@@ -679,6 +808,7 @@
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Text="The character only animates smoothly while something is happening and rests (using almost no CPU) otherwise. It pauses completely when hidden." />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
@@ -687,7 +817,8 @@
                 <StackPanel MaxWidth="680" HorizontalAlignment="Left">
                     <TextBlock Text="System &amp; diagnostics" Style="{StaticResource PageTitle}" />
                     <TextBlock Text="Updates, startup, shortcuts, logs and troubleshooting." Style="{StaticResource PageSubtitle}" />
-                    <Border CornerRadius="10" Padding="14" Background="#10808080" Margin="0,0,0,14">
+                    <StackPanel Tag="tab:Updates">
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock x:Name="VersionText" FontWeight="SemiBold" FontSize="15" />
                             <TextBlock x:Name="UpdateText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,8" />
@@ -699,6 +830,8 @@
                             <CheckBox x:Name="AutoInstallBox" Content="Install updates automatically when I'm not using VoxStride" Margin="0,2" Click="UpdatePrefs_Click" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Startup &amp; shortcuts">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Startup and shortcuts" Style="{StaticResource CardTitle}" />
@@ -706,6 +839,8 @@
                             <CheckBox x:Name="ShortcutsBox" Content="Use the Ctrl+Alt shortcuts (V talk, X stop, M mute, P pause). Turn off if they block AltGr letters like µ or € on your keyboard; takes effect after restart" Margin="0,4" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Credits &amp; licences">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Character credits and licences" Style="{StaticResource CardTitle}" />
@@ -715,12 +850,15 @@
                                      BorderThickness="0" Background="Transparent" FontSize="12" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                    <StackPanel Tag="tab:Diagnostics">
                     <TextBox x:Name="DiagnosticsText" AutomationProperties.Name="Diagnostics" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" MinHeight="300" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Refresh" Style="{StaticResource PlainButton}" Click="RefreshDiagnostics_Click" />
                         <Button Content="Open log folder" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="OpenLogs_Click" />
                         <Button Content="Run setup again" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="RunSetup_Click" />
                         <Button Content="Save diagnostics report" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="Export_Click" ToolTip="A zip with the logs, PC/settings summary and run history (no keys, audio or files) to send for troubleshooting" />
+                    </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
@@ -730,6 +868,43 @@
                     IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite">
                 <TextBlock x:Name="AppliedText" TextWrapping="Wrap" Foreground="{DynamicResource Vx.Text}" />
             </Border>
+            <!-- Full control (ADR-0015) -->
+            <ScrollViewer x:Name="FullControlPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                    <TextBlock Text="Full control" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="For a while, VoxStride does what you ask without approval questions. You can also say &quot;turn on full control for one hour&quot;." Style="{StaticResource PageSubtitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="FullControlDot" Width="10" Height="10" Fill="{DynamicResource Vx.SubtleText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock x:Name="FullControlStatus" Text="Off" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,10"
+                                       Text="Still protected while it is on: only your own spoken or typed words count (never text on the screen, web pages, documents or chat); nothing happens if no words were heard; payments, purchases and money transfers still need your yes; deleted files go to the Recycle Bin and permanent deletion is still asked. It turns off by itself at the chosen time and when VoxStride closes." />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Turn on for" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <ComboBox x:Name="FullControlDuration" Width="160" AutomationProperties.Name="Full control duration">
+                                    <ComboBoxItem Content="15 minutes" Tag="15" />
+                                    <ComboBoxItem Content="30 minutes" Tag="30" IsSelected="True" />
+                                    <ComboBoxItem Content="1 hour" Tag="60" />
+                                    <ComboBoxItem Content="2 hours" Tag="120" />
+                                    <ComboBoxItem Content="4 hours" Tag="240" />
+                                    <ComboBoxItem Content="8 hours" Tag="480" />
+                                </ComboBox>
+                                <Button x:Name="FullControlButton" Content="Turn on…" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Click="FullControl_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Full control log" Style="{StaticResource CardTitle}" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Every action taken while Full control was on, with the words that asked for it and the result. Also saved on this PC in full-control-log.jsonl." />
+                            <ListBox x:Name="FullControlLog" MinHeight="80" MaxHeight="320" AutomationProperties.Name="Full control log" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
+        </DockPanel>
     </Grid>
 </Window>

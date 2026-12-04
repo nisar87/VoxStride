@@ -30,17 +30,19 @@ public partial class MainWindow : Window
         _vm = vm;
         InitializeComponent();
         DataContext = vm;
-        _pages = [HomePage, TasksPage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage];
+        _pages = [HomePage, TasksPage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage, FullControlPage];
         WireAutoApply();   // settings apply as soon as they change (MainWindow.AutoApply.cs)
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) { HideStudio(); return; }
-            if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
-            if (Nav.SelectedIndex == Pages.Studio) ShowStudio();
+            if (_page == Pages.Overview) RefreshOverview();
+            if (_page == Pages.Studio) ShowStudio();
         };
         Nav.SelectedIndex = 0;
+        ApplyNavCollapsed();
+        WireFullControl();
         WelcomePanel.Visibility = Visibility.Collapsed; // first run uses the setup wizard
-        Loaded += (_, _) => { LoadSettingsIntoUi(); CommandBox.Focus(); };
+        Loaded += (_, _) => { LoadSettingsIntoUi(); LoadAccentSetting(); CommandBox.Focus(); };
         app.UpdateStateChanged += () => Dispatcher.BeginInvoke(RefreshUpdateUi);
     }
 
@@ -51,21 +53,24 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    private void Nav_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_pages is null) return;
-        for (var i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
-        if (Nav.SelectedIndex == Pages.Overview) RefreshOverview();
-        if (Nav.SelectedIndex == Pages.Tasks) { EnsureTaskCenter(); _app.DismissTaskCue(); }   // the user is looking at the task news
-        if (Nav.SelectedIndex == Pages.Studio) ShowStudio(); else HideStudio();
-        if (Nav.SelectedIndex == Pages.History) _ = RefreshHistoryAsync();
-        if (Nav.SelectedIndex == Pages.Providers) _ = RefreshUsageAsync();
-        if (Nav.SelectedIndex == Pages.Privacy) _ = RefreshRulesAsync();
-        if (Nav.SelectedIndex == Pages.Appearance) BuildThemeCards();
-        if (Nav.SelectedIndex == Pages.System) RefreshDiagnostics();
-    }
+    /// <summary>The page on screen (a <see cref="Pages"/> index), whichever section and tab shows it.</summary>
+    private int _page = -1;
+    public int CurrentPage => _page;
 
-    public void ShowPage(int index) { Nav.SelectedIndex = index; }
+    /// <summary>A page was shown: refresh what it needs (unchanged per-page behaviour).</summary>
+    private void OnPageShown(int page)
+    {
+        for (var i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == page ? Visibility.Visible : Visibility.Collapsed;
+        if (page == Pages.Overview) RefreshOverview();
+        if (page == Pages.Tasks) { EnsureTaskCenter(); _app.DismissTaskCue(); }   // the user is looking at the task news
+        if (page == Pages.Studio) ShowStudio(); else HideStudio();
+        if (page == Pages.History) _ = RefreshHistoryAsync();
+        if (page == Pages.Providers) _ = RefreshUsageAsync();
+        if (page == Pages.Privacy) _ = RefreshRulesAsync();
+        if (page == Pages.Appearance) BuildThemeCards();
+        if (page == Pages.System) RefreshDiagnostics();
+        if (page == Pages.FullControl) RefreshFullControl();
+    }
 
     private TaskCenterView? _taskCenter;
 

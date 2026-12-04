@@ -164,7 +164,7 @@ try
     // ---------------------------------------------------------------- diagnostics view and exported report (real UI)
     var main = Uia.WaitWindow(app.Id, w => w.Current.Name == "VoxStride" && w.Current.ControlType == ControlType.Window, TimeSpan.FromSeconds(20), "Control Center");
     var nav = Uia.ById(main, "Nav");
-    Uia.Select(Uia.Wait(nav, e => e.Current.ControlType == ControlType.ListItem && e.Current.Name == "System and diagnostics", TimeSpan.FromSeconds(10), "System and diagnostics"));
+    Uia.Select(Uia.Wait(nav, e => e.Current.ControlType == ControlType.ListItem && e.Current.Name == "System", TimeSpan.FromSeconds(10), "System section"));
     var diag = Uia.WaitText(() => Uia.Value(Uia.ById(main, "DiagnosticsText")), s => s.Length > 200, TimeSpan.FromSeconds(20));
     var diagHits = KeyScan.Find(System.Text.Encoding.UTF8.GetBytes(diag), fakeKey);
     P("diagnostics-view-has-no-key", diag.Length > 200 && diagHits.Count == 0, $"{diag.Length} chars shown; key hits: [{string.Join(", ", diagHits)}]");

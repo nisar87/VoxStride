@@ -1,0 +1,39 @@
+<!-- VoxStride theme: Signature Dark (2026-12 redesign): graphite and smoked glass with amethyst light and champagne-gold metal.
+     Depth comes from layered glass and a fine top highlight, not neon. Every colour the companion and the Control Center use comes from here. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="Vx.ThemeName">SignatureDark</sys:String>
+    <sys:String x:Key="Vx.ThemeMode">Dark</sys:String>
+    <Color x:Key="Vx.AccentColor">#A78BFA</Color>
+    <Color x:Key="Vx.Accent2Color">#D9BD94</Color>
+    <SolidColorBrush x:Key="Vx.Accent" Color="#B9A2FF"/>
+    <SolidColorBrush x:Key="Vx.Accent2" Color="#D9BD94"/>
+    <LinearGradientBrush x:Key="Vx.AccentGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#B79CFF"/><GradientStop Offset="0.55" Color="#8E6CF0"/><GradientStop Offset="1" Color="#D9BD94"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="Vx.OnAccent" Color="#FFFFFFFF"/>
+    <!-- solid accent for buttons with text: at least 4.5:1 against Vx.OnAccent -->
+    <SolidColorBrush x:Key="Vx.AccentButton" Color="#6D4FD8"/>
+    <SolidColorBrush x:Key="Vx.Text" Color="#F2EFF9"/>
+    <SolidColorBrush x:Key="Vx.SubtleText" Color="#BDB6D0"/>
+    <SolidColorBrush x:Key="Vx.Surface" Color="#E62C2A38"/>
+    <SolidColorBrush x:Key="Vx.SurfaceStrong" Color="#F2302D3D"/>
+    <SolidColorBrush x:Key="Vx.Card" Color="#D9393448"/>
+    <!-- glossy smoked-glass card: lighter top, a fine pearl highlight along the upper edge -->
+    <LinearGradientBrush x:Key="Vx.CardGloss" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#E6433D55"/><GradientStop Offset="0.5" Color="#DD37324A"/><GradientStop Offset="1" Color="#D92E2A3D"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Vx.CardEdge" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#40F2EFF9"/><GradientStop Offset="0.3" Color="#00F2EFF9"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Vx.Border" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#80D9BD94"/><GradientStop Offset="0.45" Color="#26F2EFF9"/><GradientStop Offset="1" Color="#66A78BFA"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Vx.Sheen" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#1FFFFFFF"/><GradientStop Offset="0.5" Color="#05FFFFFF"/><GradientStop Offset="1" Color="#00FFFFFF"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="Vx.Button" Color="#26F2EFF9"/>
+    <SolidColorBrush x:Key="Vx.ButtonHover" Color="#40F2EFF9"/>
+    <SolidColorBrush x:Key="Vx.Input" Color="#1AF2EFF9"/>
+    <SolidColorBrush x:Key="Vx.Nav" Color="#1FF2EFF9"/>
+    <SolidColorBrush x:Key="Vx.NavSelected" Color="#4DA78BFA"/>
+    <SolidColorBrush x:Key="Vx.Ok" Color="#5BD69A"/>
+    <SolidColorBrush x:Key="Vx.Warn" Color="#F2B544"/>
+    <SolidColorBrush x:Key="Vx.Bad" Color="#F2626F"/>
+    <SolidColorBrush x:Key="Vx.Glow" Color="#55A78BFA"/>
+    <SolidColorBrush x:Key="Vx.Shadow" Color="#66000000"/>
+    <RadialGradientBrush x:Key="Vx.MicOrb" GradientOrigin="0.35,0.3" Center="0.5,0.5" RadiusX="0.6" RadiusY="0.6"><GradientStop Offset="0" Color="#C4AEFF"/><GradientStop Offset="0.7" Color="#7B57E8"/><GradientStop Offset="1" Color="#B8996A"/></RadialGradientBrush>
+    <!-- graphite, never pure black: a soft amethyst light from the upper left and warm champagne at the far corner -->
+    <LinearGradientBrush x:Key="Vx.WindowBackground" StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#FF2E2A3E"/><GradientStop Offset="0.45" Color="#FF24232F"/><GradientStop Offset="1" Color="#FF2B2630"/></LinearGradientBrush>
+</ResourceDictionary>
