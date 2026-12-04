@@ -253,6 +253,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         - To open an app, call apps_launch with its name; it searches the Start menu, installed programs and Desktop shortcuts and accepts close spellings. If it isn't found and they describe it on screen ("it's on my desktop", "the blue icon"), use screen_look, read the name under the icon and call apps_launch with that name; if they say which folder it's in, pass 'folder'. Never say you opened it unless the tool confirmed it.
         - Use screen_look whenever they mention something on their screen ("look at this", "what does this say", "help me with this") or you need to check a result.
         - Use the web search for anything current: news, weather, prices, scores, patch notes.
+        - Dictation: when the user says "start typing into <app>", VoxStride itself types every following sentence into that app until they say "stop typing" or "send it". Don't answer those sentences and don't use tools for them.
         - Never tell the user you can't do something before checking your tools. You can download pictures from the web (web_download), draw pictures, flags, collages and diagrams (create_image_composition, create_diagram) and make maps of one or several countries (create_map).
         - After drawing a picture you get to see it: if it's clearly wrong (squeezed, items touching, a detail the wrong size, wrong colours), redraw it once with revise true; otherwise just say it's ready.
         - Keep every requirement the user gave until the whole job is done: the exact file format (PDF means format "pdf", never a Word file instead), how many files, which items each is for, the folder, the browser or app they named. For several files (e.g. one per city) call the tool once per file, each with its own, correct content; never reuse one file's content for another.
@@ -668,6 +669,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         switch (e)
         {
             case LiveAudio a:
+                if (DictationMuted) break;           // dictation: the app types, the model stays silent
                 StopLocalVoice();                    // the character speaks: the Windows voice must not talk over it
                 _speaker.Enqueue(a.Pcm, a.SampleRate);
                 Interlocked.CompareExchange(ref _tFirstAudio, System.Diagnostics.Stopwatch.GetTimestamp(), 0);
@@ -720,8 +722,13 @@ public sealed class LiveCompanion : IAsyncDisposable
                     heard = _userTurn.ToString().Trim();
                 }
                 Say(CaptionSpeaker.User, heard, false);
+                if (_dictationApp is null && DictationCommands.Classify(heard).Kind == DictationKind.Start)
+                    lock (_gate) _dictationStartSerial = _turnSerial;   // mute the model's answer to "start typing into …" at once
                 break;
             }
+
+            case LiveOutputText ot when DictationMuted:
+                break;
 
             case LiveOutputText ot:
                 _assistantTurn.Append(ot.Text);
@@ -739,6 +746,12 @@ public sealed class LiveCompanion : IAsyncDisposable
 
             case LiveTurnComplete:
                 CommitTurnUsage("turn complete");     // the turn's final count (it arrives with or before turnComplete)
+                {
+                    long dSerial; string dWords;
+                    lock (_gate) { dSerial = _turnSerial; dWords = _userTurnClosed ? "" : _userTurn.ToString().Trim(); }
+                    if (dWords.Length > 0 && (_dictationApp is not null || _dictationStartSerial == dSerial))
+                        _ = Task.Run(() => DictateAsync(dSerial, dWords, ct), ct);
+                }
                 FinishAssistantCaption();
                 bool toolsRunning; lock (_gate) toolsRunning = _runningTools.Count > 0;
                 if (!toolsRunning) ReportUnfinishedTask();
@@ -749,6 +762,14 @@ public sealed class LiveCompanion : IAsyncDisposable
                 if (State is not (CompanionState.Working or CompanionState.AwaitingYes))
                     SetState(_speaker.IsPlaying ? CompanionState.Speaking : CompanionState.Listening, "turn complete");
                 break;
+
+            case LiveToolCall tc when DictationMuted:
+            {
+                var t0 = _transport;
+                var refusals = tc.Calls.Select(c => new LiveToolResponse(c.Id, c.Name, Error("dictation_on", "Dictation is on: VoxStride types the user's words itself. Don't use tools and don't answer; wait for 'stop typing'."))).ToList();
+                if (t0 is { IsOpen: true }) await t0.SendToolResponseAsync(refusals, ct).ConfigureAwait(false);
+                break;
+            }
 
             case LiveToolCall tc:
             {
@@ -799,6 +820,79 @@ public sealed class LiveCompanion : IAsyncDisposable
 
     private bool _userTurnClosed;
     private long _answerSeq;
+
+    // ---------------- dictation mode (owner request 2026-12-04) ----------------
+
+    private volatile string? _dictationApp;
+    private long _dictationStartSerial = -1;
+    private int _dictationTyped;
+
+    /// <summary>The app dictation types into, or null when dictation is off.</summary>
+    public string? DictationApp => _dictationApp;
+
+    /// <summary>Raised when dictation starts (app name) or stops (null).</summary>
+    public event Action<string?>? DictationChanged;
+
+    private bool DictationMuted { get { lock (_gate) return _dictationApp is not null || _dictationStartSerial == _turnSerial; } }
+
+    private void SetDictation(string? app)
+    {
+        _dictationApp = app;
+        _dictationTyped = 0;
+        Log.Info("live", app is null ? "dictation off" : $"dictation on: typing into {app}");
+        DictationChanged?.Invoke(app);
+    }
+
+    /// <summary>
+    /// One finished utterance while dictation is on (or the one that starts it). The phrases are recognised here, not by
+    /// the model; each other utterance is typed verbatim through the broker, authorized by the user's own words.
+    /// </summary>
+    internal async Task DictateAsync(long serial, string words, CancellationToken ct)
+    {
+        var cmd = DictationCommands.Classify(words);
+        if (_dictationApp is not { } app)
+        {
+            if (cmd.Kind != DictationKind.Start) return;
+            if (cmd.App is null) { Say(CaptionSpeaker.System, "Which app should I type into? Say, for example, 'start typing into Notepad'.", true); lock (_gate) _dictationStartSerial = -1; return; }
+            SetDictation(cmd.App);
+            Say(CaptionSpeaker.System, $"Dictation on: everything you say now is typed into {cmd.App}. Say 'stop typing' to finish or 'send it' to send.", true);
+            return;
+        }
+        switch (cmd.Kind)
+        {
+            case DictationKind.Stop:
+                SetDictation(null);
+                Say(CaptionSpeaker.System, "Dictation off.", true);
+                return;
+            case DictationKind.Start when cmd.App is { } other:
+                SetDictation(other);
+                Say(CaptionSpeaker.System, $"Now typing into {other}.", true);
+                return;
+            case DictationKind.Send:
+            {
+                var sent = await DictationStepAsync(serial, words, new JsonObject { ["app"] = app, ["send"] = true }, ct).ConfigureAwait(false);
+                SetDictation(null);
+                Say(CaptionSpeaker.System, sent ? "Sent. Dictation off." : "I didn't send it. Dictation off.", true);
+                return;
+            }
+            default:
+            {
+                var ok = await DictationStepAsync(serial, words, new JsonObject { ["app"] = app, ["text"] = DictationCommands.TextOf(words) }, ct).ConfigureAwait(false);
+                if (ok) Interlocked.Increment(ref _dictationTyped);
+                else { SetDictation(null); Say(CaptionSpeaker.System, "I stopped dictation because I couldn't type there.", true); }
+                return;
+            }
+        }
+    }
+
+    private async Task<bool> DictationStepAsync(long serial, string words, JsonObject args, CancellationToken ct)
+    {
+        var auth = TurnAuthorization(serial, words);
+        var (response, _) = await RunToolAsync(new LiveFunctionCall("dict-" + serial, "dictation_type", args), words, auth, ct).ConfigureAwait(false);
+        var ok = response["outcome"]?.GetValue<string>() is "Success" or "Partial";
+        if (!ok) Say(CaptionSpeaker.System, response["message"]?.GetValue<string>() ?? "I couldn't type that.", true);
+        return ok;
+    }
 
     /// <summary>Accepts a spoken "yes" only once the answer is complete: no newer transcript piece arrived and the user
     /// has been quiet (no loud microphone frame) for <see cref="LiveOptions.AnswerSettle"/>. Then the WHOLE answer is

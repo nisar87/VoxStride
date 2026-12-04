@@ -35,7 +35,7 @@ public static class DesktopResources
     /// <summary>G-2: the Windows Package Manager (one install/update at a time; installers share Windows Installer).</summary>
     public const string Packages = "apps:packages";
 
-    private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft", "ui_press_keys" /* ctrl+c/v/x */ };
+    private static readonly HashSet<string> TypesText = new(StringComparer.Ordinal) { "ui_type_text", "dictation_type", "ui_set_value", "editor_write_new_document", "browser_chatgpt_draft", "ui_press_keys" /* ctrl+c/v/x */ };
     private static readonly HashSet<string> TakesInput = new(StringComparer.Ordinal)
     {
         "ui_click", "ui_invoke", "ui_set_value", "ui_type_text", "apps_focus_window", "apps_launch", "editor_write_new_document", "files_open",
