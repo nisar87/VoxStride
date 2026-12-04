@@ -44,7 +44,7 @@ public sealed record TaskRequirements(
         return string.Join("; ", parts);
     }
 
-    public static string FormatName(string f) => f switch { "pdf" => "PDF", "docx" => "Word document", "xlsx" => "Excel sheet", "pptx" => "PowerPoint deck", _ => f.ToUpperInvariant() + " file" };
+    public static string FormatName(string f) => f switch { "png" or "jpg" or "bmp" or "gif" => f.ToUpperInvariant() + " picture", "pdf" => "PDF", "docx" => "Word document", "xlsx" => "Excel sheet", "pptx" => "PowerPoint deck", _ => f.ToUpperInvariant() + " file" };
     public static string BrowserName(string b) => b switch { "chrome" => "Google Chrome", "msedge" => "Microsoft Edge", "firefox" => "Firefox", "brave" => "Brave", "opera" => "Opera", _ => b };
 
     // ---------------- reading the user's words ----------------
@@ -59,10 +59,14 @@ public sealed record TaskRequirements(
         ("txt", new(@"\btxt\b|\b(?:plain\s+)?text\s+files?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
         ("md", new(@"\bmarkdown\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
         ("html", new(@"\bhtml\b|\bweb\s?pages?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        // §9: pictures saved from an app (Paint), checked by files_check_saved
+        ("png", new(@"\bpng\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        ("jpg", new(@"\bjpe?g\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        ("bmp", new(@"\bbmp\b|\bbitmap\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
     ];
 
     /// <summary>A format named as the output without a creation verb: "as a PDF", "in Excel", "PDF mein".</summary>
-    private static readonly Regex FormatAsOutput = new(@"\b(?:as|in|into|to)\s+(?:an?\s+)?(?:pdf|word|docx|excel|xlsx|csv|powerpoint|pptx|spreadsheet|text\s+file)\b|\b(?:pdf|word|excel)\s+(?:mein|main|me)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex FormatAsOutput = new(@"\b(?:as|in|into|to)\s+(?:an?\s+)?(?:pdf|word|docx|excel|xlsx|csv|powerpoint|pptx|spreadsheet|text\s+file|png|jpe?g|bmp|bitmap)\b|\b(?:pdf|word|excel)\s+(?:mein|main|me)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex BrowserPattern = new(@"\b(?<b>google\s+chrome|chrome|microsoft\s+edge|edge|firefox|brave|opera)\b|(?<u>کروم)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex FolderPattern = new(@"\b(?:on|to|in|into|inside|par|mein|main)\s+(?:my\s+|the\s+)?(?<f>desktop|documents|downloads|pictures|music|videos)\b(?!\s+(?:app|application))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -87,7 +91,7 @@ public sealed record TaskRequirements(
         "please", "plz", "then", "also", "too", "just", "only", "now", "today", "tomorrow", "current", "latest",
         "create", "make", "write", "save", "put", "open", "generate", "build", "prepare", "export", "send", "give", "show", "get", "find", "search",
         "banao", "bana", "banana", "likho", "save karo", "karo", "kar", "do", "dein", "dena", "chahiye", "is", "are", "be", "will", "can", "should",
-        "pdf", "pdfs", "word", "docx", "excel", "xlsx", "csv", "txt", "html", "markdown", "powerpoint", "pptx", "file", "files", "document", "documents",
+        "png", "jpg", "jpeg", "bmp", "picture", "image", "pdf", "pdfs", "word", "docx", "excel", "xlsx", "csv", "txt", "html", "markdown", "powerpoint", "pptx", "file", "files", "document", "documents",
         "doc", "docs", "sheet", "sheets", "spreadsheet", "spreadsheets", "workbook", "presentation", "presentations", "deck", "decks", "report", "reports",
         "copy", "copies", "page", "pages", "format", "folder", "desktop", "downloads", "chrome", "edge", "firefox", "browser", "one", "two", "three",
         "four", "five", "six", "seven", "eight", "nine", "ten", "city", "cities", "country", "countries", "information", "info", "data", "details",
@@ -263,6 +267,16 @@ public sealed class TaskLedger(TaskRequirements requirements)
         }
         if (mutates && status == ExecutionStatus.Unverified) _unverified++;
         if (Requirements.Browser is { } want && BrowserUsed(args, r) is { } used && used != want) _wrongBrowser.Add(TaskRequirements.BrowserName(used));
+        // §9: a file another app saved (Paint "Save as PNG"), confirmed from its own bytes, is a delivered output
+        if (tool == VoxStride.Core.Tools.SavedFileCheckTool.Name)
+        {
+            if (r.Outcome == ToolOutcome.Success && r.Verified && r.ObservedState?["path"] is JsonValue sp && sp.TryGetValue<string>(out var saved)
+                && _docs.All(d => !string.Equals(d.Path, saved, StringComparison.OrdinalIgnoreCase)))
+                _docs.Add(new Doc(r.ObservedState["format"]?.GetValue<string>() ?? "", saved, System.IO.Path.GetFileNameWithoutExtension(saved), "", null, true,
+                    // "Pictures\\sun.png" names its known folder; a full path doesn't say which one (not checked then)
+                    args["path"] is JsonValue ap && ap.TryGetValue<string>(out var given) && !System.IO.Path.IsPathRooted(given) ? given : null));
+            return;
+        }
         if (!mutates || r.Outcome is not (ToolOutcome.Success or ToolOutcome.Partial)) return;
         var folderArg = (args["folder"] ?? args["destination"] ?? args["to"]) is JsonValue fv && fv.TryGetValue<string>(out var fa) && fa.Length > 0 ? fa
             : tool == "files_create_document" ? "Documents" : null;   // the create tool's own default; other tools: unknown

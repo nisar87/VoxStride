@@ -226,7 +226,9 @@ public sealed class AppHost : IAsyncDisposable
         Registry
             .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), UiAutomation, Apps)).Add(new ScreenLookTool(UiAutomation, () => Permissions))
             // P2 (2026-12-04): the wallpaper through Windows' IDesktopWallpaper, read back to verify, previous kept for undo
-            .Add(new SetWallpaperTool(Scope, wallpaper)).Add(new GetWallpaperTool(wallpaper));
+            .Add(new SetWallpaperTool(Scope, wallpaper)).Add(new GetWallpaperTool(wallpaper))
+            // §9 (2026-12-04): a file another app saved (Paint "Save as PNG") is confirmed from its own bytes
+            .Add(new SavedFileCheckTool(Scope));
         StartupMark("tools-documents-screen");
         Registry
             // U8 memory: changes only from the user's words in a conversation turn (the conversation authority), never from tasks

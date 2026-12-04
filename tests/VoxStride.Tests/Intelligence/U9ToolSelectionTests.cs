@@ -33,7 +33,7 @@ public static class U9Catalog
             new ArrangeWindowsTool(ui), new SaveWorkspaceTool(ui, ws), new RestoreWorkspaceTool(ui, ws), new ListWorkspacesTool(ws),
             new WebObserveTool(web), new WebSearchTool(web), new WebClickTool(web), new WebFillTool(web), new WebBackTool(web),
             new BrowserOpenUrlTool(browser), new YouTubePlayTool(browser), new ChatGptDraftTool(browser),
-            new CreateDocumentTool(scope), new SetWallpaperTool(scope, null!), new GetWallpaperTool(null!), new ScreenLookTool(null!, () => null!), new RememberTool(memory), new ForgetTool(memory),
+            new CreateDocumentTool(scope), new SetWallpaperTool(scope, null!), new GetWallpaperTool(null!), new SavedFileCheckTool(scope), new ScreenLookTool(null!, () => null!), new RememberTool(memory), new ForgetTool(memory),
             new WebResearchTool(research), new WebExtractTool(research), new WebCompareTool(research), new WebFillFormTool(web), new WebSubmitFormTool(web),
             new WebDownloadCheckTool(dl, plans), new WebDownloadTool(dl, plans, scope), new MailDraftTool(null!), new CalendarEventTool(scope),
             new ReadDocumentTool(scope), new CompareDocumentsTool(scope), new EditWorkbookTool(scope, backups), new UndoDocumentEditTool(scope, backups),
@@ -131,7 +131,7 @@ public sealed class U9ToolSelectionTests
         var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(109, All.Count);                    // + desktop_set/get_wallpaper (P2) + companion_control (P1 2026-12-04); + dictation_type (2026-12-04); 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
+        Assert.Equal(110, All.Count);                    // + files_check_saved (§9) + desktop_set/get_wallpaper (P2) + companion_control (P1 2026-12-04); + dictation_type (2026-12-04); 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
     }
 
     [Fact]

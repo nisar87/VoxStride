@@ -79,9 +79,22 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   shared with classic mode); "stop the music", "bas stop pe utar do", "don't stop" are not stops. UNIT; WINDOWS/VOICE pending.
 - Local: 2300 passed, 0 failed.
 
+## Pass 5 — §9 outcome check for work done inside another app
+- Gap: working through an app's own window (Paint: draw with `ui_drag`, Ctrl+S, type a name, choose PNG, Save) had no
+  outcome check. Every UI step could "succeed" while the file went to another folder, kept Paint's default type or held
+  an empty canvas, and the task ledger counted only files made by VoxStride's own tools (and knew no picture formats).
+- New read-only `files_check_saved` (apps family; Read risk): file inside the allowed folders, written within N minutes,
+  real type from its bytes (PNG/JPG/BMP/GIF/PDF/DOCX/XLSX/PPTX/text, never from the name), and for PNG (8-bit
+  grey/RGB/palette/RGBA, all five scanline filters) and 24/32-bit BMP a real decode that rejects a single flat colour.
+  Failure codes map to Verification/NotFound/Permission kinds with next steps. `TaskRequirements` knows png/jpg/bmp as
+  requested outputs; the ledger counts a file only once this check confirms it (UI key presses alone deliver nothing).
+- `SavedFileCheckTests` (UNIT, synthetic pictures): drawn vs blank for each filter/colour type, PNG named .jpg = wrong
+  format, old file = not the new save, missing/empty/outside, Office/text sniffing, BMP, Roman Urdu requirement, wallpaper
+  request is not an output, ledger needs the confirmed save. Local 2317/0. WINDOWS (real Paint) pending.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
-- Not started: character switching by conversation, unfamiliar-app interaction with outcome checks (draw in Paint and save), scoped multi-step authorization,
+- Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, scoped multi-step authorization,
   recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), installer upgrade tests beyond
   CI's clean install/uninstall, provider comparison, competitor benchmark.
