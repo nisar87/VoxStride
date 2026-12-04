@@ -13,6 +13,9 @@ public sealed record LiveOptions
 {
     /// <summary>P8: the live connection's real outcomes count for Gemini's provider setup status (null = not recorded).</summary>
     public VoxStride.Core.Ux.ProviderHealth? ProviderHealth { get; init; }
+    /// <summary>Which provider the live connection belongs to, for <see cref="ProviderHealth"/> (Gemini Live by default;
+    /// OpenAI Realtime when the companion talks through OpenAI).</summary>
+    public ProviderKind HealthProvider { get; init; } = ProviderKind.Gemini;
     public string Voice { get; init; } = "Sulafat";
     public bool WebSearch { get; init; } = true;
     /// <summary>Speakers instead of a headset: don't send the microphone while VoxStride talks (prevents it hearing itself).</summary>
@@ -236,7 +239,14 @@ public sealed class LiveCompanion : IAsyncDisposable
         try { TurnTimed?.Invoke(t); } catch (Exception ex) { Log.Warn("live", "turn timing listener failed", ex); }
     }
 
-    public static string BuildInstruction(LiveOptions o) =>
+    /// <summary>The system instruction. Without a built-in web search (OpenAI Realtime), the web lines point at
+    /// VoxStride's own browser tools instead; with it (Gemini Live, the default) the text is unchanged.</summary>
+    public static string BuildInstruction(LiveOptions o) => o.WebSearch ? BuildInstructionText(o) : BuildInstructionText(o)
+        .Replace("search the web for the forecast", "look up the forecast with browser_search and read it with browser_observe", StringComparison.Ordinal)
+        .Replace("- Use the web search for anything current: news, weather, prices, scores, patch notes.",
+                 "- For anything current (news, weather, prices, scores, patch notes) use browser_search, then read the page with browser_observe. There is no other web search.", StringComparison.Ordinal);
+
+    private static string BuildInstructionText(LiveOptions o) =>
         $"""
         You are {(o.AssistantName is { Length: > 0 } an ? an + ", the VoxStride companion" : "VoxStride")}, a companion who lives on the user's Windows PC and talks with them by voice, like a good friend sitting next to them.
         {(o.UserName is { Length: > 0 } n ? $"The user's name is {n}." : "")}
@@ -425,7 +435,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             Model = t.Name;
             _connectedAt = _time.GetUtcNow();
             LastFailure = null;
-            _options.ProviderHealth?.Succeeded(ProviderKind.Gemini);
+            _options.ProviderHealth?.Succeeded(_options.HealthProvider);
             if (!quiet || State is CompanionState.Reconnecting or CompanionState.Connecting) SetState(CompanionState.Listening, "connected");
             return true;
         }
@@ -441,7 +451,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 if (f.Kind is LiveFailureKind.Unknown or LiveFailureKind.ModelUnavailable) f = f with { Kind = LiveFailureKind.ResumeExpired };
             }
             LastFailure = f;
-            if (ProviderError(f.Kind) is { } pe) _options.ProviderHealth?.Failed(ProviderKind.Gemini, pe);
+            if (ProviderError(f.Kind) is { } pe) _options.ProviderHealth?.Failed(_options.HealthProvider, pe);
             // Diagnostics without secrets or conversation content: what was tried, how long it took and the classified reason.
             Log.Warn("live", $"connect attempt failed session={_sessionId.ToString("N")[..8]} resume={resume} after={sw.ElapsedMilliseconds}ms kind={f.Kind} detail={f.Detail}");
             return false;

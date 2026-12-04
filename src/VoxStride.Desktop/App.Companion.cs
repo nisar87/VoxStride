@@ -21,8 +21,13 @@ public partial class App
     private async Task<(long Used, bool Over)> LiveUsageTodayAsync()
     {
         if (Host is null || Settings.DailyTokenBudget <= 0) return (0, false);
-        var (i, o) = await Host.Store.GetUsageSinceAsync(VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System), "GeminiLive", CancellationToken.None);
-        return (i + o, i + o >= Settings.DailyTokenBudget);
+        long used = 0;
+        foreach (var name in AppHost.LiveUsageNames)   // Gemini Live and OpenAI Realtime share the one daily limit
+        {
+            var (i, o) = await Host.Store.GetUsageSinceAsync(VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System), name, CancellationToken.None);
+            used += i + o;
+        }
+        return (used, used >= Settings.DailyTokenBudget);
     }
 
     /// <summary>Every 30 s: stop when today's limit is reached or nobody has spoken for a while.</summary>
@@ -44,7 +49,7 @@ public partial class App
                 }
                 if (Settings.LiveIdleMinutes > 0 && c.State is CompanionState.Listening && DateTimeOffset.UtcNow - c.LastUserActivity > TimeSpan.FromMinutes(Settings.LiveIdleMinutes))
                 {
-                    _vm.AddActivity($"I paused the live conversation after {Settings.LiveIdleMinutes} quiet minutes to save your Gemini usage. Click the mic (or say my name) to talk again.");
+                    _vm.AddActivity($"I paused the live conversation after {Settings.LiveIdleMinutes} quiet minutes to save your {Host?.LiveServiceLabel ?? "Gemini"} usage. Click the mic (or say my name) to talk again.");
                     await StopCompanionAsync("idle");
                 }
                 if (c.State is CompanionState.Listening) ApplyPendingIdentity();   // a character switch deferred during work applies now
@@ -58,11 +63,14 @@ public partial class App
 
     internal const string LiveConsentTitle = "VoxStride — live conversation and your microphone";
     internal const string LiveConsentQuestion = VoxStride.Core.Ux.LivePrivacy.ConsentText + "\n\nStart live conversation and send microphone audio to Google Gemini while I'm listening?";
+    internal const string LiveConsentQuestionOpenAI = VoxStride.Core.Ux.LivePrivacy.OpenAIConsentText + "\n\nStart live conversation and send microphone audio to OpenAI while I'm listening?";
 
     /// <summary>U10: asks for the live-audio consent if it isn't current. True = consent given (now or before).</summary>
     private bool EnsureLiveAudioConsent(VoxStride.Core.Ux.LiveTrigger trigger)
     {
-        var decision = VoxStride.Core.Ux.LivePrivacy.Decide(trigger, Settings.LiveAudioConsentVersion, Settings.LiveAudioConsentAsked);
+        // each service has its own consent: agreeing for Google Gemini never covers OpenAI
+        var service = Host?.LiveService ?? VoxStride.Core.Ux.LiveService.Gemini;
+        var decision = VoxStride.Core.Ux.LivePrivacy.Decide(service, trigger, Settings.LiveConsentVersionFor(service), Settings.LiveConsentAskedFor(service));
         if (decision == VoxStride.Core.Ux.LiveStart.Start) return true;
         if (decision != VoxStride.Core.Ux.LiveStart.Ask)
         {
@@ -70,12 +78,17 @@ public partial class App
             _companionWindow?.ShowClassic(AgentState.Standby, null);
             return false;
         }
-        var yes = AskTopmost(LiveConsentQuestion, LiveConsentTitle);
-        Settings.LiveAudioConsentAsked = true;
-        if (yes) Settings.LiveAudioConsentVersion = VoxStride.Core.Ux.LivePrivacy.ConsentVersion;
+        var openAI = service == VoxStride.Core.Ux.LiveService.OpenAI;
+        var yes = AskTopmost(openAI ? LiveConsentQuestionOpenAI : LiveConsentQuestion, LiveConsentTitle);
+        if (openAI) Settings.SetLiveConsent(service, yes);
+        else
+        {
+            Settings.LiveAudioConsentAsked = true;
+            if (yes) Settings.LiveAudioConsentVersion = VoxStride.Core.Ux.LivePrivacy.ConsentVersion;
+        }
         Settings.Save();
-        Log.Info("live", $"live-audio consent {(yes ? "given" : "declined")} (version {VoxStride.Core.Ux.LivePrivacy.ConsentVersion})");
-        if (!yes) _vm.AddActivity("OK — live conversation stays off and no audio is sent to Google. Classic voice still works. You can agree later under Voice & conversation.");
+        Log.Info("live", $"live-audio consent for {service} {(yes ? "given" : "declined")} (version {VoxStride.Core.Ux.LivePrivacy.ConsentVersionFor(service)})");
+        if (!yes) _vm.AddActivity($"OK — live conversation stays off and no audio is sent to {(openAI ? "OpenAI" : "Google")}. Classic voice still works. You can agree later under Voice & conversation.");
         return yes;
     }
 
@@ -102,7 +115,7 @@ public partial class App
     {
         if (_tray is null) return;
         var baseText = _muted ? "VoxStride (muted)" : "VoxStride";
-        _tray.Text = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? baseText : baseText + " — " + VoxStride.Core.Ux.LivePrivacy.IndicatorText(i);
+        _tray.Text = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? baseText : baseText + " — " + VoxStride.Core.Ux.LivePrivacy.IndicatorText(i, Host?.LiveService ?? VoxStride.Core.Ux.LiveService.Gemini);
     }
 
     private VoxStride.Core.Ux.CompanionPresenter? _presenter;
@@ -137,9 +150,10 @@ public partial class App
         {
             if (!Settings.LiveMode || !h.CanTalkLive) return false;
             // review fix 1: a wake word never opens the consent dialog; without consent the classic pipeline takes the words
-            if (VoxStride.Core.Ux.LivePrivacy.Decide(VoxStride.Core.Ux.LiveTrigger.WakeWord, Settings.LiveAudioConsentVersion, Settings.LiveAudioConsentAsked) != VoxStride.Core.Ux.LiveStart.Start)
+            var svc = h.LiveService;
+            if (VoxStride.Core.Ux.LivePrivacy.Decide(svc, VoxStride.Core.Ux.LiveTrigger.WakeWord, Settings.LiveConsentVersionFor(svc), Settings.LiveConsentAskedFor(svc)) != VoxStride.Core.Ux.LiveStart.Start)
             {
-                if (!_liveConsentHintShown) { _liveConsentHintShown = true; Dispatcher.BeginInvoke(() => _vm.AddActivity("Live conversation is off until you agree to send microphone audio to Google Gemini (click the mic, or Voice & conversation). I'm using classic voice for now.")); }
+                if (!_liveConsentHintShown) { _liveConsentHintShown = true; Dispatcher.BeginInvoke(() => _vm.AddActivity($"Live conversation is off until you agree to send microphone audio to {VoxStride.Core.Ux.LivePrivacy.ServiceName(svc)} (click the mic, or Voice & conversation). I'm using classic voice for now.")); }
                 return false;
             }
             Dispatcher.BeginInvoke(async () => { await StartCompanionAsync(); if (said is { Length: > 2 } && Companion is { IsOn: true } c) await c.SendTextAsync(said); });
@@ -227,7 +241,7 @@ public partial class App
     public async Task StartCompanionAsync(bool automatic)
     {
         if (Host is null || _liveStarting || Companion is { IsOn: true }) return;
-        if (!Host.CanTalkLive) { ShowMain(Pages.Providers); LiveNotStarted("Add a Gemini key to talk", "Add a Gemini key under Reasoning providers to talk with me in real time."); return; }
+        if (!Host.CanTalkLive) { ShowMain(Pages.Providers); LiveNotStarted("Add a Gemini or OpenAI key to talk", "Add a Gemini or OpenAI key under Reasoning providers to talk with me in real time."); return; }
         if (!Settings.MicrophoneConsent) { ShowMain(Pages.Privacy); LiveNotStarted("Microphone is off in Privacy", "Enable the microphone under Privacy first."); return; }
         if (!EnsureLiveAudioConsent(automatic ? VoxStride.Core.Ux.LiveTrigger.Automatic : VoxStride.Core.Ux.LiveTrigger.Explicit)) return;
         _liveStarting = true;
@@ -260,10 +274,11 @@ public partial class App
                 return;
             }
             Companion = c;
-            await Task.Run(() => Host.Usage.Prime("GeminiLive"));   // U9 review 5 (off the UI thread): seed today's stored live usage before this session writes any
-            c.Usage += (input, output) => _ = Host.Store.RecordUsageAsync("GeminiLive", c.Model, input, output, DateTimeOffset.UtcNow, CancellationToken.None);
+            var usageName = Host.LiveUsageName;   // "GeminiLive" (as before) or "OpenAILive"
+            await Task.Run(() => Host.Usage.Prime(usageName));   // U9 review 5 (off the UI thread): seed today's stored live usage before this session writes any
+            c.Usage += (input, output) => _ = Host.Store.RecordUsageAsync(usageName, c.Model, input, output, DateTimeOffset.UtcNow, CancellationToken.None);
             // U9: the same usage goes into the ledger (audio counted by modality; cost shown only with a dated price)
-            c.UsageReported += u => Host.Usage.RecordReported("live", "GeminiLive", c.Model ?? "", u.InputTokens, u.OutputTokens,
+            c.UsageReported += u => Host.Usage.RecordReported("live", usageName, c.Model ?? "", u.InputTokens, u.OutputTokens,
                 u.AudioInputTokens + u.AudioOutputTokens > 0 ? VoxStride.Core.Usage.UsageModality.Mixed : VoxStride.Core.Usage.UsageModality.Unknown, u.AudioInputTokens, u.AudioOutputTokens);
             _companionWindow.Attach(c);
             HookFullControlVoice(c);

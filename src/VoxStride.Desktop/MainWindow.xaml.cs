@@ -259,6 +259,8 @@ public partial class MainWindow : Window
         BlockedSitesBox.Text = string.Join(Environment.NewLine, s.BlockedSites);
         ScreenPolicyBox.SelectedItem = ScreenPolicyBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.ScreenCapture.ToString()) ?? ScreenPolicyBox.Items[0];
         LiveAudioConsentBox.IsChecked = VoxStride.Core.Ux.LivePrivacy.MayStream(s.LiveAudioConsentVersion);
+        LiveAudioConsentOpenAIBox.IsChecked = VoxStride.Core.Ux.LivePrivacy.MayStream(VoxStride.Core.Ux.LiveService.OpenAI, s.LiveAudioConsentVersionOpenAI);
+        LiveServiceBox.SelectedItem = LiveServiceBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (s.LiveProvider ?? "auto")) ?? LiveServiceBox.Items[0];
         LiveModeBox.IsChecked = s.LiveMode; LiveStartBox.IsChecked = s.LiveStartListening; LiveSpeakersBox.IsChecked = s.LiveUsingSpeakers; LiveScreenBox.IsChecked = s.LiveScreenComments;
         TwitchBox.IsChecked = s.TwitchCoHost; TwitchChannelBox.Text = s.TwitchChannel ?? "";
         UserNameBox.Text = s.UserName ?? ""; PersonalityBox.Text = s.CompanionPersonality ?? "";
@@ -401,7 +403,7 @@ public partial class MainWindow : Window
         var wakeChanged = s.WakeWordEnabled != (WakeBox.IsChecked == true);
         s.WakeWordEnabled = WakeBox.IsChecked == true; s.YieldMicToOtherApps = YieldBox.IsChecked == true; s.AllowPlainProceed = PlainProceedBox.IsChecked == true;
         var characterBefore = s.CompanionCharacter;
-        var liveBefore = (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel);
+        var liveBefore = (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider);
         var channel = TwitchChannelBox.Text.Trim();
         if (TwitchBox.IsChecked == true && !VoxStride.Core.Live.TwitchIrc.IsValidChannel(channel))
         {
@@ -418,6 +420,17 @@ public partial class MainWindow : Window
         s.LiveAudioConsentVersion = consentNow ? VoxStride.Core.Ux.LivePrivacy.ConsentVersion : 0;
         if (consentNow != consentBefore) { s.LiveAudioConsentAsked = true; Log.Info("live", $"live-audio consent {(consentNow ? "given" : "withdrawn")} in Voice settings"); }
         if (consentBefore && !consentNow && _app.Companion is { IsOn: true } live) { live.ConsentChanged(); await _app.StopCompanionAsync("live-audio consent withdrawn"); }
+        // the separate OpenAI live-audio consent; withdrawing it stops any audio going to OpenAI right away
+        var openAIBefore = VoxStride.Core.Ux.LivePrivacy.MayStream(VoxStride.Core.Ux.LiveService.OpenAI, s.LiveAudioConsentVersionOpenAI);
+        var openAINow = LiveAudioConsentOpenAIBox.IsChecked == true;
+        if (openAINow != openAIBefore)
+        {
+            s.SetLiveConsent(VoxStride.Core.Ux.LiveService.OpenAI, openAINow);
+            Log.Info("live", $"OpenAI live-audio consent {(openAINow ? "given" : "withdrawn")} in Voice settings");
+            if (!openAINow && _app.Companion is { IsOn: true } liveOpenAI && _app.Host?.LiveService == VoxStride.Core.Ux.LiveService.OpenAI)
+            { liveOpenAI.ConsentChanged(); await _app.StopCompanionAsync("OpenAI live-audio consent withdrawn"); }
+        }
+        s.LiveProvider = (LiveServiceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         s.LiveMode = LiveModeBox.IsChecked == true; s.LiveStartListening = LiveStartBox.IsChecked == true; s.LiveUsingSpeakers = LiveSpeakersBox.IsChecked == true;
         s.UserName = UserNameBox.Text.Trim() is { Length: > 0 } un ? un : null;
         s.CompanionPersonality = PersonalityBox.Text.Trim() is { Length: > 0 } pe ? pe : null;
@@ -456,7 +469,7 @@ public partial class MainWindow : Window
             await _app.ChooseCharacterAsync(ch.Id); // also sets its voice and restarts the conversation
             LoadSettingsIntoUi();
         }
-        else if (liveBefore != (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel))
+        else if (liveBefore != (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider))
         {
             if (!s.LiveMode) await _app.StopCompanionAsync("live mode turned off");
             else if (_app.Companion is { IsOn: true }) await _app.RestartCompanionAsync(); // new voice, name or personality
@@ -519,6 +532,10 @@ public partial class MainWindow : Window
         var (i, o) = await _app.Host.Store.GetUsageSinceAsync(today, "GeminiLive", CancellationToken.None);
         LiveUsageText.Text = i + o == 0 ? "Live conversation hasn't used any Gemini tokens today." :
             $"Live conversation today: about {(i + o):N0} Gemini tokens ({i:N0} in, {o:N0} out). Check your limits at aistudio.google.com.";
+        var (oi, oo) = await _app.Host.Store.GetUsageSinceAsync(today, "OpenAILive", CancellationToken.None);
+        if (oi + oo > 0 || _app.Host.LiveService == VoxStride.Core.Ux.LiveService.OpenAI)
+            LiveUsageText.Text += oi + oo == 0 ? "\nLive conversation hasn't used any OpenAI tokens today." :
+                $"\nLive conversation today through OpenAI: about {(oi + oo):N0} tokens ({oi:N0} in, {oo:N0} out). Check your limits at platform.openai.com.";
         // U9: honest cost line — a price only when a dated price is set, otherwise "unknown" (tokens are still counted)
         if (_app.Host.Usage.Summaries() is { Count: > 0 } sums)
             LiveUsageText.Text += "\nSince VoxStride started: " + string.Join("; ", sums.Select(x => $"{x.Provider} {x.Total:N0} tokens" + (x.EstimatedOnlyTokens > 0 ? $" ({x.EstimatedOnlyTokens:N0} estimated)" : "") + ", " + x.CostText)) +

@@ -488,8 +488,21 @@ public sealed class AppHost : IAsyncDisposable
         await Recognizer.ReplaceAsync(next);
     }
 
-    /// <summary>True when a real-time conversation is possible (a Gemini key is saved).</summary>
-    public bool CanTalkLive => Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini)) is { Length: > 0 };
+    /// <summary>The real-time voice service live conversation uses (see <see cref="VoxStride.Core.Ux.LivePrivacy.Choose"/>):
+    /// Gemini Live whenever a Gemini key is saved and the setting is "auto" (unchanged behaviour), OpenAI Realtime when
+    /// chosen or when only an OpenAI key is saved.</summary>
+    public VoxStride.Core.Ux.LiveService LiveService => VoxStride.Core.Ux.LivePrivacy.Choose(Settings.LiveProvider,
+        Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini)) is { Length: > 0 },
+        Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI)) is { Length: > 0 });
+
+    /// <summary>True when a real-time conversation is possible (a Gemini or OpenAI key is saved).</summary>
+    public bool CanTalkLive => LiveService != VoxStride.Core.Ux.LiveService.None;
+
+    /// <summary>Usage records for live conversation, per service ("GeminiLive" as before; "OpenAILive").</summary>
+    public string LiveUsageName => LiveService == VoxStride.Core.Ux.LiveService.OpenAI ? "OpenAILive" : "GeminiLive";
+    public static readonly string[] LiveUsageNames = ["GeminiLive", "OpenAILive"];
+    /// <summary>Short name of the live service for messages ("Gemini", "OpenAI").</summary>
+    public string LiveServiceLabel => LiveService == VoxStride.Core.Ux.LiveService.OpenAI ? "OpenAI" : "Gemini";
 
     /// <summary>
     /// Builds the real-time companion (Gemini Live). Each call creates a fresh companion with the current settings,
@@ -497,6 +510,7 @@ public sealed class AppHost : IAsyncDisposable
     /// </summary>
     public LiveCompanion? CreateCompanion()
     {
+        if (LiveService == VoxStride.Core.Ux.LiveService.OpenAI) return CreateOpenAICompanion();
         var key = Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini));
         if (string.IsNullOrEmpty(key)) { Log.Info("live", "no Gemini key: live conversation unavailable"); return null; }
         ILiveAudioOut speaker;
@@ -524,6 +538,45 @@ public sealed class AppHost : IAsyncDisposable
         };
         Log.Info("live", $"companion configured voice={options.Voice} halfDuplex={options.HalfDuplex} tools={Registry.Definitions.Count} memoryFacts={Memory.All().Count}");
         return new LiveCompanion(() => new GeminiLiveTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System);
+    }
+
+    /// <summary>
+    /// The same companion over OpenAI Realtime (owner request 2026-12-05): identical tools, approvals, careful mode,
+    /// memory, persona and audio path; only the connection, the voice list, the consent and the usage name differ.
+    /// The Gemini path above is unchanged.
+    /// </summary>
+    private LiveCompanion? CreateOpenAICompanion()
+    {
+        var key = Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI));
+        if (string.IsNullOrEmpty(key)) { Log.Info("live", "no OpenAI key: OpenAI live conversation unavailable"); return null; }
+        ILiveAudioOut speaker;
+        try { speaker = new WaveOutStream(); }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Log.Error("live", "no speaker output", ex); return null; }
+        var options = new LiveOptions
+        {
+            ProviderHealth = ProviderHealth,
+            HealthProvider = ProviderKind.OpenAI,
+            // OpenAI's realtime voices are the same names as its text-to-speech voices; a Gemini voice choice maps to an
+            // OpenAI voice of the same gender
+            Voice = OpenAIVoice.Voices.Contains(Settings.CloudVoiceName) ? Settings.CloudVoiceName
+                : VoiceGenders.Matching(null, OpenAIVoice.Voices, VoiceGenders.Of(Settings.CloudVoiceName)) ?? OpenAIRealtimeCodec.DefaultVoice,
+            WebSearch = false,   // no built-in web search in OpenAI Realtime: VoxStride's own browser tools still work
+            HalfDuplex = Settings.LiveUsingSpeakers,
+            UserName = Settings.UserName,
+            AssistantName = ActiveCharacter.Name(Settings),
+            Personality = Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings),
+            VoiceDelivery = ActiveCharacter.Delivery(Settings, "live"),
+            CharacterMoves = Settings.CharacterMode == "interactive",
+            Memory = Memory.AsPrompt,
+            ScreenForComments = Settings.LiveScreenComments && Settings.ScreenCapture == Core.Policy.ScreenCapturePolicy.WhenNeeded
+                ? async ct => await UiAutomation.CaptureScreenAsync(ct) is { } shot ? (shot.Image, shot.MimeType) : null
+                : null,
+            ScreenCommentInterval = TimeSpan.FromSeconds(Math.Clamp(Settings.LiveScreenCommentSeconds, 30, 900)),
+            // not one microphone frame goes to OpenAI without the user's separate OpenAI live-audio consent
+            MayStreamAudio = () => VoxStride.Core.Ux.LivePrivacy.MayStream(VoxStride.Core.Ux.LiveService.OpenAI, Settings.LiveAudioConsentVersionOpenAI),
+        };
+        Log.Info("live", $"companion configured (OpenAI Realtime) voice={options.Voice} halfDuplex={options.HalfDuplex} tools={Registry.Definitions.Count} memoryFacts={Memory.All().Count}");
+        return new LiveCompanion(() => new OpenAIRealtimeTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System);
     }
 
     public sealed record SpeechTestResult(string Engine, string Device, long Buffers, double Peak, string Heard, IReadOnlyList<string> Problems);

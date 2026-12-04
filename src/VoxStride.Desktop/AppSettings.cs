@@ -134,6 +134,23 @@ public sealed partial class AppSettings
     public int LiveAudioConsentVersion { get; set; }
     /// <summary>U10: the user was asked (and may have declined); automatic starts then don't ask again, a click does.</summary>
     public bool LiveAudioConsentAsked { get; set; }
+    /// <summary>Which service live conversation uses: "auto" (Gemini whenever its key is saved, as before; OpenAI when only an
+    /// OpenAI key is saved), "gemini" or "openai" (owner request 2026-12-05).</summary>
+    public string LiveProvider { get; set; } = "auto";
+    /// <summary>The separate live-audio consent for OpenAI (0 = never). Consent for Google Gemini never covers OpenAI.</summary>
+    public int LiveAudioConsentVersionOpenAI { get; set; }
+    /// <summary>The user was asked for the OpenAI live-audio consent (and may have declined).</summary>
+    public bool LiveAudioConsentAskedOpenAI { get; set; }
+
+    /// <summary>The live-audio consent version the user accepted for this service.</summary>
+    public int LiveConsentVersionFor(VoxStride.Core.Ux.LiveService service) => service == VoxStride.Core.Ux.LiveService.OpenAI ? LiveAudioConsentVersionOpenAI : LiveAudioConsentVersion;
+    public bool LiveConsentAskedFor(VoxStride.Core.Ux.LiveService service) => service == VoxStride.Core.Ux.LiveService.OpenAI ? LiveAudioConsentAskedOpenAI : LiveAudioConsentAsked;
+    /// <summary>Records the answer for this service only.</summary>
+    public void SetLiveConsent(VoxStride.Core.Ux.LiveService service, bool yes)
+    {
+        if (service == VoxStride.Core.Ux.LiveService.OpenAI) { LiveAudioConsentAskedOpenAI = true; LiveAudioConsentVersionOpenAI = yes ? VoxStride.Core.Ux.LivePrivacy.OpenAIConsentVersion : 0; }
+        else { LiveAudioConsentAsked = true; LiveAudioConsentVersion = yes ? VoxStride.Core.Ux.LivePrivacy.ConsentVersion : 0; }
+    }
     /// <summary>U10: show task titles (the user's own words) on the always-on-top companion. Off by default: the companion
     /// can be visible in screen shares and streams, so it says "A background task" unless the user opts in.</summary>
     public bool CompanionShowsTaskTitles { get; set; }

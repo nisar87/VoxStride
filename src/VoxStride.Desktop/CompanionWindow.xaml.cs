@@ -408,7 +408,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     internal void ShowLiveAudio(VoxStride.Core.Ux.LiveAudioIndicator i)
     {
         LiveAudioBadge.Visibility = i == VoxStride.Core.Ux.LiveAudioIndicator.Off ? Visibility.Collapsed : Visibility.Visible;
-        LiveAudioText.Text = VoxStride.Core.Ux.LivePrivacy.IndicatorText(i);
+        LiveAudioText.Text = VoxStride.Core.Ux.LivePrivacy.IndicatorText(i, _app.Host?.LiveService ?? VoxStride.Core.Ux.LiveService.Gemini);
         LiveAudioDot.Fill = i == VoxStride.Core.Ux.LiveAudioIndicator.Sending ? new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D)) : new SolidColorBrush(Color.FromRgb(0xF5, 0xB7, 0x3B));
         System.Windows.Automation.AutomationProperties.SetName(LiveAudioBadge, LiveAudioText.Text);
         _app.OnLiveAudioIndicator(i);
@@ -534,7 +534,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         _state = CompanionState.Off;
         _motion.OnState(CompanionState.Off, Now);
         StatusDot.Fill = Brushes.Gray;
-        StatusText.Text = _app.Host?.CanTalkLive == true ? "Click the mic to talk" : "Add a Gemini key to talk (click the mic)";
+        StatusText.Text = _app.Host?.CanTalkLive == true ? "Click the mic to talk" : "Add a Gemini or OpenAI key to talk (click the mic)";
         SetLeds(Color.FromRgb(0x80, 0x80, 0x90));
         UpdateCharacterIndicator(_classicMuted);
     }
@@ -561,7 +561,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
             CompanionState.Working => ("Working on it…", Color.FromRgb(0xA0, 0x7C, 0xFF)),
             CompanionState.AwaitingYes => ("Say \"yes\" or \"no\"", Color.FromRgb(0xF5, 0xB7, 0x3B)),
             CompanionState.Error => (_companion?.LastFailure?.StatusText ?? "Couldn't connect — click the mic to retry", Color.FromRgb(0xE5, 0x48, 0x4D)), // P1: the real reason
-            _ => (_app.Host?.CanTalkLive == true ? "Click the mic to talk" : "Add a Gemini key to talk (click the mic)", Color.FromRgb(0x80, 0x80, 0x90)),
+            _ => (_app.Host?.CanTalkLive == true ? "Click the mic to talk" : "Add a Gemini or OpenAI key to talk (click the mic)", Color.FromRgb(0x80, 0x80, 0x90)),
         };
         StatusText.Text = text;
         StatusDot.Fill = new SolidColorBrush(color);

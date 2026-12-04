@@ -527,9 +527,19 @@
                         <StackPanel>
                             <TextBlock Text="Live conversation (talk like a person)" FontWeight="SemiBold" FontSize="15" />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
-                                       Text="With a Gemini key, the VoxStride character on your desktop listens and talks back in real time. You can interrupt it, and it does what you ask straight away. It only asks first for things that can't be undone (deleting, sending, paying, submitting). Privacy: while it is listening, your microphone audio is sent to Google Gemini (no wake word needed). It starts only after you agree below, and the companion shows a red light whenever audio is being sent." />
+                                       Text="With a Gemini or OpenAI key, the VoxStride character on your desktop listens and talks back in real time. You can interrupt it, and it does what you ask straight away. It only asks first for things that can't be undone (deleting, sending, paying, submitting). Privacy: while it is listening, your microphone audio is sent to the service below — Google Gemini or OpenAI (no wake word needed). It starts only after you agree for that service, and the companion shows a red light whenever audio is being sent." />
+                            <StackPanel Orientation="Horizontal" Margin="0,4">
+                                <TextBlock Text="Talk through" VerticalAlignment="Center" Width="90" />
+                                <ComboBox x:Name="LiveServiceBox" AutomationProperties.Name="Live conversation service" Width="320">
+                                    <ComboBoxItem Content="Automatic (Gemini when its key is saved, else OpenAI)" Tag="auto" />
+                                    <ComboBoxItem Content="Google Gemini Live" Tag="gemini" />
+                                    <ComboBoxItem Content="OpenAI Realtime" Tag="openai" />
+                                </ComboBox>
+                            </StackPanel>
                             <CheckBox x:Name="LiveAudioConsentBox" Content="I agree: in Live mode my microphone audio is sent to Google Gemini while VoxStride is listening" Margin="0,4"
-                                      AutomationProperties.HelpText="Without this, live conversation doesn't start and no audio is sent. You can withdraw it any time; untick and save." />
+                                      AutomationProperties.HelpText="Without this, live conversation through Gemini doesn't start and no audio is sent to Google. You can withdraw it any time; untick and save." />
+                            <CheckBox x:Name="LiveAudioConsentOpenAIBox" Content="I agree: in Live mode with OpenAI my microphone audio is sent to OpenAI while VoxStride is listening" Margin="0,4"
+                                      AutomationProperties.HelpText="Without this, live conversation through OpenAI doesn't start and no audio is sent to OpenAI. You can withdraw it any time; untick and save." />
                             <CheckBox x:Name="LiveModeBox" Content="Use live conversation with the on-screen character" Margin="0,4" />
                             <CheckBox x:Name="LiveStartBox" Content="Start listening as soon as VoxStride starts" Margin="0,4" />
                             <CheckBox x:Name="LiveSpeakersBox" Content="I use speakers, not a headset (you interrupt by speaking louder than its voice)" Margin="0,4" />

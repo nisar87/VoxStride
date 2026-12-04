@@ -278,6 +278,31 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   6 s; the real-Paint run passed with Save pressed through `ui_invoke` (PNG 614x460 confirmed by the product and by an
   independent decode); enqueue p95 25.6 ms (was 313 ms). The Release workflow runs its tests the same way.
 
+## Pass 18 — live conversation through OpenAI Realtime (owner request 2026-12-05)
+- Owner: "build it for OpenAI as well, just like Gemini, but never change the Gemini." Live mode only had a Gemini Live
+  connection; with only an OpenAI key it said "Add a Gemini key to talk".
+- New `OpenAIRealtimeTransport` (src/VoxStride.Providers/OpenAIRealtime.cs) implements the same `ILiveTransport`, so the
+  companion's rules are shared unchanged: authorization from the user's own words, careful mode, approvals, Full
+  control, dictation, memory, persona, lip sync and usage limits. `GeminiLive.cs` is untouched.
+- Protocol (OpenAI Realtime GA, WebSocket, key in the Authorization header): PCM 24 kHz both ways (the 16 kHz microphone
+  is converted 2:3, seamless across chunks), server VAD with Gemini's timing (700 ms silence, 200 ms lead-in), user and
+  reply transcription, tools as functions, outputs + response.create, images as data URLs. Models tried in order
+  gpt-realtime-2.1 → gpt-realtime-2 → gpt-realtime (the working one is remembered); transcription gpt-transcribe →
+  gpt-4o-mini-transcribe → whisper-1. A key/quota/network failure stops at once, as for Gemini.
+- Key difference handled in the transport: OpenAI transcribes the user's speech after they stop (Gemini streams it
+  during speech). The companion authorizes tools only from the user's words, so function calls and the reply's end are
+  held until that transcription arrives (max 4 s; a failed transcription releases them). Audio is never held. Usage is
+  reported as a running total per turn, like Gemini. Talking over a reply stops playback and truncates the unplayed part
+  (OpenAI requires that on WebSockets). Sessions end at 60 min: a go-away at 55 min reconnects.
+- Choice: Voice & conversation › "Talk through": Automatic (Gemini whenever its key is saved — the previous behaviour),
+  Gemini Live, or OpenAI Realtime. Separate OpenAI live-audio consent (agreeing for Google never covers OpenAI), its own
+  indicator text and consent question; usage recorded as "OpenAILive" and counted in the same daily limit. Without
+  built-in web search, the OpenAI instructions point web lookups at VoxStride's browser tools (Gemini text unchanged).
+- `OpenAIRealtimeTests` (UNIT, 12): message shapes, parsing, resampler, words-before-tool-call ordering, interruption,
+  cancelled replies, usage totals, service choice, consent separation, unchanged Gemini instructions. Full core suite
+  2416/2416 locally. WINDOWS: build pending CI. LIVE: not tested against the real OpenAI service (needs the owner's
+  paid API use); the owner's first test is the real check.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
 - Open (next): the owner decision on "allow more in this app" after a

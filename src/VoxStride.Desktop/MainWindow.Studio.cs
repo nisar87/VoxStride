@@ -55,7 +55,7 @@ public partial class MainWindow
         var live = _app.Companion;
         OverviewMode.Text = !s.LiveMode ? "Mode: classic voice (say \"Hey VoxStride\")"
             : live is { IsOn: true } ? $"Live conversation: {Describe(live.State)}"
-            : _app.Host?.CanTalkLive == true ? "Live conversation: ready, not started" : "Live conversation: needs a Gemini key";
+            : _app.Host?.CanTalkLive == true ? "Live conversation: ready, not started" : "Live conversation: needs a Gemini or OpenAI key";
         OverviewProvider.Text = $"AI for tasks: {(s.ActiveProvider?.ToString() ?? "local commands only")}";
         OverviewMic.Text = !s.MicrophoneConsent ? "Microphone: not allowed yet (Privacy and security)" : $"Microphone: {s.MicrophoneName ?? "Windows default"}{(live?.MicMuted == true ? " (muted)" : "")}";
         OverviewTalk.Content = live is { IsOn: true } ? "Stop talking" : "Start talking";
