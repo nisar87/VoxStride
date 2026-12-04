@@ -263,3 +263,46 @@ public sealed class DragPathTests : IDisposable
         Assert.Equal(18, PathChange.Length([new UiPoint(0, 0), new UiPoint(9, 0), new UiPoint(9, 9)]), 3);
     }
 }
+
+/// <summary>Windows CI finding: a standard dialog's text box (Save As "File name:") is cleared and typed into, because the
+/// dialog ignores text set directly; other windows keep the direct set.</summary>
+public sealed class DialogTextBoxTests : IDisposable
+{
+    private readonly Harness _h = new();
+    private readonly FakeUi _ui = new();
+
+    public DialogTextBoxTests()
+    {
+        _ui.Windows.Add(FakeUi.Win("mspaint", "Untitled - Paint", 0x10));
+        _ui.Windows.Add(FakeUi.Win("mspaint", "Save As", 0x20) with { ClassName = "#32770" });
+        _ui.Elements.Add(new UiElement("e1", "edit", "File name:", "1001", "Untitled.png", true, false, ["setvalue", "focus"], 0, 0, 10, 10, 1));
+        var session = new UiSession(_ui, null, _h.Time);
+        _h.Registry.Add(new ObserveUiTool(session)).Add(new SetValueUiTool(session));
+    }
+
+    public void Dispose() => _h.Dispose();
+
+    private async Task<ToolResult> SetIn(UiWindow w)
+    {
+        var run = _h.Mint();
+        await _h.Call(run, "ui_observe", new JsonObject { ["windowId"] = w.Id });
+        return await _h.Call(run, "ui_set_value", new JsonObject { ["windowId"] = w.Id, ["elementId"] = "e1", ["text"] = @"C:\Users\me\Pictures\house.png" });
+    }
+
+    [Fact]
+    public async Task ADialogTextBoxIsClearedAndTypedInto()
+    {
+        var r = await SetIn(_ui.Windows[1]);
+        var edits = _ui.Calls.Where(c => c.StartsWith("set", StringComparison.Ordinal) || c.StartsWith("type", StringComparison.Ordinal)).ToList();
+        Assert.True(edits.SequenceEqual(["set e1", "type e1"]), string.Join(", ", edits));
+        Assert.Equal(ToolOutcome.Success, r.Outcome);
+        Assert.True(r.ObservedState!["typed"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task AnOrdinaryWindowKeepsTheDirectSet()
+    {
+        await SetIn(_ui.Windows[0]);
+        Assert.DoesNotContain(_ui.Calls, c => c.StartsWith("type", StringComparison.Ordinal));
+    }
+}

@@ -195,6 +195,11 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   Save dialog's button blocks (likely the synchronous Invoke while the dialog runs its own modal save), so `ui_invoke`
   can be used there too. Unrelated in the same run: `U11CMeasurementTests` enqueue p95 313 ms vs 250 ms target on the
   shared runner (passed in earlier runs today; threshold not changed).
+- Next run (47382039876), with on-screen diagnostics: Enter reached the dialog, which answered "You can't save to
+  'This PC'" while its File name box showed the full path. Root cause: `ui_set_value` sets text through UI Automation
+  (WM_SETTEXT), which the common dialog doesn't notice (it listens for typing, CBN_EDITCHANGE), and the read-back
+  wrongly confirmed "done". Fixed in the product: a text box in a standard dialog is cleared and then typed into.
+  `DialogTextBoxTests` (UNIT).
 - **Finding for the owner (decision needed):** in a conversation run the screenshot (and even `apps_list_windows`) is an
   untrusted read, so careful mode starts, and "allow more in this app" is refused in careful mode by design. So in the
   real product the grant never applies to capture → click/stroke work: every stroke of a drawing asks. Shown by

@@ -532,7 +532,24 @@ public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)
         if (el!.IsPassword) return ToolValidation.Invalid("password_field", "I never type into password fields. Please enter it yourself.");
         if (UiSession.TypingRefusal(w, el) is { } refused) return ToolValidation.Invalid("command_window", refused);
         if (!el.Actions.Contains("setvalue")) return ToolValidation.Invalid("not_editable", $"{Label(el)} can't be edited directly; ui_type_text may work.");
+        ctx.Items["dialogEdit"] = UiSession.IsDialog(w) && el.Role == "edit";
         return ToolValidation.Valid();
+    }
+
+    /// <summary>
+    /// A text box in a standard dialog (Save As, Open) is cleared and then typed into instead of set directly. Setting the
+    /// text through UI Automation (WM_SETTEXT) changes what the box shows, but the common dialog listens for typing
+    /// (CBN_EDITCHANGE), so it kept its old file name: Paint answered "You can't save to 'This PC'" although the box
+    /// showed the full path, and the read-back had said "done" (Windows CI finding 2026-12-04).
+    /// </summary>
+    private async Task<UiActionResult?> TypeIntoDialogAsync(JsonObject args, ToolContext ctx, string text, CancellationToken ct)
+    {
+        if (ctx.Items.GetValueOrDefault("dialogEdit") is not true || text.Contains('\n') || text.Contains('\r') || text.Length > 1000) return null;
+        var cleared = await Session.Ui.SetValueAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), "", ct);
+        if (!cleared.Ok) return null;                                            // fall back to setting it directly
+        var typed = await Session.Ui.TypeTextAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), text, ct);
+        Log.Info("ui", $"dialog text box filled by typing ({text.Length} chars) verified={typed.Verified}");
+        return typed;
     }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
@@ -540,6 +557,10 @@ public sealed class SetValueUiTool(UiSession session) : UiToolBase(session)
         if (await ChangedSinceObservedAsync(ctx, Str(args, "windowId"), Str(args, "elementId"), ct) is { } changed) return changed;
         ctx.EnsureCanWrite(ct);
         var text = Str(args, "text");
+        if (await TypeIntoDialogAsync(args, ctx, text, ct) is { } typed)
+            return typed.Ok ? new ToolResult(typed.Verified ? ToolOutcome.Success : ToolOutcome.Partial, new JsonObject { ["verified"] = typed.Verified, ["typed"] = true }, null,
+                                  typed.Verified ? "Typed it into the box and checked it." : "Typed it into the box (I couldn't read it back to check).", typed.Verified, false, [], null, TimeSpan.Zero)
+                            : ToolResult.Fail(typed.Error ?? "type_failed", typed.Message ?? "I stopped typing.");
         var r = await Session.Ui.SetValueAsync(Scope(ctx), Str(args, "windowId"), Str(args, "elementId"), text, ct);
         if (!r.Ok) return ToolResult.Fail(r.Error ?? "set_failed", r.Message ?? "I couldn't change that text.");
         var verified = r.NewValue is not null && string.Equals(r.NewValue.ReplaceLineEndings("\n"), text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
