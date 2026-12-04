@@ -12,7 +12,7 @@ public enum CompanionAction { Status, MuteMic, UnmuteMic, Walk, ComeHere, Sit, S
 /// <summary>VoxStride's own state, as the assistant may see it: no keys, no conversation, no file paths.</summary>
 public sealed record CompanionStatus(
     bool LiveOn, bool MicMuted, string Connection, string Character, string CharacterStyle, bool CanMove,
-    string MovementLevel, bool MovementPaused, string Activity, int ActiveTasks, string? LastResult);
+    string MovementLevel, bool MovementPaused, string Activity, int ActiveTasks, string? LastResult, string? AiSetup = null);
 
 /// <summary>The result of one action: done (and checked), or exactly why not.</summary>
 public sealed record CompanionActionResult(bool Done, bool Verified, string Message, string? ErrorCode, CompanionStatus After);
@@ -54,7 +54,7 @@ public sealed class CompanionControlTool(ICompanionControl control) : ToolBase
     public override ToolDefinition Definition { get; } = new(
         Name,
         "Control VoxStride itself (you, the on-screen character): mute the microphone, make the character walk, dance, sit, stand, wave, " +
-        "come back home, pause/resume its movement or set the movement level, make the companion bigger or smaller, or open VoxStride's settings; 'status' reports the real microphone, connection, character, movement state and number of active tasks. " +
+        "come back home, pause/resume its movement or set the movement level, make the companion bigger or smaller, or open VoxStride's settings; 'status' reports the real microphone, connection, character, movement state and number of active tasks, and which AI providers work right now (say why if one doesn't). " +
         "Use it whenever the user asks you to do one of these to yourself; never say you can't before trying it. After mute_mic the user can't be heard " +
         "until they unmute with the mic button or shortcut.",
         Schema.Object(
@@ -98,6 +98,7 @@ public sealed class CompanionControlTool(ICompanionControl control) : ToolBase
         ["liveConversation"] = s.LiveOn, ["micMuted"] = s.MicMuted, ["connection"] = s.Connection, ["character"] = s.Character,
         ["characterStyle"] = s.CharacterStyle, ["canMove"] = s.CanMove, ["movementLevel"] = s.MovementLevel, ["movementPaused"] = s.MovementPaused,
         ["activity"] = s.Activity, ["activeTasks"] = s.ActiveTasks, ["lastResult"] = s.LastResult,
+        ["aiSetup"] = s.AiSetup,   // P8: which AI providers can be used right now and why not (no keys, ever)
     };
 }
 

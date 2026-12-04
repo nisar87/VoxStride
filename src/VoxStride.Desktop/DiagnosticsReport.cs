@@ -42,8 +42,11 @@ public static class DiagnosticsReport
         Line("Windows voices", string.Join(", ", Safe(() => SpeechEnvironment.Voices().ToArray(), [])));
         sb.AppendLine();
         if (host is not null)
+        {
             foreach (var k in Enum.GetValues<ProviderKind>())
                 Line($"{k} key", host.Secrets.Load(ProviderSelector.SecretName(k)) is { Length: > 0 } ? "present" : "not set");
+            Line("AI providers now", host.ProviderSetupText().Replace("\n", " | "));
+        }
         sb.AppendLine();
         sb.AppendLine("Settings:");
         foreach (var (k, v) in settings.Snapshot().OrderBy(p => p.Key, StringComparer.Ordinal)) sb.Append("  ").Append(k.PadRight(28)).Append(' ').AppendLine(v);

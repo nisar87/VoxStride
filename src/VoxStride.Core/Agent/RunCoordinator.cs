@@ -36,6 +36,8 @@ public sealed class RunOptions
     public Func<CommandEnvelope, string?>? UsageOwner { get; init; }
     /// <summary>Output tokens reserved per request on top of the input estimate (the reply's size isn't known in advance).</summary>
     public long ReserveOutputTokens { get; init; } = 1024;
+    /// <summary>P8: each provider request's real outcome, for the provider setup status (null = not recorded).</summary>
+    public VoxStride.Core.Ux.ProviderHealth? ProviderHealth { get; init; }
     /// <summary>The active character's conversational persona (only characters with one, e.g. Scarlett), read at each run so a
     /// Conversation Style change or a character switch applies to the next request; null = the plain VoxStride voice.</summary>
     public Func<string?>? Persona { get; init; }
@@ -642,6 +644,8 @@ public sealed class RunCoordinator(
                 $"tokens={inTok}+{outTok} toolCalls=[{string.Join(", ", calls.Select(c => c.Name))}] textChars={text.Length}" + (error is null ? "" : $" ERROR kind={error.Kind} status={error.HttpStatus?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"} message={error.Message}"));
             if (calls.Count == 0 && text.Length > 0) Log.Info("ai", $"run {runTag} reply={Log.Text(text.ToString())}");
 
+            if (error is not null) options.ProviderHealth?.Failed(provider.Kind, error.Kind);
+            else options.ProviderHealth?.Succeeded(provider.Kind);
             if (error is not null)
                 return new CloudResult(false, ErrorText(error, providerName, steps), inTok, outTok,
                     error.Kind is ProviderErrorKind.RateLimited or ProviderErrorKind.Server or ProviderErrorKind.Timeout or ProviderErrorKind.Disconnected or ProviderErrorKind.Unauthorized or ProviderErrorKind.BudgetExceeded);

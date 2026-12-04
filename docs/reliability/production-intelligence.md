@@ -136,8 +136,27 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   question** — declined in ~10 ms, nothing done. Bounds in the tests are generous (1–2 s) so CI doesn't flake.
   Measured locally on Linux; WINDOWS/VOICE (real microphone and network) pending.
 
+## Pass 10 — settings kept on upgrade (P7)
+- Gap: settings loaded all-or-nothing; one value that no longer fitted (a removed choice, a changed type) made every
+  setting fall back to its default on upgrade.
+- `AppSettings.Parse`: a value that can't be read is dropped by name (logged) and everything else is kept; known upgrade
+  steps (WindowsOnline speech, cinematic mode, old themes, removed Claude provider) still apply. The one WPF-dependent
+  property moved to `AppSettings.Windows.cs`, so the settings format is compiled and tested on every platform.
+- `SettingsUpgradeTests` (FIXTURE): a synthetic v0.15.0 settings file (all 90 settings of the v0.15.0 source, each changed
+  from its default; generated from the tag) loads with every value kept; every v0.15 setting still exists; one bad value
+  resets only itself (failed on the old loader); upgrade steps. The real installer upgrade on Windows is still CI's
+  clean install/uninstall only (no 0.15 → 0.16 in-place install run yet).
+
+## Pass 11 — provider setup status (P8)
+- Gap: only "key present / not set" in the report and an error after a failed request; the assistant couldn't tell the
+  user why it couldn't think, and a rejected key or the daily limit looked like "a technical issue".
+- `ProviderHealth` records each real request's outcome (classic and task runs); `ProviderSetup` turns key saved (never the
+  key), main/backup role, model, today's limit and the newest real outcome into one readiness value per provider and a
+  plain summary with the next step ("OpenAI isn't usable right now, so Gemini (backup) takes over. The key was
+  rejected…"; "The live voice conversation needs a Gemini key"). Shown in companion_control `status` (`aiSetup`, read off
+  the UI thread) and the diagnostics report. `ProviderSetupTests` (UNIT). Live-connection outcomes are not recorded yet.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
 - Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
-  remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), installer upgrade tests beyond
-  CI's clean install/uninstall, provider comparison, competitor benchmark.
+  remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), an in-place 0.15→0.16 installer run on Windows, provider comparison, competitor benchmark.

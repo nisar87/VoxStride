@@ -19,8 +19,14 @@ public partial class App : ICompanionControl
     private readonly CompanionEffectGate _effects = new();
     private string? _lastSelfResult;
 
-    public CompanionStatus Status() =>
-        Dispatcher.CheckAccess() ? StatusOnUi() : Dispatcher.Invoke<CompanionStatus>(StatusOnUi, System.Windows.Threading.DispatcherPriority.Send);
+    /// <summary>The full status for "status": the app's own state from the UI thread, and (P8) which AI providers can be
+    /// used right now, read off the UI thread (it looks at today's usage in the database).</summary>
+    public CompanionStatus Status()
+    {
+        var ai = Host?.ProviderSetupText();
+        var s = Dispatcher.CheckAccess() ? StatusOnUi() : Dispatcher.Invoke<CompanionStatus>(StatusOnUi, System.Windows.Threading.DispatcherPriority.Send);
+        return s with { AiSetup = ai };
+    }
 
     public Task<CompanionActionResult> RunAsync(CompanionAction action, string? value, string source, CancellationToken ct) =>
         Dispatcher.CheckAccess()

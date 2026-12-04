@@ -69,6 +69,29 @@ public sealed class ProviderSelector(AppSettings settings, CredentialSecretStore
 
     public void Invalidate() { lock (_gate) { _cache.Clear(); _keys.Clear(); } }
 
+    /// <summary>P8: every provider's setup as the app sees it (whether a key is saved, never the key), with the last real
+    /// outcome of a request to it.</summary>
+    public IReadOnlyList<VoxStride.Core.Ux.ProviderState> States(VoxStride.Core.Ux.ProviderHealth health)
+    {
+        var since = VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System);
+        var list = new List<VoxStride.Core.Ux.ProviderState>();
+        foreach (var kind in Enum.GetValues<ProviderKind>())
+        {
+            var keySaved = !string.IsNullOrWhiteSpace(secrets.Load(SecretName(kind)));
+            var role = settings.ActiveProvider == kind ? "active" : settings.FallbackProvider == kind ? "fallback" : "none";
+            var model = settings.Models.TryGetValue(kind, out var m) && !string.IsNullOrWhiteSpace(m) ? m : ProviderFactory.DefaultModel(kind);
+            var budget = false;
+            if (keySaved && kind != ProviderKind.Ollama && settings.DailyTokenBudget > 0)
+            {
+                var (i, o) = store.GetUsageSinceAsync(since, kind.ToString(), CancellationToken.None).GetAwaiter().GetResult();
+                budget = i + o >= settings.DailyTokenBudget;
+            }
+            var (ok, error, errorAt) = health.Last(kind);
+            list.Add(new VoxStride.Core.Ux.ProviderState(kind, keySaved, role, model, budget, error, errorAt, ok));
+        }
+        return list;
+    }
+
     private sealed class BudgetExhaustedProvider(ProviderKind kind) : IReasoningProvider
     {
         public ProviderKind Kind => kind;
@@ -123,6 +146,14 @@ public sealed class AppHost : IAsyncDisposable
     private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args) => Scope.PathsIn(tool, args);
     public ToolBroker Broker { get; }
     public ProviderSelector Providers { get; }
+    /// <summary>P8: the real outcome of each provider request (for the provider setup status).</summary>
+    public VoxStride.Core.Ux.ProviderHealth ProviderHealth { get; } = new();
+    /// <summary>P8: which AI providers can be used right now and why not, in plain words (no keys).</summary>
+    public string ProviderSetupText()
+    {
+        try { return VoxStride.Core.Ux.ProviderSetup.Describe(Providers.States(ProviderHealth)); }
+        catch (Exception ex) { Log.Warn("ai", "provider setup status unavailable", ex); return "Provider status couldn't be read."; }
+    }
     public RunCoordinator Runs { get; }
     public ConversationCoordinator Conversation { get; }
     public SwitchableRecognizer Recognizer { get; }
@@ -311,7 +342,7 @@ public sealed class AppHost : IAsyncDisposable
 
         Runs = new RunCoordinator(new IntentRouter(Apps), Registry, Broker, Authority, Providers, Events, Speech, Store,
             new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults,
-                ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic",
+                ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic", ProviderHealth = ProviderHealth,
                 Persona = () => ActiveCharacter.Persona(Settings) is not null ? Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings) : null, OpenTask = () => Tasks?.All().Any(t => t.State is TaskState.Running or TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention) == true }, time);
 
         StartupMark("runs");
@@ -371,7 +402,7 @@ public sealed class AppHost : IAsyncDisposable
             ApprovalTitlePrefix = "Background task: ",
         };
         var taskOptions = new RunOptions { MaxSteps = Math.Max(settings.MaxSteps, 40), MaxDuration = TimeSpan.FromMinutes(30), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = false,
-            ToolSelection = toolSelection, ToolFilter = t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t), Usage = Usage, UsageSession = "task", UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
+            ToolSelection = toolSelection, ToolFilter = t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t), Usage = Usage, UsageSession = "task", ProviderHealth = ProviderHealth, UsageOwner = c => runner?.TaskOfCommand(c.CommandId) is { } id ? "task:" + id.ToString("N") : null };
         // U8: saved workflows replay as ordinary tasks through the same task broker, without the AI
         var workflows = new VoxStride.Core.Workflows.WorkflowLibrary(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "workflows.json"), time);
         var workflowEngine = new VoxStride.Core.Workflows.WorkflowEngine(workflows, Registry, taskAuthority, () => taskBroker);
