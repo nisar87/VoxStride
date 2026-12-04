@@ -239,17 +239,30 @@ public sealed class UiElementIdTests : IDisposable
 /// </summary>
 internal static class UiFixtureReady
 {
+    /// <summary>Fails with the stage that never completed (process, window listed, observation and how long it took), so a
+    /// timeout on CI says why instead of only "not ready".</summary>
     public static async Task<UiWindow> WaitAsync(WindowsUiAutomation ui, Process p, string title, int timeoutMs = 30000)
     {
         var sw = Stopwatch.StartNew();
+        string last = "window not listed yet";
+        var attempts = 0;
+        long slowestObserveMs = 0;
         while (sw.ElapsedMilliseconds < timeoutMs)
         {
             await Task.Delay(150);
+            attempts++;
+            if (p.HasExited) throw new InvalidOperationException($"fixture \"{title}\" exited with code {p.ExitCode} after {sw.ElapsedMilliseconds} ms");
             var w = (await ui.ListWindowsAsync(CancellationToken.None)).FirstOrDefault(x => x.ProcessId == p.Id && x.Title == title);
             if (w is null) continue;
+            var o = Stopwatch.StartNew();
             var snap = await ui.ObserveAsync(w.Id, null, 150, CancellationToken.None);
+            slowestObserveMs = Math.Max(slowestObserveMs, o.ElapsedMilliseconds);
             if (snap is not null && snap.Elements.Any(e => e.Name == "Greet") && snap.Elements.Any(e => e.Name == "Your name")) return w;
+            last = snap is null ? $"window listed at {sw.ElapsedMilliseconds} ms but observation failed/timed out ({o.ElapsedMilliseconds} ms)"
+                                : $"window listed, observation had {snap.Elements.Count} elements without Greet/Your name";
         }
-        throw new TimeoutException($"fixture \"{title}\" did not become ready in {timeoutMs} ms");
+        p.Refresh();
+        var state = p.HasExited ? $"exited {p.ExitCode}" : $"responding={p.Responding} cpu={p.TotalProcessorTime.TotalMilliseconds:0} ms threads={p.Threads.Count}";
+        throw new TimeoutException($"fixture \"{title}\" did not become ready in {timeoutMs} ms: {last}; attempts={attempts}, slowest observe={slowestObserveMs} ms, fixture {state}, machine CPUs={Environment.ProcessorCount}");
     }
 }

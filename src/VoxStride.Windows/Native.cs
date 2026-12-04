@@ -48,6 +48,20 @@ internal static partial class Native
     [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
     public static unsafe partial nint SendMessageTimeoutBuffer(nint hwnd, uint msg, nint wParam, char* lParam, uint flags, uint timeoutMs, out nint result);
 
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool PostMessage(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetParent(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetDlgCtrlID(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowEnabled(nint hwnd);
+
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 

@@ -259,10 +259,26 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   missing 2 more PNG pictures". Root cause fixed: a path counts only by its file name (URLs untouched).
   `RequirementsIgnorePathWordsTests` (UNIT).
 
+## Pass 17 — Save-dialog press hang and the first-UI-test readiness flake (handoff items 1–2)
+- **Save button hang (root cause):** `ui_invoke` used UI Automation's InvokePattern, which for a Win32 push button sends
+  BM_CLICK synchronously: the call waits for the dialog's whole OK handler (the save itself, an overwrite question).
+  In Paint's Save As it never returned (run 47379612302: "app stopped responding", nothing saved). Now a push button
+  that sits directly in a standard #32770 dialog is pressed by posting the dialog the same WM_COMMAND/BN_CLICKED a real
+  click sends (only when the button is visible and enabled; disabled → `element_disabled`), and the press is verified
+  by the dialog closing; a dialog that stays open is reported unverified, never retried. Other controls keep Invoke.
+  The real-Paint acceptance test presses Save through `ui_invoke` again (it pressed Enter as a workaround).
+- **UiElementIdTests readiness (cause):** `dotnet test VoxStride.sln` ran all test projects at once on a 4-core runner,
+  and inside the Windows project the non-Desktop classes (real winget, PDF OCR, a Notepad launch) ran alongside the
+  first Desktop test. Readiness time grew with the suite (6 → 10 → 28 → 37 s, failed at 30 s). CI now runs the test
+  projects one after another, and the Windows project runs one test class at a time (`xunit.runner.json`). The
+  timeout is unchanged; on failure it now reports the stalled stage (window not listed / observation timed out /
+  controls missing), the slowest observation and the fixture's CPU time and responsiveness. The same contention fits
+  the one-off U11C enqueue p95 failure (313 ms, threshold unchanged).
+- WINDOWS evidence: pending the CI run of this commit.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
-- Open (next): `UiElementIdTests` fixture-readiness flake (first UI test of the run, while the core suite runs in parallel);
-  why UI Automation Invoke on a Save dialog's button hangs; the owner decision on "allow more in this app" after a
+- Open (next): the owner decision on "allow more in this app" after a
   screenshot (pass 13); real Paint on the owner's Windows 11 PC (CI uses the server's Paint).
 - Not started: recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), an in-place 0.15→0.16 installer run on Windows, provider comparison, competitor benchmark.

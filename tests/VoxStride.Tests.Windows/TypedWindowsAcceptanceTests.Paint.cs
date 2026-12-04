@@ -93,9 +93,10 @@ public sealed partial class TypedWindowsAcceptanceTests
                 FindDialog => new CallTools("apps_list_windows", J(("titleContains", "Save As"))),
                 Observe when SaveDialog(t) is { } d => new CallTools("ui_observe", J(("windowId", d))),
                 Name when SaveDialog(t) is { } d && ElementNamed(t, "File name:", "edit") is { } box => new CallTools("ui_set_value", J(("windowId", d), ("elementId", box), ("text", target))),
-                // Enter in the file name box, as a person would: UI Automation's Invoke on the dialog's Save button hung on CI
-                // (run 47379612302: "the app stopped responding", nothing saved), see production-intelligence.md pass 13
-                Save when SaveDialog(t) is { } d && ElementNamed(t, "File name:", "edit") is { } box => new CallTools("ui_press_keys", J(("windowId", d), ("elementId", box), ("shortcut", "enter"))),
+                // Press the dialog's Save button through ui_invoke: UI Automation's Invoke hung here (run 47379612302, "the app
+                // stopped responding", nothing saved); standard-dialog buttons are now pressed with a posted BN_CLICKED and
+                // verified by the dialog closing (production-intelligence.md pass 17)
+                Save when SaveDialog(t) is { } d && ElementNamed(t, "Save", "button") is { } btn => new CallTools("ui_invoke", J(("windowId", d), ("elementId", btn), ("action", "invoke"))),
                 Check => new CallTools("files_check_saved", J(("path", target), ("format", "png"))),
                 _ => new Reply("Done."),
             };

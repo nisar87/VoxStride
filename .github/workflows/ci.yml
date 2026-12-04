@@ -62,8 +62,17 @@ jobs:
         run: dotnet restore VoxStride.sln
       - name: Build
         run: dotnet build VoxStride.sln -c Release --no-restore
+      # One test project at a time: the real-desktop tests (UI Automation fixtures, Paint, Notepad) and the latency
+      # measurements must not share the 4-core runner with the whole core suite. Run together, the first UI test's fixture
+      # needed 6 -> 10 -> 28 -> 37 s to become ready (failed at 30 s, run 47386949841) and enqueue p95 hit 313 ms (run 47379612302).
       - name: Test (unit, contract, persistence, Windows integration)
-        run: dotnet test VoxStride.sln -c Release --no-build --logger "trx" --logger "console;verbosity=detailed" --results-directory TestResults
+        run: |
+          $failed = @()
+          foreach ($p in 'tests/VoxStride.Tests/VoxStride.Tests.csproj', 'tests/VoxStride.Tests.Persistence/VoxStride.Tests.Persistence.csproj', 'tests/VoxStride.Tests.Windows/VoxStride.Tests.Windows.csproj') {
+            dotnet test $p -c Release --no-build --logger "trx" --logger "console;verbosity=detailed" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { $failed += $p }
+          }
+          if ($failed.Count -gt 0) { Write-Host "Failed: $($failed -join ', ')"; exit 1 }
       # U11-A: the typed acceptance suite runs inside the step above (core cases cross-platform; Windows cases drive
       # File Explorer-free real apps: Notepad, Paint and the UI fixture through UI Automation). This only publishes the evidence.
       - name: U11-A typed acceptance evidence (job summary)

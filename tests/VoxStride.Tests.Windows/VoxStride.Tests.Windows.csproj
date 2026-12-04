@@ -13,6 +13,10 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Real-desktop tests: one test class at a time (see xunit.runner.json) -->
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- U11-A: the scripted model is shared with the core typed acceptance suite -->
     <Compile Include="..\VoxStride.Tests\Intelligence\U11A\ScriptedModel.cs" Link="U11A\ScriptedModel.cs" />
   </ItemGroup>

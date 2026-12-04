@@ -292,14 +292,30 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
         if (w is null) return new UiActionResult(false, "window_gone", "That window has closed.");
         try
         {
-            return await Run("invoke", () =>
+            var result = await Run("invoke", () =>
             {
                 var el = ElementOf(scope, w, elementId, out var err);
                 if (el is null) return new UiActionResult(false, "element_stale", err);
                 var name = el.Current.Name;
                 switch (action)
                 {
-                    case "invoke": ((InvokePattern)el.GetCurrentPattern(InvokePattern.Pattern)).Invoke(); return new UiActionResult(true, Message: $"Pressed {name}.");
+                    case "invoke":
+                    {
+                        if (StandardDialogButton(el) is { } btn)
+                        {
+                            // A push button in a standard dialog (Save As, Open, message box): UI Automation's Invoke sends
+                            // BM_CLICK synchronously, so the call waits for the dialog's whole OK handler (the save itself, an
+                            // overwrite question...) and hung in Paint's Save As (CI run 47379612302: "app stopped responding",
+                            // nothing saved). Post the dialog the same notification a real click sends instead (non-blocking),
+                            // only when the button is visible and enabled, then verify below.
+                            if (!Native.IsWindowVisible(btn.Hwnd) || !Native.IsWindowEnabled(btn.Hwnd)) return new UiActionResult(false, "element_disabled", $"{name} is disabled right now.");
+                            var posted = Native.PostMessage(btn.Parent, Native.WM_COMMAND, (nint)(btn.Id & 0xFFFF), btn.Hwnd); // HIWORD 0 = BN_CLICKED
+                            return posted ? new UiActionResult(true, "posted_dialog_click", $"Pressed {name}.", btn.Hwnd.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                                          : new UiActionResult(false, "action_failed", $"Windows didn't deliver the press to {name}.");
+                        }
+                        ((InvokePattern)el.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                        return new UiActionResult(true, Message: $"Pressed {name}.");
+                    }
                     case "toggle":
                     {
                         var tp = (TogglePattern)el.GetCurrentPattern(TogglePattern.Pattern);
@@ -332,6 +348,8 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
                     default: return new UiActionResult(false, "action_unsupported", "Unknown action.");
                 }
             }, ct).ConfigureAwait(false);
+            if (result.Error == "posted_dialog_click") return await VerifyDialogPress(result, ct).ConfigureAwait(false);
+            return result;
         }
         catch (TimeoutException)
         {
@@ -342,6 +360,36 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
         {
             return new UiActionResult(false, "action_failed", "That control didn't accept it: " + ex.Message);
         }
+    }
+
+    /// <summary>The native push button behind <paramref name="el"/> when it sits directly in a standard (#32770) dialog; else null.</summary>
+    private static (nint Hwnd, nint Parent, int Id)? StandardDialogButton(AutomationElement el)
+    {
+        var h = (nint)el.Current.NativeWindowHandle;
+        if (h == 0 || Native.ClassName(h) != "Button") return null;
+        var parent = Native.GetParent(h);
+        if (parent == 0 || Native.ClassName(parent) != "#32770") return null;
+        var id = Native.GetDlgCtrlID(h);
+        return id == 0 ? null : (h, parent, id);
+    }
+
+    /// <summary>After a posted dialog press: the press counts as verified when the button's dialog closed (or the button went
+    /// away/disabled). A dialog that stays open (an overwrite question, a validation message) is reported, never retried.</summary>
+    private static async Task<UiActionResult> VerifyDialogPress(UiActionResult posted, CancellationToken ct)
+    {
+        var btn = (nint)long.Parse(posted.NewValue!, System.Globalization.CultureInfo.InvariantCulture);
+        var dialog = Native.GetParent(btn);
+        for (var i = 0; i < 30; i++)
+        {
+            await Task.Delay(100, ct).ConfigureAwait(false);
+            if (!Native.IsWindow(btn) || !Native.IsWindowVisible(btn) || (dialog != 0 && !Native.IsWindowVisible(dialog)))
+            {
+                Log.Info("ui", "dialog button press verified: the dialog closed");
+                return new UiActionResult(true, Message: posted.Message + " The dialog closed.", Verified: true);
+            }
+        }
+        Log.Info("ui", "dialog button press posted; the dialog is still open");
+        return new UiActionResult(true, Message: posted.Message + " The dialog is still open (it may be asking something) — observe it again.", Verified: false);
     }
 
     public Task<UiActionResult> SetValueAsync(string windowId, string elementId, string text, CancellationToken ct) =>
