@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using VoxStride.Contracts;
+using VoxStride.Core.Diagnostics;
 using VoxStride.Speech;
 
 namespace VoxStride.Desktop;
@@ -50,27 +51,37 @@ public static class DiagnosticsReport
     }
 
     /// <summary>Writes a zip with all log files and the environment summary; returns the path.</summary>
+    /// <summary>The reference of the last saved report (e.g. VS-3F9A2C), to quote when reporting a problem.</summary>
+    public static string? LastReference { get; private set; }
+
     public static string Export(string zipPath, AppSettings settings, AppHost? host, params (string Name, string Content)[] extra)
     {
         DiagnosticsLog.Flush(TimeSpan.FromSeconds(2));
         if (File.Exists(zipPath)) File.Delete(zipPath);
+        // §17 (2026-12-04): everything is scrubbed again on the way out: keys, the Windows user name and user folder,
+        // e-mail addresses and phone-like numbers (logs were only key-redacted before), and the report gets a reference.
+        var user = System.Environment.UserName;
+        var reference = "VS-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3));
         using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         var env = zip.CreateEntry("environment.txt");
-        using (var w = new StreamWriter(env.Open(), new UTF8Encoding(false))) w.Write(Environment(settings, host));
+        using (var w = new StreamWriter(env.Open(), new UTF8Encoding(false)))
+            w.Write("Report reference: " + reference + "\r\n" + SupportReport.Scrub(Environment(settings, host), user));
         foreach (var (name, content) in extra)
         {
             using var w = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
-            w.Write(Log.Redact(content));
+            w.Write(SupportReport.Scrub(content, user));
         }
         foreach (var f in DiagnosticsLog.Files())
         {
-            // The live log is open for writing; copy through a shared read.
-            var entry = zip.CreateEntry(Path.GetFileName(f));
+            // The live log is open for writing; read through a shared read (newest part of a very large log only).
             using var src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var dst = entry.Open();
-            src.CopyTo(dst);
+            if (src.Length > SupportReport.MaxBytesPerLog) src.Seek(-SupportReport.MaxBytesPerLog, SeekOrigin.End);
+            using var r = new StreamReader(src, Encoding.UTF8);
+            using var w = new StreamWriter(zip.CreateEntry(Path.GetFileName(f)).Open(), new UTF8Encoding(false));
+            w.Write(SupportReport.Scrub(r.ReadToEnd(), user));
         }
-        Log.Info("app", $"diagnostics report saved ({new FileInfo(zipPath).Length / 1024} KB)");
+        LastReference = reference;
+        Log.Info("app", $"diagnostics report {reference} saved ({new FileInfo(zipPath).Length / 1024} KB)");
         return zipPath;
     }
 

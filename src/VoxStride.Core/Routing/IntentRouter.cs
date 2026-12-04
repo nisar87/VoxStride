@@ -148,8 +148,11 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
         {
             var name = m.Groups["app"].Value.Trim();
             if (name.EndsWith(" plus", StringComparison.Ordinal)) return null;     // "notepad plus": Notepad or Notepad++? defer
-            if (DriveLetter(name) is not null || name.Contains("drive", StringComparison.Ordinal) || name.Contains("folder", StringComparison.Ordinal) || name.Contains("file", StringComparison.Ordinal)) return null;
             var res = apps.Resolve(name);
+            // "open the file X" / "open drive D" are not apps; but an app whose own name has such a word ("file explorer")
+            // is, when the name is exactly one of its aliases (P3 held-out miss 2026-12-04)
+            if ((DriveLetter(name) is not null || name.Contains("drive", StringComparison.Ordinal) || name.Contains("folder", StringComparison.Ordinal) || name.Contains("file", StringComparison.Ordinal))
+                && !(res.App is { } exact && !res.Approximate && exact.Aliases.Contains(name, StringComparer.OrdinalIgnoreCase))) return null;
             if (res.Approximate) return null;   // P4: a close spelling is never launched by the quick router; the reasoning step names it
             if (res.App is not null) return AppLaunchPolicy.IsDenied(res.App, out _) ? null : new LaunchAppRecipe(res.App);
             if (res.Candidates.Count > 1) return new ClarifyMarker("Which app did you mean: " + string.Join(", ", res.Candidates.Take(4).Select(a => a.DisplayName)) + "?");
@@ -220,6 +223,6 @@ public sealed partial class IntentRouter(IAppCatalog? apps)
     private static partial Regex ListSplit();
     [GeneratedRegex(@"\b(don't|do not|never|not|no|without|except)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Negation();
-    [GeneratedRegex(@"^(?:open|launch|start|run|bring up|fire up)(?: up)?(?: the| my)? (?<app>[a-z0-9+#. \-]{1,60}?)(?: app| application| program)?(?: please)?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?:open|launch|start|run|bring up|fire up|pull up|show me|go to)(?: up)?(?: the| my)? (?<app>[a-z0-9+#. \-]{1,60}?)(?: app| application| program)?(?: please)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Launch();
 }

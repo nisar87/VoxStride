@@ -199,7 +199,7 @@ public partial class MainWindow : Window
                 Steps = h.Steps.Select(st => new { st.Tool, Outcome = st.Outcome.ToString(), st.Verified, st.DurationMs }),
             }), new JsonSerializerOptions { WriteIndented = true });
             var path = await Task.Run(() => DiagnosticsReport.Export(dlg.FileName, _app.Settings, _app.Host, ("runs.json", runs), ("diagnostics-view.txt", Diagnostics())));
-            _vm.AddActivity("Saved the diagnostics report to " + path + ". It has no API keys, audio or files.");
+            _vm.AddActivity($"Saved the diagnostics report {DiagnosticsReport.LastReference} to {path}. It has no API keys, audio or files, and your user name, e-mail addresses and numbers are removed. Look inside before sharing it, and quote {DiagnosticsReport.LastReference} when you report the problem.");
         }
         catch (Exception ex) { Log.Error("ui", "saving the diagnostics report failed", ex); _vm.AddActivity("Couldn't save the diagnostics report: " + ex.Message, "!"); }
     }

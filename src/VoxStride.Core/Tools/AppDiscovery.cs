@@ -125,7 +125,7 @@ public static partial class AppResolver
     [GeneratedRegex(@"[^\p{L}\p{Nd}+]")]
     private static partial Regex NonLetters();
 
-    [GeneratedRegex(@"^(?:(?:microsoft|ms|windows|win|the|my|computer|pc|system|laptop)\s+)+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?:(?:microsoft|ms|windows|win|the|my|mera|meri|mere|computer|pc|system|laptop)\s+)+", RegexOptions.IgnoreCase)]
     private static partial Regex Qualifiers();
 }
 

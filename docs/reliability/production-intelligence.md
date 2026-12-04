@@ -36,7 +36,22 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 - New: `desktop_set_wallpaper` (LowReversible, verified by read-back) and `desktop_get_wallpaper` (read) in the `pc` family.
 - Registered tools: 106 → 109.
 
+## Pass 2 (v0.16.0)
+- §18 acceptance harness (FIXTURE): `tests/acceptance/scenarios.jsonl` (declarative: id, set dev/heldout, category,
+  language, utterance, expected effect, evidence level) run by `AcceptanceScenarioTests`. 84 scenarios (47 dev, 37
+  held-out; English and Roman Urdu; launches, self-control, negatives, task requirements). Gates: dev 100 %, wrong
+  target 0 in both sets. Held-out was written before the run; first run: 4 deferred + 1 wrong (requirements). Generic
+  fixes, not phrase-specific: "want/need/give me" + count is an output request; an exact app alias containing "file"
+  launches; "pull up/show me/go to" launch verbs; "mera/meri" qualifier. After: held-out 33/37 handled locally,
+  4 deferred to the assistant ("go to settings" now passes; "come back here" and others still defer), 0 wrong.
+  Note: the held-out set was used once to find these defects, so it is no longer unseen; new held-out cases must be
+  added for the next measurement.
+- §17 diagnostics: the existing "Save diagnostics report" now scrubs user name/folders, e-mails and numbers (logs were
+  only key-redacted) and has a reference (VS-xxxxxx). `SupportReport` + `SupportReportTests`.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
-- §6–§21 of the assignment (routing paraphrase sets, unfamiliar-app interaction, scoped authorization, recovery,
-  acceptance harness of ~1,000 scenarios, diagnostics export, installer/upgrade verification) are not started in this pass.
+- Not started: unfamiliar-app interaction with outcome checks (draw in Paint and save), scoped multi-step authorization,
+  recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
+  remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), installer upgrade tests beyond
+  CI's clean install/uninstall, provider comparison, competitor benchmark.

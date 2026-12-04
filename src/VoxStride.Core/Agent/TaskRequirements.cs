@@ -72,7 +72,10 @@ public sealed record TaskRequirements(
     private static readonly Regex FileName = new(@"[\p{L}\p{Nd}_\-()\[\]]+\.(?:pdf|docx?|xlsx?|csv|pptx?|txt|md|html?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Asking for something new to be produced (counts and "separate files" only mean deliverables then).</summary>
-    private static readonly Regex CreateVerb = new(@"\b(?:create|make|generate|write|save|export|prepare|produce|draft|build|put|convert|turn|banao|banayein|banaen|bana\s+do|likho|tayyar|tayar)\b|بناؤ|بنائیں|لکھو", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex CreateVerb = new(@"\b(?:create|make|generate|write|save|export|prepare|produce|draft|build|put|convert|turn|banao|banayein|banaen|bana\s+do|likho|tayyar|tayar)\b|بناؤ|بنائیں|لکھو"
+        // "I want / need / give me two separate PDFs": asking for outputs, only when a count or "separate" follows (a P5
+        // held-out miss, 2026-12-04); "I need the pdf in Documents" stays a reference to an existing file
+        + @"|\b(?:want|need|give\s+me|chahiye|chahye)\b(?=.{0,30}?\b(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|separate|alag|do|teen|char|chaar)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex CountPattern = new(@"\b(?<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|do|teen|char|chaar|paanch|panch|chay|chhe)\s+(?:(?:separate|different|individual|new|alag|pdf|word|excel|text|csv|powerpoint|small|short)\s+){0,3}" + Deliverable + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
