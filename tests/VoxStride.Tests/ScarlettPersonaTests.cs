@@ -280,27 +280,47 @@ public sealed class ScarlettPersonaTests
     }
 
     [Fact]
-    public void Pink_glow_is_told_apart_from_muted_red_and_blush_clears_fully()
+    public void Muted_turns_only_the_eyes_red_and_blush_clears_fully()
     {
+        // owner 2026-12-04: "no mute icon on the face of the character, just red eyes are enough"
         var poser = new AvatarPoser(ScarlettModel());
         Assert.True(poser.HasLuminousParts);
-        Assert.True(poser.LuminousLooksRed);                                                   // so the crossed-mic symbol is shown when muted
-        var nova = new AvatarPoser(AvatarModel.Load(File.ReadAllBytes(Path.Combine(Repo(), "art", "characters3d", "nova-celestia", "source", "Nova_Celestia.vrm"))));
-        Assert.False(nova.LuminousLooksRed);                                                   // Nova keeps the red face only (owner 2026-12-03)
-
+        Assert.True(poser.HasEyeLights);
         poser.Update(new AvatarRigPose(), 1 / 30f);
         var before = poser.MaterialStates.ToArray();
         poser.BlushAmount = 1; poser.Update(new AvatarRigPose(), 1 / 30f);
         Assert.Contains(Enumerable.Range(0, before.Length), i => poser.MaterialStates[i].Emissive != before[i].Emissive);
-        // muted wins over a blush: every glowing part is plainly red
-        poser.EmissiveTintAmount = 1; poser.Update(new AvatarRigPose(), 1 / 30f);
+        // muted wins over a blush on the eyes; every other part keeps exactly its own colour
+        poser.BlushAmount = 0; poser.EmissiveTintAmount = 1; poser.Update(new AvatarRigPose(), 1 / 30f);
+        var eyes = poser.Model.EyeMaterials;
+        Assert.NotEmpty(eyes);
         for (var i = 0; i < before.Length; i++)
         {
             var e = poser.MaterialStates[i].Emissive;
-            if (Math.Max(before[i].Emissive.X, Math.Max(before[i].Emissive.Y, before[i].Emissive.Z)) > 0.05f) Assert.True(e.X > e.Y * 3 && e.X > e.Z * 3, $"material {i}: {e}");
+            if (eyes.Contains(i)) Assert.True(e.X > e.Y * 3 && e.X > e.Z * 3, $"eye material {i}: {e}");
+            else Assert.Equal(before[i].Emissive, e);
         }
-        poser.EmissiveTintAmount = 0; poser.BlushAmount = 0; poser.Update(new AvatarRigPose(), 1 / 30f);
+        poser.EmissiveTintAmount = 0; poser.Update(new AvatarRigPose(), 1 / 30f);
         for (var i = 0; i < before.Length; i++) Assert.Equal(before[i].Emissive, poser.MaterialStates[i].Emissive);   // original colours restored
+    }
+
+    [Theory]
+    [InlineData("ayaan-vector", "Ayaan_Vector.vrm")]
+    [InlineData("kai-scout", "Kai_Scout.vrm")]
+    [InlineData("nova-celestia", "Nova_Celestia.vrm")]
+    [InlineData("rehan-regent", "Rehan_Regent.vrm")]
+    [InlineData("sage-oracle", "Sage_Oracle.vrm")]
+    [InlineData("scarlett-velvet", "Scarlett_Velvet.vrm")]
+    [InlineData("vela-prism", "Vela.vrm")]
+    [InlineData("zara-kitty", "Zara_Kitty.vrm")]
+    public void Every_signature_character_has_its_own_eye_glow_for_the_muted_red(string folder, string file)
+    {
+        var model = AvatarModel.Load(File.ReadAllBytes(Path.Combine(Repo(), "art", "characters3d", folder, "source", file)));
+        Assert.NotEmpty(model.EyeMaterials);
+        // the eye copies are used by eye meshes only, and nothing else lost its material
+        var eyeNodes = model.Primitives.Where(p => model.EyeMaterials.Contains(p.Material)).Select(p => model.Nodes[p.Node].Name).Distinct().ToList();
+        Assert.All(eyeNodes, n => Assert.Contains("eye", n, StringComparison.OrdinalIgnoreCase));
+        Assert.All(model.Primitives, p => Assert.InRange(p.Material, 0, model.Materials.Length - 1));
     }
 
     [Fact]

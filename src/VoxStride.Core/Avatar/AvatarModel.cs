@@ -99,6 +99,42 @@ public sealed class AvatarModel
     public required string Format { get; init; }
     public required List<string> Warnings { get; init; }
 
+    /// <summary>Materials used only by the eyes' glowing parts (own copies, see <see cref="SplitEyeLights"/>): the "mic muted"
+    /// red is shown on these alone (owner 2026-12-04: "just red eyes"). Empty for a model without glowing eye meshes.</summary>
+    public int[] EyeMaterials { get; init; } = [];
+
+    /// <summary>
+    /// Gives the glowing parts of the eye meshes (nodes named like "left luminous eye") their own copies of the materials
+    /// they share with other parts, so a status colour can light the eyes without touching accents. Expression bindings on
+    /// a shared material are copied to its eye copy, so the eyes still change with expressions exactly as before.
+    /// </summary>
+    internal static (AvatarPrimitive[] Prims, AvatarMaterial[] Mats, int[] EyeMats, Dictionary<string, AvatarExpression> Exprs) SplitEyeLights(
+        AvatarNode[] nodes, IReadOnlyList<AvatarPrimitive> prims, AvatarMaterial[] mats, Dictionary<string, AvatarExpression> exprs)
+    {
+        static bool Glows(AvatarMaterial m) => MathF.Max(m.Emissive.X, MathF.Max(m.Emissive.Y, m.Emissive.Z)) > 0.05f;
+        static bool IsEye(string n) => System.Text.RegularExpressions.Regex.IsMatch(n, @"\beyes?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase) && !n.Contains("brow", StringComparison.OrdinalIgnoreCase) && !n.Contains("lash", StringComparison.OrdinalIgnoreCase);
+        var list = mats.ToList();
+        var copyOf = new Dictionary<int, int>();
+        var outPrims = new AvatarPrimitive[prims.Count];
+        for (var i = 0; i < prims.Count; i++)
+        {
+            var p = prims[i];
+            if ((uint)p.Node < (uint)nodes.Length && IsEye(nodes[p.Node].Name) && (uint)p.Material < (uint)mats.Length && Glows(mats[p.Material]))
+            {
+                if (!copyOf.TryGetValue(p.Material, out var c)) { c = list.Count; list.Add(mats[p.Material] with { Name = mats[p.Material].Name + " (eye)" }); copyOf[p.Material] = c; }
+                outPrims[i] = new AvatarPrimitive { Node = p.Node, Skin = p.Skin, Material = c, Positions = p.Positions, Normals = p.Normals, UVs = p.UVs, Indices = p.Indices, Joints = p.Joints, Weights = p.Weights, Targets = p.Targets };
+            }
+            else outPrims[i] = p;
+        }
+        if (copyOf.Count == 0) return (outPrims, mats, [], exprs);
+        var outExprs = exprs.ToDictionary(kv => kv.Key, kv => kv.Value with
+        {
+            ColorBinds = [.. kv.Value.ColorBinds, .. kv.Value.ColorBinds.Where(b => copyOf.ContainsKey(b.Material)).Select(b => b with { Material = copyOf[b.Material] })],
+            TextureBinds = [.. kv.Value.TextureBinds, .. kv.Value.TextureBinds.Where(b => copyOf.ContainsKey(b.Material)).Select(b => b with { Material = copyOf[b.Material] })],
+        }, exprs.Comparer);
+        return (outPrims, [.. list], [.. copyOf.Values.Order()], outExprs);
+    }
+
     public int Bone(string name) => Humanoid.TryGetValue(name, out var n) ? n : -1;
     public int TriangleCount => Primitives.Sum(p => p.Indices.Length / 3);
     public int VertexCount => Primitives.Sum(p => p.VertexCount);
@@ -353,10 +389,12 @@ public sealed class AvatarModel
             meta?["licenseUrl"]?.GetValue<string>(), meta?["allowRedistribution"]?.GetValue<bool>() == true, meta?["modification"]?.GetValue<string>() ?? "prohibited",
             meta?["commercialUsage"]?.GetValue<string>() ?? "personalNonProfit", meta?["creditNotation"]?.GetValue<string>() ?? "required", meta?["version"]?.GetValue<string>());
 
+        var (eyePrims, eyeMats, eyeMatIds, eyeExprs) = SplitEyeLights(nodes, prims, mats, exprs);
         return new AvatarModel
         {
-            Nodes = nodes, Skins = skins, Primitives = [.. prims], Materials = mats, TextureSource = texSrc, Images = imgs, Humanoid = humanoid,
-            Expressions = exprs, Springs = springs, Colliders = colliders, Constraints = [.. constraints], LookAt = lookAt, Meta = am, Format = converted ? "VRM 0.x (converted)" : "VRM 1.0", Warnings = warnings,
+            Nodes = nodes, Skins = skins, Primitives = eyePrims, Materials = eyeMats, TextureSource = texSrc, Images = imgs, Humanoid = humanoid,
+            Expressions = eyeExprs, Springs = springs, Colliders = colliders, Constraints = [.. constraints], LookAt = lookAt, Meta = am, Format = converted ? "VRM 0.x (converted)" : "VRM 1.0", Warnings = warnings,
+            EyeMaterials = eyeMatIds,
         };
     }
 

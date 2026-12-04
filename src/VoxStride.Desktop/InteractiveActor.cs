@@ -157,9 +157,10 @@ public sealed class InteractiveActor : IDisposable
     /// <summary>How much the conversation's blush shows on this character's glowing parts (0 for characters without a persona).</summary>
     public double BlushScale { get; set; }
 
-    /// <summary>Microphone / connection status shown on the character, from the real app state: muted = the digital face and
-    /// light accents turn red (skin and cloth never change; a "mic off" badge only on a character without glowing parts); not connected = amber badge with the
-    /// reason; reconnecting = a quiet badge. None = original colours.</summary>
+    /// <summary>Microphone / connection status shown on the character, from the real app state: muted = the eyes glow red
+    /// (owner 2026-12-04: "no mute icon on the face, red eyes are enough"; a character without glowing eyes turns its glowing
+    /// parts red, and one without any glow shows a "Mic off" label); not connected = amber badge with the reason;
+    /// reconnecting = a quiet badge. None = original colours.</summary>
     public void SetIndicator(CharacterIndicator kind, string? reason = null)
     {
         _tintTarget = kind == CharacterIndicator.Muted && _cine.HasLuminousParts ? 1f : 0f;
@@ -169,9 +170,6 @@ public sealed class InteractiveActor : IDisposable
             // muted: the glowing face and accents turn red, no label (owner 2026-12-03); a character with no glowing parts
             // would show nothing, so only that one keeps the "Mic off" label
             case CharacterIndicator.Muted when !_cine.HasLuminousParts: text = "\uEC54|Mic off"; bg = Color.FromArgb(0xE6, 0xC8, 0x2A, 0x30); break;
-            // a character whose own glow is already rose or red (Scarlett): the red face alone could read as normal, so the
-            // crossed-mic symbol is shown too (symbol only, no words, as the owner asked for the muted look)
-            case CharacterIndicator.Muted when _cine.LuminousLooksRed: text = "\uEC54|"; bg = Color.FromArgb(0xF0, 0xC8, 0x10, 0x18); break;
             case CharacterIndicator.Disconnected: text = "\uE7BA|Not connected"; bg = Color.FromArgb(0xE6, 0xB0, 0x6A, 0x00); break;
             case CharacterIndicator.Reconnecting: text = "\uE72C|Reconnecting…"; bg = Color.FromArgb(0xB4, 0x50, 0x50, 0x60); break;
         }

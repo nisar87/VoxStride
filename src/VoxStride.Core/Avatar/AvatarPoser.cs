@@ -311,6 +311,9 @@ public sealed class AvatarPoser
     public Vector3 EmissiveTint { get; set; } = new(1f, 0.13f, 0.1f);
     public float EmissiveTintAmount { get; set; }
 
+    /// <summary>True when the model has glowing eyes of their own: then only the eyes carry the status colour (owner 2026-12-04).</summary>
+    public bool HasEyeLights => Model.EyeMaterials.Length > 0;
+
     /// <summary>True when the model has luminous parts to carry a status colour (a digital face or light accents).</summary>
     public bool HasLuminousParts => Model.Materials.Any(m => MathF.Max(m.Emissive.X, MathF.Max(m.Emissive.Y, m.Emissive.Z)) > 0.05f);
     /// <summary>Some of the character's own glowing parts are already red or rose (Scarlett's pink face and ruby accents), so
@@ -367,6 +370,7 @@ public sealed class AvatarPoser
             var glow = MathF.Max(st.Emissive.X, MathF.Max(st.Emissive.Y, st.Emissive.Z));
             if (blush > 0.001f && glow > 0.05f) { st.Emissive = Vector3.Lerp(st.Emissive, BlushColor * MathF.Min(1f, glow * 1.25f), blush * 0.45f); glow = MathF.Max(st.Emissive.X, MathF.Max(st.Emissive.Y, st.Emissive.Z)); }
             if (tint <= 0 || glow <= 0.05f) continue;
+            if (HasEyeLights && Array.IndexOf(Model.EyeMaterials, i) < 0) continue;     // muted = red eyes only, accents unchanged
             st.Emissive = Vector3.Lerp(st.Emissive, EmissiveTint * glow, tint);                  // same brightness, status colour
             if (Model.Materials[i].Unlit)
             {

@@ -119,7 +119,7 @@ public partial class App
                 (73.5, "blown kiss", () => report["gesture:blowKiss"] = window.DemoGesture(Gesture.BlowKiss)),
                 (76, "Conversation Style: Professional", () => { Settings.CharacterStyles[actor.Info.Id] = "Professional"; window.ApplyPersonaMotion(); report["professionalInstructions"] = ActiveCharacter.Personality(Settings)?.Contains("PROFESSIONAL") == true; }),
                 (76.5, "user compliment in Professional: friendly smile only", () => { window.DemoUserSays("you look beautiful"); report["professional:winkRefused"] = !window.DemoGesture(Gesture.Wink); }),
-                (79, "mic muted: red face + crossed-mic symbol (pink glow)", () => actor.SetIndicator(CharacterIndicator.Muted, "demo")),
+                (79, "mic muted: red eyes only (no symbol)", () => actor.SetIndicator(CharacterIndicator.Muted, "demo")),
                 (81.5, "mic unmuted: original pink restored", () => actor.SetIndicator(CharacterIndicator.None)),
                 (82, "back to Bold", () => { Settings.CharacterStyles[actor.Info.Id] = "Bold"; window.ApplyPersonaMotion(); }),
                 (82.5, "user joke -> laughter", () => window.DemoUserSays("haha that's so funny")),

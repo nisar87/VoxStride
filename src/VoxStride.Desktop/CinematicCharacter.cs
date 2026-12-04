@@ -32,6 +32,8 @@ public sealed class CinematicCharacter : IDisposable
     public float StatusTint { get => _poser.EmissiveTintAmount; set => _poser.EmissiveTintAmount = value; }
     public bool HasLuminousParts => _poser.HasLuminousParts;
     public bool LuminousLooksRed => _poser.LuminousLooksRed;
+    /// <summary>The character has glowing eyes of its own: "muted" turns just the eyes red.</summary>
+    public bool HasEyeLights => _poser.HasEyeLights;
     /// <summary>0…1: a soft blush glow on the luminous parts (persona characters only).</summary>
     public float Blush { get => _poser.BlushAmount; set => _poser.BlushAmount = value; }
     public RendererInfo Info => _renderer.Info;

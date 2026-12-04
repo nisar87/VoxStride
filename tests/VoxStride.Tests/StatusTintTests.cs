@@ -18,7 +18,7 @@ public sealed class StatusTintTests
     }
 
     [Fact]
-    public void Muted_tint_reddens_only_luminous_parts_and_clears_fully()
+    public void Muted_tint_reddens_only_the_glowing_eyes_and_clears_fully()
     {
         var model = AvatarModel.Load(File.ReadAllBytes(Path.Combine(Repo(), "art", "characters3d", "nova-celestia", "source", "Nova_Celestia.vrm")));
         var poser = new AvatarPoser(model);
@@ -30,7 +30,9 @@ public sealed class StatusTintTests
         for (var i = 0; i < before.Length; i++)
         {
             var e = poser.MaterialStates[i].Emissive;
-            var glows = Math.Max(before[i].Emissive.X, Math.Max(before[i].Emissive.Y, before[i].Emissive.Z)) > 0.05f;
+            // owner 2026-12-04: muted = red eyes only; every other glowing part keeps its colour
+            var glows = model.EyeMaterials.Contains(i) && Math.Max(before[i].Emissive.X, Math.Max(before[i].Emissive.Y, before[i].Emissive.Z)) > 0.05f;
+            if (!glows) Assert.Equal(before[i].Emissive, e);
             if (!glows || !model.Materials[i].Unlit) Assert.Equal(before[i].BaseColor, poser.MaterialStates[i].BaseColor);   // lit surfaces never change
             if (glows) { lit++; Assert.True(e.X > e.Y * 3 && e.X > e.Z * 3, $"material {i} not red: {e}"); }
             if (glows && model.Materials[i].Unlit) { var b = poser.MaterialStates[i].BaseColor; Assert.True(b.X >= b.Y * 3 && b.X >= b.Z * 3, $"display {i} not red: {b}"); }
