@@ -151,8 +151,7 @@ public static class ThemeManager
         if (old is not null) merged.Remove(old);
         if (characterId is null || Current == "contrast" || !CharacterAccents.TryGetValue(characterId, out var p)) { Changed?.Invoke(); return; }
         var light = Current is "signature-light" or "pearl";
-        // a darker shade for text-on-accent buttons in both modes (white text keeps at least 4.5:1)
-        var button = Shade(p.Accent, light ? 0.62 : 0.72);
+        var button = AccentButton(p.Accent);
         var d = new ResourceDictionary
         {
             [AccentMarker] = characterId,
@@ -168,6 +167,10 @@ public static class ThemeManager
         merged.Add(d);
         Changed?.Invoke();
     }
+
+    /// <summary>The solid colour of text-on-accent buttons: a deeper shade of the accent, so white text keeps at least 4.5:1
+    /// for every character (checked by the companion self-test).</summary>
+    public static Color AccentButton(Color accent) => Shade(accent, 0.62);
 
     private static SolidColorBrush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static Color Shade(Color c, double k) => Color.FromRgb((byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));

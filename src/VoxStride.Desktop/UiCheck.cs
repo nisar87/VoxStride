@@ -54,8 +54,8 @@ public partial class App
         try
         {
             Settings = new AppSettings { FirstRunCompleted = true, ActiveProvider = null, SpeakResults = false, WakeWordEnabled = false, LiveMode = false, CompanionVisible = true };
-            // screenshots show the app as users see it: the default theme (Aurora Glass) with the Fluent controls the normal start applies
-            if (args.Contains("--shots")) ThemeManager.Apply("aurora");
+            // screenshots show the app as users see it: the default theme (Signature Dark) with the Fluent controls the normal start applies
+            if (args.Contains("--shots")) ThemeManager.Apply("signature-dark");
             Host = new AppHost(Settings, new DenyAll(), enableSpeech: false);
 
             // 1) the Control Center, every section

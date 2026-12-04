@@ -252,19 +252,23 @@ public partial class App
                     themeLabels.Add($"{themeName} · {pageNames[pg]}");
                 }
             }
-            ThemeManager.Apply("aurora");
+            ThemeManager.Apply("signature-dark");
             Save(Combine(themeShots, themeLabels.ToArray(), columns: 2), Path.Combine(outDir, "control-center-themes.png"));
             // Readable text in every theme (WCAG AA 4.5:1): button text on its button, and secondary text on the panels.
             var contrast = new List<string>();
-            foreach (var file in new[] { "aurora", "pearl", "obsidian", "contrast" })
+            foreach (var file in new[] { "signature-dark", "signature-light", "aurora", "pearl", "obsidian", "contrast" })
             {
                 var d = ThemeManager.Dictionary(file);
                 Color C(string key) => ((SolidColorBrush)d[key]).Color;
                 contrast.Add($"{file} button {Contrast(C("Vx.OnAccent"), C("Vx.AccentButton")):0.0}");
                 contrast.Add($"{file} text {Contrast(C("Vx.SubtleText"), C("Vx.Surface")):0.0}");
             }
+            // Signature UI: every character's accent button keeps white text readable
+            foreach (var (cid, pal) in ThemeManager.CharacterAccents)
+                contrast.Add($"{cid} button {Contrast(Colors.White, ThemeManager.AccentButton(pal.Accent)):0.0}");
             Check("contrast", contrast.All(c => double.Parse(c.Split(' ')[^1], System.Globalization.CultureInfo.InvariantCulture) >= 4.5), string.Join(", ", contrast));
-            Check("control-center", pageShots.Count == 11 && themeShots.Count == 8, "11 sections and 4 themes rendered");
+            var themeCount = ThemeManager.Themes.Count(t => t.Id != "system");
+            Check("control-center", pageShots.Count == pageNames.Length && themeShots.Count == 2 * themeCount, $"{pageShots.Count} pages and {themeCount} themes rendered");
             main.Hide();
 
             // 2) A scripted conversation through the real app.
