@@ -1231,13 +1231,17 @@ public sealed class LiveCompanion : IAsyncDisposable
                 var kind = FailureKinds.Classify(r.ErrorCode);
                 response["failureKind"] = kind.ToString();
                 response["retrySafe"] = FailureKinds.RetrySafe(kind) && !(mutates && r.Outcome == ToolOutcome.Unknown);
-                response["nextStep"] = FailureKinds.NextStep(kind);
+                response["nextStep"] = FailureKinds.NextStep(kind);   // refined by the ledger below once it has recorded this step
             }
             response["status"] = ExecutionStatuses.Code(ExecutionStatuses.Classify(r, mutates));
             if ((r.Outcome == ToolOutcome.Partial && !r.Verified) || r.Outcome == ToolOutcome.Unknown) response["note"] = ToolResult.UnconfirmedNote; // S-07: never retried, never "done"
             if (ledger is not null)
             {
-                lock (_gate) ledger.Record(call.Name, callArgs, r, mutates);
+                lock (_gate)
+                {
+                    ledger.Record(call.Name, callArgs, r, mutates);
+                    if (r.ErrorCode is not null) response["nextStep"] = ledger.NextStepAfter(r);
+                }
                 if (ledger.Requirements.Any) lock (_gate) response["task"] = ledger.ToJson();   // P5: the AI sees the whole assignment, not one call
             }
             if (r.ObservedState is not null)

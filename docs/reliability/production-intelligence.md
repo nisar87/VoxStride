@@ -216,6 +216,20 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 - `LiveCompanionTests` (UNIT): tool then reply in order; answer without a tool is traced; context-only reply isn't;
   interrupted reply is marked.
 
+## Pass 16 — one different method after "the action itself failed" (§14, handoff item 4)
+- Gap: after an ActionFailed error the assistant was only told to try a different method; nothing stopped it repeating
+  the identical call once more, or trying endless variations; classic (non-live) runs didn't get the failure kind and
+  next step at all.
+- `TaskLedger` (shared by classic and live runs): after the action itself failed, the identical call is refused at once;
+  one materially different method may follow; when that fails too, the tools that failed are not tried again in that
+  assignment and the next step says "stop and tell the user what was tried and the specific errors". Other kinds keep
+  their rules (a stale screen may still be retried once after looking again). Classic runs now get `failureKind`,
+  `retrySafe` and `nextStep` like live mode. `ActionFailedRecoveryTests` (UNIT).
+- **Bug found by the Windows Paint run:** "save it as PNG to 'C:\…\Documents\…\house.png'" was read as a request for
+  2 pictures, because "Documents" in the folder path matched the plural-deliverable words, so the run reported "still
+  missing 2 more PNG pictures". Root cause fixed: a path counts only by its file name (URLs untouched).
+  `RequirementsIgnorePathWordsTests` (UNIT).
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
 - Not started: recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the

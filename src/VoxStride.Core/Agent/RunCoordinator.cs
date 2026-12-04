@@ -718,6 +718,14 @@ public sealed class RunCoordinator(
                 var stepMutates = registry.TryGet(call.Name, out var ct0) && ct0.Definition.Mutates;
                 var json = ProviderRedaction.Redact(r.ToProviderJson(stepMutates)); // F-4: no secrets to the provider
                 taskLedger.Record(call.Name, args!, r, stepMutates);
+                if (r.ErrorCode is not null)
+                {
+                    // §14 (as in live mode): the failure's kind and the safe next step, decided by the app from the tool's own code
+                    var kind = FailureKinds.Classify(r.ErrorCode);
+                    json["failureKind"] = kind.ToString();
+                    json["retrySafe"] = FailureKinds.RetrySafe(kind) && !(stepMutates && r.Outcome == ToolOutcome.Unknown);
+                    json["nextStep"] = taskLedger.NextStepAfter(r);
+                }
                 if (taskLedger.Requirements.Any) json["task"] = taskLedger.ToJson();
                 outputs.Add(new ToolCallOutput(call.CallId, call.Name, json, r.Outcome == ToolOutcome.Failure));
                 if (r.ObservedState?["imageRef"]?.GetValue<string>() is { } imageRef && VoxStride.Core.Tools.CapturedImages.Take(imageRef) is { } png

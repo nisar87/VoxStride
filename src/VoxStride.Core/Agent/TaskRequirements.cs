@@ -73,6 +73,8 @@ public sealed record TaskRequirements(
     private const string Deliverable = @"(?:files?|pdfs?|documents?|docs?|docx|sheets?|spreadsheets?|workbooks?|presentations?|decks?|reports?|copies|pages?|csvs?|letters?)";
     private static readonly Regex SeparatePattern = new(@"\b(?:separate|separately|individual|each|every|per|alag(?:\s+alag)?|har\s+(?:ek|aik)|one\s+for\s+each)\b|الگ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex PluralDeliverable = new(@"\b(?:pdfs|(?:pdf|word|excel|text|csv|powerpoint)\s+(?:files|documents|docs|sheets)|files|documents|docs|spreadsheets|workbooks|presentations|decks|reports)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex PathPattern = new(@"(?:\b[A-Za-z]:[\\/]|\\\\|(?<![\w.:/])~?/)[^\s'""<>|]+", RegexOptions.CultureInvariant);
+    private static string PathTail(string path) => path.TrimEnd('\\', '/', '.', ',', ';', ')').Split('\\', '/').LastOrDefault(x => x.Length > 0) ?? "";
     private static readonly Regex FileName = new(@"[\p{L}\p{Nd}_\-()\[\]]+\.(?:pdf|docx?|xlsx?|csv|pptx?|txt|md|html?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Asking for something new to be produced (counts and "separate files" only mean deliverables then).</summary>
@@ -101,7 +103,9 @@ public sealed record TaskRequirements(
     {
         if (string.IsNullOrWhiteSpace(words)) return None;
         // a file name the user mentions ("from sales-w47.csv", "open notes.pdf") is an input, not the requested output format
-        var w = FileName.Replace(words.Trim(), " ");
+        // a folder path is not request words: "…\Documents\house.png" asked for one picture, not "documents" (Windows CI
+        // finding 2026-12-04); a path counts only by its file name, which the rules below already handle
+        var w = FileName.Replace(PathPattern.Replace(words.Trim(), m => " " + PathTail(m.Value) + " "), " ");
         var formats = FormatPatterns.Where(p => p.Pattern.IsMatch(w)).Select(p => p.Format).ToList();
         var creating = CreateVerb.IsMatch(w);
         int? count = null;
@@ -222,6 +226,20 @@ public sealed class TaskLedger(TaskRequirements requirements)
             refusal = ToolResult.Fail("already_done", "This exact step already succeeded in this task, so I didn't do it again. Continue with what is still missing, or tell the user it's done.");
             return args;
         }
+        // §14 recovery (handoff item 4): when the action itself failed, the same call fails the same way: no identical
+        // retry at all. One materially different method may follow; once that has failed too, the tools that failed
+        // this way are not tried again in this assignment, so the assistant stops and reports instead of spiralling.
+        if (_actionFailed.Contains(sig))
+        {
+            refusal = ToolResult.Fail("repeated_failure", "This exact step already failed (the action itself failed), so repeating it would fail the same way. "
+                + (_actionFailedCount >= 2 ? "A different method failed too: stop and tell the user what was tried and the specific errors." : "Try one materially different method (another tool or app, the menu instead of a shortcut), or tell the user the specific error."));
+            return args;
+        }
+        if (_actionFailedCount >= 2 && _actionFailedTools.Contains(def.Name))
+        {
+            refusal = ToolResult.Fail("repeated_failure", $"{def.Name} already failed in this task and a different method failed too, so I didn't try it again. Tell the user what was tried and the specific errors.");
+            return args;
+        }
         if (_failures.TryGetValue(sig, out var n) && n >= 2)
         {
             refusal = ToolResult.Fail("repeated_failure", "This exact step already failed twice with the same input. Don't repeat it: try a different way, or tell the user what didn't work.");
@@ -248,6 +266,20 @@ public sealed class TaskLedger(TaskRequirements requirements)
 
     private readonly HashSet<string> _succeeded = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _actionFailed = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _actionFailedTools = new(StringComparer.Ordinal);
+    private int _actionFailedCount;
+
+    /// <summary>The next step after a failure, from its kind; after "the action itself failed" it also says whether the
+    /// one different method is still open or was already used (§14 recovery).</summary>
+    public string NextStepAfter(ToolResult r)
+    {
+        var kind = FailureKinds.Classify(r.ErrorCode);
+        if (kind != FailureKind.ActionFailed) return FailureKinds.NextStep(kind);
+        return _actionFailedCount >= 2
+            ? "The action failed again with a different method. Don't try more variations: tell the user what was tried and the specific errors."
+            : FailureKinds.NextStep(kind) + " Don't repeat the same call.";
+    }
 
     public void Record(string tool, JsonObject args, ToolResult r, bool mutates)
     {
@@ -255,7 +287,10 @@ public sealed class TaskLedger(TaskRequirements requirements)
         var sig = tool + "|" + args.ToJsonString();
         if (r.Outcome == ToolOutcome.Success && r.Verified) _succeeded.Add(sig);
         else if (r.Outcome == ToolOutcome.Failure && r.ErrorCode is not ("already_done" or "repeated_failure" or "approval_declined" or "cancelled"))
+        {
             _failures[sig] = _failures.GetValueOrDefault(sig) + 1;
+            if (FailureKinds.Classify(r.ErrorCode) == FailureKind.ActionFailed && _actionFailed.Add(sig)) { _actionFailedCount++; _actionFailedTools.Add(tool); }
+        }
         if (r.ErrorCode is "already_done" or "repeated_failure") return;   // a refused repeat changes nothing
         var status = ExecutionStatuses.Classify(r, mutates);
         if (status == ExecutionStatus.Cancelled) { _cancelled++; return; }

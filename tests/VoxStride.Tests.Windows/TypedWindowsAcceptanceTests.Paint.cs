@@ -81,7 +81,7 @@ public sealed partial class TypedWindowsAcceptanceTests
             if (t.Round == Check)
                 for (var i = 0; i < 40 && !File.Exists(target); i++) await Task.Delay(250, ct);
         };
-        rig.Model.On(i => i.Contains("Draw a house", StringComparison.Ordinal), t =>
+        rig.Model.On(_ => true, t =>
         {
             var w = WindowOf(t, paintWin.Title) ?? paintWin.Id;
             return t.Round switch
