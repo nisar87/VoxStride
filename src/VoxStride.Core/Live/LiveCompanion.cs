@@ -389,7 +389,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         if (_approval is { IsWaitingForVoice: true } && LiveApproval.ClassifyAnswer(text) is { } typedAnswer)
         {
             Say(CaptionSpeaker.User, text.Trim(), true);
-            _approval.AnswerByVoice(typedAnswer); // typed by the user right now: a direct answer to the question on screen
+            _approval.AnswerByVoice(typedAnswer, LiveApproval.AllowsMoreInApp(text)); // typed by the user right now: a direct answer to the question on screen
             return true;
         }
         lock (_gate) { StartUserTurn(); _userTurn.Append(text.Trim()); _lastUserWords = _time.GetUtcNow(); }
@@ -921,7 +921,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 if (_time.GetUtcNow() - lastLoud < _options.AnswerSettle) continue;                                   // still talking
                 if (LiveApproval.ClassifyAnswer(answer) != true) return;
                 Log.Info("live", "spoken answer to the question: yes (complete)");
-                _approval.AnswerByVoice(true);
+                _approval.AnswerByVoice(true, LiveApproval.AllowsMoreInApp(answer));
                 return;
             }
             Log.Info("live", "a spoken yes was never completed (the user kept talking); the question stays open");

@@ -42,13 +42,27 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
     /// <summary>Careful mode for this run: reversible operations are asked too, never auto-approved (audit F-02).</summary>
     public void MarkCareful(Guid runId) => _carefulRuns[runId] = 0;
 
-    /// <summary>The user's spoken answer, from the live transcription of their voice.</summary>
-    public bool AnswerByVoice(bool yes)
+    private volatile bool _voiceForApp;
+
+    /// <summary>The user's spoken answer, from the live transcription of their voice. <paramref name="forApp"/>: they said
+    /// "yes to all" / "haan sab", choosing the app grant (<see cref="VoxStride.Core.Execution.AppStepGrants"/>) where offered.</summary>
+    public bool AnswerByVoice(bool yes, bool forApp = false)
     {
         TaskCompletionSource<bool>? t;
-        lock (_gate) { t = _voice; _voice = null; }
+        lock (_gate) { t = _voice; _voice = null; _voiceForApp = yes && forApp; }
         return t?.TrySetResult(yes) == true;
     }
+
+    /// <summary>"Yes to all", "allow all", "haan sab kar do": a yes that also chooses "allow more in this app" when the
+    /// question offers it. Whole short answers only; any "no" word makes it a no (<see cref="ClassifyAnswer"/>).</summary>
+    public static bool AllowsMoreInApp(string text) => AllPhrases.Contains(string.Join(' ', Words(text)));
+
+    private static readonly HashSet<string> AllPhrases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "yes to all", "yes all", "yes for all", "yes all of them", "allow all", "yes do all", "do them all", "do all of them",
+        "haan sab", "haan sab karo", "haan sab kar do", "ji sab", "ji sab karo", "sab karo", "sab kar do", "haan saare",
+        "ہاں سب", "جی سب", "سب کرو", "سب کر دو", "ہاں سب کر دو",
+    };
 
     /// <summary>Full control (ADR-0015): while on, approvals for runs the user's own words started are answered automatically
     /// (never after untrusted content, never money, never permanent deletion), and each one is logged.</summary>
@@ -94,7 +108,8 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
         if (first == voice.Task)
         {
             both.Cancel(); // closes the on-screen card
-            if (voice.Task.Result) result = new Approval(Guid.NewGuid(), request.RunId, request.ManifestDigest, request.Operation, time.GetUtcNow().AddMinutes(5), "spoken-yes");
+            if (voice.Task.Result) result = new Approval(Guid.NewGuid(), request.RunId, request.ManifestDigest, request.Operation, time.GetUtcNow().AddMinutes(5),
+                "spoken-yes" + (_voiceForApp && VoxStride.Core.Execution.AppStepGrants.Offers(request) ? VoxStride.Core.Execution.AppStepGrants.EvidenceSuffix : ""));
             Log.Info("approval", $"live question answered by voice: {(result is null ? "no" : "yes")}");
         }
         else if (first == click)
@@ -130,6 +145,7 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
         if (Nos.Contains(string.Join(' ', words)) || words.Any(NoWords.Contains)
             || Nos.Contains(words[0]) && words.All(w => Nos.Contains(w) || w is "thanks" or "thank" or "you" or "it" or "that")) return false;
         if (words is ["ji"] or ["جی"]) return null;   // a bare "ji?" also means "pardon?": never a yes to an irreversible action
+        if (AllPhrases.Contains(string.Join(' ', words))) return true;
         return Voice.ConversationCoordinator.IsConfirmation(text) ? true : null;
     }
 

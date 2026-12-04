@@ -641,7 +641,8 @@ public sealed class ClickUiTool(UiSession session) : UiToolBase(session)
         ctx.Items["capture"] = cap;
         return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "ui.click_point",
             InvokeUiTool.OrganizationPlannerDigest(cap.CaptureId, x.ToString(System.Globalization.CultureInfo.InvariantCulture), y.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-            $"Click {Str(args, "target")} in {w!.ProcessName}?", [$"Window: {w.Title}", $"Point: {x}, {y} in the screenshot"], RiskTier.Moderate));
+            $"Click {Str(args, "target")} in {w!.ProcessName}?", [$"Window: {w.Title}", $"Point: {x}, {y} in the screenshot"], RiskTier.Moderate,
+            Scope: AppStepGrants.ScopeFor(w.ProcessName)));
     }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)

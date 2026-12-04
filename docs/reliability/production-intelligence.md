@@ -92,9 +92,21 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   format, old file = not the new save, missing/empty/outside, Office/text sniffing, BMP, Roman Urdu requirement, wallpaper
   request is not an output, ledger needs the confirmed save. Local 2317/0. WINDOWS (real Paint) pending.
 
+## Pass 6 — scoped multi-step approval inside one app
+- Gap: drawing in Paint or working an unfamiliar app needs many clicks at a position (`ui_click`) and drags
+  (`ui_drag`), and each asked separately, which made such work impractical.
+- `AppStepGrants` (Core/Execution) + `ToolBroker.AppGrants`: on the first such question the user may explicitly choose
+  "allow more in this app" (an unticked box on the approval card, or "yes to all" / "haan sab kar do" by voice or typing).
+  Then up to 25 more clicks/drags in the SAME app (process) for the SAME request run without asking, for 10 minutes.
+  Never covered: Send/Delete/Pay presses, typing that ends with Enter, screenshots, files, browser, any other app, any
+  other request, anything after untrusted content was read (careful mode ends the grant), background tasks (task broker
+  has none). A plain yes or Approve still covers one step. Each covered step is logged and shown ("Allowed by your earlier
+  OK for mspaint"). The standing-rule path no longer fires for app scopes (only for reversible folder moves).
+- `AppStepGrantTests` (UNIT through the real broker): plain yes = one step; limit; other app; other request; four kinds
+  never covered; expiry; careful mode; no offer after untrusted; spoken "yes to all"/"haan sab" vs any "no". Local 2335/0.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
-- Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, scoped multi-step authorization,
-  recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
+- Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), installer upgrade tests beyond
   CI's clean install/uninstall, provider comparison, competitor benchmark.

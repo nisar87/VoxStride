@@ -33,6 +33,14 @@ public partial class ApprovalWindow : Window
         };
         LinesList.ItemsSource = request.Lines;
         if (request.Operation == StandingRuleOperations.ReversibleSameRootMove && request.Scope is not null) RememberBox.Visibility = Visibility.Visible;
+        // §9/§10: clicks at a position and drags may offer "allow more in this app for this request" (unticked by default)
+        if (AppStepGrants.Offers(request))
+        {
+            var offer = AppStepGrants.OfferText(request);
+            RememberBox.Content = new System.Windows.Controls.TextBlock { Text = offer, TextWrapping = TextWrapping.Wrap };
+            System.Windows.Automation.AutomationProperties.SetName(RememberBox, offer);
+            RememberBox.Visibility = Visibility.Visible;
+        }
         _deadline = DateTime.UtcNow + timeout;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) =>
@@ -52,7 +60,9 @@ public partial class ApprovalWindow : Window
 
     private void Approve_Click(object sender, RoutedEventArgs e)
     {
-        Result = new Approval(Guid.NewGuid(), _request.RunId, _request.ManifestDigest, _request.Operation, DateTimeOffset.UtcNow.AddMinutes(2), "ui-click");
+        var forApp = RememberBox.IsChecked == true && AppStepGrants.Offers(_request);
+        Result = new Approval(Guid.NewGuid(), _request.RunId, _request.ManifestDigest, _request.Operation, DateTimeOffset.UtcNow.AddMinutes(2),
+            "ui-click" + (forApp ? AppStepGrants.EvidenceSuffix : ""));
         DialogResultSafe(true);
     }
 
@@ -81,7 +91,7 @@ public sealed class WpfApproval(Dispatcher dispatcher, Func<string, string, Task
         }).Task.ConfigureAwait(false);
 
         if (ct.IsCancellationRequested) return null;
-        if (result.Result is not null && result.RememberRule && request.Scope is not null)
+        if (result.Result is not null && result.RememberRule && request.Scope is not null && request.Operation == StandingRuleOperations.ReversibleSameRootMove)
             await addRule(StandingRuleOperations.ReversibleSameRootMove, request.Scope).ConfigureAwait(false);
         return result.Result;
     }

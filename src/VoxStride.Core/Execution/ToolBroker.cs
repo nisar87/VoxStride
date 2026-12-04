@@ -54,6 +54,8 @@ public sealed class ToolBroker(
     public ResourceLocks? Locks { get; init; }
     /// <summary>A step waits at most this long for the desktop; then it is refused (nothing done), never left hanging.</summary>
     public TimeSpan LockWaitTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>The user's explicit "allow more clicks and drags in this app for this request" grants (§9/§10); null = off.</summary>
+    public AppStepGrants? AppGrants { get; init; }
     public Func<string, JsonObject, bool, IReadOnlyList<ResourceClaim>> ClaimsFor { get; init; } = DesktopResources.ClaimsFor;
 
     /// <summary>Extra permission check for this broker (background tasks: the task's grant). Returns a refusal code and
@@ -179,6 +181,13 @@ public sealed class ToolBroker(
                 Log.Info("tool", $"{request.StepId} {request.ToolName} approved by standing rule {ruleId} op={req.Operation} risk={req.Risk}");
                 events.Publish(auth.RunId, AgentState.Executing, "approval", $"Covered by your saved rule: {req.Title}", request.StepId);
             }
+            else if (AppGrants is { } grants && grants.TryUse(req, careful, out _))
+            {
+                // the user earlier chose "allow more in this app" for this same request; Send/Delete/Pay never get here
+                ctx.Approval = new Approval(Guid.NewGuid(), auth.RunId, req.ManifestDigest, req.Operation, time.GetUtcNow().AddMinutes(2), "app-scope:" + req.Scope);
+                Log.Info("tool", $"{request.StepId} {request.ToolName} covered by the app grant {req.Scope} ({grants.StepsLeft(auth.RunId, req.Scope!)} steps left)");
+                events.Publish(auth.RunId, AgentState.Executing, "approval", $"Allowed by your earlier OK for {AppStepGrants.AppName(req)}: {req.Title}", request.StepId);
+            }
             else
             {
                 events.Publish(auth.RunId, AgentState.AwaitingApproval, "approval", req.Title, request.StepId);
@@ -190,6 +199,7 @@ public sealed class ToolBroker(
                 if (approval.RunId != auth.RunId || approval.ManifestDigest != req.ManifestDigest || approval.Operation != req.Operation || approval.ExpiresAt < time.GetUtcNow())
                     return await BlockAsync(request, auth, "approval_mismatch", "Approval does not match the exact manifest.", ct);
                 ctx.Approval = approval;
+                AppGrants?.OnApproved(req, approval, careful);
                 if (authority.Check(auth) != AuthorizationStatus.Valid) return await BlockAsync(request, auth, "auth_revoked", "Run was cancelled while waiting for approval.", ct);
             }
         }

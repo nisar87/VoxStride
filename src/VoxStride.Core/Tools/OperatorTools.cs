@@ -294,7 +294,8 @@ public sealed class DragUiTool(UiSession session) : UiToolBase(session)
         ctx.Items["names"] = (src.Name, dst.Name);
         return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "ui.drag",
             InvokeUiTool.OrganizationPlannerDigest(w.Id, src.Id, dst.Id, src.Name, dst.Name), $"Drag {Label(src)} onto {Label(dst)} in {w.ProcessName}?",
-            [$"Window: {w.Title}", $"From: {Label(src)}", $"To: {Label(dst)}", "VoxStride will move the mouse; moving it yourself stops the drag."], RiskTier.Moderate));
+            [$"Window: {w.Title}", $"From: {Label(src)}", $"To: {Label(dst)}", "VoxStride will move the mouse; moving it yourself stops the drag."], RiskTier.Moderate,
+            Scope: AppStepGrants.ScopeFor(w.ProcessName)));
     }
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)

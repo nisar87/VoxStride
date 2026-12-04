@@ -278,7 +278,8 @@ public sealed class AppHost : IAsyncDisposable
         // U11-A F-2: classic runs get careful mode too (a change after reading untrusted content is confirmed with a card)
         var classicCareful = new ConversationCarefulMode(Authority, time);
         Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time)
-        { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority, RequireConfirmation = classicCareful.RequiresConfirmation };
+        { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority, RequireConfirmation = classicCareful.RequiresConfirmation,
+          AppGrants = new AppStepGrants(time) };   // §9/§10: the user's explicit "allow more in this app" (conversation only, never tasks)
         Broker.Completed += classicCareful.OnStepCompleted;
         FullControl = new VoxStride.Core.Policy.FullControl(time, Path.Combine(vxData, "full-control-log.jsonl"));
         LiveApprovals.FullControl = FullControl;
