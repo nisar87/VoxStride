@@ -5,6 +5,7 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 (UNIT, FIXTURE, WINDOWS, LIVE, VOICE END-TO-END, OWNER HARDWARE). Nothing here is claimed above the level stated.
 
 - Baseline: `main` 774ecef (v0.15.0), Windows CI 47245698407.
+- Pass 1 candidate: `main` b8fbecf, CI 47260215055 green (Windows build, tests, installer, clean install/uninstall, first-run UIA); test installer = CI artifact `VoxStride-Setup-x64` (not a release).
 - Environment of this pass: Linux sandbox (Core + tests through the local xUnit shim); WPF/Windows code compiles only
   in Windows CI. No real Windows desktop, no microphone, no live provider calls were available here, so nothing below
   is WINDOWS, LIVE, VOICE or OWNER HARDWARE verified yet.
