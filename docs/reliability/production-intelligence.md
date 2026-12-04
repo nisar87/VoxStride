@@ -189,6 +189,12 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   contained un-owned windows, so an app's own Save As / Open dialog (owned by its main window) was never listed, and
   "save it as PNG" could press ctrl+s but never see the dialog. Fixed: visible, titled standard dialogs (#32770) owned
   by an app are listed too (other owned popups stay hidden; Run-box and typing refusals unchanged).
+- Next CI run (47379612302): the dialog was found and the file name typed, but `ui_invoke` on the dialog's Save button
+  hung ("the app stopped responding") and nothing was saved; the product reported that honestly (no false success).
+  The scripted plan now presses Enter in the file name box instead. Open item: find why UI Automation Invoke on a common
+  Save dialog's button blocks (likely the synchronous Invoke while the dialog runs its own modal save), so `ui_invoke`
+  can be used there too. Unrelated in the same run: `U11CMeasurementTests` enqueue p95 313 ms vs 250 ms target on the
+  shared runner (passed in earlier runs today; threshold not changed).
 - **Finding for the owner (decision needed):** in a conversation run the screenshot (and even `apps_list_windows`) is an
   untrusted read, so careful mode starts, and "allow more in this app" is refused in careful mode by design. So in the
   real product the grant never applies to capture → click/stroke work: every stroke of a drawing asks. Shown by
