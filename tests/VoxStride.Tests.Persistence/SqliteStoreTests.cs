@@ -73,14 +73,14 @@ public sealed class SqliteStoreTests : IDisposable
     [Fact]
     public async Task HistoryOmitsTranscriptUnlessRetentionEnabled()
     {
-        var cmd = new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), "organize my secret project folder", RunAuthority.HashTranscript("organize my secret project folder"), "en", [], DateTimeOffset.UtcNow, InputMode.Voice, "Claude", null);
-        var run = new RunRecord(Guid.NewGuid(), cmd, "Cloud", "Claude", "m", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, true, "Done.",
+        var cmd = new CommandEnvelope(Guid.NewGuid(), Guid.NewGuid(), "organize my secret project folder", RunAuthority.HashTranscript("organize my secret project folder"), "en", [], DateTimeOffset.UtcNow, InputMode.Voice, "OpenAI", null);
+        var run = new RunRecord(Guid.NewGuid(), cmd, "Cloud", "OpenAI", "m", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, true, "Done.",
             [new StepRecord("s1", "desktop_preview_organization", ToolOutcome.Success, true, "ok", 12)], 100, 20, new Dictionary<string, double> { ["t_ui_ack"] = 3 });
         await _s.SaveAsync(run, default);
         var h = Assert.Single(await _s.GetHistoryAsync(10, default));
         Assert.Null(h.Transcript);
         Assert.Single(h.Steps);
-        var (i, o) = await _s.GetUsageSinceAsync(DateTimeOffset.UtcNow.AddHours(-1), "Claude", default);
+        var (i, o) = await _s.GetUsageSinceAsync(DateTimeOffset.UtcNow.AddHours(-1), "OpenAI", default);
         Assert.Equal(100, i); Assert.Equal(20, o);
 
         _s.RetainTranscripts = true;

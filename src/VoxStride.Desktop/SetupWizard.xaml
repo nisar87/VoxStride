@@ -50,7 +50,6 @@
                     <TextBlock Text="Provider" FontWeight="SemiBold" Margin="0,4,0,4" />
                     <ComboBox x:Name="ProviderBox" Width="280" HorizontalAlignment="Left" AutomationProperties.Name="Provider" SelectionChanged="ProviderBox_Changed">
                         <ComboBoxItem Content="Skip for now (local commands only)" Tag="" IsSelected="True" />
-                        <ComboBoxItem Content="Claude (Anthropic)" Tag="Claude" />
                         <ComboBoxItem Content="Gemini (Google)" Tag="Gemini" />
                         <ComboBoxItem Content="OpenAI" Tag="OpenAI" />
                     </ComboBox>

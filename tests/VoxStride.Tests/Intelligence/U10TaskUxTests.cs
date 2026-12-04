@@ -228,7 +228,7 @@ public sealed class U10TaskUxTests : IDisposable
         inner.Release(null);
         await waiting;
         seen.Clear();
-        ledger.RecordReported("classic", "Claude", "m", 10, 5, UsageModality.Text);
+        ledger.RecordReported("classic", "Unpriced", "m", 10, 5, UsageModality.Text);
         Assert.True(seen.SequenceEqual([TaskCenterArea.Usage]));
         seen.Clear();
         library.SetSettings(new WorkflowSettings(true));
@@ -474,15 +474,15 @@ public sealed class U10TaskUxTests : IDisposable
         var ledger = new UsageLedger(_time, () => new BudgetLimits(0, 0), prices);
         var t = Queue("summarize the inbox");
         var owner = "task:" + t.Id.ToString("N");
-        ledger.RecordReported("classic", "Claude", "claude-x", 1000, 500, UsageModality.Text);
+        ledger.RecordReported("classic", "Unpriced", "x-model", 1000, 500, UsageModality.Text);
         using (var res = ledger.TryReserve("OpenAI", "gpt-test", Guid.NewGuid(), owner, 100, out _)) res!.Commit(1_000_000, 0, 100, "task");
         ledger.RecordReported("classic", "Ollama", "qwen3:8b", 50, 50, UsageModality.Text);
         using var center = Center(usage: ledger);
         var u = center.Usage();
-        Assert.Contains(u.Session, l => l.Provider == "Claude" && l.Cost == UsageDashboard.Unknown && l.Tokens == 1500);
+        Assert.Contains(u.Session, l => l.Provider == "Unpriced" && l.Cost == UsageDashboard.Unknown && l.Tokens == 1500);
         Assert.Contains(u.Session, l => l.Provider == "OpenAI" && l.Cost.StartsWith("1 USD", StringComparison.Ordinal));
         Assert.Contains(u.Session, l => l.Provider == "Ollama" && l.Cost.StartsWith("free", StringComparison.Ordinal));
-        Assert.Contains(u.Today, l => l.Provider == "Claude" && l.Tokens == 1500 && l.Cost == UsageDashboard.Unknown);
+        Assert.Contains(u.Today, l => l.Provider == "Unpriced" && l.Tokens == 1500 && l.Cost == UsageDashboard.Unknown);
         var task = Assert.Single(u.ByTask);
         Assert.Equal("Task: summarize the inbox", task.Scope);
         Assert.Equal(1_000_000, task.Tokens);
@@ -521,10 +521,9 @@ public sealed class U10TaskUxTests : IDisposable
         {
             [ProviderKind.Gemini] = ["aistudio.google.com", "ai.google.dev"],
             [ProviderKind.OpenAI] = ["platform.openai.com", "developers.openai.com"],
-            [ProviderKind.Claude] = ["platform.claude.com"],
             [ProviderKind.Ollama] = ["ollama.com"],
         };
-        Assert.Equal(4, ProviderGuide.All.Count);
+        Assert.Equal(3, ProviderGuide.All.Count);
         foreach (var g in ProviderGuide.All)
         {
             foreach (var url in new[] { g.KeyUrl, g.BillingUrl, g.LimitsUrl, g.UsageUrl, g.DocsUrl }.Where(u => u.Length > 0))

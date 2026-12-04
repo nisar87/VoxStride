@@ -8,7 +8,7 @@ Full contract: [docs/VoxStride_Master_Implementation_Plan.md](docs/VoxStride_Mas
 - Full control (owner decision 2026-12-04, ADR-0015): only the owner turns it on, after a warning, for 5 min–8 h; it is never saved. While on, approvals for runs started by the user's own words are answered automatically and logged (Full control log). Still asked even then: anything after untrusted content was read, payments/purchases/transfers, permanent deletion; no user words = read-only.
 - Every OS effect goes through `ToolBroker` (auth generation → schema → allowed tool → risk → validation → approval → journal → recheck → execute → verify → journal). Models never authorize anything.
 - No arbitrary shell, PowerShell, registry writes, process killing, unrestricted HTTP or script execution tools.
-- Deterministic local paths first (`IntentRouter`); cloud reasoning only when needed. Claude, Gemini and OpenAI are interchangeable through `IReasoningProvider`.
+- Deterministic local paths first (`IntentRouter`); cloud reasoning only when needed. Gemini, OpenAI and offline Ollama are interchangeable through `IReasoningProvider` (the Claude provider was removed 2026-12-04, owner request).
 - Never claim success without independent verification. Report partial/unverified honestly.
 - Never commit secrets, personal data, audio, screenshots or real-user files. Tests use temp/synthetic fixtures only.
 - Mark features implemented / verified / partial / not started with evidence. Never report unexecuted tests as passes.

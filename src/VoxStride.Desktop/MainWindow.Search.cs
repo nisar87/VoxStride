@@ -22,7 +22,7 @@ public partial class MainWindow
         new("3D preview, colours and your own avatar", Pages.Studio, "3d cinematic preview rotate zoom colour color hair eyes outfit photo palette import vrm avatar model custom create companion"),
         new("Companion size and fade", Pages.Studio, "size scale opacity fade transparency desktop position"),
         new("Voice and personality of the character", Pages.Studio, "voice personality natural human tone"),
-        new("AI provider, models and API keys", Pages.Providers, "ai provider model claude gemini openai ollama api key backup usage budget cost"),
+        new("AI provider, models and API keys", Pages.Providers, "ai provider model gemini openai ollama api key backup usage budget cost"),
         new("Microphone, speech recognition and wake word", Pages.Voice, "microphone mic speech recognition wake word hey voxstride sensitivity dictation engine cloud speech"),
         new("Live conversation and interruptions", Pages.Voice, "live conversation gemini headset speakers interrupt barge idle minutes listening"),
         new("History and undo", Pages.History, "history activity undo runs diagnostics report log"),

@@ -2,7 +2,9 @@ using System.Text.Json.Nodes;
 
 namespace VoxStride.Contracts;
 
-public enum ProviderKind { Claude, OpenAI, Gemini, Ollama }
+/// <summary>The reasoning providers. The numbers are kept from before the Claude provider was removed (owner request
+/// 2026-12-04), so stored values keep their meaning.</summary>
+public enum ProviderKind { OpenAI = 1, Gemini = 2, Ollama = 3 }
 
 public enum ProviderErrorKind { Unauthorized, RateLimited, Timeout, Disconnected, InvalidRequest, Refused, Server, UnsupportedModel, BudgetExceeded, Unknown }
 
@@ -35,7 +37,7 @@ public sealed record ToolCallOutput(string CallId, string Name, JsonObject Resul
 
 /// <summary>
 /// A single provider conversation. Adapters keep the provider-native history internally so vendor continuation
-/// data (Claude content blocks, OpenAI output items, Gemini thought signatures) is replayed exactly.
+/// data (OpenAI output items, Gemini thought signatures) is replayed exactly.
 /// Raw histories are never combined across providers.
 /// </summary>
 public interface IProviderConversation

@@ -111,7 +111,7 @@ public partial class MainWindow : Window
         WelcomePanel.Visibility = Visibility.Collapsed;
         _vm.AddActivity(mic ? "Microphone enabled. Say \"Hey VoxStride\" or press Ctrl+Alt+V." : "Typed-only mode. You can enable the microphone under Privacy.");
         if (mic) _ = _app.Host!.StartWakeAsync();
-        if (s.ActiveProvider is null) _vm.AddActivity("Tip: add a Claude, Gemini or OpenAI key under Reasoning providers for writing, browsing and open-ended tasks.");
+        if (s.ActiveProvider is null) _vm.AddActivity("Tip: add a Gemini or OpenAI key under Reasoning providers for writing, browsing and open-ended tasks.");
         LoadSettingsIntoUi();
     }
 
@@ -238,7 +238,7 @@ public partial class MainWindow : Window
         FillVoiceList(hasGemini, hasOpenAi);
         EngineInfo.Text = $"Currently using: {_app.Host.SpeechEngineLabel}. " + (_app.Host.UsingBasicEngine
             ? (!hasOpenAi && !hasGemini
-                ? "The offline Windows engine works without a key but is weak with accents. For accurate recognition of your accent and mixed Urdu/English, add an OpenAI or Gemini key under Reasoning providers and tick cloud speech above. (A Claude key can't transcribe audio.)"
+                ? "The offline Windows engine works without a key but is weak with accents. For accurate recognition of your accent and mixed Urdu/English, add an OpenAI or Gemini key under Reasoning providers and tick cloud speech above."
                 : "Tick \"Use cloud speech recognition\" above for much better accuracy with accents.")
             : "Your voice is sent for transcription only while you're giving an instruction.");
         AutoUpdateBox.IsChecked = s.AutoCheckUpdates;
@@ -291,12 +291,12 @@ public partial class MainWindow : Window
     private void BuildProviderCards()
     {
         ProviderCards.Items.Clear();
-        foreach (var kind in new[] { ProviderKind.Claude, ProviderKind.Gemini, ProviderKind.OpenAI, ProviderKind.Ollama })
+        foreach (var kind in new[] { ProviderKind.Gemini, ProviderKind.OpenAI, ProviderKind.Ollama })
         {
             var local = kind == ProviderKind.Ollama;
             var hasKey = _app.Host!.Secrets.Load(ProviderSelector.SecretName(kind)) is { Length: > 0 };
             var panel = new StackPanel();
-            panel.Children.Add(new TextBlock { Text = kind switch { ProviderKind.Claude => "Claude", ProviderKind.Gemini => "Gemini", ProviderKind.Ollama => "Offline AI (Ollama, on this PC)", _ => "OpenAI" }, FontWeight = FontWeights.SemiBold, FontSize = 15 });
+            panel.Children.Add(new TextBlock { Text = kind switch { ProviderKind.Gemini => "Gemini", ProviderKind.Ollama => "Offline AI (Ollama, on this PC)", _ => "OpenAI" }, FontWeight = FontWeights.SemiBold, FontSize = 15 });
             if (local) panel.Children.Add(new TextBlock { Text = "Runs a model on your own PC with Ollama (ollama.com) — nothing leaves your computer. Needs a strong graphics card (8 GB+ video memory) to be quick. Download a model first, e.g. \"ollama pull qwen3:8b\". Real-time conversation still needs Gemini; offline uses the classic voice mode.", TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Caption"), Margin = new Thickness(0, 2, 0, 4) });
             var status = new TextBlock { Text = local ? (hasKey ? "Offline AI is set up" : "Not set up") : hasKey ? "Key saved in Credential Manager" : "No key saved", Style = (Style)FindResource("Caption"), Margin = new Thickness(0, 2, 0, 8) };
             panel.Children.Add(status);
@@ -378,7 +378,7 @@ public partial class MainWindow : Window
     private async Task RefreshUsageAsync()
     {
         var sb = new StringBuilder("Today's provider-reported usage: ");
-        foreach (var k in new[] { ProviderKind.Claude, ProviderKind.Gemini, ProviderKind.OpenAI, ProviderKind.Ollama })
+        foreach (var k in new[] { ProviderKind.Gemini, ProviderKind.OpenAI, ProviderKind.Ollama })
         {
             var (i, o) = await _app.Host!.Store.GetUsageSinceAsync(VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System), k.ToString(), CancellationToken.None);
             sb.Append(CultureInfo.InvariantCulture, $"{k} {i:N0} in / {o:N0} out   ");

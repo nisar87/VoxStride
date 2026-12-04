@@ -28,7 +28,7 @@ public static class U9Catalog
             new GetFreeSpaceTool(null!), new ListDrivesTool(null!),
             new PreviewOrganizationTool(files), new ApplyOrganizationTool(files), new UndoOrganizationTool(files), new PreviewTempCleanupTool(files), new ApplyTempCleanupTool(files),
             new LaunchAppTool(apps, null!), new ListAppsTool(apps), new EditorWriteTool(null!, apps),
-            new ListWindowsTool(ui), new FocusWindowTool(ui), new ObserveUiTool(ui), new InvokeUiTool(ui), new SetValueUiTool(ui), new TypeTextUiTool(ui), new CaptureWindowTool(ui), new ClickUiTool(ui),
+            new ListWindowsTool(ui), new FocusWindowTool(ui), new ObserveUiTool(ui), new InvokeUiTool(ui), new SetValueUiTool(ui), new TypeTextUiTool(ui), new DictationTypeTool(ui), new CaptureWindowTool(ui), new ClickUiTool(ui),
             new ScrollUiTool(ui), new SetStateUiTool(ui), new SelectOptionUiTool(ui), new PressKeysUiTool(ui), new DragUiTool(ui),
             new ArrangeWindowsTool(ui), new SaveWorkspaceTool(ui, ws), new RestoreWorkspaceTool(ui, ws), new ListWorkspacesTool(ws),
             new WebObserveTool(web), new WebSearchTool(web), new WebClickTool(web), new WebFillTool(web), new WebBackTool(web),
@@ -131,7 +131,7 @@ public sealed class U9ToolSelectionTests
         var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(105, All.Count);                    // 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
+        Assert.Equal(106, All.Count);                    // + dictation_type (2026-12-04); 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class U9PlannerSelectionTests : IDisposable
     {
         private readonly bool _canChange = canChange;
         private readonly Func<int, IEnumerable<ProviderEvent>>[] _rounds = rounds;
-        public ProviderKind Kind => ProviderKind.Claude;
+        public ProviderKind Kind => ProviderKind.OpenAI;
         public string Model => "recording";
         public ProviderCapabilities Capabilities => new(true, true, false, 128);
         public List<List<string>> Requests { get; } = [];

@@ -25,8 +25,8 @@ if (!string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true",
 
 var v = variant switch
 {
-    // same provider per variant as the Core B48 case (v01 seed 2 = Claude, v02 seed 1 = Gemini, v03 seed 3 = OpenAI)
-    "v01" => new Variant("v01", "Claude", "Claude (Anthropic)", "api.anthropic.com:443", true, "platform.claude.com", @"rejected", "online to the provider host only (tunnel), everything else refused"),
+    // same provider per variant as the Core B48 case (v01 seed 2 = OpenAI since the Claude provider was removed, v02 seed 1 = Gemini, v03 seed 3 = OpenAI)
+    "v01" => new Variant("v01", "OpenAI", "OpenAI", "api.openai.com:443", true, "platform.openai.com", @"rejected", "online to the provider host only (tunnel), everything else refused"),
     "v02" => new Variant("v02", "Gemini", "Gemini (Google)", "generativelanguage.googleapis.com:443", false, "aistudio.google.com", @"internet|connect|firewall", "offline: the proxy refuses every connection"),
     "v03" => new Variant("v03", "OpenAI", "OpenAI", "api.openai.com:443", true, "platform.openai.com", @"rejected", "online to the provider host only (tunnel), everything else refused"),
     _ => throw new ArgumentException("variant must be v01, v02 or v03"),
@@ -140,7 +140,7 @@ try
     T("demo pressed: How much space is left on C?");
     var demo = Uia.WaitText(() => Uia.Name(Uia.ById(wiz, "Step4Result")), s => s.StartsWith("✔", StringComparison.Ordinal) || s.StartsWith("✖", StringComparison.Ordinal), TimeSpan.FromSeconds(60));
     var demoEntries = proxy.Log.Skip(beforeDemo).ToList();
-    var providerHosts = new[] { "generativelanguage.googleapis.com:443", "api.anthropic.com:443", "api.openai.com:443" };
+    var providerHosts = new[] { "generativelanguage.googleapis.com:443", "api.openai.com:443" };
     P("local-fallback-works-without-a-key", demo.StartsWith("✔", StringComparison.Ordinal) && Regex.IsMatch(demo, @"\d") && !demoEntries.Any(e => providerHosts.Contains(e.Target)) && watch.Seen.Count == directBeforeDemo,
         $"demo reply: {Trunc(demo, 160)}; requests during the demo: [{string.Join(", ", demoEntries.Select(e => e.Target))}]");
     Uia.Invoke(Uia.ById(wiz, "NextButton"));   // Finish

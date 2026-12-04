@@ -25,7 +25,6 @@ public sealed class AppSettings
     public ProviderKind? FallbackProvider { get; set; }
     public Dictionary<ProviderKind, string> Models { get; set; } = new()
     {
-        [ProviderKind.Claude] = ProviderFactory.DefaultModel(ProviderKind.Claude),
         [ProviderKind.OpenAI] = ProviderFactory.DefaultModel(ProviderKind.OpenAI),
         [ProviderKind.Gemini] = ProviderFactory.DefaultModel(ProviderKind.Gemini),
     };
@@ -183,7 +182,7 @@ public sealed class AppSettings
         {
             if (File.Exists(FilePath))
             {
-                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+                var loaded = JsonSerializer.Deserialize<AppSettings>(WithoutRemovedProviders(File.ReadAllText(FilePath)), Json) ?? new AppSettings();
                 if (loaded.SpeechEngine == SpeechEngine.WindowsOnline) loaded.SpeechEngine = SpeechEngine.Auto;
                 if (loaded.CharacterMode != "interactive") loaded.CharacterMode = "classic";   // only Classic and Interactive 3D are offered now
                 loaded._saved = loaded.Snapshot();
@@ -194,6 +193,22 @@ public sealed class AppSettings
         var fresh = new AppSettings();
         fresh._saved = fresh.Snapshot();
         return fresh;
+    }
+
+    /// <summary>
+    /// The Claude provider was removed (owner request 2026-12-04). A settings file that still names it would no longer
+    /// load (and every setting would fall back to defaults), so its entries are dropped first: the active or fallback
+    /// provider "Claude" becomes none, and its model entry goes. Everything else is kept exactly.
+    /// </summary>
+    public static string WithoutRemovedProviders(string json)
+    {
+        if (!json.Contains("\"Claude\"", StringComparison.Ordinal)) return json;
+        if (System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject o) return json;
+        foreach (var k in new[] { nameof(ActiveProvider), nameof(FallbackProvider) })
+            if (o[k] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var p) && p == "Claude") o[k] = null;
+        if (o[nameof(Models)] is System.Text.Json.Nodes.JsonObject m) m.Remove("Claude");
+        Log.Info("app", "settings: the removed Claude provider was dropped from the saved settings");
+        return o.ToJsonString();
     }
 
     private Dictionary<string, string> _saved = new();

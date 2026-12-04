@@ -345,19 +345,18 @@
             <ScrollViewer x:Name="ProvidersPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="640" HorizontalAlignment="Left">
                     <TextBlock Text="AI models &amp; providers" Style="{StaticResource PageTitle}" />
-                    <TextBlock Text="Live conversation uses Gemini Live (Gemini key). Claude, OpenAI, Gemini and offline Ollama power typed and classic voice tasks." Style="{StaticResource PageSubtitle}" />
+                    <TextBlock Text="Live conversation uses Gemini Live (Gemini key). OpenAI, Gemini and offline Ollama power typed and classic voice tasks." Style="{StaticResource PageSubtitle}" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,14"
                                Text="Bring your own API key. Keys are stored in Windows Credential Manager on this PC and never written to logs. API usage is billed by the provider separately from consumer subscriptions. Simple commands (drive space, opening apps, organizing, cleanup) run locally without any provider." />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Which AI does what" Style="{StaticResource CardTitle}" />
-                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Text="• Live conversation with the character: Gemini Live only (needs a Gemini key).&#x0a;• Typed commands and classic voice mode: Claude, Gemini, OpenAI or offline Ollama, whichever is active below.&#x0a;• Simple commands (drive space, opening apps, organizing) run locally with no AI at all." />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Text="• Live conversation with the character: Gemini Live only (needs a Gemini key).&#x0a;• Typed commands and classic voice mode: Gemini, OpenAI or offline Ollama, whichever is active below.&#x0a;• Simple commands (drive space, opening apps, organizing) run locally with no AI at all." />
                         </StackPanel>
                     </Border>
                     <TextBlock Text="Active provider" FontWeight="SemiBold" />
                     <ComboBox x:Name="ActiveProviderBox" AutomationProperties.Name="Active provider" Margin="0,4,0,16" SelectionChanged="ActiveProvider_Changed" Width="260" HorizontalAlignment="Left">
                         <ComboBoxItem Content="None (local commands only)" Tag="" />
-                        <ComboBoxItem Content="Claude (Anthropic)" Tag="Claude" />
                         <ComboBoxItem Content="Gemini (Google)" Tag="Gemini" />
                         <ComboBoxItem Content="OpenAI" Tag="OpenAI" />
                         <ComboBoxItem Content="Offline AI (Ollama on this PC)" Tag="Ollama" />
@@ -365,7 +364,6 @@
                     <TextBlock Text="Backup provider (used if the active one is down before anything was done)" FontWeight="SemiBold" />
                     <ComboBox x:Name="FallbackProviderBox" AutomationProperties.Name="Backup provider" Margin="0,4,0,16" SelectionChanged="FallbackProvider_Changed" Width="260" HorizontalAlignment="Left">
                         <ComboBoxItem Content="None" Tag="" />
-                        <ComboBoxItem Content="Claude (Anthropic)" Tag="Claude" />
                         <ComboBoxItem Content="Gemini (Google)" Tag="Gemini" />
                         <ComboBoxItem Content="OpenAI" Tag="OpenAI" />
                         <ComboBoxItem Content="Offline AI (Ollama on this PC)" Tag="Ollama" />
@@ -598,7 +596,7 @@
                         <Button Content="Clear history and undo data" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Click="ClearAll_Click" />
                     </StackPanel>
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,14,0,0"
-                               Text="Provider data policies: Anthropic — anthropic.com/legal/privacy · Google — ai.google.dev/gemini-api/terms · OpenAI — openai.com/policies/api-data-usage-policies" />
+                               Text="Provider data policies: Google — ai.google.dev/gemini-api/terms · OpenAI — openai.com/policies/api-data-usage-policies" />
                 </StackPanel>
             </ScrollViewer>
 

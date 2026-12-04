@@ -25,13 +25,13 @@ public sealed class U9UsageTests : IDisposable
         var granted = new System.Collections.Concurrent.ConcurrentBag<Reservation>();
         await Task.WhenAll(Enumerable.Range(0, 64).Select(i => Task.Run(() =>
         {
-            if (l.TryReserve("Claude", "m", Guid.NewGuid(), null, 700, out _) is { } r) granted.Add(r);
+            if (l.TryReserve("OpenAI", "m", Guid.NewGuid(), null, 700, out _) is { } r) granted.Add(r);
         })));
         Assert.Equal(14, granted.Count);                       // 14 × 700 = 9,800 ≤ 10,000; a 15th would pass the cap
-        Assert.Equal(9_800, l.Summary("Claude").Reserved);
+        Assert.Equal(9_800, l.Summary("OpenAI").Reserved);
         foreach (var r in granted) r.Dispose();                 // nothing sent: released, nothing counted
-        Assert.Equal(0, l.Summary("Claude").Reserved);
-        Assert.Equal(0, l.UsedToday("Claude"));
+        Assert.Equal(0, l.Summary("OpenAI").Reserved);
+        Assert.Equal(0, l.UsedToday("OpenAI"));
     }
 
     [Fact]
@@ -48,10 +48,10 @@ public sealed class U9UsageTests : IDisposable
     {
         var l = Ledger(daily: 0, perRun: 1_000, perOwner: 1_500);
         var run = Guid.NewGuid();
-        l.TryReserve("Claude", "m", run, "task:1", 800, out _)!.Commit(700, 100, 700, "task");
-        Assert.Null(l.TryReserve("Claude", "m", run, "task:1", 300, out var w1)); Assert.Equal("run_cap", w1);
-        l.TryReserve("Claude", "m", Guid.NewGuid(), "task:1", 600, out _)!.Commit(500, 100, 500, "task");
-        Assert.Null(l.TryReserve("Claude", "m", Guid.NewGuid(), "task:1", 200, out var w2)); Assert.Equal("owner_cap", w2);
+        l.TryReserve("OpenAI", "m", run, "task:1", 800, out _)!.Commit(700, 100, 700, "task");
+        Assert.Null(l.TryReserve("OpenAI", "m", run, "task:1", 300, out var w1)); Assert.Equal("run_cap", w1);
+        l.TryReserve("OpenAI", "m", Guid.NewGuid(), "task:1", 600, out _)!.Commit(500, 100, 500, "task");
+        Assert.Null(l.TryReserve("OpenAI", "m", Guid.NewGuid(), "task:1", 200, out var w2)); Assert.Equal("owner_cap", w2);
         Assert.Equal(1_400, l.OwnerTotal("task:1"));
     }
 
@@ -59,8 +59,8 @@ public sealed class U9UsageTests : IDisposable
     public void UnknownPriceIsShownAsUnknownAndNeverGuessed()
     {
         var l = Ledger(daily: 0);
-        l.TryReserve("Claude", "claude-sonnet-5-5", Guid.NewGuid(), null, 100, out _)!.Commit(90, 10, 90, "classic");
-        var s = l.Summary("Claude");
+        l.TryReserve("OpenAI", "claude-sonnet-5-5", Guid.NewGuid(), null, 100, out _)!.Commit(90, 10, 90, "classic");
+        var s = l.Summary("OpenAI");
         Assert.False(s.CostKnown);
         Assert.Contains("unknown", s.CostText);
         Assert.Null(Assert.Single(l.Records()).Cost);
@@ -185,10 +185,10 @@ public sealed class U9UsageTests : IDisposable
     {
         var l = Ledger(daily: 0, perRun: 1_000);
         var run = Guid.NewGuid();
-        l.TryReserve("Claude", "m", run, null, 900, out _)!.Commit(800, 100, 800, "classic");
-        Assert.Null(l.TryReserve("Claude", "m", run, null, 200, out _));
+        l.TryReserve("OpenAI", "m", run, null, 900, out _)!.Commit(800, 100, 800, "classic");
+        Assert.Null(l.TryReserve("OpenAI", "m", run, null, 200, out _));
         l.EndRun(run);
-        Assert.NotNull(l.TryReserve("Claude", "m", run, null, 200, out _));
+        Assert.NotNull(l.TryReserve("OpenAI", "m", run, null, 200, out _));
     }
 
     // ---------------- in the planner loop ----------------
@@ -210,7 +210,7 @@ public sealed class U9UsageTests : IDisposable
         var p = new RecordingProvider(true, _ => throw new InvalidOperationException("adapter bug"));
         var ledger = Ledger(daily: 0);
         try { await Make(p, ledger).RunAsync(Cmd("tell me a story"), CancellationToken.None); } catch (InvalidOperationException) { }
-        Assert.Equal(0, ledger.Summary("Claude").Reserved);
+        Assert.Equal(0, ledger.Summary("OpenAI").Reserved);
         Assert.False(Assert.Single(ledger.Records()).Reported);   // it had started: counted as an estimate
     }
 
@@ -241,7 +241,7 @@ public sealed class U9UsageTests : IDisposable
         Assert.False(r.Success);
         Assert.Contains("usage limit", r.SpokenSummary);
         Assert.Empty(p.Requests);                                 // no network request at all
-        Assert.Equal(0, ledger.Summary("Claude").Reserved);
+        Assert.Equal(0, ledger.Summary("OpenAI").Reserved);
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public sealed class U9UsageTests : IDisposable
         Assert.Equal(220 + 22, recs.Sum(x => x.Total));          // the scripted provider's reported 100+10 and 120+12
         Assert.All(recs, x => Assert.True(x.EstimatedInput > 0));
         Assert.Equal(242, ledger.OwnerTotal("task:abc"));
-        Assert.Equal(0, ledger.Summary("Claude").Reserved);
+        Assert.Equal(0, ledger.Summary("OpenAI").Reserved);
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class U9UsageTests : IDisposable
         Assert.Single(p.Requests);
         Assert.Contains("busy", r.SpokenSummary);
         Assert.Empty(ledger.Records());                           // refused before processing: nothing counted
-        Assert.Equal(0, ledger.Summary("Claude").Reserved);
+        Assert.Equal(0, ledger.Summary("OpenAI").Reserved);
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public sealed class U9UsageTests : IDisposable
         cts.Cancel();
         var r = await run.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(r.Success);
-        Assert.Equal(0, ledger.Summary("Claude").Reserved);
+        Assert.Equal(0, ledger.Summary("OpenAI").Reserved);
         var rec = Assert.Single(ledger.Records());
         Assert.False(rec.Reported);                              // the request went out; the provider never reported: estimate
         gate.SetResult();
@@ -295,7 +295,7 @@ public sealed class U9UsageTests : IDisposable
     private sealed class SlowProvider(Task gate) : IReasoningProvider
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public ProviderKind Kind => ProviderKind.Claude;
+        public ProviderKind Kind => ProviderKind.OpenAI;
         public string Model => "slow";
         public ProviderCapabilities Capabilities => new(true, true, false, 64);
         public IProviderConversation StartConversation(string s, IReadOnlyList<ToolDefinition> t) => new Conv(this, gate);

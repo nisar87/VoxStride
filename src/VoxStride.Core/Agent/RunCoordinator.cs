@@ -234,7 +234,7 @@ public sealed class RunCoordinator(
                 default:
                     if (provider is null)
                     {
-                        summary = "I'd love to help with that, but I need an AI key for it. Add a Claude, Gemini or OpenAI key in Settings. Things like checking disk space, opening apps and tidying your desktop already work without one.";
+                        summary = "I'd love to help with that, but I need an AI key for it. Add a Gemini or OpenAI key in Settings. Things like checking disk space, opening apps and tidying your desktop already work without one.";
                         success = false;
                         events.Publish(auth.RunId, AgentState.Failed, "no-provider", summary, canCancel: false);
                     }

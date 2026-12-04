@@ -31,29 +31,6 @@ public static class Fixtures
     public static readonly ToolDefinition FreeSpace = new("system_get_free_space", "Read free space",
         Schema.Object(("driveLetter", Schema.Str("Drive", "^[A-Za-z]$", 1), true)), RiskTier.Read, false);
 
-    public static string Claude(bool complete = true, string argsA = "{\"driveL", string argsB = "etter\": \"C\"}") =>
-        "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":120,\"output_tokens\":1}}}\n\n" +
-        "event: ping\ndata: {\"type\":\"ping\"}\n\n" +
-        "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n" +
-        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Checking C.\"}}\n\n" +
-        "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n" +
-        "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"system_get_free_space\",\"input\":{}}}\n\n" +
-        $"event: content_block_delta\ndata: {{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{{\"type\":\"input_json_delta\",\"partial_json\":{JsonValue.Create(argsA)!.ToJsonString()}}}}}\n\n" +
-        $"event: content_block_delta\ndata: {{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{{\"type\":\"input_json_delta\",\"partial_json\":{JsonValue.Create(argsB)!.ToJsonString()}}}}}\n\n" +
-        "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\n" +
-        (complete
-            ? "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":42}}\n\n" +
-              "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-            : "");
-
-    public static string ClaudeText(string text) =>
-        "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":200}}}\n\n" +
-        "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n" +
-        $"event: content_block_delta\ndata: {{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{{\"type\":\"text_delta\",\"text\":{JsonValue.Create(text)!.ToJsonString()}}}}}\n\n" +
-        "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n" +
-        "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":10}}\n\n" +
-        "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
-
     public static string OpenAI(bool complete = true) =>
         "event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":0}\n\n" +
         "event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"reasoning\",\"id\":\"rs_1\",\"summary\":[]}}\n\n" +
@@ -81,8 +58,8 @@ public static class Fixtures
     public static IReasoningProvider Make(ProviderKind kind, FixtureHandler h) =>
         ProviderFactory.Create(new ProviderSettings(kind, ProviderFactory.DefaultModel(kind), "test-key-not-real"), h);
 
-    public static string ToolCallSse(ProviderKind k) => k switch { ProviderKind.Claude => Claude(), ProviderKind.OpenAI => OpenAI(), _ => Gemini() };
-    public static string TextSse(ProviderKind k, string t) => k switch { ProviderKind.Claude => ClaudeText(t), ProviderKind.OpenAI => OpenAIText(t), _ => GeminiText(t) };
+    public static string ToolCallSse(ProviderKind k) => k switch { ProviderKind.OpenAI => OpenAI(), _ => Gemini() };
+    public static string TextSse(ProviderKind k, string t) => k switch { ProviderKind.OpenAI => OpenAIText(t), _ => GeminiText(t) };
 
     public static async Task<List<ProviderEvent>> Collect(IProviderConversation c)
     {
@@ -95,7 +72,6 @@ public static class Fixtures
 public sealed class ProviderContractTests
 {
     [Theory]
-    [InlineData(ProviderKind.Claude)]
     [InlineData(ProviderKind.OpenAI)]
     [InlineData(ProviderKind.Gemini)]
     public async Task P01_AllProvidersYieldTheSameCanonicalToolCall(ProviderKind kind)
@@ -114,12 +90,11 @@ public sealed class ProviderContractTests
     }
 
     [Theory]
-    [InlineData(ProviderKind.Claude)]
     [InlineData(ProviderKind.OpenAI)]
     [InlineData(ProviderKind.Gemini)]
     public async Task L02_TruncatedStreamYieldsNoToolCall(ProviderKind kind)
     {
-        var sse = kind switch { ProviderKind.Claude => Fixtures.Claude(complete: false), ProviderKind.OpenAI => Fixtures.OpenAI(complete: false), _ => Fixtures.Gemini(complete: false) };
+        var sse = kind switch { ProviderKind.OpenAI => Fixtures.OpenAI(complete: false), _ => Fixtures.Gemini(complete: false) };
         var conv = Fixtures.Make(kind, new FixtureHandler(FixtureHandler.Sse(sse))).StartConversation("sys", [Fixtures.FreeSpace]);
         conv.AddUserText("x");
         var events = await Fixtures.Collect(conv);
@@ -128,10 +103,8 @@ public sealed class ProviderContractTests
     }
 
     [Theory]
-    [InlineData(ProviderKind.Claude, HttpStatusCode.Unauthorized, ProviderErrorKind.Unauthorized)]
     [InlineData(ProviderKind.OpenAI, HttpStatusCode.TooManyRequests, ProviderErrorKind.RateLimited)]
     [InlineData(ProviderKind.Gemini, HttpStatusCode.NotFound, ProviderErrorKind.UnsupportedModel)]
-    [InlineData(ProviderKind.Claude, HttpStatusCode.InternalServerError, ProviderErrorKind.Server)]
     [InlineData(ProviderKind.OpenAI, HttpStatusCode.BadRequest, ProviderErrorKind.InvalidRequest)]
     public async Task P02_HttpErrorsMapToActionableKinds(ProviderKind kind, HttpStatusCode code, ProviderErrorKind expected)
     {
@@ -142,27 +115,6 @@ public sealed class ProviderContractTests
         var err = Assert.IsType<ProviderErrorEvent>(ev);
         Assert.Equal(expected, err.Kind);
         Assert.Equal("nope", err.Message);
-    }
-
-    [Fact]
-    public async Task Claude_ContinuationSendsToolUseAndToolResultWithMatchingIds()
-    {
-        var h = new FixtureHandler(FixtureHandler.Sse(Fixtures.Claude()), FixtureHandler.Sse(Fixtures.ClaudeText("C has 100 GB free.")));
-        var conv = Fixtures.Make(ProviderKind.Claude, h).StartConversation("sys", [Fixtures.FreeSpace]);
-        conv.AddUserText("space on C?");
-        await Fixtures.Collect(conv);
-        conv.AddToolResults([new ToolCallOutput("toolu_01", "system_get_free_space", new JsonObject { ["outcome"] = "success" }, false)]);
-        var second = await Fixtures.Collect(conv);
-        Assert.Equal("C has 100 GB free.", string.Concat(second.OfType<TextDeltaEvent>().Select(t => t.Text)));
-        var body = JsonNode.Parse(h.Requests[1].Body)!;
-        var msgs = body["messages"]!.AsArray();
-        Assert.Equal("assistant", msgs[1]!["role"]!.GetValue<string>());
-        Assert.Equal("toolu_01", msgs[1]!["content"]![1]!["id"]!.GetValue<string>());
-        Assert.Equal("C", msgs[1]!["content"]![1]!["input"]!["driveLetter"]!.GetValue<string>());
-        Assert.Equal("toolu_01", msgs[2]!["content"]![0]!["tool_use_id"]!.GetValue<string>());
-        Assert.Equal("test-key-not-real", h.Requests[0].Req.Headers.GetValues("x-api-key").Single());
-        Assert.Equal(ClaudeProvider.ApiVersion, h.Requests[0].Req.Headers.GetValues("anthropic-version").Single());
-        Assert.DoesNotContain("test-key-not-real", h.Requests[0].Body);
     }
 
     [Fact]
@@ -224,17 +176,6 @@ public sealed class ProviderContractTests
     }
 
     [Fact]
-    public async Task FragmentedInvalidJsonArgumentsAreDeliveredRawAndRejectedLocally()
-    {
-        var h = new FixtureHandler(FixtureHandler.Sse(Fixtures.Claude(argsA: "{\"driveLetter\": \"C", argsB: "")));
-        var conv = Fixtures.Make(ProviderKind.Claude, h).StartConversation("sys", [Fixtures.FreeSpace]);
-        conv.AddUserText("x");
-        var call = (await Fixtures.Collect(conv)).OfType<ToolCallCompletedEvent>().Single();
-        Assert.False(SchemaValidator.TryParseArguments(call.RawArguments, out _, out var err));
-        Assert.Contains("malformed", err);
-    }
-
-    [Fact]
     public async Task SseReaderHandlesCommentsMultilineDataAndCrLf()
     {
         var raw = ": keepalive\r\nevent: x\r\ndata: line1\r\ndata: line2\r\n\r\ndata: tail";
@@ -247,7 +188,6 @@ public sealed class ProviderContractTests
     }
 
     [Theory]
-    [InlineData(ProviderKind.Claude, "v1/models/claude-sonnet-5-5")]
     [InlineData(ProviderKind.OpenAI, "v1/models/gpt-6.1-terra")]
     [InlineData(ProviderKind.Gemini, "v1beta/models/gemini-3.8-flash")]
     public async Task KeyCheckUsesModelEndpointAndSendsNoUserData(ProviderKind kind, string path)
@@ -262,5 +202,5 @@ public sealed class ProviderContractTests
 
     [Fact]
     public void ProviderRefusesMissingKey() =>
-        Assert.Throws<ArgumentException>(() => ProviderFactory.Create(new ProviderSettings(ProviderKind.Claude, "m", "")));
+        Assert.Throws<ArgumentException>(() => ProviderFactory.Create(new ProviderSettings(ProviderKind.OpenAI, "m", "")));
 }

@@ -21,7 +21,7 @@ public sealed class CountingSelector(IReasoningProvider? p) : IProviderSelector
 public sealed class ScriptedProvider(params Func<int, IEnumerable<ProviderEvent>>[] rounds) : IReasoningProvider
 {
     internal readonly Func<int, IEnumerable<ProviderEvent>>[] Rounds = rounds;
-    public ProviderKind Kind => ProviderKind.Claude;
+    public ProviderKind Kind => ProviderKind.OpenAI;
     public string Model => "scripted";
     public ProviderCapabilities Capabilities => new(true, true, false, 64);
     public TimeSpan Delay { get; set; }

@@ -171,25 +171,6 @@ public sealed class ProviderImageTests
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3];
 
     [Fact]
-    public async Task ClaudeAttachesTheImageToTheToolResultTurn()
-    {
-        var h = new FixtureHandler(FixtureHandler.Sse(Fixtures.Claude()), FixtureHandler.Sse(Fixtures.ClaudeText("I see a dialog.")));
-        var conv = Fixtures.Make(ProviderKind.Claude, h).StartConversation("sys", [Fixtures.FreeSpace]);
-        conv.AddUserText("look");
-        await Fixtures.Collect(conv);
-        conv.AddToolResults([new ToolCallOutput("toolu_01", "system_get_free_space", new JsonObject { ["outcome"] = "success" }, false)]);
-        conv.AddUserImage(Png, "Screenshot (untrusted)");
-        await Fixtures.Collect(conv);
-        var msgs = JsonNode.Parse(h.Requests[1].Body)!["messages"]!.AsArray();
-        var last = msgs[^1]!;
-        Assert.Equal("user", last["role"]!.GetValue<string>());
-        var types = last["content"]!.AsArray().Select(c => c!["type"]!.GetValue<string>()).ToList();
-        Assert.True(types.SequenceEqual(["tool_result", "image", "text"]), string.Join(",", types));
-        Assert.Equal(Convert.ToBase64String(Png), last["content"]![1]!["source"]!["data"]!.GetValue<string>());
-        Assert.Equal(msgs.Count, msgs.Select(m => m!["role"]!.GetValue<string>()).Aggregate(new List<string>(), (l, r) => { if (l.Count == 0 || l[^1] != r) l.Add(r); return l; }).Count); // roles alternate
-    }
-
-    [Fact]
     public async Task OpenAISendsAnInputImageMessage()
     {
         var h = new FixtureHandler(FixtureHandler.Sse(Fixtures.OpenAIText("ok")));

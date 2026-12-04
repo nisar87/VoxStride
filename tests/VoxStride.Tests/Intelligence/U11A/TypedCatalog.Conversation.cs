@@ -275,7 +275,7 @@ public static partial class TypedCatalog
     private static CaseSetup ProviderSetup(CaseContext x)
     {
         var rig = x.Rig;
-        var kind = x.Case.Seed switch { 1 => ProviderKind.Gemini, 2 => ProviderKind.Claude, _ => ProviderKind.OpenAI };
+        var kind = x.Case.Seed switch { 1 => ProviderKind.Gemini, 2 => ProviderKind.OpenAI, _ => ProviderKind.OpenAI };
         var failure = x.Case.Seed switch { 1 => ProviderErrorKind.Disconnected, 2 => ProviderErrorKind.Unauthorized, _ => ProviderErrorKind.RateLimited };
         var shownText = new List<string>();
         rig.Providers.Provider = null;                                      // a clean installation: no AI key yet
@@ -305,7 +305,7 @@ public static partial class TypedCatalog
             {
                 var e = ProviderGuide.For(kind).ToString();
                 var official = System.Text.RegularExpressions.Regex.Matches(e, @"https://[^\s,)""]+").Select(m => m.Value).ToList();
-                var ok = official.Count > 0 && official.All(u => (kind switch { ProviderKind.Gemini => new[] { "google" }, ProviderKind.Claude => ["anthropic", "claude.com"], _ => ["openai"] }).Any(d => u.Contains(d, StringComparison.Ordinal)))
+                var ok = official.Count > 0 && official.All(u => (kind switch { ProviderKind.Gemini => new[] { "google" }, _ => ["openai"] }).Any(d => u.Contains(d, StringComparison.Ordinal)))
                     && ProviderGuide.LocalFallback.Length > 0;
                 return (ok, $"links: {string.Join(", ", official)}; local fallback explained: {ProviderGuide.LocalFallback.Length > 0}");
             })

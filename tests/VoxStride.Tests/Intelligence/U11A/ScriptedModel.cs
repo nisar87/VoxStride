@@ -41,7 +41,7 @@ public delegate PlanMove Plan(PlanTurn turn);
 public sealed class ScriptedModel : IReasoningProvider
 {
     private readonly List<(Func<string, bool> When, Plan Plan, string Name)> _plans = [];
-    public ProviderKind Kind => ProviderKind.Claude;
+    public ProviderKind Kind => ProviderKind.OpenAI;
     public string Model => "scripted-u11a";
     public ProviderCapabilities Capabilities => new(true, true, false, 128);
 
