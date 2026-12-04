@@ -763,7 +763,17 @@ public sealed class RunCoordinator(
         bool Counts(StepRecord s) => Unknown(s) ? !Replaced(s) : registry.TryGet(s.Tool, out var t) && t.Definition.Mutates;
         var mutating = steps.Where(Counts).ToList();
         if (steps.Count == 0) return (narrative.Length > 0, narrative.Length > 0 ? narrative : "Sorry, I didn't get an answer back. Could you try again?", inTok, outTok);
-        var mutatingOk = mutating.All(m => m.Outcome == ToolOutcome.Success && m.Verified);
+        // §9: inside another app, a key press or button press often can't be read back (ctrl+s, Enter in a Save dialog), but
+        // the file it produced can: such an attempted-but-unconfirmed input step counts as confirmed when a LATER
+        // files_check_saved confirmed the saved file from its own bytes and the whole assignment is finished. Failed steps
+        // and steps with an unknown outcome are never covered (Windows CI Paint run, 2026-12-04).
+        var lastFileCheck = steps.FindLastIndex(x => x.Tool == VoxStride.Core.Tools.SavedFileCheckTool.Name && x.Outcome == ToolOutcome.Success && x.Verified);
+        bool CoveredBySavedFile(StepRecord m) =>
+            lastFileCheck >= 0 && steps.IndexOf(m) < lastFileCheck && m.Outcome == ToolOutcome.Partial && !m.Verified && OutcomeCheckedInputs.Contains(m.Tool)
+            && taskLedger.Requirements.Any && taskLedger.UserSummary() is null;
+        var covered = mutating.Where(CoveredBySavedFile).ToList();
+        if (covered.Count > 0) Log.Info("run", $"run {runTag} {covered.Count} unconfirmed input step(s) ({string.Join(", ", covered.Select(c => c.Tool))}) confirmed by the saved-file check");
+        var mutatingOk = mutating.Except(covered).All(m => m.Outcome == ToolOutcome.Success && m.Verified);
         // P5: every step can succeed while the assignment is still incomplete (one DOCX for "separate PDFs"): not a success
         if (mutatingOk && taskLedger.UserSummary() is { } unfinished)
         {
@@ -784,6 +794,10 @@ public sealed class RunCoordinator(
         var local = string.Join(" ", steps.Where(s => Counts(s) || !Unknown(s) && s.Outcome != ToolOutcome.Success).Select(s => Annotate(s)));
         return (false, local.Length > 0 ? local : narrative, inTok, outTok);
     }
+
+    /// <summary>Input steps inside an app whose effect a later saved-file check can confirm.</summary>
+    private static readonly HashSet<string> OutcomeCheckedInputs = new(StringComparer.Ordinal)
+        { "ui_press_keys", "ui_invoke", "ui_click", "ui_type_text", "ui_set_value", "ui_drag_path", "ui_drag" };
 
     /// <summary>A step in the evidence summary: unconfirmed changes are named as such, never as done.</summary>
     private string Annotate(StepRecord s)

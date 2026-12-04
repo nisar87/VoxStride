@@ -200,6 +200,15 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   (WM_SETTEXT), which the common dialog doesn't notice (it listens for typing, CBN_EDITCHANGE), and the read-back
   wrongly confirmed "done". Fixed in the product: a text box in a standard dialog is cleared and then typed into.
   `DialogTextBoxTests` (UNIT).
+- Run 47384543500: **real Paint drew the house and saved the PNG end to end**: `files_check_saved` "Confirmed:
+  house-….png is saved as a PNG picture, 614×460, with something drawn in it"; the test's own decode counted 1654 drawn
+  pixels. The run still wasn't reported as done, because ctrl+s and Enter can't be read back. New rule (`RunCoordinator`):
+  an attempted-but-unconfirmed input step inside an app (keys, press, click, typing, drag/stroke) counts as confirmed only
+  when a LATER `files_check_saved` confirmed the file and the whole assignment is finished; failed or unknown-outcome
+  steps never. `SavedFileCoversInputStepsTests` (UNIT, through the AppHost-wired typed rig; the positive case fails
+  without the rule). Same run: `UiElementIdTests.IdsFromAnOlderObservationNeverAliasNewControls` timed out waiting for
+  its fixture (ran before the Paint test; its duration grew 6 → 10 → 28 → 37 s over today's runs): a pre-existing
+  readiness flake on a busy runner, left for a separate root-cause pass.
 - **Finding for the owner (decision needed):** in a conversation run the screenshot (and even `apps_list_windows`) is an
   untrusted read, so careful mode starts, and "allow more in this app" is refused in careful mode by design. So in the
   real product the grant never applies to capture → click/stroke work: every stroke of a drawing asks. Shown by
