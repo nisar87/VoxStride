@@ -59,9 +59,29 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 - Secret scan: red on history (fake key-like test literal in commit 7ad744d, confirmed with the pinned gitleaks). The
   owner approved an allowlist entry, but Claude is not permitted to change the scanner config; the owner adds it.
 
+## Pass 4 — §4 capability contract audit (and the §5 gaps it found)
+- `CapabilityContractTests` (UNIT, over every registered tool via `U9Catalog`, which is itself checked against AppHost):
+  schemas well-formed (object, typed properties, `required` names exist, enums non-empty/unique) — all 109 clean;
+  unique names and descriptions; risk tier matches "changes something" — clean; no outcome/error combination reports an
+  unverified change as done (`ExecutionStatuses.Classify`, exhaustive); every mutating tool either verifies independently
+  or is on a reviewed list of 21 tools whose Execute observes the result itself (a new unreviewed one fails the test);
+  every name in the background-task exclusion list is a real tool (a renamed tool would otherwise slip into tasks).
+- Companion menu ↔ conversation audit (source scan of the menu): every item is either reachable by conversation or
+  listed as deliberately UI-only with the reason (Full control: owner decision; unmute by voice: a muted mic can't hear;
+  hide: would hide its own controls; picture: needs a file picker). Findings fixed: **Bigger/Smaller** and
+  **Settings/Companions** had no conversational route → `companion_control` `bigger`, `smaller`, `open_settings`
+  (same code as the menu: `ApplyScale` with its limits, `ShowMain(Appearance)`; verified by the saved size / window
+  visible; "already as big as I can be" at the limit). Status reported `activeTasks` as a constant 0 → real count.
+  Still open: switching character by conversation (restarts the voice session from inside a tool call; planned).
+- §5 stop: in the live companion only the Stop hotkey stopped speech and running work; a spoken "stop" waited for the
+  model. Now a whole-utterance stop ("stop", "cancel", "be quiet", "ruko", "bas karo", "chup ho jao", Urdu script) runs
+  the hotkey's `Hush()` locally at once; the words still reach the assistant. One test for all routes (`StopPhrases`,
+  shared with classic mode); "stop the music", "bas stop pe utar do", "don't stop" are not stops. UNIT; WINDOWS/VOICE pending.
+- Local: 2300 passed, 0 failed.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
-- Not started: unfamiliar-app interaction with outcome checks (draw in Paint and save), scoped multi-step authorization,
+- Not started: character switching by conversation, unfamiliar-app interaction with outcome checks (draw in Paint and save), scoped multi-step authorization,
   recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), installer upgrade tests beyond
   CI's clean install/uninstall, provider comparison, competitor benchmark.

@@ -378,6 +378,8 @@ public sealed class ConversationCoordinator : IAsyncDisposable
     private static readonly HashSet<string> UrduStops = new(StringComparer.Ordinal)
     {
         "ruko", "ruk jao", "bas", "bas karo", "band karo", "رکو", "رک جاؤ", "بس", "بس کرو", "بند کرو",
+        // §5 (2026-12-04): "be quiet" forms; still whole-utterance only
+        "chup", "chup karo", "chup ho jao", "khamosh", "چپ", "چپ کرو", "خاموش",
     };
 
     private async Task StopRunAsync(string why)

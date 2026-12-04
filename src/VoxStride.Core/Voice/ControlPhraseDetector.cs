@@ -177,3 +177,24 @@ public sealed partial class ControlPhraseDetector(ControlPhraseOptions options)
     [GeneratedRegex(@"\b(proceed|execute|go ahead)$")]
     private static partial Regex TrailingPlainFinish();
 }
+
+/// <summary>
+/// §5 (2026-12-04): one test for "the user said stop" for every route. Classic mode used it only while a run was active;
+/// the live companion had only the Stop hotkey, so a spoken "stop" while a tool ran waited for the model. Whole utterance
+/// only ("stop the music" or "bas stop pe utar do" are requests, not a stop). Stopping only takes authority away.
+/// </summary>
+public static class StopPhrases
+{
+    private static readonly ControlPhraseDetector Detector = new(new ControlPhraseOptions());
+    private static readonly HashSet<string> English = new(StringComparer.Ordinal) { "stop talking", "stop it", "be quiet", "quiet", "shush", "please stop", "stop please", "okay stop", "ok stop" };
+
+    public static bool IsWholeStop(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (Detector.Classify(text) is { Kind: ControlKind.Stop or ControlKind.Cancel }) return true;
+        if (ConversationCoordinator.IsUrduStop(text)) return true;
+        var words = new string(text.Select(ch => char.IsLetter(ch) || char.IsWhiteSpace(ch) ? char.ToLowerInvariant(ch) : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w is not ("voxstride" or "vox" or "stride")).ToArray();
+        return English.Contains(string.Join(' ', words));
+    }
+}

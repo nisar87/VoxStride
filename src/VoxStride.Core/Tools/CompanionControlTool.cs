@@ -7,7 +7,7 @@ using VoxStride.Core.Json;
 namespace VoxStride.Core.Tools;
 
 /// <summary>What VoxStride can do to itself. The same actions as the companion's buttons and right-click menu.</summary>
-public enum CompanionAction { Status, MuteMic, UnmuteMic, Walk, ComeHere, Sit, Stand, Dance, Wave, PauseMovement, ResumeMovement, MovementLevel }
+public enum CompanionAction { Status, MuteMic, UnmuteMic, Walk, ComeHere, Sit, Stand, Dance, Wave, PauseMovement, ResumeMovement, MovementLevel, Bigger, Smaller, OpenSettings }
 
 /// <summary>VoxStride's own state, as the assistant may see it: no keys, no conversation, no file paths.</summary>
 public sealed record CompanionStatus(
@@ -43,12 +43,18 @@ public sealed class CompanionControlTool(ICompanionControl control) : ToolBase
         ["walk"] = CompanionAction.Walk, ["come_here"] = CompanionAction.ComeHere, ["sit"] = CompanionAction.Sit, ["stand"] = CompanionAction.Stand,
         ["dance"] = CompanionAction.Dance, ["wave"] = CompanionAction.Wave, ["pause_movement"] = CompanionAction.PauseMovement,
         ["resume_movement"] = CompanionAction.ResumeMovement, ["movement_level"] = CompanionAction.MovementLevel,
+        // P1 follow-up (§4 audit): the companion menu's "Size & position › Bigger/Smaller" and "Settings" had no conversational route
+        ["bigger"] = CompanionAction.Bigger, ["smaller"] = CompanionAction.Smaller, ["open_settings"] = CompanionAction.OpenSettings,
     };
+
+    /// <summary>Actions that don't need the 3D character on screen (the app's own window, microphone or settings).</summary>
+    public static bool NeedsCharacter(CompanionAction a) =>
+        a is not (CompanionAction.Status or CompanionAction.MuteMic or CompanionAction.UnmuteMic or CompanionAction.Bigger or CompanionAction.Smaller or CompanionAction.OpenSettings);
 
     public override ToolDefinition Definition { get; } = new(
         Name,
         "Control VoxStride itself (you, the on-screen character): mute the microphone, make the character walk, dance, sit, stand, wave, " +
-        "come back home, pause/resume its movement or set the movement level; 'status' reports the real microphone, connection, character and movement state. " +
+        "come back home, pause/resume its movement or set the movement level, make the companion bigger or smaller, or open VoxStride's settings; 'status' reports the real microphone, connection, character, movement state and number of active tasks. " +
         "Use it whenever the user asks you to do one of these to yourself; never say you can't before trying it. After mute_mic the user can't be heard " +
         "until they unmute with the mic button or shortcut.",
         Schema.Object(

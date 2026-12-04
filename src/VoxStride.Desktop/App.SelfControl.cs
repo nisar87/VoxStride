@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VoxStride.Contracts;
@@ -42,7 +43,14 @@ public partial class App : ICompanionControl
                 _ => "connected",
             };
         return new CompanionStatus(c is { IsOn: true }, c?.MicMuted == true, connection, name, style, actor is not null,
-            s.InteractiveMovementLevel, s.InteractiveStationary, actor?.LastFrame.Activity.ToString() ?? "none", 0, _lastSelfResult);
+            s.InteractiveMovementLevel, s.InteractiveStationary, actor?.LastFrame.Activity.ToString() ?? "none", ActiveTaskCount(), _lastSelfResult);
+    }
+
+    /// <summary>Background tasks not yet finished (queued, running or waiting for the user). Was always reported as 0.</summary>
+    private int ActiveTaskCount()
+    {
+        try { return Host?.Tasks.All().Count(t => !VoxStride.Core.Tasks.TaskStates.IsTerminal(t.State)) ?? 0; }
+        catch (Exception ex) { Log.Debug("self", "task count unavailable: " + ex.Message); return 0; }
     }
 
     /// <summary>Runs one of the app's own actions on the UI thread. <paramref name="source"/> is "local", "assistant" or "menu".</summary>
@@ -70,6 +78,28 @@ public partial class App : ICompanionControl
                     ? Done(mute ? "Microphone muted. Click the mic button or press the mute shortcut to talk again." : "Microphone on again.", true)
                     : Fail("mic_unchanged", "The microphone didn't change.");
             }
+            case CompanionAction.OpenSettings:
+            {
+                // the companion menu's "Settings" (same page), verified by the window being visible
+                ShowMain(Pages.Appearance);
+                var shown = ControlCenter.IsVisible;
+                Log.Info("self", $"settings opened by {source}");
+                return shown ? Done("VoxStride's settings are open.", true) : Fail("settings_not_shown", "The settings window didn't appear.");
+            }
+            case CompanionAction.Bigger:
+            case CompanionAction.Smaller:
+            {
+                // the companion menu's "Size & position › Bigger/Smaller" (same step and limits), verified by the saved size
+                if (_companionWindow is not { IsVisible: true } cw)
+                    return Fail("companion_hidden", "The companion isn't on screen right now. Show the companion first.");
+                var before = Settings.CompanionScale;
+                cw.ApplyScale(before + (action == CompanionAction.Bigger ? 0.15 : -0.15), save: true);
+                var after = Settings.CompanionScale;
+                Log.Info("self", $"companion size {before:0.00} -> {after:0.00} by {source}");
+                if (Math.Abs(after - before) < 0.001)
+                    return Fail("size_limit", action == CompanionAction.Bigger ? "I'm already as big as I can be." : "I'm already as small as I can be.");
+                return Done(action == CompanionAction.Bigger ? "Made the companion bigger." : "Made the companion smaller.", true);
+            }
         }
 
         if (_companionWindow is not { } w || w.Actor is null)
@@ -87,6 +117,15 @@ public partial class App : ICompanionControl
     internal string? TryLocalSelfCommand(string text, string? characterName, bool hasActor)
     {
         var cmd = CharacterCommands.Parse(text, characterName);
+        // §5: a spoken or typed "stop" / "ruko" / "chup" alone stops the reply and cancels running work at once (the Stop
+        // hotkey's code), instead of waiting for the model. The words still reach the assistant, so it knows to stop too.
+        if (cmd == CharacterCommand.None && Companion is { IsOn: true } live && VoxStride.Core.Voice.StopPhrases.IsWholeStop(text))
+        {
+            live.Hush();
+            _lastSelfResult = "Stopped.";
+            Log.Info("self", "stopped by a spoken or typed stop");
+            return null;   // not consumed: the assistant hears the same words and simply stops
+        }
         if (cmd == CharacterCommand.None || CompanionControlTool.From(cmd) is not { } action) return null;
         if (action != CompanionAction.MuteMic && !hasActor) return null;
         if (action == CompanionAction.MuteMic && Companion is not { IsOn: true }) return null;
