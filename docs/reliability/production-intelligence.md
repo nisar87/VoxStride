@@ -192,6 +192,20 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   reading that app's own window (still never after web pages/documents, never Send/Delete/Pay); (c) a "drawing mode"
   that asks once per drawing with the whole set of strokes shown on the card.
 
+## Pass 14 — flaky Windows BrowserTests.ThirdVideoInTopRowAcrossLayouts (handoff item 2)
+- Evidence: CI logs of the failing runs. 2026-11-30 (run 46517385995): `Timeout 30000ms exceeded … navigating to
+  "http://127.0.0.1:56320/yt?cols=3&ad=0", waiting until "domcontentloaded"` while the tests around it ran at normal
+  speed (not runner load). 2026-11-27 (run 45942288401): `HttpListenerException` on start (port in use), since handled.
+- Root cause: the fixture web server picked a random port in 49200–60000, inside Windows' dynamic (ephemeral) port range,
+  and HttpListener registers through http.sys as a wildcard, so a socket another process had bound to 127.0.0.1 on that
+  port received the browser's connection and never answered. Second defect with the same symptom: an exception while
+  writing one response ended the serve loop for the rest of the test.
+- Fix (test infrastructure, no timeout changed): `FixtureSite` binds its own socket exclusively to 127.0.0.1 on a port
+  the OS assigns, serves each connection separately with a 10 s per-connection limit, and contains each connection's
+  errors. Checked locally (Linux): 50 concurrent requests answered, server keeps working after clients that disconnect
+  mid-request, two sites never share a port. WINDOWS CI confirmation pending (flake rate was low, so one green run
+  doesn't prove it; watch the next runs).
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
 - Not started: recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
