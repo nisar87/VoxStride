@@ -7,7 +7,7 @@ using VoxStride.Core.Json;
 namespace VoxStride.Core.Tools;
 
 /// <summary>What VoxStride can do to itself. The same actions as the companion's buttons and right-click menu.</summary>
-public enum CompanionAction { Status, MuteMic, UnmuteMic, Walk, ComeHere, Sit, Stand, Dance, Wave, PauseMovement, ResumeMovement, MovementLevel, Bigger, Smaller, OpenSettings }
+public enum CompanionAction { Status, MuteMic, UnmuteMic, Walk, ComeHere, Sit, Stand, Dance, Wave, PauseMovement, ResumeMovement, MovementLevel, Bigger, Smaller, OpenSettings, SetCharacter }
 
 /// <summary>VoxStride's own state, as the assistant may see it: no keys, no conversation, no file paths.</summary>
 public sealed record CompanionStatus(
@@ -45,21 +45,23 @@ public sealed class CompanionControlTool(ICompanionControl control) : ToolBase
         ["resume_movement"] = CompanionAction.ResumeMovement, ["movement_level"] = CompanionAction.MovementLevel,
         // P1 follow-up (§4 audit): the companion menu's "Size & position › Bigger/Smaller" and "Settings" had no conversational route
         ["bigger"] = CompanionAction.Bigger, ["smaller"] = CompanionAction.Smaller, ["open_settings"] = CompanionAction.OpenSettings,
+        ["set_character"] = CompanionAction.SetCharacter,   // the companion menu's "Character" and Studio's gallery
     };
 
     /// <summary>Actions that don't need the 3D character on screen (the app's own window, microphone or settings).</summary>
     public static bool NeedsCharacter(CompanionAction a) =>
-        a is not (CompanionAction.Status or CompanionAction.MuteMic or CompanionAction.UnmuteMic or CompanionAction.Bigger or CompanionAction.Smaller or CompanionAction.OpenSettings);
+        a is not (CompanionAction.Status or CompanionAction.MuteMic or CompanionAction.UnmuteMic or CompanionAction.Bigger or CompanionAction.Smaller or CompanionAction.OpenSettings or CompanionAction.SetCharacter);
 
     public override ToolDefinition Definition { get; } = new(
         Name,
         "Control VoxStride itself (you, the on-screen character): mute the microphone, make the character walk, dance, sit, stand, wave, " +
-        "come back home, pause/resume its movement or set the movement level, make the companion bigger or smaller, or open VoxStride's settings; 'status' reports the real microphone, connection, character, movement state and number of active tasks, and which AI providers work right now (say why if one doesn't). " +
+        "come back home, pause/resume its movement or set the movement level, make the companion bigger or smaller, switch to another character by name (set_character with 'character'), or open VoxStride's settings; 'status' reports the real microphone, connection, character, movement state and number of active tasks, and which AI providers work right now (say why if one doesn't). " +
         "Use it whenever the user asks you to do one of these to yourself; never say you can't before trying it. After mute_mic the user can't be heard " +
         "until they unmute with the mic button or shortcut.",
         Schema.Object(
             ("action", Schema.Str("What to do", null, 20, [.. Actions.Keys]), true),
-            ("level", Schema.Str("For movement_level only", null, 12, Levels), false)),
+            ("level", Schema.Str("For movement_level only", null, 12, Levels), false),
+            ("character", Schema.Str("For set_character only: the character's name as the user said it", null, 60), false)),
         RiskTier.LowReversible, true);
 
     public static bool TryAction(string? name, out CompanionAction action) => Actions.TryGetValue(name ?? "", out action);
@@ -78,6 +80,8 @@ public sealed class CompanionControlTool(ICompanionControl control) : ToolBase
         if (!TryAction(Str(args, "action"), out var a)) return ValueTask.FromResult(ToolValidation.Invalid("unknown_action", "That isn't one of my own controls."));
         if (a == CompanionAction.MovementLevel && !Levels.Contains(Str(args, "level")))
             return ValueTask.FromResult(ToolValidation.Invalid("level_required", "Say which movement level: stationary, relaxed, active or energetic."));
+        if (a == CompanionAction.SetCharacter && string.IsNullOrWhiteSpace(Str(args, "character")))
+            return ValueTask.FromResult(ToolValidation.Invalid("character_required", "Say which character to switch to."));
         return ValueTask.FromResult(ToolValidation.Valid());
     }
 
@@ -87,7 +91,7 @@ public sealed class CompanionControlTool(ICompanionControl control) : ToolBase
         if (a != CompanionAction.Status) ctx.EnsureCanWrite(ct);
         var r = a == CompanionAction.Status
             ? new CompanionActionResult(true, true, "Here is my current state.", null, control.Status())
-            : await control.RunAsync(a, a == CompanionAction.MovementLevel ? Str(args, "level") : null, "assistant", ct).ConfigureAwait(false);
+            : await control.RunAsync(a, a switch { CompanionAction.MovementLevel => Str(args, "level"), CompanionAction.SetCharacter => Str(args, "character"), _ => null }, "assistant", ct).ConfigureAwait(false);
         var state = ToJson(r.After);
         if (!r.Done) return new ToolResult(ToolOutcome.Failure, state, r.ErrorCode ?? "not_done", r.Message, false, false, [], null, TimeSpan.Zero);
         return new ToolResult(r.Verified ? ToolOutcome.Success : ToolOutcome.Partial, state, null, r.Message, r.Verified, false, [], null, TimeSpan.Zero);

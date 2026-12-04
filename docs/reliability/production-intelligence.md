@@ -72,7 +72,7 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   **Settings/Companions** had no conversational route → `companion_control` `bigger`, `smaller`, `open_settings`
   (same code as the menu: `ApplyScale` with its limits, `ShowMain(Appearance)`; verified by the saved size / window
   visible; "already as big as I can be" at the limit). Status reported `activeTasks` as a constant 0 → real count.
-  Still open: switching character by conversation (restarts the voice session from inside a tool call; planned).
+  Character switching by conversation was added in pass 12.
 - §5 stop: in the live companion only the Stop hotkey stopped speech and running work; a spoken "stop" waited for the
   model. Now a whole-utterance stop ("stop", "cancel", "be quiet", "ruko", "bas karo", "chup ho jao", Urdu script) runs
   the hotkey's `Hush()` locally at once; the words still reach the assistant. One test for all routes (`StopPhrases`,
@@ -156,7 +156,18 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   rejected…"; "The live voice conversation needs a Gemini key"). Shown in companion_control `status` (`aiSetup`, read off
   the UI thread) and the diagnostics report. `ProviderSetupTests` (UNIT). Live-connection outcomes are not recorded yet.
 
+## Pass 12 — switching character by conversation; live outcomes in provider status
+- `companion_control set_character` ("switch to Scarlett", "be Kai"): `CharacterNameMatch` maps the name as said to
+  exactly one character of the current mode (full name, id, unique first name), lists what is available when none fits,
+  and asks when several fit (never guesses). The app runs the same steps as the companion menu (Classic) or Studio's
+  gallery (Interactive 3D): setting, the character's own voice, look, personality. The voice/personality restart waits
+  until the conversation is idle (B47 policy), so the reply in progress is never cut. Verified when the new character is
+  on screen; otherwise reported as "switching" (unverified). Every companion menu item is now reachable by conversation
+  or deliberately UI-only. `CharacterSwitchTests` (UNIT).
+- Live connection outcomes (key rejected, quota, network, service) now count for Gemini's provider status; microphone
+  and speaker problems don't (they are the PC's, not the provider's).
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
-- Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
+- Not started: a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), an in-place 0.15→0.16 installer run on Windows, provider comparison, competitor benchmark.

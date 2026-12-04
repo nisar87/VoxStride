@@ -118,7 +118,7 @@ public sealed class CapabilityContractTests
         ["Mute microphone"] = "companion_control mute_mic",
         ["Unmute microphone"] = "UI only by voice: a muted microphone can't hear 'unmute' (privacy, §5); typed unmute_mic works",
         ["I'm using speakers (no headset)"] = "UI only: audio device setting",
-        ["Character"] = "not yet: switching character from a tool call restarts the voice session (planned)",
+        ["Character"] = "companion_control set_character",
         ["Use my own picture…"] = "UI only: needs the user to pick a file",
         ["Size & position"] = "submenu",
         ["Keep on top of other windows"] = "UI only: window setting",

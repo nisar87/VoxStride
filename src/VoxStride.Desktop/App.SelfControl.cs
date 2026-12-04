@@ -92,6 +92,8 @@ public partial class App : ICompanionControl
                 Log.Info("self", $"settings opened by {source}");
                 return shown ? Done("VoxStride's settings are open.", true) : Fail("settings_not_shown", "The settings window didn't appear.");
             }
+            case CompanionAction.SetCharacter:
+                return SwitchCharacter(value ?? "", source);
             case CompanionAction.Bigger:
             case CompanionAction.Smaller:
             {
@@ -116,6 +118,49 @@ public partial class App : ICompanionControl
         if (r.Done) _lastSelfResult = r.Message;
         Log.Info("self", $"character {action} by {source}: {(r.Done ? "done" : r.ErrorCode)}");
         return r;
+    }
+
+    /// <summary>
+    /// "Switch to Scarlett": the same steps as choosing a character in the companion menu (Classic) or in Studio's gallery
+    /// (Interactive 3D): the setting, the character's own voice, the look, then the personality. A conversation that is
+    /// busy (this tool call is part of it) gets the new voice and personality once it is idle again (B47 policy), so the
+    /// current reply is never cut off. Only characters of the current mode; a name that fits several is asked about.
+    /// </summary>
+    private CompanionActionResult SwitchCharacter(string said, string source)
+    {
+        CompanionActionResult Fail(string code, string why) => new(false, false, why, code, StatusOnUi());
+        var interactive = Settings.CharacterMode == "interactive";
+        var choices = interactive
+            ? InteractiveCharacters.All().Where(c => !c.ValidationOnly)
+                .Select(c => (c.Id, (System.Collections.Generic.IReadOnlyList<string>)new[] { c.FullName, c.DisplayName, c.Id.Replace('-', ' ') })).ToList()
+            : CompanionCharacters.All.Select(c => (c.Id, (System.Collections.Generic.IReadOnlyList<string>)new[] { c.Name, c.Id })).ToList();
+        var m = CharacterNameMatch.Find(said, choices);
+        if (m.Id is null) return Fail(m.Ambiguous ? "ambiguous_character" : "character_not_found", m.Message);
+        var current = interactive ? Settings.InteractiveCharacter : Settings.CompanionImagePath is null ? Settings.CompanionCharacter : null;
+        if (string.Equals(current, m.Id, StringComparison.OrdinalIgnoreCase)) { _lastSelfResult = $"I'm already {m.Name}."; return new(true, true, _lastSelfResult, null, StatusOnUi()); }
+        Log.Info("self", $"character switch to {m.Id} by {source}");
+        if (!interactive)
+        {
+            _ = ChooseCharacterAsync(m.Id);   // the companion menu's own path (voice, look, greeting, deferral)
+            var ok = Settings.CompanionCharacter == m.Id;
+            if (ok) _lastSelfResult = $"Switched to {m.Name}.";
+            return ok ? new(true, true, $"Switched to {m.Name}.", null, StatusOnUi()) : Fail("character_unchanged", "The character didn't change.");
+        }
+        Settings.InteractiveCharacter = m.Id;
+        // the character's own voice: the user's choice for it, else the recommended one (as Studio does)
+        var gemini = Host?.Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini)) is { Length: > 0 };
+        var openAi = Host?.Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI)) is { Length: > 0 };
+        var voices = (gemini ? VoxStride.Providers.GeminiVoice.Voices : Array.Empty<string>()).Concat(openAi || !gemini ? VoxStride.Providers.OpenAIVoice.Voices : Array.Empty<string>()).ToList();
+        if (ActiveCharacter.Voice(Settings, voices) is { } v) Settings.CloudVoiceName = v;
+        Settings.Save();
+        Host?.RefreshVoice();
+        ApplyCompanionLook();
+        _ = CharacterIdentityChangedAsync(greet: true);
+        var onScreen = string.Equals(_companionWindow?.Actor?.Info.Id, m.Id, StringComparison.OrdinalIgnoreCase);
+        _lastSelfResult = $"Switched to {m.Name}.";
+        return onScreen
+            ? new(true, true, $"Switched to {m.Name}.", null, StatusOnUi())
+            : new(true, false, $"Switching to {m.Name}; the character appears on screen in a moment.", null, StatusOnUi());
     }
 
     /// <summary>A local spoken or typed command ("dance", "mute yourself"), through the same control as the assistant's tool.
