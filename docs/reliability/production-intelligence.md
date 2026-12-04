@@ -42,8 +42,8 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   held-out; English and Roman Urdu; launches, self-control, negatives, task requirements). Gates: dev 100 %, wrong
   target 0 in both sets. Held-out was written before the run; first run: 4 deferred + 1 wrong (requirements). Generic
   fixes, not phrase-specific: "want/need/give me" + count is an output request; an exact app alias containing "file"
-  launches; "pull up/show me/go to" launch verbs; "mera/meri" qualifier. After: held-out 33/37 handled locally,
-  4 deferred to the assistant ("go to settings" now passes; "come back here" and others still defer), 0 wrong.
+  launches; "pull up/show me/go to" launch verbs; "mera/meri" qualifier. After: dev 47/47; held-out 36/37 handled
+  locally, 1 deferred to the assistant ("come back here"), 0 wrong.
   Note: the held-out set was used once to find these defects, so it is no longer unseen; new held-out cases must be
   added for the next measurement.
 - §17 diagnostics: the existing "Save diagnostics report" now scrubs user name/folders, e-mails and numbers (logs were
