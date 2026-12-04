@@ -20,7 +20,8 @@ public sealed record ProviderSettings(
     string ApiKey,
     Uri? BaseUri = null,
     TimeSpan? RequestTimeout = null,
-    int MaxOutputTokens = 2048);
+    int MaxOutputTokens = 2048,
+    string? AccessToken = null);   // optional: Ollama on another PC behind an access gate (sent as a Bearer token); null for cloud providers
 
 /// <summary>Provider-neutral streamed event (spec §15.1).</summary>
 public abstract record ProviderEvent;

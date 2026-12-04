@@ -312,6 +312,17 @@ public partial class MainWindow : Window
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition());
+            PasswordBox? token = null;
+            if (local)
+            {
+                // optional: an Ollama server on another PC behind an access gate (sent as a Bearer token, never logged)
+                grid.RowDefinitions.Add(new RowDefinition());
+                var tokenLabel = new TextBlock { Text = "Access token", VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetRow(tokenLabel, 2); grid.Children.Add(tokenLabel);
+                token = new PasswordBox { Margin = new Thickness(0, 2, 0, 2), ToolTip = _app.Host!.Secrets.Load(ProviderSelector.OllamaTokenSecret) is { Length: > 0 } ? "A token is saved. Type a new one to replace it." : "Optional: only if your Ollama server asks for one (leave empty for Ollama on this PC)." };
+                AutomationPropertiesHelper.SetName(token, "Ollama access token (optional)");
+                Grid.SetRow(token, 2); Grid.SetColumn(token, 1); grid.Children.Add(token);
+            }
             grid.Children.Add(new TextBlock { Text = "Model", VerticalAlignment = VerticalAlignment.Center });
             var model = new ComboBox { IsEditable = true, ItemsSource = ProviderFactory.SuggestedModels(kind), Text = _app.Settings.Models.GetValueOrDefault(kind, ProviderFactory.DefaultModel(kind)), Margin = new Thickness(0, 2, 0, 2) };
             Grid.SetColumn(model, 1); grid.Children.Add(model);
@@ -339,7 +350,10 @@ public partial class MainWindow : Window
                 {
                     var server = OllamaProvider.ServerFrom(address.Text).ToString().TrimEnd('/');
                     _app.Host!.Secrets.Save(ProviderSelector.SecretName(kind), server);
-                    status.Text = "Offline AI is set up"; Log.Info("app", $"offline AI (Ollama) set up at {server} model {model.Text.Trim()}");
+                    if (token is { Password.Length: > 0 }) { _app.Host!.Secrets.Save(ProviderSelector.OllamaTokenSecret, token.Password.Trim()); token.Clear(); }
+                    var hasToken = _app.Host!.Secrets.Load(ProviderSelector.OllamaTokenSecret) is { Length: > 0 };
+                    status.Text = hasToken ? "Offline AI is set up (with access token)" : "Offline AI is set up";
+                    Log.Info("app", $"offline AI (Ollama) set up at {server} model {model.Text.Trim()} accessToken={(hasToken ? "saved" : "none")} (value never logged)");
                 }
                 else if (key.Password.Length > 0)
                 {
@@ -357,12 +371,14 @@ public partial class MainWindow : Window
                 var k = local ? OllamaProvider.ServerFrom(address.Text).ToString() : key.Password.Length > 0 ? key.Password.Trim() : _app.Host!.Secrets.Load(ProviderSelector.SecretName(kind));
                 if (string.IsNullOrEmpty(k)) { status.Text = "Enter a key first."; return; }
                 status.Text = "Testing…";
-                var r = await ProviderFactory.Create(new ProviderSettings(kind, model.Text.Trim(), k)).CheckAsync(CancellationToken.None);
+                var accessToken = !local ? null : token is { Password.Length: > 0 } ? token.Password.Trim() : _app.Host!.Secrets.Load(ProviderSelector.OllamaTokenSecret);
+                var r = await ProviderFactory.Create(new ProviderSettings(kind, model.Text.Trim(), k, AccessToken: string.IsNullOrWhiteSpace(accessToken) ? null : accessToken)).CheckAsync(CancellationToken.None);
                 status.Text = (r.Ok ? "✔ " : "✖ ") + r.Message;
             };
             remove.Click += (_, _) =>
             {
                 _app.Host!.Secrets.Delete(ProviderSelector.SecretName(kind));
+                if (local) _app.Host!.Secrets.Delete(ProviderSelector.OllamaTokenSecret);
                 Log.Info("app", $"{kind} API key removed");
                 if (_app.Settings.ActiveProvider == kind) _app.Settings.ActiveProvider = null;
                 _app.Settings.Save();

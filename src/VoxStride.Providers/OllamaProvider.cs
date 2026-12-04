@@ -10,6 +10,8 @@ namespace VoxStride.Providers;
 /// tool calling and streaming (newline-delimited JSON). Nothing leaves the PC. There's no API key; the "key" slot
 /// holds the server address, defaulting to http://localhost:11434. Local models start slowly the first time, so the
 /// first-byte wait is longer than for cloud providers.
+/// A server on another PC (for example behind an HTTPS tunnel) can require an access token: it is sent as
+/// "Authorization: Bearer …" on every request when <see cref="ProviderSettings.AccessToken"/> is set, and never logged.
 /// </summary>
 public sealed class OllamaProvider(ProviderSettings settings, HttpMessageHandler? handler = null)
     : ProviderBase(settings with { RequestTimeout = settings.RequestTimeout ?? TimeSpan.FromMinutes(3) }, handler)
@@ -24,6 +26,13 @@ public sealed class OllamaProvider(ProviderSettings settings, HttpMessageHandler
 
     private Uri Server => Settings.BaseUri ?? ServerFrom(Settings.ApiKey);
 
+    /// <summary>Adds the optional access token to a request for the Ollama server.</summary>
+    internal HttpRequestMessage Authorized(HttpRequestMessage req)
+    {
+        if (Settings.AccessToken is { Length: > 0 } t) req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", t.Trim());
+        return req;
+    }
+
     public override IProviderConversation StartConversation(string systemInstruction, IReadOnlyList<ToolDefinition> tools) =>
         new Conversation(this, systemInstruction, tools);
 
@@ -31,8 +40,12 @@ public sealed class OllamaProvider(ProviderSettings settings, HttpMessageHandler
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(Server, "api/tags"));
+            using var req = Authorized(new HttpRequestMessage(HttpMethod.Get, new Uri(Server, "api/tags")));
             using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
+            if (resp.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                return new ProviderCheckResult(false, Settings.AccessToken is { Length: > 0 }
+                    ? $"The Ollama server refused the access token ({(int)resp.StatusCode}). Check the token."
+                    : $"The Ollama server needs an access token ({(int)resp.StatusCode}). Enter it under Access token.", ProviderErrorKind.Unauthorized);
             if (!resp.IsSuccessStatusCode) return new ProviderCheckResult(false, $"Ollama answered {(int)resp.StatusCode}.", MapStatus(resp.StatusCode));
             var json = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
             var names = json?["models"]?.AsArray().Select(m => m?["name"]?.GetValue<string>() ?? "").ToList() ?? [];
@@ -82,7 +95,7 @@ public sealed class OllamaProvider(ProviderSettings settings, HttpMessageHandler
                 ["stream"] = true,
                 ["options"] = new JsonObject { ["num_predict"] = p.Settings.MaxOutputTokens },
             };
-            var req = new HttpRequestMessage(HttpMethod.Post, new Uri(p.Server, "api/chat")) { Content = Json(body) };
+            var req = p.Authorized(new HttpRequestMessage(HttpMethod.Post, new Uri(p.Server, "api/chat")) { Content = Json(body) });
             var (resp, error) = await p.SendStreamingAsync(req, ct).ConfigureAwait(false);
             if (error is not null || resp is null)
             {

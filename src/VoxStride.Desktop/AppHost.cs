@@ -32,6 +32,8 @@ public sealed class ProviderSelector(AppSettings settings, CredentialSecretStore
     private readonly Lock _gate = new();
 
     public static string SecretName(ProviderKind k) => "provider/" + k.ToString().ToLowerInvariant();
+    /// <summary>Optional access token for an Ollama server on another PC (kept in Credential Manager like API keys).</summary>
+    public const string OllamaTokenSecret = "provider/ollama-token";
 
     public IReasoningProvider? Current() => settings.ActiveProvider is { } kind ? Get(kind) : null;
 
@@ -47,17 +49,19 @@ public sealed class ProviderSelector(AppSettings settings, CredentialSecretStore
     {
         var key = secrets.Load(SecretName(kind));
         if (string.IsNullOrWhiteSpace(key)) return null;
+        var token = kind == ProviderKind.Ollama ? secrets.Load(OllamaTokenSecret) : null;
+        var identity = key + "\n" + token;   // a changed token also makes a new provider
         var since = VoxStride.Core.Usage.UsageDay.StartOfToday(TimeProvider.System);   // local midnight (owner 2026-12-02)
         var (i, o) = store.GetUsageSinceAsync(since, kind.ToString(), CancellationToken.None).GetAwaiter().GetResult();
         if (kind != ProviderKind.Ollama && settings.DailyTokenBudget > 0 && i + o >= settings.DailyTokenBudget) return new BudgetExhaustedProvider(kind); // local AI costs nothing
         var model = settings.Models.TryGetValue(kind, out var m) && !string.IsNullOrWhiteSpace(m) ? m : ProviderFactory.DefaultModel(kind);
         lock (_gate)
         {
-            if (!_cache.TryGetValue((kind, model), out var p) || KeyChanged(p, key))
+            if (!_cache.TryGetValue((kind, model), out var p) || KeyChanged(p, identity))
             {
-                p = ProviderFactory.Create(new ProviderSettings(kind, model, key));
+                p = ProviderFactory.Create(new ProviderSettings(kind, model, key, AccessToken: string.IsNullOrWhiteSpace(token) ? null : token));
                 _cache[(kind, model)] = p;
-                _keys[(kind, model)] = key.GetHashCode(StringComparison.Ordinal);
+                _keys[(kind, model)] = identity.GetHashCode(StringComparison.Ordinal);
             }
             return p;
         }
