@@ -112,7 +112,7 @@ public sealed partial class TypedWindowsAcceptanceTests
                 var img = VoxStride.Core.Creative.Png.Decode(File.ReadAllBytes(target));
                 (width, height) = (img.Width, img.Height);
                 dark = 0;
-                for (var y = 0; y < img.Height; y++) for (var x = 0; x < img.Width; x++) { var (r, g, bl, _) = img.Get(x, y); if (r + g + bl < 200) dark++; }
+                for (var y = 0; y < img.Height; y++) for (var x = 0; x < img.Width; x++) { var (pr, pg, pb, _) = img.Get(x, y); if (pr + pg + pb < 200) dark++; }
             }
             catch (Exception) { dark = -2; }                                  // not a PNG we can read: the predicate below fails with -2
         }
