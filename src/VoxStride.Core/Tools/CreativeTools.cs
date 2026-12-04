@@ -15,6 +15,16 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
     protected static JsonObject NameArg => Schema.Str("File name without extension", @"^[^\\/:*?""<>|]{1,100}$", 100);
     protected static ValueTask<ToolValidation> Invalid(string code, string message) => ValueTask.FromResult(ToolValidation.Invalid(code, message));
 
+    /// <summary>Owner request 2026-12-04 (the squeezed Austria/Pakistan flags): how to draw well, in every drawing tool's description.</summary>
+    protected const string DrawingRules =
+        "DRAWING RULES: plan the layout first. Keep true proportions (most flags 3:2), never squeeze. Separate items get clear gaps and margins and never touch. " +
+        "Main subject large and centred; size details against their parent (a flag's crescent spans about half its field's height). " +
+        "Real colours: official hex for flags (Pakistan #01411C, Austria #C8102E), not bright defaults. Captions under their item. ";
+
+    protected static JsonObject ReviseArg => Schema.Bool("true = redraw the picture you just made with this same folder and name (after looking at it), replacing it. Only for your own picture from a moment ago, at most " + DrawnPictures.MaxRevisions + " times.");
+
+    protected static bool IsRevision(JsonObject args) => args["revise"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
     protected bool TryTarget(JsonObject args, string ext, out string target, out string error)
     {
         target = ""; error = "";
@@ -23,8 +33,41 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
         if (!Directory.Exists(folder)) { error = "That folder doesn't exist."; return false; }
         var name = Str(args, "name").Trim().TrimEnd('.');
         if (name.Length == 0 || CreateFolderTool.IsReservedName(name)) { error = "That isn't a valid file name."; return false; }
+        if (IsRevision(args))
+        {
+            // look-and-fix: only the picture this app itself made a moment ago, still unchanged on disk, is replaced
+            target = Path.Combine(folder, name + "." + ext);
+            if (!Scope.TryResolve(target, out target, out error)) return false;
+            return DrawnPictures.CanRevise(target, out error);
+        }
         target = CreateDocumentTool.FreeName(folder, name, ext);
         return Scope.TryResolve(target, out target, out error);
+    }
+
+    /// <summary>Writes the picture (a new file, or the replacement of our own picture for a revision), remembers it for a
+    /// later revision and adds a small preview to the result so the model can look at what it drew.</summary>
+    protected static async Task<ToolResult?> WritePictureAsync(JsonObject args, string target, byte[] bytes, ToolContext ctx, CancellationToken ct)
+    {
+        var revise = IsRevision(args);
+        ctx.EnsureCanWrite(ct);
+        if (revise && !DrawnPictures.CanRevise(target, out var why)) return ToolResult.Fail("not_revisable", why);
+        try { await WriteNewAsync(target, bytes, ct, replace: revise); }
+        catch (IOException) when (!revise && File.Exists(target)) { return ToolResult.Fail("exists", "A file with that name appeared just now; nothing was overwritten."); }
+        DrawnPictures.Remember(target, bytes);
+        return null;
+    }
+
+    /// <summary>Adds the look-and-fix fields to a successful picture result (PNG only).</summary>
+    protected static void AddLook(JsonObject state, string target, byte[] png, CancellationToken ct)
+    {
+        var left = DrawnPictures.RevisionsLeft(target);
+        state["revisionsLeft"] = left;
+        if (left <= 0) return;   // no fix is possible any more, so no picture is sent (saves a model image)
+        if (DrawnPictures.Preview(png, ct) is not { } id) return;
+        state["imageRef"] = id;
+        state["review"] = "The picture you drew is sent with this result. Compare it with what the user asked: true proportions, a clear gap between separate items, " +
+                          "the main subject large and centred, details sized correctly against their parent, real colours, correct words. Only if something is clearly wrong, " +
+                          "call this tool again with the same folder and name, revise true and the corrected input. If it looks right, don't redraw; just tell the user it's ready.";
     }
 
     /// <summary>Reads a user-provided image inside the allowed folders (no web assets), with its type taken from the bytes.</summary>
@@ -50,7 +93,7 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
     /// replaced). On any failure or cancellation the temporary file is deleted, so a partial file never appears under the
     /// target name.
     /// </summary>
-    internal static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct)
+    internal static async Task WriteNewAsync(string target, byte[] bytes, CancellationToken ct, bool replace = false)
     {
         var dir = Path.GetDirectoryName(target)!;
         CleanStaleTemps(dir);
@@ -67,7 +110,7 @@ public abstract class CreativeToolBase(FileScope scope) : FileOpsToolBase(scope)
             }
             ct.ThrowIfCancellationRequested();
             if (OperatingSystem.IsWindows()) File.SetAttributes(temp, File.GetAttributes(temp) & ~FileAttributes.Hidden);   // the new file itself is visible
-            File.Move(temp, target, overwrite: false);
+            File.Move(temp, target, overwrite: replace);
         }
         finally
         {
@@ -136,7 +179,8 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
     public override ToolDefinition Definition { get; } = new(
         "create_diagram",
         "Draw a diagram as a NEW picture: format 'png' (default; opens in Paint, Photos and any image editor) or 'svg' (browsers, vector editors). kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. " +
-        "kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. PNG text uses Latin letters only (use svg for other scripts). For maps from coordinates use create_map. Never overwrites.",
+        "kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. PNG text uses Latin letters only (use svg for other scripts). " +
+        "Flags and side-by-side pictures: create_image_composition. " + DrawingRules + "Never overwrites another file.",
         Schema.Object(
             ("folder", FolderArg, true),
             ("name", NameArg, true),
@@ -168,7 +212,8 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
                 ("stroke", Schema.Str("Line colour", null, 12), false),
                 ("fontSize", Num("Font size", 6, 200), false),
                 ("imagePath", Schema.Str("The user's image file (type image), e.g. 'Pictures\\\\logo.png'", null, 400), false)), DiagramRenderer.MaxShapes), false),
-            ("attribution", Schema.Str("Sources/licences of any data or images used, stored in the file", null, 500), false)),
+            ("attribution", Schema.Str("Sources/licences of any data or images used, stored in the file", null, 500), false),
+            ("revise", ReviseArg, false)),
         RiskTier.LowReversible, true);
 
     internal static DiagramScene Scene(JsonObject a, Func<string, ImageAsset> asset)
@@ -233,9 +278,7 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var target = (string)ctx.Items["target"]; var bytes = (byte[])ctx.Items["bytes"]; var scene = (DiagramScene)ctx.Items["scene"];
-        ctx.EnsureCanWrite(ct);
-        try { await WriteNewAsync(target, bytes, ct); }
-        catch (IOException) when (File.Exists(target)) { return ToolResult.Fail("exists", "A file with that name appeared just now; nothing was overwritten."); }
+        if (await WritePictureAsync(args, target, bytes, ctx, ct) is { } failed) return failed;
         var images = new JsonArray(scene.Shapes.Where(s => s.Image is not null).Select(s => (JsonNode)new JsonObject { ["file"] = s.Image!.Name, ["sha256"] = s.Image.Sha256 }).ToArray());
         if (ctx.Items.TryGetValue("plan", out var pl))
         {
@@ -245,6 +288,7 @@ public sealed class CreateDiagramTool(FileScope scope) : CreativeToolBase(scope)
                 ["path"] = target, ["format"] = "png", ["width"] = plan.Width, ["height"] = plan.Height, ["nodes"] = scene.Nodes.Count, ["edges"] = scene.Edges.Count,
                 ["labels"] = plan.Labels.Count, ["images"] = images, ["note"] = "PNG picture: opens in Paint, Photos and any image editor.",
             };
+            AddLook(st, target, bytes, ct);
             return ToolResult.Ok(st, $"I drew the diagram and saved it as {Path.GetFileName(target)} ({plan.Width}×{plan.Height}).", false, [target]);
         }
         var r = SvgInspector.Inspect(bytes);
@@ -311,20 +355,32 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
 {
     public override ToolDefinition Definition { get; } = new(
         "create_image_composition",
-        "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, filled circles/ellipses, five-pointed stars and text labels on a canvas, e.g. a collage, a banner, photos side by side with captions, or a simple flag. " +
-        "Layers are drawn in order, so a crescent is a circle partly covered by a second circle in the background colour; a star can be turned with rotate. For a real flag use its official proportions and colours. " +
-        "Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
+        "Make a NEW PNG from PNG/BMP images (the user's own or downloaded with web_download), rectangles, frames, circles, ellipses, five-pointed stars and text: collages, banners, captioned photos, flags. " +
+        DrawingRules +
+        "Prefer 'panels' (equal panels in a row, column or grid, centred, with gaps, margins and an aspect like 3:2) and put layers in a panel with 'box' in percent of it; the tool computes the pixels. " +
+        "Layers draw in order: a crescent is a circle partly covered by a smaller offset circle in the colour behind it. Text: Latin letters only. Never overwrites another file.",
         Schema.Object(
             ("folder", FolderArg, true),
             ("name", NameArg, true),
             ("width", Schema.Int("Canvas width in pixels", 1, RasterLimits.MaxSide), true),
             ("height", Schema.Int("Canvas height in pixels", 1, RasterLimits.MaxSide), true),
             ("background", Schema.Str("Background colour (#RRGGBB, #RRGGBBAA, white, transparent…; default white)", null, 12), false),
+            ("panels", Schema.Object(
+                ("arrange", Schema.Str("row (default), column or grid", null, 6, "row", "column", "grid"), false),
+                ("count", Schema.Int("How many panels", 1, CompositionLayout.MaxPanels), true),
+                ("columns", Schema.Int("grid: panels per row", 1, CompositionLayout.MaxPanels), false),
+                ("aspect", Schema.Str("Width:height of every panel, e.g. 3:2 for most flags, 2:1, 1:1", null, 12), false),
+                ("gap", Schema.Int("Pixels between panels (default 5% of the canvas)", 0, RasterLimits.MaxSide), false),
+                ("margin", Schema.Int("Pixels around the edge (default 5% of the canvas)", 0, RasterLimits.MaxSide), false),
+                ("captionHeight", Schema.Int("Pixels reserved under each panel for its caption (default 0)", 0, RasterLimits.MaxSide), false)), false),
             ("layers", Schema.Array("Drawn in order", Schema.Object(
                 ("type", Schema.Str("image, rect, ellipse, star or text", null, 7, "image", "rect", "ellipse", "star", "text"), true),
-                ("path", Schema.Str("image: the user's PNG/BMP file", null, 400), false),
-                ("x", Schema.Int("Left", -RasterLimits.MaxSide, RasterLimits.MaxSide), true),
-                ("y", Schema.Int("Top", -RasterLimits.MaxSide, RasterLimits.MaxSide), true),
+                ("path", Schema.Str("image: a PNG/BMP file in the user's folders", null, 400), false),
+                ("panel", Schema.Int("Place inside this panel (1 = first); box is then in percent of it. Without box an image/shape fills the panel and text becomes its centred caption below it (set panels.captionHeight)", 1, CompositionLayout.MaxPanels), false),
+                ("box", new JsonObject { ["type"] = "array", ["description"] = "[x, y, w, h] in percent of the panel (or of the canvas without panel); [x, y, w] keeps h = w in pixels", ["items"] = new JsonObject { ["type"] = "number", ["minimum"] = -100, ["maximum"] = 200 }, ["minItems"] = 2, ["maxItems"] = 4 }, false),
+                ("anchor", Schema.Str("topleft (default) or center: what x, y of box mean", null, 7, "topleft", "center"), false),
+                ("x", Schema.Int("Left in pixels (or use panel/box)", -RasterLimits.MaxSide, RasterLimits.MaxSide), false),
+                ("y", Schema.Int("Top in pixels (or use panel/box)", -RasterLimits.MaxSide, RasterLimits.MaxSide), false),
                 ("w", Schema.Int("Box width (image, rect, ellipse, star)", 1, RasterLimits.MaxSide), false),
                 ("h", Schema.Int("Box height (image, rect, ellipse, star); w = h gives a circle or a regular star", 1, RasterLimits.MaxSide), false),
                 ("rotate", Schema.Num("star: degrees clockwise (0 = one point straight up)", -360, 360), false),
@@ -336,7 +392,8 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
                 ("stroke", Schema.Str("rect: frame colour", null, 12), false),
                 ("strokeWidth", Schema.Int("rect: frame width", 0, 200), false),
                 ("opacity", Schema.Int("0-100 (default 100)", 0, 100), false)), 40), true),
-            ("attribution", Schema.Str("Sources/licences of the images, stored in the PNG", null, 500), false)),
+            ("attribution", Schema.Str("Sources/licences of the images, stored in the PNG", null, 500), false),
+            ("revise", ReviseArg, false)),
         RiskTier.LowReversible, true);
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
@@ -350,8 +407,14 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
             var labels = new List<ExpectedLabel>();
             var decoded = new Dictionary<string, RgbaImage>(StringComparer.Ordinal);     // each distinct image is decoded once
             long pixelBudget = maxPixelsPerCall - (long)Int(args, "width", 1) * Int(args, "height", 1);
-            foreach (var o in args["layers"]!.AsArray().OfType<JsonObject>())
+            int canvasW = Int(args, "width", 1), canvasH = Int(args, "height", 1);
+            var panels = args["panels"] is JsonObject ps ? CompositionLayout.Arrange(canvasW, canvasH, ps) : [];
+            if (panels.Count > 0)
+                ctx.Items["panels"] = new JsonArray(panels.Select((p, i) => (JsonNode)new JsonObject { ["panel"] = i + 1, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H }).ToArray());
+            foreach (var given in args["layers"]!.AsArray().OfType<JsonObject>())
             {
+                var o = CompositionLayout.Resolve(given, panels, canvasW, canvasH);
+                if (o["x"] is null || o["y"] is null) throw new CreativeRejectedException("invalid_layer", "Each layer needs x and y, or a panel/box.");
                 var type = o["type"]!.GetValue<string>();
                 RgbaImage? img = null;
                 if (type == "image")
@@ -408,10 +471,10 @@ public sealed class CreateImageCompositionTool(FileScope scope, long maxPixelsPe
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var target = (string)ctx.Items["target"]; var png = (byte[])ctx.Items["png"]; var (w, h) = ((int, int))ctx.Items["size"];
-        ctx.EnsureCanWrite(ct);
-        try { await WriteNewAsync(target, png, ct); }
-        catch (IOException) when (File.Exists(target)) { return ToolResult.Fail("exists", "A file with that name appeared just now; nothing was overwritten."); }
+        if (await WritePictureAsync(args, target, png, ctx, ct) is { } failed) return failed;
         var state = new JsonObject { ["path"] = target, ["width"] = w, ["height"] = h, ["sources"] = ((JsonArray)ctx.Items["sources"]).DeepClone() };
+        if (ctx.Items.TryGetValue("panels", out var pn)) state["panels"] = ((JsonArray)pn).DeepClone();
+        AddLook(state, target, png, ct);
         return ToolResult.Ok(state, $"I made the image {Path.GetFileName(target)} ({w}×{h}).", false, [target]);
     }
 
@@ -548,9 +611,12 @@ public sealed class TemplateCapability : ICapabilityAdapter
 /// </summary>
 public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
 {
+    public const int MaxCountries = 6;
+
     public override ToolDefinition Definition { get; } = new(
         "create_map",
         "Draw a NEW map picture. Give country (e.g. Pakistan or PAK) to draw that country's outline from the bundled Natural Earth data (public domain), with its neighbours and with disputed areas shaded and named; " +
+        "to highlight several countries on one map (e.g. Pakistan and Austria), give countries with all of them (up to " + MaxCountries + ") and the map fits them all; " +
         "add points (latitude/longitude in degrees) for cities, each with a marker and a label. For 'a map of <country>' always give country, plus its main cities as points if the user wants cities. " +
         "Without country it draws points only, no borders. Plate carrée projection; the footer names the sources. format png (default; opens in Paint/Photos) or svg (points only). Never overwrites.",
         Schema.Object(
@@ -558,6 +624,7 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
             ("name", NameArg, true),
             ("title", Schema.Str("Title at the top", null, 120), false),
             ("country", Schema.Str("Country whose outline to draw: English name or ISO-3 code (Pakistan, PAK)", null, 60), false),
+            ("countries", Schema.Array("Several countries to highlight on the same map (English names or ISO-3 codes)", Schema.Str("Country", null, 60), MaxCountries), false),
             ("points", Schema.Array("Named points", Schema.Object(
                 ("name", Schema.Str("Label, e.g. a city name", null, 60), true),
                 ("lat", Schema.Num("Latitude in degrees (north positive)", -85, 85), true),
@@ -568,28 +635,33 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
             ("north", Schema.Num("Map area: north latitude", -85, 85), false),
             ("width", Schema.Int("Picture width in pixels (default 800)", MapRenderer.MinWidth, MapRenderer.MaxWidth), false),
             ("format", Schema.Str("png (default) or svg", null, 3, "png", "svg"), false),
-            ("attribution", Schema.Str("The actual source of the point coordinates (the user's file or the website they came from) and its licence if known; printed on the map. Never invent a source. With only a country outline: 'Natural Earth'.", null, 300), true)),
+            ("attribution", Schema.Str("The actual source of the point coordinates (the user's file or the website they came from) and its licence if known; printed on the map. Never invent a source. With only a country outline: 'Natural Earth'.", null, 300), true),
+            ("revise", ReviseArg, false)),
         RiskTier.LowReversible, true);
 
     internal static MapSpec Spec(JsonObject a)
     {
         double D(JsonNode? n) => n is JsonValue v ? double.Parse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : double.NaN;
         var pts = (a["points"] as JsonArray ?? []).OfType<JsonObject>().Select(o => new MapPoint((o["name"]?.GetValue<string>() ?? "").Trim(), D(o["lat"]), D(o["lon"]))).ToList();
-        Outline? country = null;
-        if (a["country"]?.GetValue<string>() is { } cn && cn.Trim().Length > 0)
-            country = CountryOutlines.Find(cn) ?? throw new CreativeRejectedException("unknown_country", $"I don't have an outline for '{cn.Trim()}'. Use the country's English name or ISO-3 code.");
+        var named = new List<string>();
+        if (a["country"]?.GetValue<string>() is { } cn && cn.Trim().Length > 0) named.Add(cn.Trim());
+        foreach (var n0 in (a["countries"] as JsonArray ?? []).OfType<JsonValue>())
+            if (n0.TryGetValue<string>(out var one) && one.Trim().Length > 0) named.Add(one.Trim());
+        if (named.Count > MaxCountries) throw new CreativeRejectedException("invalid_map", $"A map highlights at most {MaxCountries} countries.");
+        var outlines = named.Select(x => CountryOutlines.Find(x) ?? throw new CreativeRejectedException("unknown_country", $"I don't have an outline for '{x}'. Use the country's English name or ISO-3 code.")).Distinct().ToList();
+        var country = outlines.FirstOrDefault();
         if (pts.Count == 0 && country is null) throw new CreativeRejectedException("invalid_map", "A map needs a country or at least one point.");
         var given = new[] { "west", "east", "south", "north" }.Count(k => a[k] is not null);
         if (given is > 0 and < 4) throw new CreativeRejectedException("invalid_map", "Give all four of west, east, south and north, or none.");
-        var (w, e, s, n) = given == 4 ? (D(a["west"]), D(a["east"]), D(a["south"]), D(a["north"])) : country is not null ? MapRenderer.AutoBounds(country, pts) : MapRenderer.AutoBounds(pts);
-        return new MapSpec(a["title"]?.GetValue<string>() ?? "", pts, w, e, s, n, a["width"] is null ? 800 : (int)Math.Round(D(a["width"])), a["attribution"]?.GetValue<string>() ?? "", country);
+        var (w, e, s, n) = given == 4 ? (D(a["west"]), D(a["east"]), D(a["south"]), D(a["north"])) : country is not null ? MapRenderer.AutoBounds(outlines, pts) : MapRenderer.AutoBounds(pts);
+        return new MapSpec(a["title"]?.GetValue<string>() ?? "", pts, w, e, s, n, a["width"] is null ? 800 : (int)Math.Round(D(a["width"])), a["attribution"]?.GetValue<string>() ?? "", country, outlines.Skip(1).ToList());
     }
 
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var format = args["format"]?.GetValue<string>() == "svg" ? "svg" : "png";
         if (!TryTarget(args, format, out var target, out var err)) return Invalid("path_not_allowed", err);
-        if (format == "svg" && args["country"] is JsonValue) return Invalid("invalid_map", "Country outlines are drawn in PNG maps only; leave format out (PNG) or drop country.");
+        if (format == "svg" && (args["country"] is JsonValue || args["countries"] is JsonArray { Count: > 0 })) return Invalid("invalid_map", "Country outlines are drawn in PNG maps only; leave format out (PNG) or drop country.");
         try
         {
             var layout = MapRenderer.Plan(Spec(args));
@@ -618,18 +690,17 @@ public sealed class CreateMapTool(FileScope scope) : CreativeToolBase(scope)
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var target = (string)ctx.Items["target"]; var bytes = (byte[])ctx.Items["bytes"]; var l = (MapRenderer.Layout)ctx.Items["layout"];
-        ctx.EnsureCanWrite(ct);
-        try { await WriteNewAsync(target, bytes, ct); }
-        catch (IOException) when (File.Exists(target)) { return ToolResult.Fail("exists", "A file with that name appeared just now; nothing was overwritten."); }
+        if (await WritePictureAsync(args, target, bytes, ctx, ct) is { } failed) return failed;
         var state = new JsonObject
         {
             ["path"] = target, ["format"] = Path.GetExtension(target).TrimStart('.'), ["width"] = l.Width, ["height"] = l.Height, ["points"] = l.Points.Count,
             ["labelsPlaced"] = l.Points.Count(p => p.Label is { Drawn: true }),
             ["projection"] = "plate carrée (equirectangular)", ["bordersDrawn"] = l.Spec.Country is not null, ["attribution"] = l.Spec.Attribution.Trim(),
-            ["note"] = l.Spec.Country is { } home
-                ? $"Outline of {home.Name} and its neighbours from {CountryOutlines.Source}; disputed areas shaded: {string.Join("; ", l.InView.Where(o => o.Kind == 'D').Select(o => o.Name + " (" + o.Note + ")").Distinct())}. Tell the user the outline follows Natural Earth's de facto lines and that disputed areas are shaded."
+            ["note"] = l.Spec.Country is not null
+                ? $"Outline of {string.Join(" and ", l.Spec.Highlighted.Select(h => h.Name))} and the neighbours from {CountryOutlines.Source}; disputed areas shaded: {string.Join("; ", l.InView.Where(o => o.Kind == 'D').Select(o => o.Name + " (" + o.Note + ")").Distinct())}. Tell the user the outline follows Natural Earth's de facto lines and that disputed areas are shaded."
                 : "Points and labels only; no borders or boundaries are drawn or claimed.",
         };
+        if (ctx.Items.ContainsKey("plan")) AddLook(state, target, bytes, ct);
         return ToolResult.Ok(state, $"I drew the map and saved it as {Path.GetFileName(target)} ({l.Width}×{l.Height}).", false, [target]);
     }
 

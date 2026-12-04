@@ -9,7 +9,12 @@ public sealed record MapPoint(string Name, double Lat, double Lon);
 /// <summary>A labelled point map request: named WGS84 points in a lon/lat box, drawn in plate carrée.</summary>
 /// <summary>Country (optional): its Natural Earth outline is drawn, with its neighbours in view and every disputed area in
 /// view shaded and named (owner report 2026-12-02).</summary>
-public sealed record MapSpec(string Title, IReadOnlyList<MapPoint> Points, double West, double East, double South, double North, int Width, string Attribution, Outline? Country = null);
+public sealed record MapSpec(string Title, IReadOnlyList<MapPoint> Points, double West, double East, double South, double North, int Width, string Attribution, Outline? Country = null,
+    IReadOnlyList<Outline>? AlsoCountries = null)
+{
+    /// <summary>Every highlighted country: <see cref="Country"/> first, then the others the user named (no duplicates).</summary>
+    public IReadOnlyList<Outline> Highlighted => Country is null ? [] : [Country, .. (AlsoCountries ?? []).Where(o => o != Country).Distinct()];
+}
 
 /// <summary>Where a point and its label ended up (label null = no free place, so it was not drawn).</summary>
 public sealed record PlacedPoint(MapPoint Point, double X, double Y, TextLine? Label);
@@ -38,8 +43,12 @@ public static class MapRenderer
         Disputed = (255, 190, 0, 85), DisputedEdge = (200, 140, 0, 255), Sea = (226, 238, 248, 255);
 
     /// <summary>A country's box, padded; the points are kept inside.</summary>
-    public static (double W, double E, double S, double N) AutoBounds(Outline country, IReadOnlyList<MapPoint> pts)
+    public static (double W, double E, double S, double N) AutoBounds(Outline country, IReadOnlyList<MapPoint> pts) => AutoBounds([country], pts);
+
+    /// <summary>The box around several highlighted countries (and the points), padded.</summary>
+    public static (double W, double E, double S, double N) AutoBounds(IReadOnlyList<Outline> countries, IReadOnlyList<MapPoint> pts)
     {
+        var country = new { West = countries.Min(c => c.West), East = countries.Max(c => c.East), South = countries.Min(c => c.South), North = countries.Max(c => c.North) };
         double w = Math.Min(country.West, pts.Count > 0 ? pts.Min(p => p.Lon) : 180), e = Math.Max(country.East, pts.Count > 0 ? pts.Max(p => p.Lon) : -180);
         double s = Math.Min(country.South, pts.Count > 0 ? pts.Min(p => p.Lat) : 90), n = Math.Max(country.North, pts.Count > 0 ? pts.Max(p => p.Lat) : -90);
         var padX = Math.Max(0.5, (e - w) * 0.06); var padY = Math.Max(0.5, (n - s) * 0.06);
@@ -155,7 +164,7 @@ public static class MapRenderer
         var step = new[] { 1.0, 2, 5, 10, 20, 30 }.First(s => (m.East - m.West) / s <= 12 || s == 30);
         for (var lon = Math.Ceiling(m.West / step) * step; lon <= m.East + 1e-9; lon += step) { var x = Project(l, m.North, lon).X; c.Stroke([(x, l.Top), (x, l.Top + l.PlotH)], 1, Grid); }
         for (var lat = Math.Ceiling(m.South / step) * step; lat <= m.North + 1e-9; lat += step) { var y = Project(l, lat, m.West).Y; c.Stroke([(Margin, y), (Margin + l.PlotW, y)], 1, Grid); }
-        if (m.Country is { } home) DrawOutlines(c, l, home, marks);
+        if (m.Country is not null) DrawOutlines(c, l, m.Highlighted, marks);
         c.Stroke(RasterCanvas.RectPath(Margin, l.Top, l.PlotW, l.PlotH), 1, Frame, closed: true);
         if (m.Title.Length > 0)
             foreach (var t in c.DrawText(m.Title, l.Width / 2.0, 32, 18, SceneRaster.Ink, "middle")) labels.Add(new ExpectedLabel("title", t, SceneRaster.Ink));
@@ -187,21 +196,21 @@ public static class MapRenderer
 
     /// <summary>Neighbours, then the chosen country, then disputed areas (translucent, so the land under them shows), all
     /// clipped to the plot. One interior pixel of the country is added to the read-back check.</summary>
-    private static void DrawOutlines(RasterCanvas c, Layout l, Outline home, List<ExpectedMark> marks)
+    private static void DrawOutlines(RasterCanvas c, Layout l, IReadOnlyList<Outline> homes, List<ExpectedMark> marks)
     {
         List<IReadOnlyList<(double X, double Y)>> Paths(Outline o) =>
             o.Rings.Select(r => (IReadOnlyList<(double X, double Y)>)ClipToPlot(l, r.Select(p => Project(l, p.Lat, p.Lon)).ToList())).Where(p => p.Count >= 3).ToList();
-        foreach (var o in l.InView.Where(o => o.Kind == 'C' && o != home))
+        foreach (var o in l.InView.Where(o => o.Kind == 'C' && !homes.Contains(o)))
         {
             var paths = Paths(o); if (paths.Count == 0) continue;
             c.Fill(paths, Land);
             foreach (var p in paths) c.Stroke(p, 0.8, LandEdge, closed: true);
         }
-        var homePaths = Paths(home);
-        if (homePaths.Count > 0)
+        var homePaths = homes.Select(h => (Home: h, Paths: Paths(h))).ToList();
+        foreach (var (_, paths) in homePaths.Where(h => h.Paths.Count > 0))
         {
-            c.Fill(homePaths, Home);
-            foreach (var p in homePaths) c.Stroke(p, 1.6, HomeEdge, closed: true);
+            c.Fill(paths, Home);
+            foreach (var p in paths) c.Stroke(p, 1.6, HomeEdge, closed: true);
         }
         foreach (var o in l.InView.Where(o => o.Kind == 'D'))
         {
@@ -209,14 +218,16 @@ public static class MapRenderer
             c.Fill(paths, Disputed);
             foreach (var p in paths) c.Stroke(p, 1, DisputedEdge, closed: true);
         }
-        // check one interior pixel of the country on the saved file (not under a disputed area, a marker or a label)
-        if (home.LabelPoint is { } lp && !l.InView.Any(o => o.Kind == 'D' && o.Contains(lp.Lat, lp.Lon)) && home.Contains(lp.Lat, lp.Lon))
+        // check one interior pixel of each highlighted country on the saved file (not under a disputed area, a marker,
+        // a label or any highlighted border)
+        foreach (var (home, _) in homePaths)
         {
+            if (home.LabelPoint is not { } lp || l.InView.Any(o => o.Kind == 'D' && o.Contains(lp.Lat, lp.Lon)) || !home.Contains(lp.Lat, lp.Lon)) continue;
             var (x, y) = Project(l, lp.Lat, lp.Lon);
             var clear = x > Margin + 4 && x < Margin + l.PlotW - 4 && y > l.Top + 4 && y < l.Top + l.PlotH - 4 &&
                 l.Points.All(p => Math.Abs(p.X - x) > 12 || Math.Abs(p.Y - y) > 12) &&
                 l.Points.All(p => p.Label is not { } t || x < t.BoxX - 4 || x > t.BoxX + t.BoxW + 4 || y < t.BoxY - 4 || y > t.BoxY + t.BoxH + 4) &&
-                homePaths.All(p => p.All(q => Math.Abs(q.X - x) > 3 || Math.Abs(q.Y - y) > 3));
+                homePaths.All(h => h.Paths.All(p => p.All(q => Math.Abs(q.X - x) > 3 || Math.Abs(q.Y - y) > 3)));
             if (clear) marks.Add(new ExpectedMark("country " + home.Name, (int)Math.Floor(x), (int)Math.Floor(y), Home));
         }
     }
