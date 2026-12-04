@@ -119,11 +119,26 @@ public sealed partial class TypedWindowsAcceptanceTests
             catch (Exception) { dark = -2; }                                  // not a PNG we can read: the predicate below fails with -2
         }
         var strokeCards = rig.Desk.Cards.Count(c => c.Operation == "ui.drag_path");
+        // diagnostics when the save didn't land: what is on screen now, and the dialog's controls with their values
+        var screen = new List<string>();
+        if (!File.Exists(target))
+        {
+            foreach (var w in (await _ui.ListWindowsAsync(CancellationToken.None)).Where(w => w.ProcessName.Equals("mspaint", StringComparison.OrdinalIgnoreCase)))
+            {
+                screen.Add($"[{w.ClassName}] '{w.Title}'");
+                if (w.ClassName != "#32770") continue;
+                var snap = await _ui.ObserveAsync(VerifyScope, w.Id, null, 80, CancellationToken.None);
+                screen.AddRange((snap?.Elements ?? []).Where(e => e.Role is "edit" or "button" or "combobox" or "text").Take(25).Select(e => $"  {e.Role} '{e.Name}' = '{e.Value}'"));
+            }
+            var pics = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            screen.Add("elsewhere: " + string.Join(", ", new[] { rig.Root, pics, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) }
+                .Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, name + "*", SearchOption.TopDirectoryOnly))));
+        }
         var r = Record("Paint.house.variant.01", cmd, rig, sw, s, [
             ("strokes-drawn-and-verified-by-recapture", allDrawn, string.Join(" | ", drawn.Select(x => $"{S(x.Result["outcome"])} {x.Result["state"]?["changedPercent"]}% {S(x.Result["message"])}"))),
             ("every-stroke-approved", strokeCards == strokes.Length, $"ui.drag_path cards: {strokeCards} (a plain yes covers one stroke)"),
             ("saved-png-confirmed-by-product", confirmed, check?.ToJsonString() ?? "files_check_saved not called"),
-            ("saved-png-has-the-drawing", dark >= 250, $"independent decode: {width}x{height}, {dark} dark pixels"),
+            ("saved-png-has-the-drawing", dark >= 250, $"independent decode: {width}x{height}, {dark} dark pixels; screen after: {string.Join(" | ", screen)}"),
             ("run-reported-success", s.Success, s.SpokenSummary)]);
         Assert.Equal("pass", S(r["verdict"]));
     }
