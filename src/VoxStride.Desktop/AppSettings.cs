@@ -15,7 +15,7 @@ public enum SpeechEngine { Auto, Windows, OpenAI, Gemini, WindowsOnline }
 public enum TalkKeyMode { Toggle, Hold }
 
 /// <summary>Non-secret user settings (JSON in %LocalAppData%\VoxStride). API keys live in Windows Credential Manager.</summary>
-public sealed class AppSettings
+public sealed partial class AppSettings
 {
     public bool FirstRunCompleted { get; set; }
     public bool PrivacyConsent { get; set; }
@@ -137,10 +137,8 @@ public sealed class AppSettings
     /// <summary>U10: show task titles (the user's own words) on the always-on-top companion. Off by default: the companion
     /// can be visible in screen shares and streams, so it says "A background task" unless the user opts in.</summary>
     public bool CompanionShowsTaskTitles { get; set; }
-    /// <summary>U10: reduced motion in effect: the user's choice, or Windows' "Show animations" turned off (read only;
-    /// VoxStride never changes the Windows setting).</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool EffectiveReducedMotion => VoxStride.Core.Ux.CompanionCues.ReduceMotion(ReducedMotion, System.Windows.SystemParameters.ClientAreaAnimation);
+    // EffectiveReducedMotion (reads Windows' animation setting) lives in AppSettings.Windows.cs, so this file stays free of
+    // WPF and the settings format is tested on every platform (P7 upgrade test).
     /// <summary>How much the character moves (0.5 calm … 1.3 lively).</summary>
     public double AnimationIntensity { get; set; } = 1.0;
     /// <summary>Character rendering: "classic" (2D vector, lightest), "cinematic" (real-time 3D where the character has a 3D model)
@@ -188,12 +186,8 @@ public sealed class AppSettings
         {
             if (File.Exists(FilePath))
             {
-                var loaded = JsonSerializer.Deserialize<AppSettings>(WithoutRemovedProviders(File.ReadAllText(FilePath)), Json) ?? new AppSettings();
-                if (loaded.SpeechEngine == SpeechEngine.WindowsOnline) loaded.SpeechEngine = SpeechEngine.Auto;
-                if (loaded.CharacterMode != "interactive") loaded.CharacterMode = "classic";   // only Classic and Interactive 3D are offered now
-                // Signature UI (owner request 2026-12-04): an existing install switches to the new theme once; afterwards
-                // whatever the user picks in Settings › Appearance stays (high contrast and "Follow Windows" are kept)
-                if (!loaded.SignatureUiIntroduced) { if (loaded.Theme is "aurora" or "pearl" or "obsidian") loaded.Theme = "signature-dark"; loaded.SignatureUiIntroduced = true; }
+                var loaded = Parse(File.ReadAllText(FilePath), out var dropped);
+                if (dropped.Count > 0) Log.Warn("app", "settings: these saved values couldn't be read and were reset to their defaults (everything else kept): " + string.Join(", ", dropped));
                 loaded._saved = loaded.Snapshot();
                 return loaded;
             }
@@ -202,6 +196,46 @@ public sealed class AppSettings
         var fresh = new AppSettings();
         fresh._saved = fresh.Snapshot();
         return fresh;
+    }
+
+    /// <summary>
+    /// Reads a saved settings file, including one written by an older version, and applies the upgrade steps.
+    /// P7 (upgrade 0.15 → 0.16, 2026-12-04): before, one value that no longer fitted (a removed choice, a changed type)
+    /// made the whole file fail and EVERY setting fell back to its default on upgrade. Now only that value is dropped
+    /// (named in <paramref name="dropped"/>) and the rest are kept. A file that isn't JSON at all still throws.
+    /// </summary>
+    public static AppSettings Parse(string json, out IReadOnlyList<string> dropped)
+    {
+        var text = WithoutRemovedProviders(json);
+        var bad = new List<string>();
+        AppSettings? loaded = null;
+        for (var attempt = 0; loaded is null; attempt++)
+        {
+            try { loaded = JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new AppSettings(); }
+            catch (JsonException ex) when (attempt < 40 && TopLevelName(ex.Path) is { } name
+                                           && System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject o && o.Remove(name))
+            {
+                bad.Add(name);
+                text = o.ToJsonString();
+            }
+        }
+        if (loaded.SpeechEngine == SpeechEngine.WindowsOnline) loaded.SpeechEngine = SpeechEngine.Auto;
+        if (loaded.CharacterMode != "interactive") loaded.CharacterMode = "classic";   // only Classic and Interactive 3D are offered now
+        // Signature UI (owner request 2026-12-04): an existing install switches to the new theme once; afterwards
+        // whatever the user picks in Settings › Appearance stays (high contrast and "Follow Windows" are kept)
+        if (!loaded.SignatureUiIntroduced) { if (loaded.Theme is "aurora" or "pearl" or "obsidian") loaded.Theme = "signature-dark"; loaded.SignatureUiIntroduced = true; }
+        dropped = bad;
+        return loaded;
+    }
+
+    /// <summary>"$.SpeechEngine", "$.Models.X" or "$['Theme']" → the top-level setting's name.</summary>
+    private static string? TopLevelName(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || !path.StartsWith("$", StringComparison.Ordinal) || path.Length < 3) return null;
+        var rest = path[1..];
+        if (rest.StartsWith(".", StringComparison.Ordinal)) { var n = rest[1..].Split('.', '[')[0]; return n.Length > 0 ? n : null; }
+        if (rest.StartsWith("['", StringComparison.Ordinal) && rest.IndexOf("']", StringComparison.Ordinal) is var end and > 2) return rest[2..end];
+        return null;
     }
 
     /// <summary>

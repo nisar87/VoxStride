@@ -13,5 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\VoxStride.Core\VoxStride.Core.csproj" />
     <ProjectReference Include="..\..\src\VoxStride.Providers\VoxStride.Providers.csproj" />
+    <!-- P7 upgrade test: the app's settings file format (no WPF in it) checked on every platform -->
+    <Compile Include="..\..\src\VoxStride.Desktop\AppSettings.cs" Link="Linked\AppSettings.cs" />
   </ItemGroup>
 </Project>
