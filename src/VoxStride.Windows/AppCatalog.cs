@@ -135,7 +135,7 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
 
         // §7: Store apps (no shortcut files) from shell:AppsFolder, opened by their AppUserModelID
         var packaged = 0;
-        foreach (var (name, aumid) in PackagedApps.Filter(AppsFolderEntries()))
+        foreach (var (name, aumid) in PackagedApps.Filter(WindowsAppController.AppsFolderEntries()))
         {
             Add(name, @"shell:AppsFolder\" + aumid, "packaged", name.ToLowerInvariant());
             packaged++;
@@ -393,7 +393,7 @@ public sealed class WindowsAppController : IAppController
 
     /// <summary>Every app Windows lists in shell:AppsFolder (name, parsing name), read through the Shell's own
     /// automation object. Read-only; an empty list when the Shell can't be asked.</summary>
-    private static List<(string Name, string Id)> AppsFolderEntries()
+    internal static List<(string Name, string Id)> AppsFolderEntries()
     {
         var result = new List<(string, string)>();
         object? shell = null;
