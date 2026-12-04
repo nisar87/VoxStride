@@ -1174,7 +1174,15 @@ public sealed class LiveCompanion : IAsyncDisposable
                 ["verified"] = r.Verified,
                 ["message"] = r.Message ?? r.ErrorCode ?? "",
             };
-            if (r.ErrorCode is not null) response["error"] = r.ErrorCode;
+            if (r.ErrorCode is not null)
+            {
+                response["error"] = r.ErrorCode;
+                // §14: the kind of failure and the safe next step, decided by the app from the tool's own code
+                var kind = FailureKinds.Classify(r.ErrorCode);
+                response["failureKind"] = kind.ToString();
+                response["retrySafe"] = FailureKinds.RetrySafe(kind) && !(mutates && r.Outcome == ToolOutcome.Unknown);
+                response["nextStep"] = FailureKinds.NextStep(kind);
+            }
             response["status"] = ExecutionStatuses.Code(ExecutionStatuses.Classify(r, mutates));
             if ((r.Outcome == ToolOutcome.Partial && !r.Verified) || r.Outcome == ToolOutcome.Unknown) response["note"] = ToolResult.UnconfirmedNote; // S-07: never retried, never "done"
             if (ledger is not null)

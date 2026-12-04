@@ -49,6 +49,16 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 - §17 diagnostics: the existing "Save diagnostics report" now scrubs user name/folders, e-mails and numbers (logs were
   only key-redacted) and has a reference (VS-xxxxxx). `SupportReport` + `SupportReportTests`.
 
+## Pass 3
+- §7 Store apps: `PackagedApps` filters shell:AppsFolder entries (AUMID ids, system entries hidden); WindowsAppCatalog
+  reads them through Shell.Application (read-only) and launches `shell:AppsFolder\<AUMID>`; UWP windows matched by
+  ApplicationFrameHost + title. `PackagedAppTests` (UNIT). WINDOWS pending.
+- §14 recovery: `FailureKinds` classifies every tool error code in the source (the test scans all of them: none
+  unclassified) into a kind with retry safety and a next step; the live tool response carries `failureKind`,
+  `retrySafe` (never for permission, never for an effect with unknown outcome) and `nextStep`. `FailureKindTests`.
+- Secret scan: red on history (fake key-like test literal in commit 7ad744d, confirmed with the pinned gitleaks). The
+  owner approved an allowlist entry, but Claude is not permitted to change the scanner config; the owner adds it.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
 - Not started: unfamiliar-app interaction with outcome checks (draw in Paint and save), scoped multi-step authorization,

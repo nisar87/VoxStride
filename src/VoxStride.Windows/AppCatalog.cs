@@ -133,6 +133,15 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
         }
         appPathsTicks = Stopwatch.GetTimestamp() - p0;
 
+        // §7: Store apps (no shortcut files) from shell:AppsFolder, opened by their AppUserModelID
+        var packaged = 0;
+        foreach (var (name, aumid) in PackagedApps.Filter(AppsFolderEntries()))
+        {
+            Add(name, @"shell:AppsFolder\" + aumid, "packaged", name.ToLowerInvariant());
+            packaged++;
+        }
+        Log.Info("apps", $"{packaged} Store apps listed from the Apps folder");
+
         // Prefer Start menu entries, then App Paths, de-duplicated by display name.
         var deduped = list
             .GroupBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -382,8 +391,39 @@ public sealed class WindowsAppController : IAppController
 
     internal static bool IsAppWindow(nint h) => Native.IsWindowVisible(h) && Native.GetWindow(h, Native.GW_OWNER) == 0 && Native.Title(h).Length > 0;
 
+    /// <summary>Every app Windows lists in shell:AppsFolder (name, parsing name), read through the Shell's own
+    /// automation object. Read-only; an empty list when the Shell can't be asked.</summary>
+    private static List<(string Name, string Id)> AppsFolderEntries()
+    {
+        var result = new List<(string, string)>();
+        object? shell = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("Shell.Application");
+            if (type is null) return result;
+            shell = Activator.CreateInstance(type);
+            dynamic folder = ((dynamic)shell!).NameSpace("shell:AppsFolder");
+            if (folder is null) return result;
+            dynamic items = folder.Items();
+            int count = items.Count;
+            for (var i = 0; i < Math.Min(count, 2000); i++)
+            {
+                dynamic item = items.Item(i);
+                string? name = item.Name, id = item.Path;
+                if (name is not null && id is not null) result.Add((name, id));
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or InvalidOperationException)
+        {
+            Log.Warn("apps", "the Apps folder couldn't be read: " + ex.GetType().Name);
+        }
+        finally { if (shell is not null && Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell); }
+        return result;
+    }
+
     private static string? ProcessHint(AppEntry app)
     {
+        if (app.LaunchTarget.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return null;   // packaged: matched by title
         var target = app.LaunchTarget.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? ShellLink.ResolveTarget(app.LaunchTarget) : app.LaunchTarget;
         return target is null ? null : Path.GetFileNameWithoutExtension(target);
     }
@@ -401,6 +441,8 @@ public sealed class WindowsAppController : IAppController
         string pname;
         try { using var proc = Process.GetProcessById(wpid); pname = proc.ProcessName; } catch (Exception) { return false; }
         if (hint is not null && pname.Equals(hint, StringComparison.OrdinalIgnoreCase)) return true;
+        // §7: UWP apps draw inside ApplicationFrameHost: the window title names the app
+        if (pname.Equals(BuiltinApps.FrameHost, StringComparison.OrdinalIgnoreCase)) return PackagedApps.FramedTitleMatches(Native.Title(h), displayName);
         // Packaged app stubs (e.g. Windows 11 Notepad) start a different process with the same name.
         var first = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
         return pname.Contains(first, StringComparison.OrdinalIgnoreCase);

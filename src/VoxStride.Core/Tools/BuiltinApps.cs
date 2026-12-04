@@ -54,3 +54,36 @@ public static class BuiltinApps
             || t.StartsWith(app.Name + " - ", StringComparison.OrdinalIgnoreCase);
     }
 }
+
+/// <summary>
+/// §7 (2026-12-04): Store (packaged) apps such as Photos, WhatsApp or Spotify have no Start-menu shortcut file, so they
+/// were never discovered. Windows lists every app in shell:AppsFolder with its AppUserModelID; this keeps the packaged
+/// ones (an id like "Publisher.App_hash!App") and drops system entries the user never means.
+/// </summary>
+public static class PackagedApps
+{
+    private static readonly string[] Hidden = ["windows.immersivecontrolpanel", "microsoft.windows.shell", "microsoft.aad.brokerplugin", "microsoft.windows.cloudexperiencehost", "microsoft.windows.oobe", "microsoft.windowsappruntime", "microsoft.ui.xaml"];
+
+    /// <summary>True for a packaged AUMID (family name, '!', app id) and not a path, URL or classic app id.</summary>
+    public static bool IsAumid(string id) =>
+        id.Length is > 3 and < 300 && id.IndexOf('!') is var bang && bang > 0 && bang < id.Length - 1
+        && !id.Contains('\\') && !id.Contains('/') && !id.Contains(':') && id[..bang].Contains('_');
+
+    /// <summary>Apps from shell:AppsFolder (display name, parsing name) worth offering: packaged, named, not hidden,
+    /// one entry per display name.</summary>
+    public static IReadOnlyList<(string Name, string Aumid)> Filter(IEnumerable<(string Name, string Id)> apps) =>
+        apps.Where(a => !string.IsNullOrWhiteSpace(a.Name) && a.Name.Length <= 80 && IsAumid(a.Id)
+                        && !Hidden.Any(h => a.Id.StartsWith(h, StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(a => a.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => (g.Key, g.First().Id))
+            .ToList();
+
+    /// <summary>Whether a window framed by ApplicationFrameHost (UWP apps) belongs to an app by its title.</summary>
+    public static bool FramedTitleMatches(string title, string displayName)
+    {
+        var t = title.Trim();
+        return t.Length > 0 && (t.Equals(displayName, StringComparison.OrdinalIgnoreCase)
+            || t.EndsWith(" - " + displayName, StringComparison.OrdinalIgnoreCase) || t.EndsWith(" – " + displayName, StringComparison.OrdinalIgnoreCase)
+            || t.StartsWith(displayName + " - ", StringComparison.OrdinalIgnoreCase));
+    }
+}
