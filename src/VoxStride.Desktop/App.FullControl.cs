@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using VoxStride.Core.Live;
 using VoxStride.Core.Policy;

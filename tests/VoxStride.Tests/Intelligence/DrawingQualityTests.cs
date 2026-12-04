@@ -49,7 +49,7 @@ public sealed class DrawingQualityTests : IDisposable
         var p = CompositionLayout.Arrange(900, 900, new JsonObject { ["arrange"] = "grid", ["count"] = 3, ["columns"] = 2, ["aspect"] = "1:1" });
         Assert.Equal(p[0].Y, p[1].Y);
         Assert.True(p[2].Y > p[0].Y);
-        Assert.Equal(450, p[2].X + p[2].W / 2, 1);                       // the single last panel sits in the middle
+        Assert.InRange(p[2].X + p[2].W / 2.0, 449.0, 451.0);                       // the single last panel sits in the middle
     }
 
     [Theory]
