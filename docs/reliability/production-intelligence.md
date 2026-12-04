@@ -184,6 +184,11 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   `files_check_saved` confirms the PNG has a drawing. `TypedWindowsAcceptanceTests.Paint_typed_command_draws_a_house_and_saves_it_as_png`
   (WINDOWS CI, real mspaint): typed command → capture → 3 strokes each verified by re-capture → ctrl+s → Save As dialog →
   file name → Save → `files_check_saved`; the test independently decodes the PNG and counts drawn pixels.
+- WINDOWS CI (run 47378127205, real mspaint): all 3 strokes drawn and verified by re-capture (100 %, 100 %, 94 % of each
+  path changed); one approval card per stroke. The save then failed, which exposed a product gap: the window list only
+  contained un-owned windows, so an app's own Save As / Open dialog (owned by its main window) was never listed, and
+  "save it as PNG" could press ctrl+s but never see the dialog. Fixed: visible, titled standard dialogs (#32770) owned
+  by an app are listed too (other owned popups stay hidden; Run-box and typing refusals unchanged).
 - **Finding for the owner (decision needed):** in a conversation run the screenshot (and even `apps_list_windows`) is an
   untrusted read, so careful mode starts, and "allow more in this app" is refused in careful mode by design. So in the
   real product the grant never applies to capture → click/stroke work: every stroke of a drawing asks. Shown by

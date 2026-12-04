@@ -100,7 +100,7 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
         var list = new List<UiWindow>();
         Native.EnumWindows((h, _) =>
         {
-            if (!WindowsAppController.IsAppWindow(h) || UiNative.IsCloaked(h)) return true;
+            if (!(WindowsAppController.IsAppWindow(h) || IsAppDialog(h)) || UiNative.IsCloaked(h)) return true;
             Native.GetWindowThreadProcessId(h, out var pid);
             if (pid != 0 && pid != _ownPid) list.Add(Describe(h, pid));
             return true;
@@ -108,6 +108,15 @@ public sealed partial class WindowsUiAutomation : IUiAutomation, IScreenCapture,
         Log.Debug("ui", $"list windows: {list.Count}");
         return Task.FromResult<IReadOnlyList<UiWindow>>(list);
     }
+
+    /// <summary>
+    /// An app's own standard dialog (class #32770: Save As, Open, a message box), which is owned by the app's main window and
+    /// so was never listed: "save it as PNG" in Paint could press ctrl+s but never see the Save As dialog it opened (Windows
+    /// CI finding 2026-12-04). Only visible, titled standard dialogs; other owned popups stay hidden. Every existing rule for
+    /// dialogs still applies (protected processes, the Run box, typing refusals).
+    /// </summary>
+    internal static bool IsAppDialog(nint h) =>
+        Native.IsWindowVisible(h) && Native.GetWindow(h, Native.GW_OWNER) != 0 && Native.Title(h).Length > 0 && Native.ClassName(h) == "#32770";
 
     public Task<UiWindow?> GetWindowAsync(string windowId, CancellationToken ct) => Task.FromResult(Resolve(windowId));
 
