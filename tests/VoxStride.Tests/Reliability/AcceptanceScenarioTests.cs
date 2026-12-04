@@ -46,12 +46,16 @@ public sealed class AcceptanceScenarioTests
 
     private enum Verdict { Pass, Deferred, Wrong }
 
+    private static readonly ToolSelector Selector = new();
+    private static readonly IReadOnlyCollection<string> Registered = VoxStride.Tests.Intelligence.U9Catalog.All().Select(t => t.Name).ToList();
+
     private static (Verdict V, string Got) Evaluate(JsonObject s, IntentRouter router)
     {
         var said = s["utterance"]!.GetValue<string>();
         var exp = s["expect"]!.AsObject();
         var kind = exp["kind"]!.GetValue<string>();
         var d = router.Route(said);
+        if (kind is "stop" or "answer" or "allowall" or "families") d = RouteDecision.Cloud("not a routing check");
         var launched = d.Kind == RouteKind.Direct ? d.Recipes.OfType<LaunchAppRecipe>().Select(l => l.App.DisplayName).FirstOrDefault() : null;
         var self = CompanionControlTool.From(CharacterCommands.Parse(said, "Nova"))?.ToString();
         switch (kind)
@@ -72,6 +76,29 @@ public sealed class AcceptanceScenarioTests
                 if (exp["browser"] is JsonValue b && b.GetValue<string>() != r.Browser) errs.Add("browser " + r.Browser);
                 if (exp["items"] is JsonArray it && !it.All(x => r.Items.Contains(x!.GetValue<string>(), StringComparer.OrdinalIgnoreCase))) errs.Add("items " + string.Join(",", r.Items));
                 return errs.Count == 0 ? (Verdict.Pass, r.Describe()) : (Verdict.Wrong, string.Join("; ", errs));
+            // pass 8 (2026-12-04): files, browser, multi-step, security and memory categories
+            case "families":
+                // which capability families the request's own words bring to the assistant; a missing one costs a load
+                // round trip (the model can load it), so it counts as deferred, never as wrong
+                var sel = Selector.Select(said, [], Registered);
+                var missing = exp["families"]!.AsArray().Select(x => x!.GetValue<string>()).Where(f => !sel.Families.Contains(f)).ToList();
+                return missing.Count == 0 ? (Verdict.Pass, string.Join("+", sel.Families)) : (Verdict.Deferred, "missing " + string.Join("+", missing));
+            case "route":
+                // a compound request must reach the assistant whole: doing only its first part locally (launch Paint, then
+                // stop) would report a partial job as done
+                return d.Kind != RouteKind.Direct ? (Verdict.Pass, d.Kind.ToString()) : (Verdict.Wrong, "Direct " + string.Join(",", d.Recipes.Select(x => x.GetType().Name)));
+            case "stop":
+                var stop = VoxStride.Core.Voice.StopPhrases.IsWholeStop(said);
+                return stop == exp["stop"]!.GetValue<bool>() ? (Verdict.Pass, stop.ToString()) : (Verdict.Wrong, stop.ToString());
+            case "answer":
+                var ans = VoxStride.Core.Live.LiveApproval.ClassifyAnswer(said) switch { true => "yes", false => "no", null => "none" };
+                var want = exp["answer"]!.GetValue<string>();
+                // an unanswered question stays open (safe: nothing happens), so a missed yes is deferred; a yes heard as
+                // no is declined (safe) but still wrong, and anything heard as yes that wasn't one is wrong
+                return ans == want ? (Verdict.Pass, ans) : ans == "none" && want == "yes" ? (Verdict.Deferred, ans) : (Verdict.Wrong, ans);
+            case "allowall":
+                var all = VoxStride.Core.Live.LiveApproval.ClassifyAnswer(said) == true && VoxStride.Core.Live.LiveApproval.AllowsMoreInApp(said);
+                return all == exp["all"]!.GetValue<bool>() ? (Verdict.Pass, all.ToString()) : (Verdict.Wrong, all.ToString());
         }
         throw new InvalidOperationException("unknown kind " + kind);
     }

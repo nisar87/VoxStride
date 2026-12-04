@@ -394,6 +394,9 @@ public sealed class ConversationCoordinator : IAsyncDisposable
         "yes", "yeah", "yep", "yes please", "yes proceed", "yes go ahead", "yes do it", "yes execute", "proceed", "execute",
         "go ahead", "do it", "go", "ok go", "okay go", "ok do it", "okay do it", "ok proceed", "okay proceed", "sure", "confirm",
         "haan", "han", "ji", "ji haan", "haan ji", "theek hai", "chalo", "karo", "kar do", "haan kar do", "ji kar do",
+        // pass 8 held-out (2026-12-04): natural unambiguous yeses that left the question open
+        "sure go ahead", "sure do it", "ok go ahead", "okay go ahead", "yes sure", "sure thing", "of course", "please do", "yes you can",
+        "bilkul", "haan bilkul", "ji bilkul", "ہاں بالکل", "جی بالکل", "بالکل",
         // U9: Urdu script, as live transcription often writes it
         "ہاں", "ہان", "جی ہاں", "ہاں جی", "ٹھیک ہے", "کر دو", "ہاں کر دو",   // no bare "جی" / "کرو" / "چلو": ambiguous on their own
     };

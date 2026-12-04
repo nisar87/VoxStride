@@ -116,6 +116,18 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   the logs). Text follows the log's content setting. Memory bounded (kept ≥10 min, hard cap 500).
 - `CommandTraceTests` (UNIT through the real broker). Live reply text is not in the trace yet (the tool outcomes are).
 
+## Pass 8 — new held-out scenarios and categories (§18)
+- 60 new held-out scenarios, written before the first run, in five new categories: files (10), browser (8), multi-step
+  (11), security and recovery (25: stop phrases and their negatives, yes/no answers, "yes to all", "don't open paint"),
+  memory (6); English, Roman Urdu and Urdu script. New check kinds: the capability families a request brings to the
+  assistant (missing = deferred, never wrong), compound requests must not be half-done locally ("open paint and draw a
+  house" must reach the assistant whole), stop, answer, allow-all.
+- First run: 59/60 pass, 0 deferred, 1 wrong — "sure go ahead" was not a yes (the question stayed open; safe but a miss).
+  Generic fix: natural unambiguous yeses added ("sure go ahead", "ok go ahead", "of course", "please do", "bilkul",
+  "ہاں بالکل"…). Harness rule made explicit: an unanswered question is deferred; a yes heard as no, or anything heard as a
+  yes that wasn't, is wrong. After: 144 scenarios; dev 47/47; held-out 96/97, 1 deferred ("come back here"), 0 wrong.
+  These new held-out cases have now been seen once; the next measurement needs fresh ones.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
 - Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
