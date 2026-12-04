@@ -128,6 +128,14 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   yes that wasn't, is wrong. After: 144 scenarios; dev 47/47; held-out 96/97, 1 deferred ("come back here"), 0 wrong.
   These new held-out cases have now been seen once; the next measurement needs fresh ones.
 
+## Pass 9 — responsiveness while work is running (§5/§14)
+- `ResponsivenessTests` (FIXTURE: real companion, broker and approvals; fake transport and microphone), against a job that
+  would run 30 s: **stop** (Stop hotkey, and since pass 4 a spoken whole-utterance stop) — the job sees cancellation in
+  0–6 ms, the model is told "cancelled" in 10–220 ms, the voice stops, the conversation stays open; **mute** during a job —
+  0.0–0.1 ms, nothing more is sent, the job itself carries on and its result still arrives; **stop during a yes/no
+  question** — declined in ~10 ms, nothing done. Bounds in the tests are generous (1–2 s) so CI doesn't flake.
+  Measured locally on Linux; WINDOWS/VOICE (real microphone and network) pending.
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
 - Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
