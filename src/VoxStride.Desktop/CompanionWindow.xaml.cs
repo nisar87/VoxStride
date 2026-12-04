@@ -1058,7 +1058,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         if (text.Length == 0) return;
         Input.Text = "";
         if (TryCharacterCommand(text) is not null) return;                  // "sit down", "idhar aao"…: done locally, no AI
-        if (_app.Host?.CanTalkLive != true) { await _app.ClassicTypedAsync(text); return; }
+        if (!_app.LiveEnabled) { await _app.ClassicTypedAsync(text); return; }   // live off (or no live key): classic, default provider
         if (_companion?.IsOn != true) await _app.StartCompanionAsync();
         if (_companion is { IsOn: true } c && await c.SendTextAsync(text)) return;
         // P7: not sent (reconnecting or no connection): the text goes back into the box instead of disappearing

@@ -210,9 +210,14 @@ public partial class App
     /// one; while a start is under way the click is answered on screen instead of being ignored. One diagnostic line per
     /// press (states and the classified reason only: no key, no conversation text).
     /// </summary>
+    /// <summary>Live conversation is used only when it is turned on in settings AND a Gemini/OpenAI key makes it possible.
+    /// Owner report 2026-12-05: with "Use live conversation" off, the mic button and the typed bar still started live mode,
+    /// so the default provider (e.g. Ollama) could never be reached by voice.</summary>
+    public bool LiveEnabled => Settings.LiveMode && Host?.CanTalkLive == true;
+
     public void MicPressed(string from)
     {
-        var action = VoxStride.Core.Ux.MicButtonPolicy.Decide(Host?.CanTalkLive == true, Settings.ActiveProvider is not null, Companion?.State, _liveStarting);
+        var action = VoxStride.Core.Ux.MicButtonPolicy.Decide(LiveEnabled, Settings.ActiveProvider is not null, Companion?.State, _liveStarting);
         Log.Info("live", $"mic pressed from={from} action={action} state={Companion?.State.ToString() ?? "none"} starting={_liveStarting} lastFailure={Companion?.LastFailure?.Kind.ToString() ?? "none"} micLeases={Host?.Microphone.LeaseCount} muted={_muted}");
         switch (action)
         {
