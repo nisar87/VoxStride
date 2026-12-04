@@ -464,13 +464,20 @@ public partial class App
         _companionWindow?.ApplyLook();
     }
 
+    /// <summary>True while the companion window is on screen.</summary>
+    public bool CompanionShown => _companionWindow?.IsVisible == true;
+
+    /// <summary>Shows the companion. If it is already shown (owner bug 2026-12-04: the button then did nothing visible), it is
+    /// restored, pulled back onto a screen that exists, brought to the front, and the 3D character walks back home.</summary>
     public void ShowCompanion()
     {
         Settings.CompanionVisible = true; Settings.Save();
+        var wasShown = CompanionShown;
         _companionWindow ??= new CompanionWindow(this);
         AttachPresenter();
         _companionWindow.Show();
         if (Companion is not null) _companionWindow.Attach(Companion);
+        if (wasShown) _companionWindow.BringForward();
     }
 
     /// <summary>True when the hotkey was handled by the live companion.</summary>

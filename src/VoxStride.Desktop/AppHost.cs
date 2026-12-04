@@ -100,6 +100,8 @@ public sealed class AppHost : IAsyncDisposable
     public WindowsAppCatalog Apps { get; } = new();
     public RunAuthority Authority { get; } = new(TimeProvider.System);
     public ToolRegistry Registry { get; } = new();
+    /// <summary>VoxStride's own controls (mic, character) for companion_control; the app attaches itself once its window exists.</summary>
+    public CompanionControlSlot SelfControl { get; } = new();
     /// <summary>One set of desktop locks for the whole app: live commands, classic runs and background tasks share it.</summary>
     public VoxStride.Core.Tasks.ResourceLocks DesktopLocks { get; } = new();
     /// <summary>U9: the conversation goes first on the desktop; task steps wait at their next step boundary.</summary>
@@ -211,7 +213,7 @@ public sealed class AppHost : IAsyncDisposable
         StartupMark("tools-files-apps");
         Registry
             .Add(new ListWindowsTool(Ui)).Add(new FocusWindowTool(Ui)).Add(new ObserveUiTool(Ui)).Add(new InvokeUiTool(Ui))
-            .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new DictationTypeTool(Ui)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
+            .Add(new SetValueUiTool(Ui)).Add(new TypeTextUiTool(Ui)).Add(new DictationTypeTool(Ui)).Add(new CompanionControlTool(SelfControl)).Add(new CaptureWindowTool(Ui)).Add(new ClickUiTool(Ui))
             // U3 generic operator: scroll, state, options, key chords, drag, window arrangement and workspaces
             .Add(new ScrollUiTool(Ui)).Add(new SetStateUiTool(Ui)).Add(new SelectOptionUiTool(Ui)).Add(new PressKeysUiTool(Ui)).Add(new DragUiTool(Ui))
             .Add(new ArrangeWindowsTool(Ui)).Add(new SaveWorkspaceTool(Ui, workspaces, Apps)).Add(new RestoreWorkspaceTool(Ui, workspaces, Apps, controller)).Add(new ListWorkspacesTool(workspaces));
@@ -220,8 +222,11 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new WebObserveTool(Web)).Add(new WebSearchTool(Web)).Add(new WebClickTool(Web)).Add(new WebFillTool(Web)).Add(new WebBackTool(Web))
             .Add(new BrowserOpenUrlTool(Browser, Permissions, Web)).Add(new YouTubePlayTool(Browser)).Add(new ChatGptDraftTool(Browser));
         StartupMark("tools-web-browser");
+        var wallpaper = new VoxStride.Windows.WindowsDesktopWallpaper();
         Registry
-            .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), UiAutomation, Apps)).Add(new ScreenLookTool(UiAutomation, () => Permissions));
+            .Add(new CreateDocumentTool(Scope, new ShellFileOpener(Scope))).Add(new OpenFileTool(Scope, new ShellFileOpener(Scope), UiAutomation, Apps)).Add(new ScreenLookTool(UiAutomation, () => Permissions))
+            // P2 (2026-12-04): the wallpaper through Windows' IDesktopWallpaper, read back to verify, previous kept for undo
+            .Add(new SetWallpaperTool(Scope, wallpaper)).Add(new GetWallpaperTool(wallpaper));
         StartupMark("tools-documents-screen");
         Registry
             // U8 memory: changes only from the user's words in a conversation turn (the conversation authority), never from tasks

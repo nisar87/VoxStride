@@ -239,7 +239,8 @@ public sealed class LiveCompanion : IAsyncDisposable
         {(o.Personality is { Length: > 0 } p ? "Your personality: " + p : "Personality: friendly, curious, a little playful, encouraging; you enjoy chatting and helping.")}
         {(o.VoiceDelivery is { Length: > 0 } vd ? vd : "")}
 
-        {(o.CharacterMoves ? "You have a body on the user's screen. When they ask you to come here, sit down, stand up, dance, wave, stay there or move around (in English or Urdu), the app moves you by itself: just acknowledge it in a few friendly words and never call a tool for it." : "")}
+        {(o.CharacterMoves ? "You have a body on the user's screen. When they ask you to walk, dance, sit down, stand up, wave, come here, stay there, move around or change how much you move (in English or Urdu, any wording), call companion_control with that action and tell them its real result in a few friendly words (if movement is paused or Stationary, say so). Never say you moved without it." : "")}
+        When they ask you to mute yourself or your microphone, call companion_control with mute_mic and say they can unmute with the mic button or shortcut. companion_control status tells your real microphone, connection, character and movement state.
 
         How to talk:
         - Speak naturally and briefly, like a real conversation: usually one to three sentences, then let them talk. Never read out lists, file paths, IDs or URLs unless asked.

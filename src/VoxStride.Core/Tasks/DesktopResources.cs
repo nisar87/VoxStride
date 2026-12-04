@@ -76,6 +76,8 @@ public static class DesktopResources
 
     public static IReadOnlyList<ResourceClaim> ClaimsFor(string tool, JsonObject args, bool mutates)
     {
+        // P1: VoxStride's own mic and character: no window, input, clipboard or user file of the desktop is touched
+        if (tool == "companion_control") return [];
         var claims = new List<ResourceClaim>();
         if (TakesInput.Contains(tool)) claims.Add(ResourceClaim.Foreground());
         else if (ReadsScreen.Contains(tool)) claims.Add(new ResourceClaim(ResourceClaim.ForegroundInput, ResourceAccess.Read));

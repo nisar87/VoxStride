@@ -38,15 +38,18 @@ public partial class MainWindow
     {
         var s = _app.Settings;
         var ch = CompanionCharacters.Get(s.CompanionCharacter);
-        if (_overviewId != ch.Id)
+        // The picture is whoever is on screen now: the Signature/imported 3D character in Interactive mode, the user's own
+        // picture, otherwise the classic character (owner bug 2026-12-04: it always showed the classic one, e.g. Sage).
+        var interactive = ActiveCharacter.Interactive(s);
+        var key = OverviewKey(s, ch, interactive);
+        if (_overviewId != key)
         {
-            // A still portrait: drawn once into a small bitmap, so the vector art and its effects aren't kept alive.
-            var rig = CharacterRig.LoadCopy(ch.Id, _app.Settings.CharacterMode == "premium");
-            Pose(rig, new CompanionMotion { Style = ch.Style }, CompanionState.Listening, smile: true);
-            OverviewStage.Content = new Image { Source = Snapshot(rig.Visual, 240, 300, 0.75), Width = 240, Height = 300 };
-            _overviewId = ch.Id;
+            OverviewStage.Content = OverviewPicture(s, ch, interactive);
+            _overviewId = key;
         }
-        OverviewName.Text = s.CompanionImagePath is null ? ch.Name : $"{ch.Name} (your picture)";
+        OverviewName.Text = interactive is { } active ? active.FullName
+            : s.CompanionImagePath is null ? ch.Name : $"{ch.Name} (your picture)";
+        OverviewShow.Content = _app.CompanionShown ? "Bring the companion forward" : "Show the companion";
         var hour = DateTime.Now.Hour;
         OverviewGreeting.Text = (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening") + (s.UserName is { Length: > 0 } who ? ", " + who : "") + " · your companion";
         var live = _app.Companion;
@@ -56,6 +59,37 @@ public partial class MainWindow
         OverviewProvider.Text = $"AI for tasks: {(s.ActiveProvider?.ToString() ?? "local commands only")}";
         OverviewMic.Text = !s.MicrophoneConsent ? "Microphone: not allowed yet (Privacy and security)" : $"Microphone: {s.MicrophoneName ?? "Windows default"}{(live?.MicMuted == true ? " (muted)" : "")}";
         OverviewTalk.Content = live is { IsOn: true } ? "Stop talking" : "Start talking";
+    }
+
+    /// <summary>Identifies the Overview picture, so it is redrawn only when the character on screen changes.</summary>
+    internal static string OverviewKey(AppSettings s, CompanionCharacter ch, InteractiveCharacterInfo? interactive) =>
+        interactive is { } i ? "3d:" + i.Id
+        : s.CompanionImagePath is { } pic ? "picture:" + pic
+        : "2d:" + ch.Id + ":" + s.CharacterMode;
+
+    private FrameworkElement OverviewPicture(AppSettings s, CompanionCharacter ch, InteractiveCharacterInfo? interactive)
+    {
+        var file = interactive is { } i ? i.Portrait : s.CompanionImagePath;
+        if (file is not null && File.Exists(file))
+            try
+            {
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri(file);
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; // the file isn't kept open
+                bmp.DecodePixelHeight = 600;
+                bmp.EndInit();
+                bmp.Freeze();
+                return new Image { Source = bmp, Width = 240, Height = 300, Stretch = Stretch.Uniform };
+            }
+            catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException) { }
+        if (interactive is { } noPortrait)
+            return new TextBlock { Text = noPortrait.DisplayName[..1].ToUpperInvariant(), FontSize = 96, FontWeight = FontWeights.SemiBold, Opacity = 0.5,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Width = 240, Height = 300, TextAlignment = TextAlignment.Center, Padding = new Thickness(0, 90, 0, 0) };
+        // A still portrait: drawn once into a small bitmap, so the vector art and its effects aren't kept alive.
+        var rig = CharacterRig.LoadCopy(ch.Id, s.CharacterMode == "premium");
+        Pose(rig, new CompanionMotion { Style = ch.Style }, CompanionState.Listening, smile: true);
+        return new Image { Source = Snapshot(rig.Visual, 240, 300, 0.75), Width = 240, Height = 300 };
     }
 
     private static System.Windows.Media.Imaging.BitmapSource Snapshot(FrameworkElement visual, double w, double h, double scale)
@@ -78,7 +112,7 @@ public partial class MainWindow
     };
 
     private async void OverviewTalk_Click(object sender, RoutedEventArgs e) { await _app.ToggleCompanionAsync(); RefreshOverview(); }
-    private void OverviewShow_Click(object sender, RoutedEventArgs e) => _app.ShowCompanion();
+    private void OverviewShow_Click(object sender, RoutedEventArgs e) { _app.ShowCompanion(); RefreshOverview(); }
     private void OverviewStudio_Click(object sender, RoutedEventArgs e) => ShowPage(Pages.Studio);
 
     /// <summary>Poses a preview rig once (no timer), e.g. a friendly resting smile.</summary>

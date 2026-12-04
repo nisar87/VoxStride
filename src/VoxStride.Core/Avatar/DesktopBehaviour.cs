@@ -191,6 +191,20 @@ public sealed class DesktopBehaviour
     // A request made during a conversation holds: the character is not pulled back home (or out of a dance or a seat) until
     // the user says "come here" or the conversation ends. If it is walking, it finishes the step and then sits or dances.
     public void WalkTo(double feetX, double now) { _quietSince = now; _userHeld = true; _pendingAct = DesktopActivity.Standing; GoTo(feetX, now); }
+    /// <summary>P1 (owner report 2026-12-04, "walk" did nothing: there was no walk command at all): "walk" with no place
+    /// named is a short stroll of about a quarter of the screen toward the side with more room, then it stands. False when
+    /// movement is paused or set to Stationary (the caller says so instead of pretending).</summary>
+    public bool WalkSomewhere(double now)
+    {
+        if (!_s.Interactive || _s.Stationary || _s.Level == MovementLevel.Stationary) return false;
+        if (double.IsNaN(_x)) { _x = Home(); _mon = MonitorAt(_x); _target = _x; }
+        var m = _monitors[_mon];
+        var lo = Math.Max(m.Left, _s.Bounds?.Left ?? m.Left); var hi = Math.Min(m.Right, _s.Bounds?.Right ?? m.Right);
+        if (hi - lo < 50) return false;
+        var step = (hi - lo) * 0.25;
+        WalkTo(_x - lo > hi - _x ? _x - step : _x + step, now);
+        return true;
+    }
     public void SitNow(double now)
     {
         _quietSince = now; _userHeld = true;

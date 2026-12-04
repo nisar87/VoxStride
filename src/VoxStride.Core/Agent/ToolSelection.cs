@@ -31,7 +31,9 @@ public sealed class ToolSelector
     public const string LoaderName = "tools_load";
 
     /// <summary>Always offered (cheap, very common, read-mostly).</summary>
-    public static readonly IReadOnlyList<string> CoreTools = ["system_get_free_space", "system_list_drives", "apps_launch", "apps_list", "files_list", "files_search"];
+    // companion_control (P1 2026-12-04): VoxStride's own mic and character controls are always offered, so "mute yourself"
+    // or "dance" never depends on a keyword guess
+    public static readonly IReadOnlyList<string> CoreTools = ["system_get_free_space", "system_list_drives", "apps_launch", "apps_list", "files_list", "files_search", "companion_control"];
 
     public static readonly IReadOnlyList<ToolFamily> DefaultFamilies =
     [
@@ -66,11 +68,12 @@ public sealed class ToolSelector
             ["email", "e-mail", "mail", "gmail", "outlook", "send", "reply", "calendar", "meeting", "appointment", "remind", "reminder", "schedule", "event", "invite",
              @"bhej\w*", "mulaqat", "meeting rakho", "yaad dilana",
              "ای میل", "بھیجو", "ملاقات", "کیلنڈر"]),
-        new("pc", "PC health: performance, startup apps, installed apps, network, power, folder sizes, cleanup to the Recycle Bin, temp files, Settings pages, uninstall",
-            ["pc_check_performance", "pc_folder_sizes", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status",
+        new("pc", "PC health: performance, startup apps, installed apps, network, power, folder sizes, cleanup to the Recycle Bin, temp files, Settings pages, uninstall, desktop wallpaper",
+            ["desktop_set_wallpaper", "desktop_get_wallpaper", "pc_check_performance", "pc_folder_sizes", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status",
              "pc_cleanup_preview", "pc_cleanup_apply", "pc_open_settings_page", "pc_uninstall_app", "pc_check_uninstall", "cleanup_preview_temp", "cleanup_apply_temp"],
             ["slow", "fast", "lag", "performance", "cpu", "memory", "ram", "startup", "boot", "installed", "uninstall", "remove app", "program", "programs", "network", "wifi", "wi-fi", "internet", "offline", "connection", "battery", "power", "charging",
              "space", "storage", "disk", "drive", "temp", "temporary", "clean", "cleanup", "free up", "junk", "cache", "settings", "bluetooth", "display", "sound", "update",
+             "wallpapers?", "background", "desktop picture", "wallpaper badlo", "wallpaper lagao", "وال پیپر",
              "ahista", "aahista", "dheema", "slow hai", "hang", "atak", "jagah", "khali", "net nahi", "internet nahi", "battery", "saaf karo", "safai",
              "سست", "آہستہ", "ہینگ", "جگہ", "بیٹری", "انٹرنیٹ", "صفائی", "سیٹنگ"]),
         // G-2: install and update free apps through the Windows Package Manager (exact package, approval, verification)

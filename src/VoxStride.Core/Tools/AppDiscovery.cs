@@ -44,6 +44,16 @@ public static partial class AppResolver
             if (all.Count == 1) return new AppResolution(all[0], all);
             if (all.Count > 1) return new AppResolution(null, all);
         }
+        // P2 (owner report 2026-12-04, "open computer settings", "bring up Microsoft Paint"): a vendor or "computer/PC"
+        // qualifier in front of a name the catalogue knows. Before the close-spelling step,
+        // which would call "pc settings" an approximate "settings". Only an exact, unique alias of the rest counts (no guessing).
+        var bare = Qualifiers().Replace(n, "").Trim();
+        if (bare.Length >= 3 && bare != n)
+        {
+            var hit = Distinct(apps.Where(a => a.Aliases.Contains(bare, StringComparer.OrdinalIgnoreCase)));
+            if (hit.Count == 1) return new AppResolution(hit[0], hit);
+            if (hit.Count > 1) return new AppResolution(null, hit);
+        }
         // a close spelling: one or two letters off (longer names allow two)
         if (c.Length >= 4)
         {
@@ -114,6 +124,9 @@ public static partial class AppResolver
     private static partial Regex EndWords();
     [GeneratedRegex(@"[^\p{L}\p{Nd}+]")]
     private static partial Regex NonLetters();
+
+    [GeneratedRegex(@"^(?:(?:microsoft|ms|windows|win|the|my|computer|pc|system|laptop)\s+)+", RegexOptions.IgnoreCase)]
+    private static partial Regex Qualifiers();
 }
 
 /// <summary>
@@ -176,4 +189,5 @@ public static class AppDiscovery
 
     private static readonly string[] NoiseWords = ["uninstall", "unins0", "setup", "install", "update", "readme", "help", "crashreport", "crashpad", "helper", "elevation_service", "notification_helper"];
     private static bool Noise(string name) => NoiseWords.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase));
+
 }

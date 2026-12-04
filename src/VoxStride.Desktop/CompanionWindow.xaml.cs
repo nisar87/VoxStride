@@ -10,6 +10,7 @@ using VoxStride.Contracts;
 using Shape = System.Windows.Shapes.Shape;
 using VoxStride.Core.Live;
 using VoxStride.Core.Avatar;
+using VoxStride.Core.Tools;
 
 namespace VoxStride.Desktop;
 
@@ -971,37 +972,84 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
 
     internal string? TryCharacterCommand(string text)
     {
-        if (_actor is null) return null;
-        var cmd = CharacterCommands.Parse(text, _actor.Info.DisplayName);
-        if (cmd == CharacterCommand.None) return null;
-        var s = _app.Settings; var now = Now; string? problem = null;
+        var line = _app.TryLocalSelfCommand(text, _actor?.Info.DisplayName, _actor is not null);
+        if (line is not null) ShowStatusNotice(line);
+        return line;
+    }
+
+    /// <summary>
+    /// The character's own actions (P1 2026-12-04: one implementation for a spoken/typed command, the assistant's
+    /// companion_control tool and the menu). Runs on the UI thread; says exactly why when movement is paused or Stationary,
+    /// and checks the result by reading the character's state back.
+    /// </summary>
+    internal CompanionActionResult RunCharacterAction(CompanionAction action, string? value)
+    {
+        var s = _app.Settings; var now = Now;
+        CompanionActionResult Result(bool done, bool verified, string message, string? code = null) =>
+            new(done, verified, message, code, _app.Status());
+        if (_actor is not { } actor) return Result(false, false, "The 3D character isn't on screen.", "no_3d_character");
         var stationaryLevel = s.InteractiveMovementLevel == "stationary";
-        void Paused(bool paused) { if (s.InteractiveStationary == paused) return; s.InteractiveStationary = paused; _actor.UseSettings(s); s.Save(); }
-        switch (cmd)
+        const string StationaryWhy = "Character movement is set to Stationary. Say \"movement level relaxed\" or change it in the character's right-click menu.";
+        const string PausedWhy = "Movement is paused. Say \"move around\" first.";
+        void Paused(bool paused) { if (s.InteractiveStationary == paused) return; s.InteractiveStationary = paused; actor.UseSettings(s); s.Save(); }
+        var activity = actor.Behaviour.Activity;
+        CompanionActionResult r;
+        switch (action)
         {
-            case CharacterCommand.ComeHere:
+            case CompanionAction.ComeHere:
                 Paused(false);
-                if (stationaryLevel) problem = "Character movement is set to Stationary. Change it in the character's right-click menu to let it walk.";
-                else _actor.ComeHome(now);
+                if (stationaryLevel) { r = Result(false, false, StationaryWhy, "movement_stationary"); break; }
+                actor.ComeHome(now);
+                r = Result(true, true, CharacterCommands.Acknowledge(CharacterCommand.ComeHere));
                 break;
-            case CharacterCommand.SitDown: _actor.Behaviour.SitNow(now); break;
-            case CharacterCommand.StandUp: _actor.Behaviour.StandNow(now); break;
-            case CharacterCommand.Dance:
-                if (stationaryLevel || s.InteractiveStationary) problem = "Movement is paused, so no dancing. Say \"move around\" first.";
-                else _actor.Behaviour.DanceNow(now);
+            case CompanionAction.Walk:
+                if (stationaryLevel) { r = Result(false, false, StationaryWhy, "movement_stationary"); break; }
+                if (s.InteractiveStationary) { r = Result(false, false, PausedWhy, "movement_paused"); break; }
+                r = actor.Behaviour.WalkSomewhere(now)
+                    ? Result(true, true, CharacterCommands.Acknowledge(CharacterCommand.Walk))
+                    : Result(false, false, "There's no room to walk on this screen.", "no_room");
                 break;
-            case CharacterCommand.StayThere: Paused(true); break;
-            case CharacterCommand.MoveFreely:
+            case CompanionAction.Sit:
+                actor.Behaviour.SitNow(now);
+                r = Result(true, true, CharacterCommands.Acknowledge(CharacterCommand.SitDown));
+                break;
+            case CompanionAction.Stand:
+                actor.Behaviour.StandNow(now);
+                r = Result(true, true, CharacterCommands.Acknowledge(CharacterCommand.StandUp));
+                break;
+            case CompanionAction.Dance:
+                if (stationaryLevel) { r = Result(false, false, StationaryWhy, "movement_stationary"); break; }
+                if (s.InteractiveStationary) { r = Result(false, false, PausedWhy, "movement_paused"); break; }
+                actor.Behaviour.DanceNow(now);
+                r = Result(true, true, CharacterCommands.Acknowledge(CharacterCommand.Dance));
+                break;
+            case CompanionAction.Wave:
+                actor.Behaviour.GestureNow(Gesture.Wave, now);
+                r = Result(true, true, CharacterCommands.Acknowledge(CharacterCommand.Wave));
+                break;
+            case CompanionAction.PauseMovement:
+                Paused(true);
+                r = Result(true, s.InteractiveStationary, CharacterCommands.Acknowledge(CharacterCommand.StayThere));
+                break;
+            case CompanionAction.ResumeMovement:
                 Paused(false);
-                if (stationaryLevel) problem = "Character movement is set to Stationary. Change it in the character's right-click menu.";
+                r = stationaryLevel ? Result(false, false, StationaryWhy, "movement_stationary")
+                    : Result(true, !s.InteractiveStationary, CharacterCommands.Acknowledge(CharacterCommand.MoveFreely));
                 break;
-            case CharacterCommand.Wave: _actor.Behaviour.GestureNow(Gesture.Wave, now); break;
+            case CompanionAction.MovementLevel when value is "stationary" or "relaxed" or "active" or "energetic":
+                s.InteractiveMovementLevel = value;
+                if (value != "stationary") s.InteractiveStationary = false;
+                actor.UseSettings(s); s.Save();
+                r = Result(true, s.InteractiveMovementLevel == value, $"Movement level: {char.ToUpperInvariant(value[0])}{value[1..]}.");
+                break;
+            default:
+                r = Result(false, false, "That isn't one of the character's actions.", "unknown_action");
+                break;
         }
         WakeAnimation();
-        var line = problem ?? CharacterCommands.Acknowledge(cmd);
-        Log.Info("interactive", $"character command {cmd} handled locally{(problem is null ? "" : " (not done: movement paused/stationary)")}");
-        ShowStatusNotice(line);
-        return line;
+        if (r.Done) ShowStatusNotice(r.Message);
+        Log.Info("interactive", $"character {action} from {activity}: {(r.Done ? "done" : r.ErrorCode)}");
+        return r;
     }
 
     private async void SendTyped()
@@ -1046,6 +1094,17 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         var areas = MonitorWorkAreas();
         var (left, top) = VoxStride.Core.Ux.WindowPlacement.Place(_app.Settings.CompanionLeft, _app.Settings.CompanionTop, Width, Height, areas.Count > 0 ? areas : [primary], primary);
         Left = left; Top = top;
+    }
+
+    /// <summary>"Show the companion" while it is already shown: un-minimize, back onto an existing screen, to the front,
+    /// and the desktop character comes home so the user can see where it is.</summary>
+    internal void BringForward()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        PlaceWindow();
+        Activate();
+        _actor?.ComeHome(Now);
+        WakeAnimation();
     }
 
     private void MoveToNextScreen()

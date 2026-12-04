@@ -46,6 +46,7 @@ public sealed class IntegrationU7U9Tests
         "system_get_free_space", "system_list_drives", "apps_list", "web_download_check",
         "pc_check_performance", "pc_list_startup_apps", "pc_list_installed_apps", "pc_check_network", "pc_power_status", "pc_check_uninstall",
         "apps_search_packages", "apps_check_package",                                                                   // G-2 read-only package queries
+        "companion_control",                                                                                            // P1: VoxStride's own mic/character only
     };
 
     /// <summary>Changing tools whose only claim is the keyboard/mouse/focus: they deliberately take the foreground (input,
@@ -69,6 +70,7 @@ public sealed class IntegrationU7U9Tests
         "code_build_check",                                                                                                // U7: runs project build code
         "apps_install_package", "apps_update_package",                                                                     // G-2: installers and Windows' permission prompt need the user
         "apps_open_store",                                                                                                 // item 4: opens the Store window for the user
+        "companion_control",                                                                                               // P1: the user's own app controls, conversation only
     };
 
     [Fact]

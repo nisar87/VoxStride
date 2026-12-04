@@ -38,6 +38,7 @@ public partial class MainWindow : Window
             if (_page == Pages.Overview) RefreshOverview();
             if (_page == Pages.Studio) ShowStudio();
         };
+        Activated += (_, _) => { if (IsVisible && _page == Pages.Overview) RefreshOverview(); }; // e.g. the character was switched from the companion's menu
         Nav.SelectedIndex = 0;
         ApplyNavCollapsed();
         WireFullControl();

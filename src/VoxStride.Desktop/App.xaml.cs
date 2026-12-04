@@ -105,6 +105,7 @@ public partial class App : Application
         });
         MemoryReport.Mark("settings+theme");
         Host = new AppHost(Settings, approvals, enableSpeech: true);
+        Host.SelfControl.Attach(this);   // companion_control: the assistant reaches the same mic/character controls as the buttons
         InitFullControl(Host);
         MemoryReport.Mark("host built");
         WireEvents();

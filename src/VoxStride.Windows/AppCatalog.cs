@@ -15,6 +15,9 @@ namespace VoxStride.Windows;
 /// </summary>
 public sealed partial class WindowsAppCatalog : IAppCatalog
 {
+    /// <summary>Where Windows puts packaged apps' App Execution Aliases (%LOCALAPPDATA%\Microsoft\WindowsApps).</summary>
+    public static string AliasFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps");
+
     private volatile IReadOnlyList<AppEntry> _apps = [];
     private DateTime _builtAt = DateTime.MinValue;
     private readonly Lock _gate = new();
@@ -75,11 +78,11 @@ public sealed partial class WindowsAppCatalog : IAppCatalog
         }
 
         var sys = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        Add("Notepad", Path.Combine(sys, "notepad.exe"), "builtin", "notepad", "note pad");
-        Add("Calculator", Path.Combine(sys, "calc.exe"), "builtin", "calculator", "calc");
-        Add("Paint", Path.Combine(sys, "mspaint.exe"), "builtin", "paint", "ms paint");
+        // P2: the first target that exists on this PC (classic program, packaged alias, or packaged identity), so Paint
+        // works on Windows 11 where System32\mspaint.exe may be gone; the controller tries the rest if Windows refuses one.
+        foreach (var b in BuiltinApps.All)
+            if (BuiltinApps.Targets(b, sys, AliasFolder, File.Exists).FirstOrDefault() is { } first) Add(b.Name, first, "builtin", b.Aliases);
         Add("File Explorer", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "builtin", "explorer", "file explorer", "files");
-        Add("Settings", "ms-settings:", "builtin", "settings", "windows settings");
 
         foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), Environment.GetFolderPath(Environment.SpecialFolder.StartMenu) })
         {
@@ -321,25 +324,47 @@ public sealed class WindowsAppController : IAppController
     {
         var before = Native.TopLevelWindows(IsAppWindow).ToHashSet();
         var hint = ProcessHint(app);
-        Process? started;
-        try
+        var builtin = app.Source == "builtin" ? BuiltinApps.Find(app.DisplayName) : null;
+        // P2: a builtin app is tried by every target Windows offers (classic, execution alias, packaged identity), in order,
+        // so one missing or refused target is not the end; any other app has its one target.
+        IReadOnlyList<string> targets = builtin is null ? new[] { app.LaunchTarget }
+            : BuiltinApps.Targets(builtin, Environment.GetFolderPath(Environment.SpecialFolder.System), WindowsAppCatalog.AliasFolder, File.Exists).Prepend(app.LaunchTarget).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Process? started = null;
+        string? lastError = null;
+        var launched = false;
+        foreach (var target in targets)
         {
-            started = Process.Start(new ProcessStartInfo(app.LaunchTarget) { UseShellExecute = true });
+            try
+            {
+                started = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+                launched = true;
+                if (!target.Equals(app.LaunchTarget, StringComparison.OrdinalIgnoreCase)) Log.Info("apps", $"{app.DisplayName}: started by its other launch target ({(target.StartsWith("shell:", StringComparison.Ordinal) ? "packaged identity" : "alias")})");
+                break;
+            }
+            catch (System.ComponentModel.Win32Exception ex) { lastError = ex.Message; Log.Warn("apps", $"{app.DisplayName}: one launch target refused ({ex.NativeErrorCode}); trying the next"); }
         }
-        catch (System.ComponentModel.Win32Exception ex) { throw new InvalidOperationException($"Windows could not start {app.DisplayName}: {ex.Message}"); }
+        if (!launched) throw new InvalidOperationException($"Windows could not start {app.DisplayName}: {lastError}");
         if (app.LaunchTarget.StartsWith("ms-settings:", StringComparison.Ordinal)) hint = "SystemSettings";
 
+        bool Ours(nint h, int? pid) => builtin is not null ? MatchesBuiltin(h, builtin) || pid is { } p && (int)Native.ProcessIdOf(h) == p : Matches(h, hint, app.DisplayName, pid);
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed < waitForWindow)
         {
             ct.ThrowIfCancellationRequested();
             var candidates = Native.TopLevelWindows(IsAppWindow).Where(h => !before.Contains(h)).ToList();
-            var match = candidates.FirstOrDefault(h => Matches(h, hint, app.DisplayName, started?.Id));
+            var match = candidates.FirstOrDefault(h => Ours(h, started?.Id));
             if (match != 0) return Identity(match);
+            // Single-instance apps (Settings, Calculator) bring their existing window forward instead of a new one:
+            // after a short wait, that window counts (it is the app's own, checked by process and title).
+            if (sw.Elapsed > TimeSpan.FromSeconds(2.5))
+            {
+                var again = before.FirstOrDefault(h => Native.IsWindow(h) && Ours(h, null));
+                if (again != 0) { Native.ShowWindow(again, 9 /* SW_RESTORE */); Native.SetForegroundWindow(again); return Identity(again); }
+            }
             await Task.Delay(100, ct).ConfigureAwait(false);
         }
         // Single-instance apps may reuse an existing window: bind it only if it matches the app.
-        var existing = Native.TopLevelWindows(IsAppWindow).FirstOrDefault(h => Matches(h, hint, app.DisplayName, null));
+        var existing = Native.TopLevelWindows(IsAppWindow).FirstOrDefault(h => Ours(h, null));
         if (existing != 0) { Native.ShowWindow(existing, 9 /* SW_RESTORE */); Native.SetForegroundWindow(existing); return Identity(existing); }
         return null;
     }
@@ -361,6 +386,12 @@ public sealed class WindowsAppController : IAppController
     {
         var target = app.LaunchTarget.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? ShellLink.ResolveTarget(app.LaunchTarget) : app.LaunchTarget;
         return target is null ? null : Path.GetFileNameWithoutExtension(target);
+    }
+
+    private static bool MatchesBuiltin(nint h, BuiltinApp app)
+    {
+        try { using var proc = Process.GetProcessById((int)Native.ProcessIdOf(h)); return BuiltinApps.IsAppWindow(app, proc.ProcessName, Native.Title(h)); }
+        catch (Exception) { return false; }
     }
 
     private static bool Matches(nint h, string? hint, string displayName, int? pid)

@@ -246,7 +246,8 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                 <Button x:Name="OverviewTalk" Content="Start talking" Style="{StaticResource PrimaryButton}" Margin="0,0,0,6" Click="OverviewTalk_Click" />
-                                <Button Content="Show the companion" Style="{StaticResource PlainButton}" Margin="0,0,0,6" Click="OverviewShow_Click" />
+                                <Button x:Name="OverviewShow" Content="Show the companion" Style="{StaticResource PlainButton}" Margin="0,0,0,6" Click="OverviewShow_Click"
+                                        ToolTip="Shows the character on your desktop; if it is already there, brings it to the front and calls it back home" />
                                 <Button Content="Companion Studio" Style="{StaticResource PlainButton}" Click="OverviewStudio_Click" />
                             </StackPanel>
                         </Grid>
