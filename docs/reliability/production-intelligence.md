@@ -209,6 +209,10 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   without the rule). Same run: `UiElementIdTests.IdsFromAnOlderObservationNeverAliasNewControls` timed out waiting for
   its fixture (ran before the Paint test; its duration grew 6 → 10 → 28 → 37 s over today's runs): a pre-existing
   readiness flake on a busy runner, left for a separate root-cause pass.
+- Run 47386949841 (a6a6176): `Paint_typed_command_draws_a_house_and_saves_it_as_png` **passes** on the real Windows
+  desktop (strokes verified, PNG saved and confirmed, run reported done); `ThirdVideoInTopRowAcrossLayouts` passed in
+  all 5 layouts on the last 4 runs. Windows job still red only because of the `UiElementIdTests` fixture-readiness flake
+  (failed in the last 2 runs; the fixture shows no dialogs, so the dialog-listing change can't be involved).
 - **Finding for the owner (decision needed):** in a conversation run the screenshot (and even `apps_list_windows`) is an
   untrusted read, so careful mode starts, and "allow more in this app" is refused in careful mode by design. So in the
   real product the grant never applies to capture → click/stroke work: every stroke of a drawing asks. Shown by
@@ -257,5 +261,8 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).
+- Open (next): `UiElementIdTests` fixture-readiness flake (first UI test of the run, while the core suite runs in parallel);
+  why UI Automation Invoke on a Save dialog's button hangs; the owner decision on "allow more in this app" after a
+  screenshot (pass 13); real Paint on the owner's Windows 11 PC (CI uses the server's Paint).
 - Not started: recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the
   remaining ~900 scenarios, LIVE/VOICE evaluation (needs your API credits authorized), an in-place 0.15→0.16 installer run on Windows, provider comparison, competitor benchmark.
