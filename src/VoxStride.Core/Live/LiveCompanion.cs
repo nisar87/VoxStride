@@ -11,6 +11,8 @@ namespace VoxStride.Core.Live;
 
 public sealed record LiveOptions
 {
+    /// <summary>P8: the live connection's real outcomes count for Gemini's provider setup status (null = not recorded).</summary>
+    public VoxStride.Core.Ux.ProviderHealth? ProviderHealth { get; init; }
     public string Voice { get; init; } = "Sulafat";
     public bool WebSearch { get; init; } = true;
     /// <summary>Speakers instead of a headset: don't send the microphone while VoxStride talks (prevents it hearing itself).</summary>
@@ -421,6 +423,7 @@ public sealed class LiveCompanion : IAsyncDisposable
             Model = t.Name;
             _connectedAt = _time.GetUtcNow();
             LastFailure = null;
+            _options.ProviderHealth?.Succeeded(ProviderKind.Gemini);
             if (!quiet || State is CompanionState.Reconnecting or CompanionState.Connecting) SetState(CompanionState.Listening, "connected");
             return true;
         }
@@ -436,6 +439,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 if (f.Kind is LiveFailureKind.Unknown or LiveFailureKind.ModelUnavailable) f = f with { Kind = LiveFailureKind.ResumeExpired };
             }
             LastFailure = f;
+            if (ProviderError(f.Kind) is { } pe) _options.ProviderHealth?.Failed(ProviderKind.Gemini, pe);
             // Diagnostics without secrets or conversation content: what was tried, how long it took and the classified reason.
             Log.Warn("live", $"connect attempt failed session={_sessionId.ToString("N")[..8]} resume={resume} after={sw.ElapsedMilliseconds}ms kind={f.Kind} detail={f.Detail}");
             return false;
@@ -1036,6 +1040,17 @@ public sealed class LiveCompanion : IAsyncDisposable
             await Task.Delay(50, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>A live connection failure as a provider outcome; local device problems (microphone, speaker) are not the provider's.</summary>
+    internal static ProviderErrorKind? ProviderError(LiveFailureKind k) => k switch
+    {
+        LiveFailureKind.KeyRejected => ProviderErrorKind.Unauthorized,
+        LiveFailureKind.QuotaReached => ProviderErrorKind.RateLimited,
+        LiveFailureKind.ModelUnavailable => ProviderErrorKind.UnsupportedModel,
+        LiveFailureKind.Network or LiveFailureKind.KeepsDropping => ProviderErrorKind.Disconnected,
+        LiveFailureKind.ServiceError => ProviderErrorKind.Server,
+        _ => null,
+    };
 
     /// <summary>One authorization per live turn, shared by its tool calls, so a second call never cancels the first (audit F-10).</summary>
     private RunAuthorization TurnAuthorization(long serial, string words)

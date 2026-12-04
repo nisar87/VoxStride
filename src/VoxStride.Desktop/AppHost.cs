@@ -504,6 +504,7 @@ public sealed class AppHost : IAsyncDisposable
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Log.Error("live", "no speaker output", ex); return null; }
         var options = new LiveOptions
         {
+            ProviderHealth = ProviderHealth,   // P8: the live connection's real outcomes count for Gemini's status
             // Live talks with a Gemini voice: an OpenAI voice choice maps to a Gemini voice of the same gender
             Voice = GeminiVoice.Voices.Contains(Settings.CloudVoiceName) ? Settings.CloudVoiceName
                 : VoiceGenders.Matching(null, GeminiVoice.Voices, VoiceGenders.Of(Settings.CloudVoiceName)) ?? GeminiVoice.DefaultVoice,

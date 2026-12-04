@@ -81,4 +81,13 @@ public sealed class ProviderSetupTests
         Assert.Equal("Thinking uses Gemini.", json["aiSetup"]!.GetValue<string>());
         Assert.DoesNotContain("key\":", json.ToJsonString().Replace("aiSetup", ""));
     }
+
+    [Theory]
+    [InlineData(LiveFailureKind.KeyRejected, ProviderErrorKind.Unauthorized)]
+    [InlineData(LiveFailureKind.QuotaReached, ProviderErrorKind.RateLimited)]
+    [InlineData(LiveFailureKind.Network, ProviderErrorKind.Disconnected)]
+    [InlineData(LiveFailureKind.MicrophoneUnavailable, null)]   // the PC's microphone is not Gemini's fault
+    [InlineData(LiveFailureKind.SpeakerUnavailable, null)]
+    public void ALiveConnectionFailureCountsForGeminiOnlyWhenItIsTheProviders(LiveFailureKind live, ProviderErrorKind? want) =>
+        Assert.Equal(want, VoxStride.Core.Live.LiveCompanion.ProviderError(live));
 }
