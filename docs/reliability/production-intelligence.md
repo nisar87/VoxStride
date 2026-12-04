@@ -274,7 +274,9 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
   timeout is unchanged; on failure it now reports the stalled stage (window not listed / observation timed out /
   controls missing), the slowest observation and the fixture's CPU time and responsiveness. The same contention fits
   the one-off U11C enqueue p95 failure (313 ms, threshold unchanged).
-- WINDOWS evidence: pending the CI run of this commit.
+- WINDOWS evidence (CI run 47394771127, b808f63): all green except the history secret scan. UiElementIdTests passed in
+  6 s; the real-Paint run passed with Save pressed through `ui_invoke` (PNG 614x460 confirmed by the product and by an
+  independent decode); enqueue p95 25.6 ms (was 313 ms). The Release workflow runs its tests the same way.
 
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above, except where CI (WINDOWS) is named; pass 13's real-Paint run is WINDOWS CI only, not on the owner's PC (Windows 11 Paint may differ).

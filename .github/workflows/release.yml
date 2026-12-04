@@ -44,7 +44,11 @@ jobs:
         run: |
           dotnet restore VoxStride.sln
           dotnet build VoxStride.sln -c Release --no-restore -p:Version=${{ steps.ver.outputs.version }}
-          dotnet test VoxStride.sln -c Release --no-build
+          # one test project at a time, as in ci.yml (desktop tests and latency measurements need the machine to themselves)
+          foreach ($p in 'tests/VoxStride.Tests/VoxStride.Tests.csproj', 'tests/VoxStride.Tests.Persistence/VoxStride.Tests.Persistence.csproj', 'tests/VoxStride.Tests.Windows/VoxStride.Tests.Windows.csproj') {
+            dotnet test $p -c Release --no-build
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
       - name: Publish
         run: dotnet publish src/VoxStride.Desktop/VoxStride.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Version=${{ steps.ver.outputs.version }} -o artifacts/publish/win-x64
       - name: Build installer
