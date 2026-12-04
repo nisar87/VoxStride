@@ -197,7 +197,8 @@ public sealed record ApprovalRequest(
     string Title,
     IReadOnlyList<string> Lines,
     RiskTier Risk,
-    string? Scope = null);
+    string? Scope = null,
+    bool AfterUntrusted = false);
 
 public interface IUserApproval
 {

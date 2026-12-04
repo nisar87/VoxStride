@@ -168,6 +168,7 @@ public sealed class ToolBroker(
                     $"Allow: {tool.Definition.Description.Split('.')[0]}?", [shown, "Asked because content from the screen, a web page or files was read just before this step."], tool.Definition.Risk);
             }
             if (req is null) return await BlockAsync(request, auth, "approval_manifest_missing", "Tool did not produce an approval manifest.", ct);
+            if (careful) req = req with { AfterUntrusted = true };   // Full control never auto-approves after untrusted content
             if (ApprovalTitlePrefix.Length > 0) req = req with { Title = ApprovalTitlePrefix + req.Title };
             if (req.RunId != auth.RunId) return await BlockAsync(request, auth, "approval_run_mismatch", "Approval request bound to another run.", ct);
 

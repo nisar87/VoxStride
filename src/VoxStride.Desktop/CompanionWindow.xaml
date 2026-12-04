@@ -85,6 +85,18 @@
 
         <!-- Captions, questions and task results: a floating glass surface above the character -->
         <StackPanel Grid.Row="0" Margin="12,6,12,0">
+            <!-- Full control (ADR-0015) and dictation: always visible while on, so the user never forgets either is active -->
+            <WrapPanel HorizontalAlignment="Center" Margin="0,0,0,6">
+                <Border x:Name="FullControlBadge" CornerRadius="11" Padding="10,3" Margin="3,0" Background="#E6B4232F" BorderBrush="#FFF2C66D" BorderThickness="1"
+                        Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="FullControlBadge_Click" ToolTip="Full control is on: VoxStride doesn't ask before changes. Click to turn it off."
+                        AutomationProperties.Name="Full control is on. Click to turn it off.">
+                    <TextBlock x:Name="FullControlText" Text="FULL CONTROL" FontSize="11" FontWeight="Bold" Foreground="White"/>
+                </Border>
+                <Border x:Name="DictationBadge" CornerRadius="11" Padding="10,3" Margin="3,0" Background="{DynamicResource Vx.Card}" BorderBrush="{DynamicResource Vx.Accent2}" BorderThickness="1"
+                        Visibility="Collapsed" ToolTip="Dictation: everything you say is typed. Say 'stop typing' to finish." AutomationProperties.Name="Dictation is on">
+                    <TextBlock x:Name="DictationText" Text="Typing" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Vx.Text}"/>
+                </Border>
+            </WrapPanel>
             <!-- a verified result of the last task (only real tool results are shown here) -->
             <Border x:Name="TaskCard" Padding="10,8" CornerRadius="14" Background="{DynamicResource Vx.Card}" BorderBrush="{DynamicResource Vx.Border}"
                     BorderThickness="1" Visibility="Collapsed" Margin="0,0,0,6" Cursor="Hand" MouseLeftButtonUp="TaskCard_Click"

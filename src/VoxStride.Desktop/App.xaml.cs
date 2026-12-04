@@ -104,6 +104,7 @@ public partial class App : Application
         });
         MemoryReport.Mark("settings+theme");
         Host = new AppHost(Settings, approvals, enableSpeech: true);
+        InitFullControl(Host);
         MemoryReport.Mark("host built");
         WireEvents();
         CreateTray();

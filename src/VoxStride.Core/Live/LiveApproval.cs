@@ -50,8 +50,25 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
         return t?.TrySetResult(yes) == true;
     }
 
+    /// <summary>Full control (ADR-0015): while on, approvals for runs the user's own words started are answered automatically
+    /// (never after untrusted content, never money, never permanent deletion), and each one is logged.</summary>
+    public VoxStride.Core.Policy.FullControl? FullControl { get; set; }
+    /// <summary>The user's words that started a run (null if there were none).</summary>
+    public Func<Guid, string?>? WordsOf { get; set; }
+
     public async Task<Approval?> RequestAsync(ApprovalRequest request, CancellationToken ct)
     {
+        if (FullControl is { IsOn: true } fc)
+        {
+            var words = WordsOf?.Invoke(request.RunId);
+            if (fc.MayAutoApprove(request, words, _carefulRuns.ContainsKey(request.RunId), out var why))
+            {
+                Log.Info("approval", $"Full control auto-approved {request.Operation} for run {request.RunId.ToString("N")[..8]}");
+                fc.Record(request.Title, words ?? "", "approved automatically (Full control)");
+                return new Approval(Guid.NewGuid(), request.RunId, request.ManifestDigest, request.Operation, time.GetUtcNow().AddMinutes(5), "full-control");
+            }
+            Log.Info("approval", $"Full control is on but {request.Operation} is still asked: {why}");
+        }
         if (!_liveRuns.ContainsKey(request.RunId)) return await inner.RequestAsync(request, ct).ConfigureAwait(false);
 
         if (AutoInLive.Contains(request.Operation) && !_carefulRuns.ContainsKey(request.RunId))

@@ -253,6 +253,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         - To open an app, call apps_launch with its name; it searches the Start menu, installed programs and Desktop shortcuts and accepts close spellings. If it isn't found and they describe it on screen ("it's on my desktop", "the blue icon"), use screen_look, read the name under the icon and call apps_launch with that name; if they say which folder it's in, pass 'folder'. Never say you opened it unless the tool confirmed it.
         - Use screen_look whenever they mention something on their screen ("look at this", "what does this say", "help me with this") or you need to check a result.
         - Use the web search for anything current: news, weather, prices, scores, patch notes.
+        - Full control: when the user says "turn on full control" or "turn off full control", VoxStride shows its own warning and switches it; just say "okay" and use no tools for it.
         - Dictation: when the user says "start typing into <app>", VoxStride itself types every following sentence into that app until they say "stop typing" or "send it". Don't answer those sentences and don't use tools for them.
         - Never tell the user you can't do something before checking your tools. You can download pictures from the web (web_download), draw pictures, flags, collages and diagrams (create_image_composition, create_diagram) and make maps of one or several countries (create_map).
         - After drawing a picture you get to see it: if it's clearly wrong (squeezed, items touching, a detail the wrong size, wrong colours), redraw it once with revise true; otherwise just say it's ready.
@@ -751,6 +752,11 @@ public sealed class LiveCompanion : IAsyncDisposable
                     lock (_gate) { dSerial = _turnSerial; dWords = _userTurnClosed ? "" : _userTurn.ToString().Trim(); }
                     if (dWords.Length > 0 && (_dictationApp is not null || _dictationStartSerial == dSerial))
                         _ = Task.Run(() => DictateAsync(dSerial, dWords, ct), ct);
+                    if (dWords.Length > 0 && VoxStride.Core.Policy.FullControl.ParseVoice(dWords) is { Kind: not VoxStride.Core.Policy.FullControl.VoiceKind.None } fcv)
+                    {
+                        Log.Info("live", $"Full control by voice: {fcv.Kind}");
+                        FullControlVoice?.Invoke(fcv.Kind == VoxStride.Core.Policy.FullControl.VoiceKind.On, fcv.Duration, dWords);
+                    }
                 }
                 FinishAssistantCaption();
                 bool toolsRunning; lock (_gate) toolsRunning = _runningTools.Count > 0;
@@ -826,6 +832,9 @@ public sealed class LiveCompanion : IAsyncDisposable
     private volatile string? _dictationApp;
     private long _dictationStartSerial = -1;
     private int _dictationTyped;
+
+    /// <summary>"turn on/off full control (for …)": (on, duration, words). The app shows the warning before turning it on.</summary>
+    public event Action<bool, TimeSpan?, string>? FullControlVoice;
 
     /// <summary>The app dictation types into, or null when dictation is off.</summary>
     public string? DictationApp => _dictationApp;

@@ -151,6 +151,8 @@ public sealed class AppHost : IAsyncDisposable
     public IUserApproval Approvals { get; }
     /// <summary>Approvals for live conversation runs: reversible requests go ahead, irreversible ones ask for a spoken yes.</summary>
     public LiveApproval LiveApprovals { get; }
+    /// <summary>Full control (ADR-0015): off at every start; turned on only by the owner after the warning.</summary>
+    public VoxStride.Core.Policy.FullControl FullControl { get; }
     /// <summary>U10: approvals waiting for the user (task center list); a pass-through decorator.</summary>
     public VoxStride.Core.Ux.PendingApprovals PendingApprovals { get; }
     /// <summary>U10: background-task steps that are executing right now.</summary>
@@ -271,6 +273,16 @@ public sealed class AppHost : IAsyncDisposable
         Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time)
         { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority, RequireConfirmation = classicCareful.RequiresConfirmation };
         Broker.Completed += classicCareful.OnStepCompleted;
+        FullControl = new VoxStride.Core.Policy.FullControl(time, Path.Combine(vxData, "full-control-log.jsonl"));
+        LiveApprovals.FullControl = FullControl;
+        LiveApprovals.WordsOf = id => Authority.CommandOf(id)?.FinalizedTranscript;
+        // every change made while Full control is on goes to its log, with the words that asked for it and the result
+        Broker.Completed += (auth, req, res, mutates) =>
+        {
+            if (!mutates || !FullControl.IsOn) return;
+            FullControl.Record(VoxStride.Core.Ux.ToolLabels.Describe(req.ToolName), Authority.CommandOf(auth.RunId)?.FinalizedTranscript ?? "",
+                res.Outcome + (res.Verified ? " (verified)" : "") + (res.Message is { Length: > 0 } m ? ": " + m : ""));
+        };
         Usage = new VoxStride.Core.Usage.UsageLedger(time, () => new VoxStride.Core.Usage.BudgetLimits(settings.DailyTokenBudget, settings.MaxTokensPerRun), null,
             (provider, since) => { var (i, o) = Store.GetUsageSinceAsync(since, provider, CancellationToken.None).GetAwaiter().GetResult(); return i + o; });
         StartupMark("broker-usage");

@@ -363,6 +363,7 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
         companion.Activity += OnActivity;
         companion.ToolFinished += OnToolFinished;
         companion.TaskResult += OnTaskResult;
+        companion.DictationChanged += app => Dispatcher.BeginInvoke(() => ShowDictation(app));
         Dispatcher.BeginInvoke(() => ApplyState(companion.State));
     }
 
@@ -572,6 +573,21 @@ public partial class CompanionWindow : Window, VoxStride.Core.Ux.ICompanionCueVi
     }
 
     private bool _classicMuted;
+
+    /// <summary>The Full control badge: shown while it is on, with the time left; a click turns it off.</summary>
+    public void ShowFullControl(bool on, DateTimeOffset? until)
+    {
+        FullControlBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        FullControlText.Text = on && until is { } u ? $"FULL CONTROL · until {u.ToLocalTime():HH:mm}" : "FULL CONTROL";
+    }
+
+    private void FullControlBadge_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => _app.Host?.FullControl.TurnOff("badge clicked");
+
+    private void ShowDictation(string? app)
+    {
+        DictationBadge.Visibility = app is null ? Visibility.Collapsed : Visibility.Visible;
+        DictationText.Text = app is null ? "Typing" : $"Typing into {app}";
+    }
 
     /// <summary>The 3D character's own status display, from the real state: an intentional mute (red) is never confused with a
     /// failed connection (amber, with the reason) or a reconnect.</summary>

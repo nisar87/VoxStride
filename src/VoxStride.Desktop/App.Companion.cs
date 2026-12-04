@@ -266,6 +266,8 @@ public partial class App
             c.UsageReported += u => Host.Usage.RecordReported("live", "GeminiLive", c.Model ?? "", u.InputTokens, u.OutputTokens,
                 u.AudioInputTokens + u.AudioOutputTokens > 0 ? VoxStride.Core.Usage.UsageModality.Mixed : VoxStride.Core.Usage.UsageModality.Unknown, u.AudioInputTokens, u.AudioOutputTokens);
             _companionWindow.Attach(c);
+            HookFullControlVoice(c);
+            _companionWindow.ShowFullControl(Host.FullControl.IsOn, Host.FullControl.Until);
             Host.LiveActive = true;
             await Host.StopWakeAsync();
             await c.StartAsync();
