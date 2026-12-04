@@ -105,6 +105,17 @@ report for the milestone; it is updated as work proceeds. Evidence levels follow
 - `AppStepGrantTests` (UNIT through the real broker): plain yes = one step; limit; other app; other request; four kinds
   never covered; expiry; careful mode; no offer after untrusted; spoken "yes to all"/"haan sab" vs any "no". Local 2335/0.
 
+## Pass 7 — one trace per command (§17)
+- Gap: a command's path was spread over separate log lines (live turn, run, route, tool) joined only by internal run
+  GUIDs, so "it said OK but nothing happened" could not be followed from the words to what was done.
+- `CommandTraces` (Core/Diagnostics): one short id per command (`VX-3F9A1C`, from the command id) on every stage —
+  heard (live voice / typed / classic), route (Direct + recipes, Cloud + provider, read-only, or the live model with or
+  without user words), every broker step with its real status (Verified/Completed/Unverified/Failed + error code + ms;
+  the broker is the one path every step takes, so nothing is missed), and the result + reply for classic/typed runs.
+  Each stage is a `trace` log line; the last 50 commands go into the diagnostics report as `commands.txt` (scrubbed like
+  the logs). Text follows the log's content setting. Memory bounded (kept ≥10 min, hard cap 500).
+- `CommandTraceTests` (UNIT through the real broker). Live reply text is not in the trace yet (the tool outcomes are).
+
 ## Not done yet (honest list)
 - No WINDOWS/LIVE/VOICE/OWNER-HARDWARE evidence for any item above.
 - Not started: character switching by conversation, a real-Paint run of the draw-and-save flow, recovery categories beyond existing ones, learned-workflow measurements, packaged-app discovery beyond builtins, the

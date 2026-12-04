@@ -66,6 +66,9 @@ public static class DiagnosticsReport
         var env = zip.CreateEntry("environment.txt");
         using (var w = new StreamWriter(env.Open(), new UTF8Encoding(false)))
             w.Write("Report reference: " + reference + "\r\n" + SupportReport.Scrub(Environment(settings, host), user));
+        // §17: the last commands, each from what was heard to what was really done (VX-… ids also appear in the logs)
+        using (var w = new StreamWriter(zip.CreateEntry("commands.txt").Open(), new UTF8Encoding(false)))
+            w.Write(SupportReport.Scrub(string.Join("\r\n", VoxStride.Core.Diagnostics.CommandTraces.Recent().Select(t => t.Format())), user));
         foreach (var (name, content) in extra)
         {
             using var w = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));

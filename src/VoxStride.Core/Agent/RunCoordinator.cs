@@ -202,7 +202,13 @@ public sealed class RunCoordinator(
         }
         var auth = authority.Mint(command, allowed, options.MaxDuration + TimeSpan.FromMinutes(10));
         var runTag = auth.RunId.ToString("N")[..8];
-        Log.Info("run", $"run {runTag} start command={command.CommandId.ToString("N")[..8]} mode={command.InputMode} text={Log.Text(command.FinalizedTranscript)}");
+        // §17: one trace per command, from the words to the result
+        var traceId = VoxStride.Core.Diagnostics.CommandTraces.Heard(command);
+        VoxStride.Core.Diagnostics.CommandTraces.Note(command.CommandId, "route", route.Kind +
+            (route.Recipes.Count > 0 ? " (" + string.Join(", ", route.Recipes.Select(r => r.GetType().Name.Replace("Recipe", "", StringComparison.Ordinal))) + ")" : "") +
+            (route.Kind == RouteKind.Cloud ? " via " + (provider is null ? "no provider (no key or budget)" : provider.Kind + "/" + provider.Model) : "") +
+            (readOnly ? " read-only" : ""));
+        Log.Info("run", $"run {runTag} start trace={traceId} command={command.CommandId.ToString("N")[..8]} mode={command.InputMode} text={Log.Text(command.FinalizedTranscript)}");
         Log.Info("route", $"run {runTag} route={route.Kind} reason={(Log.IncludeContent ? route.Reason : route.Reason.Split(':')[0])}" +
             (route.Recipes.Count > 0 ? " recipes=[" + string.Join(", ", route.Recipes.Select(r => r.GetType().Name.Replace("Recipe", "", StringComparison.Ordinal))) + "]" : "") +
             (route.Kind == RouteKind.Cloud ? $" provider={(provider is null ? "NONE (no key or budget)" : provider.Kind + "/" + provider.Model)}" : "") +
@@ -277,6 +283,8 @@ public sealed class RunCoordinator(
         lat.Mark("t_verified");
         var status = route.Kind == RouteKind.Clarify ? (ExecutionStatus?)null : RunOutcome.Of(steps, IsMutating, success, s => !registry.TryGet(s.Tool, out _) && steps.Skip(steps.IndexOf(s) + 1).Any(l => registry.TryGet(l.Tool, out _) && l.Outcome == ToolOutcome.Success));
         LastStatus = status;
+        VoxStride.Core.Diagnostics.CommandTraces.Note(command.CommandId, "result", (status?.ToString() ?? (route.Kind == RouteKind.Clarify ? "asked the user" : "answered")) +
+            $" in {(time.GetUtcNow() - started).TotalMilliseconds:0} ms, reply: {Log.Text(summary, 160)}");
         events.Publish(auth.RunId, success ? AgentState.Speaking : AgentState.Failed, "result", summary, canCancel: false);
         var timings = new Dictionary<string, double>();
         foreach (var m in new[] { "t_route", "t_ui_ack", "t_provider_request", "t_first_provider_delta", "t_first_tool_dispatch", "t_first_useful_action", "t_first_verified_result", "t_verified" })

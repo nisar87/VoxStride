@@ -101,6 +101,8 @@ public sealed class ToolBroker(
     public async Task<ToolResult> DispatchAsync(ToolRequest request, RunAuthorization auth, CancellationToken ct)
     {
         var result = await DispatchCoreAsync(request, auth, ct);
+        // §17: the step and its real outcome under the command's trace id (heard → routed → tool → result)
+        if (authority.CommandOf(auth.RunId) is { } command) VoxStride.Core.Diagnostics.CommandTraces.Tool(command.CommandId, request.ToolName, result, registry.Mutates(request.ToolName));
         if (Completed is { } done)
         {
             var mutates = registry.Mutates(request.ToolName);

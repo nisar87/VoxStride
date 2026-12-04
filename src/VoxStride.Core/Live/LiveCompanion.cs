@@ -1057,7 +1057,10 @@ public sealed class LiveCompanion : IAsyncDisposable
             var auth = _authority.Mint(cmd, allowed, TimeSpan.FromMinutes(10));
             _approval?.MarkLive(auth.RunId);
             _turnAuth = auth; _turnAuthSerial = serial; _turnAuthFull = full;
-            Log.Info("live", $"turn {serial} authorized run {auth.RunId.ToString("N")[..8]} tools={(full ? "all" : "read-only")} by={Log.Text(transcript, 120)}");
+            // §17: the live turn's trace starts with the words that authorized it; the broker adds each tool and its outcome
+            var traceId = VoxStride.Core.Diagnostics.CommandTraces.Heard(cmd);
+            VoxStride.Core.Diagnostics.CommandTraces.Note(cmd.CommandId, "route", $"live model {Model} ({(full ? "the user's words: changes allowed" : "no user words: read-only")})");
+            Log.Info("live", $"turn {serial} authorized run {auth.RunId.ToString("N")[..8]} trace={traceId} tools={(full ? "all" : "read-only")} by={Log.Text(transcript, 120)}");
             return auth;
         }
     }
