@@ -223,6 +223,8 @@ public partial class MainWindow
         }).ToList();
         CloudVoiceBox.SelectedItem = CloudVoiceBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CloudVoiceName) ?? CloudVoiceBox.Items[0];
         CloudVoiceBox.ToolTip = $"Voice for {who}. Any voice can be chosen; picking one plays a short sample and is remembered for {who}.";
+        // samples for this list are made in the background (the picked voice first, then the list order), so picking plays at once
+        _app.Host?.PrefetchVoiceSamples([s.CloudVoiceName, .. ordered.Where(v => v != s.CloudVoiceName)]);
     }
 
     /// <summary>The user picked a voice: remember it for this character (kept across restarts and character switches).</summary>
@@ -233,13 +235,31 @@ public partial class MainWindow
         s.CharacterVoices[key] = s.CloudVoiceName; s.Save();
     }
 
-    /// <summary>After the user picks a voice: the character says a line in it, so the user knows which voice it is.</summary>
+    private System.Threading.CancellationTokenSource? _previewCts;
+
+    /// <summary>After the user picks a voice: play its sample (saved: at once; otherwise made now, with a loading bar).
+    /// A newer pick cancels this one at once instead of waiting behind it.</summary>
     private async System.Threading.Tasks.Task PreviewChosenVoiceAsync()
     {
         var s = _app.Settings;
         RememberCharacterVoice();
-        var who = ActiveCharacter.Name(s) ?? "your companion";
-        var played = await _app.Host!.PreviewVoiceAsync(s.CloudVoiceName, $"Hi, I'm {who}. This is my new voice, {s.CloudVoiceName}.", System.Threading.CancellationToken.None);
-        if (!played) ShowApplied($"Applied: voice {s.CloudVoiceName}. Add a Gemini or OpenAI key to hear natural voices.");
+        _previewCts?.Cancel();
+        var cts = _previewCts = new System.Threading.CancellationTokenSource();
+        var voice = s.CloudVoiceName;
+        try
+        {
+            var r = await _app.Host!.PreviewVoiceAsync(voice, () => Dispatcher.Invoke(() =>
+            {
+                if (cts.IsCancellationRequested) return;
+                VoiceSampleProgress.Visibility = Visibility.Visible; VoiceSampleText.Text = $"Loading {voice}… (first time only)";
+            }), cts.Token);
+            if (cts.IsCancellationRequested) return;
+            if (r == AppHost.PreviewResult.NoKey) ShowApplied($"Applied: voice {voice}. Add a Gemini or OpenAI key to hear natural voices.");
+            else if (r == AppHost.PreviewResult.Failed) ShowApplied($"Applied: voice {voice}. Its sample couldn't be loaded right now (the voice service didn't answer); try again in a minute.", problem: true);
+        }
+        finally
+        {
+            if (ReferenceEquals(_previewCts, cts)) { VoiceSampleProgress.Visibility = Visibility.Collapsed; VoiceSampleText.Text = ""; }
+        }
     }
 }

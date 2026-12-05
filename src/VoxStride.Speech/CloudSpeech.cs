@@ -189,6 +189,17 @@ public sealed class NaturalSpeechSynthesizer(WindowsSpeechSynthesizer local, ICl
         await PlayAsync(wav2, cts.Token).ConfigureAwait(false);
     }
 
+    /// <summary>Plays ready audio (a saved voice sample) at once, stopping whatever was being said. Ends when it has played
+    /// or <paramref name="ct"/> is cancelled.</summary>
+    public async Task PlayWavAsync(byte[] wav, CancellationToken ct)
+    {
+        StopSpeaking();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        lock (_gate) _current = cts;
+        try { await PlayAsync(wav, cts.Token).ConfigureAwait(false); }
+        finally { LastSpeechEnded = DateTimeOffset.UtcNow; }
+    }
+
     private static async Task<byte[]?> SynthesizeSafeAsync(ICloudVoice voice, string text, CancellationToken ct)
     {
         try

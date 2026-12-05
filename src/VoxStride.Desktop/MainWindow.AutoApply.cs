@@ -85,6 +85,8 @@ public partial class MainWindow
         _pendingPages.Add(page);
         _applyTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(450), DispatcherPriority.Normal, (_, _) => _ = FlushAppliesAsync(), Dispatcher);
         _applyTimer.Stop(); _applyTimer.Start();
+        if (ReferenceEquals(c, CloudVoiceBox)) _applyTimer.Interval = TimeSpan.FromMilliseconds(150);   // a voice pick plays its sample quickly
+        else _applyTimer.Interval = TimeSpan.FromMilliseconds(450);
     }
 
     /// <summary>For changes made by buttons on a page (add/remove a folder): apply now, with this message.</summary>
@@ -108,7 +110,7 @@ public partial class MainWindow
         {
             foreach (var p in pages) await _applyFor[p]();
             ShowApplied("Applied: " + string.Join("; ", notes));
-            if (_previewVoice) { _previewVoice = false; await PreviewChosenVoiceAsync(); }
+            if (_previewVoice) { _previewVoice = false; _ = PreviewChosenVoiceAsync(); }   // not awaited: the next pick isn't queued behind a sample
             Log.Info("settings", $"auto-applied {notes.Count} change(s) on {string.Join(", ", pages.Select(p => p.Name))}");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException or ArgumentException or FormatException)

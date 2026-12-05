@@ -413,6 +413,9 @@
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <TextBlock Text="Voice" VerticalAlignment="Center" Width="90" />
                                 <ComboBox x:Name="CloudVoiceBox" AutomationProperties.Name="Character voice" Width="260" />
+                                <ProgressBar x:Name="VoiceSampleProgress" IsIndeterminate="True" Width="60" Height="6" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                             AutomationProperties.Name="Loading the voice sample" />
+                                <TextBlock x:Name="VoiceSampleText" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock Text="VoxStride's personality (optional)" Margin="0,8,0,2" />
                             <TextBox x:Name="PersonalityBox" AcceptsReturn="True" Height="54" TextWrapping="Wrap" AutomationProperties.Name="Personality"

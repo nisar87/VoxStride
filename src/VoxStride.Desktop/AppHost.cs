@@ -656,34 +656,82 @@ public sealed class AppHost : IAsyncDisposable
 
     private ICloudVoice? CreateCloudVoice() => Settings.NaturalVoice ? CreateCloudVoice(Settings.CloudVoiceName) : null;
 
-    private ICloudVoice? CreateCloudVoice(string voiceName)
+    private ICloudVoice? CreateCloudVoice(string voiceName) => CloudVoiceFor(voiceName, quiet: false)?.Voice;
+
+    /// <summary>The natural voice for <paramref name="voiceName"/>, which service makes it and the speaking style it uses
+    /// (the style is part of a saved sample's identity). Null without a key for it.</summary>
+    private (ICloudVoice Voice, string Provider, string? Delivery)? CloudVoiceFor(string voiceName, bool quiet)
     {
         var openAi = Secrets.Load(ProviderSelector.SecretName(ProviderKind.OpenAI));
         var gemini = Secrets.Load(ProviderSelector.SecretName(ProviderKind.Gemini));
         var useGemini = !string.IsNullOrEmpty(gemini) && (string.IsNullOrEmpty(openAi) || !OpenAIVoice.Voices.Contains(voiceName));
         if (useGemini)
         {
-            Log.Info("tts", $"natural voice: Gemini \"{GeminiVoice.NormalizeVoice(voiceName)}\"");
-            return new GeminiVoice(gemini!, voiceName, delivery: ActiveCharacter.Delivery(Settings, "gemini"));
+            if (!quiet) Log.Info("tts", $"natural voice: Gemini \"{GeminiVoice.NormalizeVoice(voiceName)}\"");
+            var d = ActiveCharacter.Delivery(Settings, "gemini");
+            return (new GeminiVoice(gemini!, voiceName, delivery: d), "gemini", d);
         }
-        if (!string.IsNullOrEmpty(openAi)) { Log.Info("tts", $"natural voice: OpenAI \"{voiceName}\""); return new OpenAIVoice(openAi, voiceName, delivery: ActiveCharacter.Delivery(Settings, "openai")); }
-        Log.Info("tts", "natural voice needs an OpenAI or Gemini key; using the Windows voice");
+        if (!string.IsNullOrEmpty(openAi))
+        {
+            if (!quiet) Log.Info("tts", $"natural voice: OpenAI \"{voiceName}\"");
+            var d = ActiveCharacter.Delivery(Settings, "openai");
+            return (new OpenAIVoice(openAi, voiceName, delivery: d), "openai", d);
+        }
+        if (!quiet) Log.Info("tts", "natural voice needs an OpenAI or Gemini key; using the Windows voice");
         return null;
     }
 
     public void RefreshVoice() { if (Speech is not null) Speech.Cloud = CreateCloudVoice(); }
 
-    /// <summary>Says a short sample in the given natural voice (even when spoken results are off), so the user hears
-    /// which voice they picked. False when there is no key for natural voices.</summary>
-    public async Task<bool> PreviewVoiceAsync(string voiceName, string text, CancellationToken ct)
+    /// <summary>Saved voice samples (owner request 2026-12-05: picking a voice must play at once).</summary>
+    public VoiceSampleCache VoiceSamples { get; } = new(Path.Combine(AppSettings.Folder, "voice-samples"));
+
+    public enum PreviewResult { Played, NoKey, Failed, Cancelled }
+
+    /// <summary>
+    /// Plays a short sample of the given natural voice (even when spoken results are off), so the user hears which voice
+    /// they picked. A saved sample plays at once; otherwise <paramref name="loading"/> is called, the sample is made with
+    /// the user's key, saved, then played. A newer pick cancels this one (<paramref name="ct"/>).
+    /// </summary>
+    public async Task<PreviewResult> PreviewVoiceAsync(string voiceName, Action? loading, CancellationToken ct)
     {
-        if (Speech is null || CreateCloudVoice(voiceName) is not { } voice) return false;
-        var enabled = Speech.Enabled;
-        Speech.Cloud = voice; Speech.Enabled = true;
-        try { await Speech.SpeakAsync(text, ct); }
-        finally { Speech.Enabled = enabled; RefreshVoice(); }
-        Log.Info("tts", $"voice preview played ({voiceName})");
-        return true;
+        if (Speech is null || CloudVoiceFor(voiceName, quiet: true) is not { } v) return PreviewResult.NoKey;
+        var key = VoiceSampleCache.Key(v.Provider, voiceName, v.Delivery);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var wav = VoiceSamples.TryLoad(key);
+        var saved = wav is not null;
+        if (wav is null) { loading?.Invoke(); wav = await VoiceSamples.GetOrCreateAsync(v.Voice, key, ct); }
+        if (ct.IsCancellationRequested) return PreviewResult.Cancelled;
+        if (wav is null) { Log.Info("tts", $"voice preview failed ({voiceName}): the voice service didn't answer"); return PreviewResult.Failed; }
+        var ready = sw.ElapsedMilliseconds;
+        await Speech.PlayWavAsync(wav, ct);
+        Log.Info("tts", $"voice preview played ({voiceName}, {(saved ? "saved sample" : "new sample")}, ready in {ready} ms)");
+        return ct.IsCancellationRequested ? PreviewResult.Cancelled : PreviewResult.Played;
+    }
+
+    private CancellationTokenSource? _samplePrefetch;
+
+    /// <summary>
+    /// Makes the missing samples for these voices in the background, in list order, paced to stay inside the provider's
+    /// per-minute limit (Gemini text-to-speech: 10 a minute, so one every 7.5 s; OpenAI: one every 1.5 s). Restarting it
+    /// (a new list) cancels the previous run. Only with natural voices on.
+    /// </summary>
+    public void PrefetchVoiceSamples(IReadOnlyList<string> voices)
+    {
+        _samplePrefetch?.Cancel();
+        if (!Settings.NaturalVoice || voices.Count == 0) return;
+        var cts = _samplePrefetch = new CancellationTokenSource();
+        var items = voices.Select(n => (Name: n, V: CloudVoiceFor(n, quiet: true))).Where(x => x.V is not null)
+            .Select(x => (x.V!.Value.Voice, Key: VoiceSampleCache.Key(x.V.Value.Provider, x.Name, x.V.Value.Delivery), x.V.Value.Provider))
+            .Where(x => !VoiceSamples.Has(x.Key)).ToList();
+        if (items.Count == 0) return;
+        _ = Task.Run(async () =>
+        {
+            // each service has its own limit, so Gemini and OpenAI samples are made side by side
+            var made = (await Task.WhenAll(items.GroupBy(i => i.Provider).Select(group => VoiceSamples.PrefetchAsync(group.Select(i => (i.Voice, i.Key)).ToList(),
+                group.Key == "gemini" ? TimeSpan.FromSeconds(7.5) : TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(30), cts.Token)))).Sum();
+            Log.Info("tts", $"voice samples: {made} of {items.Count} missing samples made in the background");
+        });
     }
 
     public async Task StartAsync(CancellationToken ct)

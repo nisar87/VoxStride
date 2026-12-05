@@ -413,13 +413,16 @@ public partial class MainWindow : Window
     // ---------- Voice ----------
     /// <param name="fromAuto">A setting changed on its own (auto-apply): the character is only switched by "Use this character",
     /// and problems show in the applied message rather than a dialog.</param>
+    private System.Windows.Threading.DispatcherTimer? _liveVoiceRestart;
+
     private async Task ApplyVoiceAsync(bool fromAuto)
     {
         var s = _app.Settings;
         var wakeChanged = s.WakeWordEnabled != (WakeBox.IsChecked == true);
         s.WakeWordEnabled = WakeBox.IsChecked == true; s.YieldMicToOtherApps = YieldBox.IsChecked == true; s.AllowPlainProceed = PlainProceedBox.IsChecked == true;
         var characterBefore = s.CompanionCharacter;
-        var liveBefore = (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider);
+        var liveBefore = (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider);
+        var voiceBefore = s.CloudVoiceName;
         var channel = TwitchChannelBox.Text.Trim();
         if (TwitchBox.IsChecked == true && !VoxStride.Core.Live.TwitchIrc.IsValidChannel(channel))
         {
@@ -485,7 +488,19 @@ public partial class MainWindow : Window
             await _app.ChooseCharacterAsync(ch.Id); // also sets its voice and restarts the conversation
             LoadSettingsIntoUi();
         }
-        else if (liveBefore != (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.CloudVoiceName, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider))
+        else if (liveBefore == (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider)
+                 && voiceBefore != s.CloudVoiceName && s.LiveMode && _app.Companion is { IsOn: true })
+        {
+            // only the voice changed: the live conversation takes it once the user has stopped trying voices (a restart for
+            // every pick delayed each sample and could cut it off)
+            _liveVoiceRestart ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(6), System.Windows.Threading.DispatcherPriority.Normal, async (_, _) =>
+            {
+                _liveVoiceRestart?.Stop();
+                if (_app.Settings.LiveMode && _app.Companion is { IsOn: true }) await _app.RestartCompanionAsync();
+            }, Dispatcher);
+            _liveVoiceRestart.Stop(); _liveVoiceRestart.Start();
+        }
+        else if (liveBefore != (s.LiveMode, s.LiveUsingSpeakers, s.UserName, s.CompanionPersonality, s.LiveScreenComments, s.TwitchCoHost, s.TwitchChannel, s.LiveProvider) || voiceBefore != s.CloudVoiceName)
         {
             if (!s.LiveMode) await _app.StopCompanionAsync("live mode turned off");
             else if (_app.Companion is { IsOn: true }) await _app.RestartCompanionAsync(); // new voice, name or personality
