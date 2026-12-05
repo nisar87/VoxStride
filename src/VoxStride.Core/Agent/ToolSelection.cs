@@ -33,7 +33,10 @@ public sealed class ToolSelector
     /// <summary>Always offered (cheap, very common, read-mostly).</summary>
     // companion_control (P1 2026-12-04): VoxStride's own mic and character controls are always offered, so "mute yourself"
     // or "dance" never depends on a keyword guess
-    public static readonly IReadOnlyList<string> CoreTools = ["system_get_free_space", "system_list_drives", "apps_launch", "apps_list", "files_list", "files_search", "companion_control"];
+    // apps_close / apps_close_all / system_power (owner report 2026-12-05): "close Chrome", "close everything", "shut down" in any
+    // wording or language must always reach a tool, never depend on a keyword guess
+    public static readonly IReadOnlyList<string> CoreTools = ["system_get_free_space", "system_list_drives", "apps_launch", "apps_list", "files_list", "files_search", "companion_control",
+        "apps_close", "apps_close_all", "system_power"];
 
     public static readonly IReadOnlyList<ToolFamily> DefaultFamilies =
     [

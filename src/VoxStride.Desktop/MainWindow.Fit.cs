@@ -17,7 +17,9 @@ public partial class MainWindow
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        FitToScreen(force: true);
+        // a saved place (MainWindow.Placement.cs) is kept when it fits its monitor; otherwise (or first run) fitted and centred
+        FitToScreen(force: !HasSavedPlacement);
+        if (HasSavedPlacement && _app.Settings.MainMaximized) WindowState = WindowState.Maximized;
     }
 
     /// <summary>Resizes/places the window onto its monitor's work area. Without <paramref name="force"/> a window that

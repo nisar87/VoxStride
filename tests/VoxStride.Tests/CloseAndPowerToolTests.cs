@@ -1,0 +1,120 @@
+using System.Text.Json.Nodes;
+using VoxStride.Contracts;
+using VoxStride.Core.Execution;
+using VoxStride.Core.Tools;
+using Xunit;
+
+namespace VoxStride.Tests;
+
+/// <summary>Owner report 2026-12-05: "close this app", "close everything" and "shut down my computer" never worked (there
+/// were no tools). Closing one app is like clicking its X; closing all and power actions ask first; lock doesn't.</summary>
+public sealed class CloseAndPowerToolTests : IDisposable
+{
+    private readonly Harness _h = new();
+
+    private sealed class FakeDesktop : IDesktopSession
+    {
+        public List<OpenAppWindow> Windows { get; } =
+        [
+            new(1, 10, "chrome", "Google Chrome", "News - Google Chrome"),
+            new(2, 10, "chrome", "Google Chrome", "Mail - Google Chrome"),
+            new(3, 20, "notepad", "Notepad", "notes.txt - Notepad"),
+            new(4, 30, "WINWORD", "Microsoft Word", "Report.docx - Word"),
+        ];
+        public HashSet<long> RefusesToClose { get; } = [];
+        public List<PowerAction> Power { get; } = [];
+        public IReadOnlyList<OpenAppWindow> OpenAppWindows() => Windows.ToList();
+        public Task<CloseOutcome> CloseAsync(OpenAppWindow w, TimeSpan wait, CancellationToken ct)
+        {
+            if (RefusesToClose.Contains(w.Hwnd)) return Task.FromResult(CloseOutcome.StillOpen);
+            Windows.RemoveAll(x => x.Hwnd == w.Hwnd);
+            return Task.FromResult(CloseOutcome.Closed);
+        }
+        string? IDesktopSession.Power(PowerAction a) { Power.Add(a); return null; }
+    }
+
+    private ToolContext Ctx() => new(_h.Mint(), _h.Journal, _h.Events, "s-close", () => true);
+
+    private static async Task<(ToolValidation V, ToolResult? R)> Run(ITool tool, JsonObject args, ToolContext ctx)
+    {
+        var v = await tool.ValidateAsync(args, ctx, CancellationToken.None);
+        if (!v.Ok || v.ApprovalNeeded is not null) return (v, null);
+        return (v, await tool.ExecuteAsync(args, ctx, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("Chrome")]
+    [InlineData("google chrome")]
+    [InlineData("chrome browser window News")]
+    public async Task Closing_an_app_by_name_closes_all_its_windows_without_asking(string said)
+    {
+        var d = new FakeDesktop();
+        var (v, r) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = said.Contains("News") ? "News" : said }, Ctx());
+        Assert.True(v.Ok, v.Message);
+        Assert.Null(v.ApprovalNeeded);
+        Assert.Equal(ToolOutcome.Success, r!.Outcome);
+        Assert.DoesNotContain(d.Windows, w => w.ProcessName == "chrome" && (said.Contains("News") ? w.Title.Contains("News") : true));
+        Assert.Contains(d.Windows, w => w.ProcessName == "notepad");
+    }
+
+    [Fact]
+    public async Task An_app_that_is_asking_to_save_is_reported_not_forced_and_an_unknown_name_lists_what_is_open()
+    {
+        var d = new FakeDesktop();
+        d.RefusesToClose.Add(3);
+        var (_, r) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = "notepad" }, Ctx());
+        Assert.Equal(ToolOutcome.Partial, r!.Outcome);
+        Assert.Contains("asking whether to save", r.Message);
+        var (v, _) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = "Spotify" }, Ctx());
+        Assert.False(v.Ok);
+        Assert.Equal("window_not_found", v.ErrorCode);
+        Assert.Contains("Google Chrome", v.Message);
+    }
+
+    [Fact]
+    public async Task Closing_everything_asks_first_and_lists_the_apps()
+    {
+        var d = new FakeDesktop();
+        var (v, r) = await Run(new CloseAllAppsTool(d), new JsonObject(), Ctx());
+        Assert.NotNull(v.ApprovalNeeded);
+        Assert.Null(r);
+        Assert.Contains("Close all 3 open apps", v.ApprovalNeeded!.Title);
+        Assert.Contains("Microsoft Word", v.ApprovalNeeded.Lines);
+        var tool = new CloseAllAppsTool(d);
+        var ctx = Ctx();
+        await tool.ValidateAsync(new JsonObject(), ctx, CancellationToken.None);   // the user said yes: it runs
+        var all = await tool.ExecuteAsync(new JsonObject(), ctx, CancellationToken.None);
+        Assert.Equal(ToolOutcome.Success, all.Outcome);
+        Assert.Empty(d.Windows);
+    }
+
+    [Theory]
+    [InlineData("shutdown", true)]
+    [InlineData("restart", true)]
+    [InlineData("sleep", true)]
+    [InlineData("signout", true)]
+    [InlineData("lock", false)]
+    public async Task Power_actions_ask_first_except_lock(string action, bool asks)
+    {
+        var d = new FakeDesktop();
+        var tool = new SystemPowerTool(d);
+        var ctx = Ctx();
+        var v = await tool.ValidateAsync(new JsonObject { ["action"] = action }, ctx, CancellationToken.None);
+        Assert.Equal(asks, v.ApprovalNeeded is not null);
+        var r = await tool.ExecuteAsync(new JsonObject { ["action"] = action }, ctx, CancellationToken.None);
+        Assert.Equal(ToolOutcome.Success, r.Outcome);
+        Assert.Single(d.Power);
+    }
+
+    [Fact]
+    public void They_are_always_offered_and_never_run_in_background_tasks()
+    {
+        foreach (var t in new[] { "apps_close", "apps_close_all", "system_power" })
+        {
+            Assert.Contains(t, VoxStride.Core.Agent.ToolSelector.CoreTools);
+            Assert.True(VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t));
+        }
+    }
+
+    public void Dispose() => _h.Dispose();
+}

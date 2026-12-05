@@ -55,7 +55,7 @@ public sealed class IntegrationU7U9Tests
     private static readonly HashSet<string> ForegroundOnly = new(StringComparer.Ordinal)
     {
         "apps_launch", "apps_focus_window", "apps_arrange_windows", "ui_invoke", "ui_click", "ui_drag_path", "ui_set_state", "ui_select_option", "ui_drag",
-        "mail_draft_open", "pc_open_settings_page", "pc_uninstall_app", "apps_open_store",
+        "mail_draft_open", "pc_open_settings_page", "pc_uninstall_app", "apps_open_store", "apps_close", "apps_close_all", "system_power",
     };
 
     /// <summary>Tools a background task may never use (the conversation only), decided per tool.</summary>
@@ -70,6 +70,7 @@ public sealed class IntegrationU7U9Tests
         "code_build_check",                                                                                                // U7: runs project build code
         "apps_install_package", "apps_update_package",                                                                     // G-2: installers and Windows' permission prompt need the user
         "apps_open_store",                                                                                                 // item 4: opens the Store window for the user
+        "apps_close", "apps_close_all", "system_power",                                                                    // 2026-12-05: only when the user asks
         "companion_control",                                                                                               // P1: the user's own app controls, conversation only
     };
 

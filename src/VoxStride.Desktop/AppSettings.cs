@@ -79,6 +79,13 @@ public sealed partial class AppSettings
     /// <summary>Where the companion was last placed (null: bottom-right of the screen).</summary>
     public double? CompanionLeft { get; set; }
     public double? CompanionTop { get; set; }
+    /// <summary>Where the main window (Control Center) was, so it opens on the same screen after a restart or an update
+    /// (owner report 2026-12-05: it always came back on the primary screen). Null = centred on the primary screen.</summary>
+    public double? MainLeft { get; set; }
+    public double? MainTop { get; set; }
+    public double? MainWidth { get; set; }
+    public double? MainHeight { get; set; }
+    public bool MainMaximized { get; set; }
     public double CompanionScale { get; set; } = 1.0;
     public string? UserName { get; set; }
     /// <summary>Which of VoxStride's characters is shown (see CompanionCharacters).</summary>

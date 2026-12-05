@@ -125,6 +125,8 @@ public sealed class AppHost : IAsyncDisposable
     public CredentialSecretStore Secrets { get; } = new();
     public EventHub Events { get; } = new();
     public WindowsAppCatalog Apps { get; } = new();
+    /// <summary>Closing apps and the PC's power (shutdown, restart, sleep, sign out, lock).</summary>
+    public WindowsDesktopSession DesktopSession { get; } = new();
     public RunAuthority Authority { get; } = new(TimeProvider.System);
     public ToolRegistry Registry { get; } = new();
     /// <summary>VoxStride's own controls (mic, character) for companion_control; the app attaches itself once its window exists.</summary>
@@ -244,6 +246,7 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PreviewOrganizationTool(FileServices)).Add(new ApplyOrganizationTool(FileServices)).Add(new UndoOrganizationTool(FileServices))
             .Add(new PreviewTempCleanupTool(FileServices)).Add(new ApplyTempCleanupTool(FileServices))
             .Add(new LaunchAppTool(Apps, controller, Permissions)).Add(new ListAppsTool(Apps))
+            .Add(new CloseAppTool(DesktopSession)).Add(new CloseAllAppsTool(DesktopSession)).Add(new SystemPowerTool(DesktopSession))
             .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps));
         StartupMark("tools-files-apps");
         Registry

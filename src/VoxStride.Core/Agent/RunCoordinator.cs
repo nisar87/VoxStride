@@ -518,7 +518,7 @@ public sealed class RunCoordinator(
             Log.Info("ai", $"run {auth.RunId.ToString("N")[..8]} tools offered={sel.ToolNames.Count}/{names.Count} families=[{string.Join(",", sel.Families)}] " +
                 $"estTokens={TokenEstimate.OfTools(tools)}/{TokenEstimate.OfTools(all)}" + (Log.IncludeContent ? " why=[" + string.Join("; ", sel.Reasons) + "]" : ""));
         }
-        var persona = PersonaNote(options.Persona);
+        var persona = PersonaNote(options.Persona) + VoxStride.Core.Ux.LocalClock.Note(time);   // the user's own date, time and zone
         var system = (selector is null ? SystemInstruction : SystemInstruction + LoaderNote) + persona;
         var conv = provider.StartConversation(system, tools);
         if (selector is not null && !conv.CanChangeTools)

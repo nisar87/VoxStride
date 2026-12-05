@@ -130,6 +130,8 @@ public sealed class TaskRunner : IAsyncDisposable
         // G-2: installing or updating software opens an installer and may need Windows' permission prompt: the user must be
         // there, so only from the conversation. Search and check are read-only and may run in tasks (untrusted output).
         || tool is "apps_install_package" or "apps_update_package"
+        // 2026-12-05: closing apps and the PC's power only when the user asks in the conversation, never from a background task
+        || tool is "apps_close" or "apps_close_all" or "system_power"
         || tool is "apps_open_store" // item 4: opens the Store window for the user, so only when they asked in the conversation
         || tool is "companion_control"; // P1: muting the mic or moving the character is for the user in the conversation, never a background task
 

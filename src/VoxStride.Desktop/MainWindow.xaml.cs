@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         _app = app;
         _vm = vm;
         InitializeComponent();
+        RestorePlacement();   // same screen, position and size as last time (MainWindow.Placement.cs)
         DataContext = vm;
         _pages = [HomePage, TasksPage, StudioPage, ProvidersPage, VoicePage, HistoryPage, MemoryPage, IntegrationsPage, PrivacyPage, AppearancePage, AboutPage, FullControlPage];
         WireAutoApply();   // settings apply as soon as they change (MainWindow.AutoApply.cs)

@@ -430,7 +430,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            await t.ConnectAsync(new LiveSetup(BuildInstruction(_options), tools, _options.Voice, _options.WebSearch, resume ? _resumeHandle : null, _options.ScreenForComments is not null), ct).ConfigureAwait(false);
+            await t.ConnectAsync(new LiveSetup(BuildInstruction(_options) + VoxStride.Core.Ux.LocalClock.Note(_time), tools, _options.Voice, _options.WebSearch, resume ? _resumeHandle : null, _options.ScreenForComments is not null), ct).ConfigureAwait(false);
             _transport = t;
             Model = t.Name;
             _connectedAt = _time.GetUtcNow();
