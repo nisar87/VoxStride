@@ -104,8 +104,10 @@ public sealed class ToolSelector
             ["workflow", "workflows", "routine", "macro", "automate", "automation", "every day", "every morning", "every week", "daily", "weekly", "repeat", "same as last time", "replay", "remind", "reminder", "schedule",
              "roz", "har roz", "har hafte", "dobara", "phir se", "روزانہ", "ہر روز", "دوبارہ", "پھر سے"]),
         new("tasks", "Background tasks: start one, check status, pause/resume/cancel, add an instruction",
-            ["task_delegate", "task_status", "task_control", "task_instruct"],
-            ["task", "tasks", "background", "in the background", "later", "meanwhile", "while i", "keep working", "status", "progress", "pause", "resume", "continue", "cancel", "stop the task", "how far",
+            ["task_delegate", "task_status", "task_control", "task_instruct", "routine_manage"],
+            ["every day", "everyday", "each day", "daily", "every night", "every morning", "every evening", "every week", "weekly", "every month", "monthly", "weekdays", "every monday", "every tuesday", "every wednesday", "every thursday", "every friday", "every saturday", "every sunday",
+             "recurring", "routine", "routines", "schedule", "scheduled", "on a schedule", "repeat", "regularly", "daily basis", "daily bases", "daily base", "todo", "to-do", "har roz", "roz", "rozana", "har din", "روزانہ", "ہر روز", "ہر دن",
+             "task", "tasks", "background", "in the background", "later", "meanwhile", "while i", "keep working", "status", "progress", "pause", "resume", "continue", "cancel", "stop the task", "how far",
              "kaam", "baad mein", "peeche", "jari rakho", "jaari rakho", "ruk jao", "rok do", "kahan tak",
              "کام", "بعد میں", "جاری رکھو", "روک دو"]),
     ];

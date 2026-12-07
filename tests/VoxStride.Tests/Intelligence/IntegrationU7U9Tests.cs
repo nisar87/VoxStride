@@ -72,6 +72,7 @@ public sealed class IntegrationU7U9Tests
         "apps_open_store",                                                                                                 // item 4: opens the Store window for the user
         "apps_close", "apps_close_all", "system_power",                                                                    // 2026-12-05: only when the user asks
         "companion_control",                                                                                               // P1: the user's own app controls, conversation only
+        "routine_manage",                                                                                                  // 2026-12-08: recurring routines are made and changed only by the user's words
     };
 
     [Fact]

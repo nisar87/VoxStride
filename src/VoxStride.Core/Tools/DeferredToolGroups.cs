@@ -70,14 +70,14 @@ public static class DeferredToolGroups
     }
     public static readonly IReadOnlyList<DeferredTool> TaskTools =
     [
-        new("task_delegate", true), new("task_status", false), new("task_control", true), new("task_instruct", true),
+        new("task_delegate", true), new("task_status", false), new("task_control", true), new("task_instruct", true), new("routine_manage", true),
     ];
 
     /// <summary>Background tasks (U2). Built with the app's task system on first use (startup: ~6 ms with workflows).</summary>
     public static IReadOnlyList<ITool> Tasks(Func<TaskToolServices> tasks)
     {
         var s = tasks();
-        return [new DelegateTaskTool(s), new TaskStatusTool(s), new TaskControlTool(s), new InstructTaskTool(s)];
+        return [new DelegateTaskTool(s), new TaskStatusTool(s), new TaskControlTool(s), new InstructTaskTool(s), new VoxStride.Core.Routines.RoutineManageTool(s)];
     }
 
     public static readonly IReadOnlyList<DeferredTool> WorkflowTools =

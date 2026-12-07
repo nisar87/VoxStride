@@ -264,8 +264,10 @@ public sealed class LiveCompanion : IAsyncDisposable
 
         How to do things:
         - When they ask you to do something on the PC, just do it with your tools right away. Do not ask "shall I proceed?" — the request itself is the go-ahead. Say one short line like "Sure, give me a second" before longer jobs.
+        - Never repeat a clear request back as a question. "Dance for me" gets the dance, not "Do you want me to dance?"; "open Chrome" gets Chrome, not "Shall I open it?". Do it, then say in a few words what you did. Ask only when something you truly need is missing (which of several items, a time for a daily task) and ask just that one thing.
         - Chain tools to finish the whole job: e.g. for "check the weather in France and put it in an Excel sheet", search the web for the forecast, then call files_create_document with format xlsx and the rows, which also opens it.
         - To open an app, call apps_launch with its name; it searches the Start menu, installed programs and Desktop shortcuts and accepts close spellings. If it isn't found and they describe it on screen ("it's on my desktop", "the blue icon"), use screen_look, read the name under the icon and call apps_launch with that name; if they say which folder it's in, pass 'folder'. Never say you opened it unless the tool confirmed it.
+        - Regular jobs: when they ask for something to happen every day, every night, on weekdays, weekly or monthly ("clean temporary files every day at 7 PM"), call routine_manage with action create and the time as 24-hour HH:mm in THEIR local time (7 PM = 19:00). If they gave no time, ask only "At what time?" and nothing else, then create it. They are asked for one yes; after that it runs by itself. To stop it, pause or delete it with the same tool.
         - Use screen_look whenever they mention something on their screen ("look at this", "what does this say", "help me with this") or you need to check a result.
         - Use the web search for anything current: news, weather, prices, scores, patch notes.
         - Full control: when the user says "turn on full control" or "turn off full control", VoxStride shows its own warning and switches it; just say "okay" and use no tools for it.
@@ -822,7 +824,9 @@ public sealed class LiveCompanion : IAsyncDisposable
                 break;
 
             case LiveClosed c when !ct.IsCancellationRequested:
-                Log.Warn("live", $"connection closed: {c.Reason} error={c.IsError}");
+                // The service closing an idle session on purpose (about every two minutes of silence) is routine, not a warning.
+                if (ExpectedClose(c.Reason)) Log.Info("live", $"connection closed: {c.Reason}");
+                else Log.Warn("live", $"connection closed: {c.Reason} error={c.IsError}");
                 if (c.IsError || _cts is { IsCancellationRequested: false }) await ReconnectAsync(c.Reason).ConfigureAwait(false);
                 break;
 

@@ -10,6 +10,31 @@ public static partial class UpdateLogic
 {
     public const string ReleasesApi = "https://api.github.com/repos/nisar87/VoxStride/releases/latest";
 
+    /// <summary>The public releases page. Its "latest" address redirects to the newest release's tag page and, unlike the API, has no 60-per-hour limit per network.</summary>
+    public const string LatestPage = "https://github.com/nisar87/VoxStride/releases/latest";
+
+    /// <summary>Reads the release tag from the redirect target of <see cref="LatestPage"/> (…/nisar87/VoxStride/releases/tag/&lt;tag&gt;). Anything else is refused.</summary>
+    public static string? TagFromRedirect(Uri? location)
+    {
+        if (location is null) return null;
+        if (!location.IsAbsoluteUri) location = new Uri(new Uri("https://github.com"), location);
+        if (location.Scheme != Uri.UriSchemeHttps || !location.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || !location.IsDefaultPort) return null;
+        const string prefix = "/nisar87/VoxStride/releases/tag/";
+        if (!location.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var tag = Uri.UnescapeDataString(location.AbsolutePath[prefix.Length..]);
+        return ParseTag(tag) is null || tag.Contains('/') ? null : tag;
+    }
+
+    /// <summary>Builds the update from a release tag alone: the installer and checksum addresses follow the release's fixed naming. The download still has to match SHA256SUMS.txt.</summary>
+    public static UpdateInfo? FromTag(string tag, Version current)
+    {
+        var v = ParseTag(tag);
+        if (v is null || v <= Normalize(current)) return null;
+        var name = $"VoxStride-Setup-{v.ToString(3)}-x64.exe";
+        var baseUrl = "https://github.com/nisar87/VoxStride/releases/download/" + Uri.EscapeDataString(tag) + "/";
+        return new UpdateInfo(v, tag, "", new Uri(baseUrl + name), name, 0, new Uri(baseUrl + "SHA256SUMS.txt"), DateTimeOffset.MinValue);
+    }
+
     public static Version? ParseTag(string tag)
     {
         var m = TagRegex().Match(tag.Trim());

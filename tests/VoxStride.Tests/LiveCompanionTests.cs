@@ -204,6 +204,8 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         Assert.Equal(CompanionState.Listening, _c.State);
         Assert.Contains(T.Setup!.Tools, t => t.Name == "test_write");
         Assert.Contains("Do not ask \"shall I proceed?\"", T.Setup.SystemInstruction);
+        Assert.Contains("Never repeat a clear request back as a question", T.Setup.SystemInstruction);
+        Assert.Contains("routine_manage", T.Setup.SystemInstruction);
         Assert.True(T.Setup.WebSearch);
     }
 

@@ -43,7 +43,7 @@ public static class U9Catalog
             new PcOpenSettingsPageTool(pc), new PcUninstallAppTool(pc), new PcCheckUninstallTool(pc),
             // G-2 (U11-D) package tools
             new AppsSearchPackagesTool(null!), new AppsInstallPackageTool(null!), new AppsUpdatePackageTool(null!), new AppsCheckPackageTool(null!), new AppsOpenStoreTool(null!),
-            new DelegateTaskTool(tasks), new TaskStatusTool(tasks), new TaskControlTool(tasks), new InstructTaskTool(tasks),
+            new DelegateTaskTool(tasks), new TaskStatusTool(tasks), new TaskControlTool(tasks), new InstructTaskTool(tasks), new VoxStride.Core.Routines.RoutineManageTool(tasks),
             // U8 memory and workflows
             new CorrectMemoryTool(memory), new RecallMemoryTool(memory), new MemorySettingsTool(memory), new ExportMemoryTool(memory, scope),
             new VoxStride.Core.Workflows.SaveWorkflowTool(wf), new VoxStride.Core.Workflows.ReviewWorkflowTool(wf), new VoxStride.Core.Workflows.RunWorkflowTool(wf),
@@ -132,7 +132,7 @@ public sealed class U9ToolSelectionTests
         var built = U9Catalog.AllTools().Select(t => t is VoxStride.Core.Sdk.CapabilityTool c ? c.AdapterTypeName : t.GetType().Name).ToHashSet();
         Assert.Empty(registered.Except(built));                 // a new registration must be added to the catalog (and to a family)
         Assert.Empty(built.Except(registered));
-        Assert.Equal(114, All.Count);                    // + apps_close, apps_close_all, system_power (2026-12-05); + ui_drag_path (§9 drawing) + files_check_saved (§9) + desktop_set/get_wallpaper (P2) + companion_control (P1 2026-12-04); + dictation_type (2026-12-04); 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
+        Assert.Equal(115, All.Count);                    // + routine_manage (2026-12-08, recurring routines);                    // + apps_close, apps_close_all, system_power (2026-12-05); + ui_drag_path (§9 drawing) + files_check_saved (§9) + desktop_set/get_wallpaper (P2) + companion_control (P1 2026-12-04); + dictation_type (2026-12-04); 74 through U6 + U8 (4 memory, 6 workflow) + U7 (9 code, 2 creative, 1 SDK template) + U11-A files_open + G-2 (4 package tools) + U11-D create_map, files_combine_pdfs + files_split_pdf + apps_open_store
     }
 
     [Fact]

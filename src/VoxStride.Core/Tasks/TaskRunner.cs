@@ -117,6 +117,7 @@ public sealed class TaskRunner : IAsyncDisposable
     /// On-screen element tools are handled by <see cref="UsesElementIds"/>.</summary>
     public static bool NeverInTasks(string tool) =>
         tool.StartsWith("task_", StringComparison.Ordinal) || tool.StartsWith("memory_", StringComparison.Ordinal)
+        || tool.StartsWith("routine_", StringComparison.Ordinal)   // recurring routines are created and changed only by the user's words in the conversation
         || tool.StartsWith("workflow_", StringComparison.Ordinal)   // U8: the workflow library and schedules change only from the conversation
         || tool is "desktop_apply_organization" or "files_undo_organization" or "cleanup_apply_temp"
         // U4: filling, submitting, downloading and handing drafts to other apps stay conversation-only: they need the user

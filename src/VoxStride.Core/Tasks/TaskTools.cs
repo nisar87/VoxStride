@@ -25,6 +25,8 @@ public sealed class TaskToolServices(TaskService tasks, TaskGrantIssuer grants, 
     /// <summary>U10: pause/cancel/priority shared with the task center's buttons (one implementation, no new authority).</summary>
     public VoxStride.Core.Ux.TaskCommands Commands { get; } = new(tasks, runner.Interrupt);
     public static readonly TimeSpan GrantLifetime = TimeSpan.FromHours(4);
+    /// <summary>Recurring routines (set by the app when it builds its task system; null in tests that don't need them).</summary>
+    public VoxStride.Core.Routines.RoutineToolServices? Routines { get; set; }
 
     public TaskGrant GrantFor(Guid taskId, CommandEnvelope userWords, RunAuthorization turn, IEnumerable<string>? folders)
     {

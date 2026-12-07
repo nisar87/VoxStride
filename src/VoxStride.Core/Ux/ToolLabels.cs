@@ -23,6 +23,7 @@ public static class ToolLabels
         ["files_undo_organization"] = "Undoing the last organization",
         ["cleanup_preview_temp"] = "Measuring temporary files",
         ["cleanup_apply_temp"] = "Removing temporary files",
+        ["routine_manage"] = "Setting up a routine",
         ["editor_write_new_document"] = "Writing into the editor",
         ["files_create_document"] = "Creating a document",
         ["files_open"] = "Opening a file",

@@ -146,7 +146,7 @@ public sealed class AppHost : IAsyncDisposable
     private readonly Lazy<TaskSystemParts> _taskSystem;
     private sealed record TaskSystemParts(TaskService Tasks, TaskGrantIssuer Grants, TaskRunner Runner, EventHub Events, VoxStride.Core.Ux.ActiveSteps ActiveSteps,
         VoxStride.Core.Workflows.WorkflowLibrary Workflows, VoxStride.Core.Workflows.WorkflowScheduler Reminders, TaskToolServices TaskTools,
-        VoxStride.Core.Workflows.WorkflowServices WorkflowServices);
+        VoxStride.Core.Workflows.WorkflowServices WorkflowServices, VoxStride.Core.Routines.RoutineService Routines);
 
     /// <summary>Paths a task step would write, resolved inside the allowed folders, for the grant's write-root check.</summary>
     private IEnumerable<string> TaskWritePaths(string tool, System.Text.Json.Nodes.JsonObject args) => Scope.PathsIn(tool, args);
@@ -199,6 +199,8 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>U8: saved workflows and their opt-in reminders.</summary>
     public VoxStride.Core.Workflows.WorkflowLibrary Workflows => _taskSystem.Value.Workflows;
     public VoxStride.Core.Workflows.WorkflowScheduler WorkflowReminders => _taskSystem.Value.Reminders;
+    /// <summary>Recurring routines ("clean temporary files every day at 7 PM"): approved once, then run by themselves in the user's own time zone.</summary>
+    public VoxStride.Core.Routines.RoutineService Routines => _taskSystem.Value.Routines;
     public CompanionMemory Memory { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "memory.json"));
 
     /// <summary>Where the constructor's time goes (ms per phase, in order), for the smoke test's startup evidence. Measured
@@ -430,9 +432,31 @@ public sealed class AppHost : IAsyncDisposable
         var reminders = new VoxStride.Core.Workflows.WorkflowScheduler(workflows, time);
         reminders.Notice += n => Events.Publish(Guid.Empty, AgentState.Standby, "reminder", n.Text, canCancel: false);   // a notice only; never runs anything
         var workflowServices = new VoxStride.Core.Workflows.WorkflowServices(workflows, workflowEngine, workflowRecorder, reminders, taskTools, Registry, Scope, time);
+        // Routines: their own broker and authority (like tasks), so a routine never revokes or is revoked by a conversation turn. The one
+        // approval the user gave when creating a routine answers exactly that operation; any other question still goes to the user.
+        var routineAuthority = new RunAuthority(time) { Exclusive = false };
+        var routineApprovals = new VoxStride.Core.Routines.RoutineApprovals(LiveApprovals, time);
+        var routineBroker = new ToolBroker(Registry, routineAuthority, Store, routineApprovals, Rules, new EventHub(), time)
+        {
+            Locks = DesktopLocks, Priority = DesktopPriority, YieldToConversation = true,
+            ApprovalTitlePrefix = "Scheduled routine: ",
+        };
+        var routineRunner = new VoxStride.Core.Routines.RoutineRunner(routineBroker, routineAuthority, routineApprovals, (r, env, ct) =>
+        {
+            var task = tasks.Accept(env);
+            var granted = (r.Tools ?? []).Where(t => !VoxStride.Core.Tasks.TaskRunner.NeverInTasks(t)).ToList();
+            var roots = r.Folders is { Count: > 0 } f ? f : Scope.Roots;
+            tasks.Authorize(task.Id, grants.Issue(env, task.Id, granted, roots, TaskToolServices.GrantLifetime));
+            return Task.FromResult($"Started it as a background task ({TaskToolServices.ShortId(task)}).");
+        }, time);
+        var routines = new VoxStride.Core.Routines.RoutineService(
+            new VoxStride.Core.Routines.JsonRoutineStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "routines.json")),
+            time, () => TimeZoneInfo.Local, routineRunner.RunAsync);
+        routines.Finished += (r, res) => Events.Publish(Guid.Empty, AgentState.Standby, "reminder", (res.Ok ? "" : "Couldn't finish: ") + r.Title + ". " + res.Summary, canCancel: false);
+        taskTools.Routines = new VoxStride.Core.Routines.RoutineToolServices(routines, Authority, () => Scope.Roots);
         taskBroker.Completed += undoLedger.OnTaskStepCompleted;      // a newer task change is never skipped over by "undo that"
         Log.Info("startup", $"task and workflow system built on first use in {sw.Elapsed.TotalMilliseconds:0.0} ms");
-        return new TaskSystemParts(tasks, grants, runner, taskEvents, activeSteps, workflows, reminders, taskTools, workflowServices);
+        return new TaskSystemParts(tasks, grants, runner, taskEvents, activeSteps, workflows, reminders, taskTools, workflowServices, routines);
     }
 
     /// <summary>Opens the chosen microphone, falling back to the Windows default if it's no longer connected.</summary>
@@ -766,6 +790,7 @@ public sealed class AppHost : IAsyncDisposable
             TaskRunner.Start();
             Memory.PurgeExpired();            // U8: retention applies at startup too
             WorkflowReminders.Start();        // U8: one timer to the next reminder (none if there are none); missed ones are told once
+            Routines.Start();                 // recurring routines: one timer to the next one; a routine missed while the PC was off runs once if under a day late
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { Log.Error("tasks", "task recovery failed; tasks are unavailable this session", ex); }
         Bridge.Start();
@@ -892,6 +917,7 @@ public sealed class AppHost : IAsyncDisposable
         if (_taskSystem.IsValueCreated)
         {
             WorkflowReminders.Dispose();
+            Routines.Dispose();
             await TaskRunner.DisposeAsync();
         }   // stop background task attempts before the services they use go away
         await Conversation.DisposeAsync();

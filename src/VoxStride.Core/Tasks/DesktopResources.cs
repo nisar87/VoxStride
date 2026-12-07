@@ -27,6 +27,7 @@ public static class DesktopResources
     public const string TaskList = "tasks";
     public const string Workspaces = "workspaces";
     public const string Workflows = "workflows";
+    public const string Routines = "routines";
     /// <summary>VoxStride's private, isolated page reader (U4 research tools): a separate headless browser context, so
     /// reading never touches the visible browser page (<c>app:browser</c>) or the foreground.</summary>
     public const string WebReader = "web:reader";
@@ -110,6 +111,7 @@ public static class DesktopResources
         if (tool.StartsWith("workflow_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Workflows, mutates ? ResourceAccess.Write : ResourceAccess.Read));
         if (tool == "workflow_manage") claims.Add(new ResourceClaim(UserFiles, ResourceAccess.Write));
         if (tool is "apps_install_package" or "apps_update_package") claims.Add(new ResourceClaim(Packages, ResourceAccess.Write));
+        if (tool.StartsWith("routine_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(Routines, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // routine bookkeeping, not the desktop
         if (tool.StartsWith("task_", StringComparison.Ordinal)) claims.Add(new ResourceClaim(TaskList, mutates ? ResourceAccess.Write : ResourceAccess.Read)); // task bookkeeping, not the desktop
         if (claims.Count == 0 && mutates && !ReadOnlyNoDesktop.Contains(tool)) claims.Add(ResourceClaim.Foreground()); // unknown change: strictest
         return claims;

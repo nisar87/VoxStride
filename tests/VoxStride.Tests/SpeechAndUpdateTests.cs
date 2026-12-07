@@ -135,6 +135,30 @@ public sealed class UpdateLogicTests
           ] }
         """)!;
 
+    [Theory]
+    [InlineData("https://github.com/nisar87/VoxStride/releases/tag/v0.16.5", "v0.16.5")]
+    [InlineData("/nisar87/VoxStride/releases/tag/v0.17.0", "v0.17.0")]
+    [InlineData("https://evilgithub.com/nisar87/VoxStride/releases/tag/v9.0.0", null)]
+    [InlineData("https://github.com/other/Repo/releases/tag/v9.0.0", null)]
+    [InlineData("https://github.com/nisar87/VoxStride/releases/tag/not-a-version", null)]
+    [InlineData("https://github.com/nisar87/VoxStride/releases/tag/v1.0.0%2F..%2Fx", null)]
+    [InlineData("http://github.com/nisar87/VoxStride/releases/tag/v0.16.5", null)]
+    public void LatestRedirectGivesOnlyOurTag(string location, string? expected) =>
+        Assert.Equal(expected, UpdateLogic.TagFromRedirect(new Uri(location, UriKind.RelativeOrAbsolute)));
+
+    [Fact]
+    public void TagAloneBuildsTheUpdateAddresses()
+    {
+        var u = UpdateLogic.FromTag("v0.16.5", new Version(0, 16, 4));
+        Assert.NotNull(u);
+        Assert.Equal("VoxStride-Setup-0.16.5-x64.exe", u!.InstallerName);
+        Assert.True(UpdateLogic.IsOurDownload(u.InstallerUrl));
+        Assert.True(UpdateLogic.IsAssetOfTag(u.InstallerUrl, "v0.16.5", u.InstallerName));
+        Assert.True(UpdateLogic.IsAssetOfTag(u.ChecksumsUrl!, "v0.16.5", "SHA256SUMS.txt"));
+        Assert.Null(UpdateLogic.FromTag("v0.16.4", new Version(0, 16, 4)));
+        Assert.Null(UpdateLogic.FromTag("v0.16.3", new Version(0, 16, 4)));
+    }
+
     [Fact]
     public void NewerReleaseIsOffered()
     {

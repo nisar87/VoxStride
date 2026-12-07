@@ -32,7 +32,31 @@ public sealed class UpdateService
         return c;
     }
 
+    // The public "latest release" page redirects to the newest tag and has no 60-per-hour limit like the API (owner's log: 35 rate-limit failures).
+    private static readonly HttpClient NoRedirect = CreateNoRedirectClient();
+
+    private static HttpClient CreateNoRedirectClient()
+    {
+        var c = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
+        c.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("VoxStride", CurrentVersion.ToString(3)));
+        return c;
+    }
+
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var page = await NoRedirect.GetAsync(UpdateLogic.LatestPage, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (page.StatusCode == System.Net.HttpStatusCode.NotFound) return null; // no releases yet
+            if ((int)page.StatusCode is >= 300 and < 400 && UpdateLogic.TagFromRedirect(page.Headers.Location) is { } tag)
+                return UpdateLogic.FromTag(tag, CurrentVersion);
+        }
+        catch (HttpRequestException) { /* fall back to the API below */ }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { /* timed out: fall back */ }
+        return await CheckViaApiAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<UpdateInfo?> CheckViaApiAsync(CancellationToken ct)
     {
         using var resp = await Http.GetAsync(UpdateLogic.ReleasesApi, ct).ConfigureAwait(false);
         if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null; // no releases yet

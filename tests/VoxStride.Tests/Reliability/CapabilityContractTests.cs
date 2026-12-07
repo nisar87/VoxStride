@@ -81,7 +81,7 @@ public sealed class CapabilityContractTests
     {
         "apps_focus_window", "ui_invoke", "ui_set_value", "ui_type_text", "dictation_type", "ui_click", "companion_control",
         "browser_click", "browser_fill", "browser_back", "browser_fill_form", "browser_submit_form", "mail_draft_open",
-        "task_delegate", "task_control", "task_instruct",
+        "task_delegate", "task_control", "task_instruct", "routine_manage",
         "workflow_save", "workflow_review", "workflow_run", "workflow_manage", "workflow_schedule",
     };
 
