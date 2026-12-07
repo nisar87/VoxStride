@@ -31,6 +31,29 @@ public sealed class SavedFileCheckTests : IDisposable
         return _tool.ExecuteAsync(a, null!, default).AsTask();
     }
 
+    [Fact]
+    public async Task AFileTheAppIsStillWritingIsConfirmedOnceItIsComplete()
+    {
+        // CI 2026-12-08: Paint closed its Save dialog, then wrote the PNG a moment later; the check saw 0 bytes and failed
+        var path = Path.Combine(_desk, "late.png");
+        File.WriteAllBytes(path, []);
+        var writer = Task.Run(async () => { await Task.Delay(700); File.WriteAllBytes(path, Png(40, 30, 2, 0, drawn: true)); });
+        var r = await Check("Desktop/late.png", "png");
+        await writer;
+        Assert.Equal(ToolOutcome.Success, r.Outcome);
+        Assert.True(r.Verified);
+    }
+
+    [Fact]
+    public async Task AFileThatAppearsJustAfterTheDialogClosesIsFound()
+    {
+        var path = Path.Combine(_desk, "soon.png");
+        var writer = Task.Run(async () => { await Task.Delay(400); File.WriteAllBytes(path, Png(40, 30, 2, 0, drawn: true)); });
+        var r = await Check("Desktop/soon.png", "png");
+        await writer;
+        Assert.Equal(ToolOutcome.Success, r.Outcome);
+    }
+
     [Theory]
     [InlineData(2, 0)]   // RGB, no filter
     [InlineData(6, 1)]   // RGBA, Sub filter

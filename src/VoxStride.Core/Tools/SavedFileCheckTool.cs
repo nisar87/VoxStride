@@ -33,7 +33,44 @@ public sealed class SavedFileCheckTool(FileScope scope, TimeProvider? time = nul
             ("savedWithinMinutes", Schema.Int("How recent the save must be (default 30)", 1, 1440), false)),
         RiskTier.Read, false);
 
-    public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    /// <summary>
+    /// Apps such as Paint finish writing a moment AFTER their Save dialog closes (CI 2026-12-08: the check read the new
+    /// PNG while it was still 0 bytes and reported a failure although the file was complete a moment later). So a file that
+    /// doesn't exist yet, is empty, or is still being written (changed in the last moments, or locked) is given a short
+    /// time to settle before it is judged. A file that stays empty or missing after that is still reported as such.
+    /// </summary>
+    internal static async Task SettleAsync(string path, TimeSpan missingWait, TimeSpan writeWait, CancellationToken ct)
+    {
+        var started = DateTime.UtcNow;
+        long lastLen = -1; DateTime lastWrite = default;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var waited = DateTime.UtcNow - started;
+            try
+            {
+                var fi = new FileInfo(path);
+                if (!fi.Exists) { if (waited >= missingWait) return; }
+                else
+                {
+                    var stable = fi.Length > 0 && fi.Length == lastLen && fi.LastWriteTimeUtc == lastWrite;
+                    var old = fi.Length > 0 && DateTime.UtcNow - fi.LastWriteTimeUtc > TimeSpan.FromSeconds(2);
+                    if (stable || old || waited >= writeWait) return;
+                    lastLen = fi.Length; lastWrite = fi.LastWriteTimeUtc;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { if (waited >= writeWait) return; }
+            await Task.Delay(200, ct).ConfigureAwait(false);
+        }
+    }
+
+    public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
+    {
+        if (Scope.TryResolve(Str(args, "path"), out var settlePath, out _)) await SettleAsync(settlePath, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+        return await CheckAsync(args).ConfigureAwait(false);
+    }
+
+    private ValueTask<ToolResult> CheckAsync(JsonObject args)
     {
         if (!Scope.TryResolve(Str(args, "path"), out var path, out var err)) return Done(ToolResult.Fail("path_not_allowed", err));
         if (!File.Exists(path)) return Done(ToolResult.Fail("not_found", $"There is no file {Path.GetFileName(path)} in {Path.GetFileName(Path.GetDirectoryName(path))}. The save may have gone to another folder or not happened."));
