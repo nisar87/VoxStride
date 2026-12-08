@@ -7,9 +7,13 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <Company>VoxStride</Company>
+    <Company>Nisar Ahmad</Company>
+    <Authors>Nisar Ahmad</Authors>
+    <Copyright>Copyright (c) 2026 Nisar Ahmad. All rights reserved.</Copyright>
+    <PackageProjectUrl>https://nisarworks.com/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/nisar87/VoxStride</RepositoryUrl>
     <Product>VoxStride</Product>
-    <Version>0.16.5</Version>
+    <Version>0.16.6</Version>
     <!-- CA1416: platform checks are enforced by project TFM split (Windows code lives in *-windows projects). -->
     <NoWarn>$(NoWarn);CA1416;NETSDK1206</NoWarn>
   </PropertyGroup>

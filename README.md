@@ -2,6 +2,8 @@
 
 # VoxStride
 
+*By [Nisar Ahmad](https://nisarworks.com/) · [GitHub](https://github.com/nisar87)*
+
 [![CI](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml/badge.svg)](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml)
 
 **VoxStride is a voice assistant for your Windows PC.** You speak to it, and it does things on your computer for you. You can speak English, Urdu or Roman Urdu (Urdu written in English letters), or mix them.
@@ -119,7 +121,11 @@ VoxStride shows a friendly character on your desktop: Nova, Ayaan, Zara, Kai, Sa
 
 <p align="center"><img src="docs/images/app/09-companion-studio.png" width="560" alt="Companion Studio with Nova selected and all six characters"></p>
 
-**Honest status:** the characters shown above are the built-in vector characters that ship today. New premium artwork is still in progress: Nova, Zara and Sage are approved by the owner, Ayaan and Kai are candidates, and Rehan is being redrawn. See [docs/final/CHARACTER_STATUS.md](docs/final/CHARACTER_STATUS.md).
+### VoxStride Signature 3D characters
+
+Eight interactive 3D (VRM 1.0) characters ship with the app, supplied and approved by the owner, [Nisar Ahmad](https://nisarworks.com/): **Nova Celestia, Ayaan Vector, Kai Scout, Zara Kitty, Sage Oracle, Rehan Regent, Vela Prism** (Signature collection 4.0, 3 December 2026) and **Scarlett Velvet** (add-on 1.0, 4 December 2026). Each is used unchanged; the files, SHA-256 checksums, triangle counts and licence terms are in [`art/characters3d/`](art/characters3d/) (one `PROVENANCE.md` per character, plus the [Signature character terms](art/characters3d/signature/VOXSTRIDE_SIGNATURE_CHARACTER_TERMS.txt)). The models are original work made for VoxStride, with no third-party avatar meshes or textures. Choose them in the app's character settings (Interactive 3D).
+
+**Honest status:** the illustrated characters shown above are the built-in vector characters. New premium artwork is still in progress: Nova, Zara and Sage are approved by the owner, Ayaan and Kai are candidates, and Rehan is being redrawn. See [docs/final/CHARACTER_STATUS.md](docs/final/CHARACTER_STATUS.md).
 
 ## Current status and limits
 
@@ -151,3 +157,6 @@ More documents: [user manual](docs/user-manual.md), [installation](docs/installa
 ## Licence
 
 Proprietary, all rights reserved. You may install and use the compiled installer from the Releases page for your own personal use. The source code may not be used, copied or shared without written permission. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+© 2026 [Nisar Ahmad](https://nisarworks.com/). VoxStride is the work of Nisar Ahmad. All rights reserved.

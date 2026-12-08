@@ -834,6 +834,16 @@
                     <StackPanel Tag="tab:Updates">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <TextBlock Text="VoxStride by Nisar Ahmad" FontWeight="SemiBold" FontSize="15" />
+                            <TextBlock Text="© 2026 Nisar Ahmad. All rights reserved." Style="{StaticResource Caption}" Margin="0,4,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="nisarworks.com" Style="{StaticResource PlainButton}" Tag="https://nisarworks.com/" Click="OwnerLink_Click" AutomationProperties.Name="Open nisarworks.com" />
+                                <Button Content="GitHub" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Tag="https://github.com/nisar87" Click="OwnerLink_Click" AutomationProperties.Name="Open Nisar Ahmad on GitHub" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
                             <TextBlock x:Name="VersionText" FontWeight="SemiBold" FontSize="15" />
                             <TextBlock x:Name="UpdateText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,8" />
                             <StackPanel Orientation="Horizontal">

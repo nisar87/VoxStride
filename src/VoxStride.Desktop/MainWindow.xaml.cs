@@ -691,6 +691,16 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Opens the owner's website or GitHub page (only these two addresses) in the default browser.</summary>
+    private void OwnerLink_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if ((sender as System.Windows.FrameworkElement)?.Tag is string url && (url == "https://nisarworks.com/" || url == "https://github.com/nisar87"))
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception ex) { Log.Warn("ui", "couldn't open the link", ex); }
+        }
+    }
+
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e) { UpdateText.Text = "Checking…"; await _app.MaybeCheckForUpdatesAsync(true); RefreshUpdateUi(); }
     private async void InstallUpdate_Click(object sender, RoutedEventArgs e) => await _app.InstallUpdateAsync();
 
