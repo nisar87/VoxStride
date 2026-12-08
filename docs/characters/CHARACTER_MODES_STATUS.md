@@ -1,3 +1,7 @@
+> **Update, release 0.16.7 (8 December 2026): the text below is the 2 December 2026 snapshot and is superseded for 3D.** Eight
+> owner-supplied VoxStride Signature 3D characters (VRM 1.0) now ship in the installer (Interactive 3D, since 0.13.0; Scarlett
+> Velvet since 0.14.0). See `docs/final/CHARACTER_STATUS.md` and `art/characters3d/*/PROVENANCE.md`.
+
 # Character modes: what each one shows (owner correction phase, 2026-12-02, priority 6)
 
 > **2026-12-03 owner decision:** production 3D is paused (`3D_RESUME_REQUIREMENTS.md`); premium Artistic 2.5D from the

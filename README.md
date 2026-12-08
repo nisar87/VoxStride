@@ -101,7 +101,7 @@ Details: [docs/release/PRIVACY_AND_DATA_FLOWS.md](docs/release/PRIVACY_AND_DATA_
 
 **Shortcuts:** Ctrl+Alt+V talk, Ctrl+Alt+X stop, Ctrl+Alt+M mute.
 
-**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.12.1**.
+**Updates:** click **Check for updates** under **System & diagnostics**. The latest release is **0.16.7** (8 December 2026); see the [release notes](docs/releases/v0.16.7.md) and the [Releases page](https://github.com/nisar87/VoxStride/releases/latest).
 
 ## System requirements
 

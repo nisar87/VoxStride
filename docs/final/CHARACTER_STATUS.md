@@ -10,6 +10,15 @@ No artwork was generated, changed or claimed final for this package.
 
 `art/characters/nova/master/nova_master_neutral.png` SHA-256 `95b5761804c7f820369c1ca86a89b1629750c9234ebeeb9911f06b46fb5b851c` (computed now; equals the approved value recorded in `docs/final/data/phases.json` and `phases/U10.md`).
 
+## Interactive 3D: VoxStride Signature characters (current, release 0.16.7)
+
+Eight owner-supplied VRM 1.0 characters ship in the installer and are chosen under Appearance (Interactive 3D): Nova Celestia,
+Ayaan Vector, Kai Scout, Zara Kitty, Sage Oracle, Rehan Regent, Vela Prism (Signature collection 4.0, 3 December 2026) and
+Scarlett Velvet (add-on 1.0, 4 December 2026, release 0.14.0). Files, SHA-256 checksums, triangle counts and licence terms are in
+`art/characters3d/<name>/PROVENANCE.md` and `art/characters3d/signature/VOXSTRIDE_SIGNATURE_CHARACTER_TERMS.txt`. They are used
+unchanged; they supersede the earlier prototype 3D Nova and the paused 3D effort described in
+`docs/characters/CHARACTER_MODES_STATUS.md`. The illustrated characters below are the separate 2D/vector set.
+
 ## Roster
 
 | Character | Profile status | Master file(s) in repo (SHA-256, computed) | Approved hash check | Owner decision (profile) | Provenance files |

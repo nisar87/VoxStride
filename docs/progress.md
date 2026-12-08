@@ -1,6 +1,28 @@
 # Progress report and audit
 
-_Last updated: 29 November 2026, release 0.10.0._
+_Last updated: 8 December 2026, release 0.16.7._
+
+## Where things stand today (release 0.16.7, 8 December 2026)
+
+Everything below this section is the dated history up to 0.10.0 and its CI evidence; those numbers are not re-measured.
+Per release notes in [docs/releases](releases/):
+
+| Release | What it added |
+|---|---|
+| 0.11.0 | Background tasks you can check, pause and stop by voice; saved workflows with reminders; reading and operating other apps' windows |
+| 0.12.x | Microsoft Store hand-off off by default; faster start; one voice at a time; real flags; visible daily limit and honest live usage |
+| 0.13.0 | **Interactive 3D characters** (VoxStride Signature VRM models) living on the desktop; Classic and Interactive 3D styles |
+| 0.14.0 | **Scarlett Velvet**, the eighth Signature character, with her own conversation styles and voice direction |
+| 0.15.0 | **Signature UI** (dark and light), character-matched accents, reorganised Control Center, dictation, **Full control** (owner-enabled, timed, ADR-0015) |
+| 0.16.0–0.16.4 | Everyday-command reliability (mute, walk, dance, Paint, Save dialogs); live conversation through OpenAI as well as Gemini; remote local model; pre-saved voice samples; close apps and shut down by voice |
+| 0.16.5 | **Routines** you approve once (daily/weekday/weekly/monthly, ADR-0016); update check without API rate limit; no more "do you want me to…?" for clear requests |
+| 0.16.6–0.16.7 | Branding: VoxStride by Nisar Ahmad (installer, file properties, About page, LICENSE, README, contact email) |
+
+Current checks (8 December 2026): the local harness runs 2,458 tests, all passing; CI on `main` builds the Windows app and installer
+and runs the Windows tests. The README screenshots were retaken from the 0.16.7 build with sample data (run 47976321327).
+The repository secret scan stays red until the owner adds one allow line (owner-only). Items that need the owner's own PC, microphone,
+paid keys or code signing are still open: see *Open items*.
+
 
 ## Summary
 Every phase P0–P6 in the master plan is implemented, and so is the **live companion** (owner-approved scope, ADR-0013): real-time conversation through Gemini Live, an on-screen character (six designs, or the user's own picture), screen vision, documents, memory, a Twitch co-host, occasional screen comments, and an offline mode with Ollama. Each is verified by automated tests in CI on Linux and Windows, including real Windows UI Automation, a real Edge browser with the VoxStride extension, real speech recognition on synthesized live audio, and installer and uninstaller runs with measured performance.
