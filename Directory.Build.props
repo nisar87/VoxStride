@@ -13,7 +13,7 @@
     <PackageProjectUrl>https://nisarworks.com/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/nisar87/VoxStride</RepositoryUrl>
     <Product>VoxStride</Product>
-    <Version>0.16.6</Version>
+    <Version>0.16.7</Version>
     <!-- CA1416: platform checks are enforced by project TFM split (Windows code lives in *-windows projects). -->
     <NoWarn>$(NoWarn);CA1416;NETSDK1206</NoWarn>
   </PropertyGroup>

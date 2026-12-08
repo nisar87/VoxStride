@@ -2,7 +2,7 @@
 
 # VoxStride
 
-*By [Nisar Ahmad](https://nisarworks.com/) · [GitHub](https://github.com/nisar87)*
+*By [Nisar Ahmad](https://nisarworks.com/) · [GitHub](https://github.com/nisar87) · [nisar_87@hotmail.com](mailto:nisar_87@hotmail.com)*
 
 [![CI](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml/badge.svg)](https://github.com/nisar87/VoxStride/actions/workflows/ci.yml)
 

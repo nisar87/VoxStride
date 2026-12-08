@@ -839,6 +839,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="nisarworks.com" Style="{StaticResource PlainButton}" Tag="https://nisarworks.com/" Click="OwnerLink_Click" AutomationProperties.Name="Open nisarworks.com" />
                                 <Button Content="GitHub" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Tag="https://github.com/nisar87" Click="OwnerLink_Click" AutomationProperties.Name="Open Nisar Ahmad on GitHub" />
+                                <Button Content="nisar_87@hotmail.com" Style="{StaticResource PlainButton}" Margin="8,0,0,0" Tag="mailto:nisar_87@hotmail.com" Click="OwnerLink_Click" AutomationProperties.Name="Email Nisar Ahmad" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

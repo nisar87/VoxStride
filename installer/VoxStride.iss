@@ -15,6 +15,7 @@ AppName=VoxStride
 AppVersion={#AppVersion}
 AppPublisher=Nisar Ahmad
 AppPublisherURL=https://nisarworks.com/
+AppSupportURL=https://github.com/nisar87/VoxStride/issues
 AppCopyright=Copyright (c) 2026 Nisar Ahmad. All rights reserved.
 AppSupportURL=https://github.com/nisar87/VoxStride/issues
 DefaultDirName={localappdata}\Programs\VoxStride
