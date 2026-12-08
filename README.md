@@ -1,2 +1,2 @@
 Screenshots of the real VoxStride windows with in-memory sample data, made by .github/workflows/screenshots.yml.
-Source commit: 7363162ffd4ff540f17f22e94e400bcc41465814 (run 46718574496).
+Source commit: 8dbfda651a9a54f0825b218f286d6f071c90b708 (run 47976321327).
