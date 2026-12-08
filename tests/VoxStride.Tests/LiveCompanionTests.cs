@@ -570,7 +570,7 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         T.Raise(new LiveInputText(words));
         T.Raise(new LiveOutputText("Opening Paint now."));
         T.Raise(new LiveTurnComplete());
-        await Until(() => TraceHeard(words) is not null);
+        await Until(() => TraceHeard(words)?.Stages.Any(st => st.Stage == "reply") == true);
         var t = TraceHeard(words)!;
         Assert.StartsWith("VX-", t.Id);
         Assert.Equal("live voice", t.Source);
