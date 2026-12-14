@@ -33,7 +33,7 @@ public sealed class CarefulExemptions(RunAuthority authority, Func<string, Cance
             case CarefulPolicy.Rule.NamedUrl: return CarefulPolicy.UrlNamed(words, CarefulPolicy.Arg(args, "url"));
             case CarefulPolicy.Rule.NamedSearch: return CarefulPolicy.SearchNamed(words, CarefulPolicy.Arg(args, "query"));
             case CarefulPolicy.Rule.InNamedApp:
-                if (CarefulPolicy.Arg(args, "editor") ?? CarefulPolicy.Arg(args, "app") is { } app)
+                if ((CarefulPolicy.Arg(args, "editor") ?? CarefulPolicy.Arg(args, "app")) is { } app)
                     return CarefulPolicy.AppNamed(words, app, null);
                 if (CarefulPolicy.Arg(args, "windowId") is not { } id || window is null) return false;
                 (string Process, string Title)? w;
