@@ -2,8 +2,8 @@
 
 Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/ToolBroker.cs:99-200`), each tool's
 `ToolDefinition` risk tier, `LiveApproval` (`src/VoxStride.Core/Live/LiveApproval.cs`), `UserPermissions`
-(`src/VoxStride.Core/Policy/UserPermissions.cs`) and `FileScope`/`PathPolicy`. Tool list: 74 tools registered in
-`AppHost`, generated with `tools/CapabilityInventory` on this branch (2026-12-01).
+(`src/VoxStride.Core/Policy/UserPermissions.cs`) and `FileScope`/`PathPolicy`. Tool list: 115 tools registered in
+`AppHost`, generated with `tools/CapabilityInventory` (`docs/final/data/inventory.json`; CI fails when it differs from the code).
 
 ## Fixed rules (cannot be changed in Settings)
 
@@ -30,7 +30,8 @@ Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/T
   Full control.
 - Closing apps: `apps_close` closes an app the user named exactly, like clicking its X. A match on part of a name or a
   window title is shown and asked first, and apps on the blocked list are never closed (`CloseAndPowerTools.cs`).
-  `apps_close_all` and `system_power` (except lock) always ask. Nothing is force-closed.
+  `apps_close_all` and `system_power` always ask, with one exception: locking the PC is answered from the user's own
+  words in live conversation and in Full control (classic mode asks once). Nothing is force-closed.
 - Full control never answers these for the user: anything after untrusted content, payments, permanent deletion,
   shutdown/restart/sign-out/sleep, uninstalling an app and creating a routine (`FullControl.cs` `MayAutoApprove`).
 - Untrusted content (web pages, screen text, documents, chat, and page or video titles returned by browser tools) is

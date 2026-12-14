@@ -85,8 +85,9 @@ public static class ProviderSetup
         else if (backup is not null && Readiness(backup) is ProviderReadiness.Ready or ProviderReadiness.Untested)
             verdict = $"{Name(main.Kind)} isn't usable right now, so {Name(backup.Kind)} (backup) takes over. " + Fix(main);
         else verdict = $"{Name(main.Kind)} isn't usable right now. " + Fix(main);
-        if (liveNeedsGemini && all.FirstOrDefault(s => s.Kind == ProviderKind.Gemini) is { KeySaved: false })
-            verdict += " The live voice conversation needs a Gemini key.";
+        // live conversation works with Gemini Live or OpenAI Realtime (since 2026-12-05), so either key is enough
+        if (liveNeedsGemini && !all.Any(s => s.Kind is ProviderKind.Gemini or ProviderKind.OpenAI && s.KeySaved))
+            verdict += " The live voice conversation needs a Gemini or OpenAI key.";
         return verdict + "\n" + string.Join("\n", lines);
     }
 

@@ -46,7 +46,14 @@ public sealed class ProviderSetupTests
     {
         var text = ProviderSetup.Describe([S(ProviderKind.OpenAI, key: false), S(ProviderKind.Gemini, key: false), S(ProviderKind.Ollama, key: false)]);
         Assert.StartsWith("No AI provider is chosen", text);
-        Assert.Contains("needs a Gemini key", text);
+        Assert.Contains("needs a Gemini or OpenAI key", text);
+    }
+
+    [Fact] // re-audit 2026-12-14: live conversation also works with OpenAI Realtime, so an OpenAI key alone is enough
+    public void AnOpenAIKeyAloneIsEnoughForLiveConversation()
+    {
+        var text = ProviderSetup.Describe([S(ProviderKind.OpenAI, role: "active"), S(ProviderKind.Gemini, key: false), S(ProviderKind.Ollama, key: false)]);
+        Assert.DoesNotContain("live voice conversation needs", text);
     }
 
     [Fact]

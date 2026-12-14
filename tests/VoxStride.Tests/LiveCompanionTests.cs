@@ -477,6 +477,62 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         Assert.Equal(0, _write.Runs);
     }
 
+    /// <summary>Several later turns of ordinary talk (each a new user turn).</summary>
+    private void LaterTurns(int n)
+    {
+        for (var i = 0; i < n; i++)
+        {
+            T.Raise(new LiveTurnComplete());
+            T.Raise(new LiveInputText("tell me a joke " + i));
+        }
+        T.Raise(new LiveTurnComplete());
+    }
+
+    [Fact] // external audit F-03: careful mode used to end two turns after the read, while the page text was still in the model's context
+    public async Task AfterUntrustedContentWasReadChangesAreAskedForTheRestOfTheSession()
+    {
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("what's on my screen?"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "screen_look", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);
+        LaterTurns(4);                                              // well past LiveOptions.CarefulTurns (2)
+        T.Raise(new LiveInputText("make a note called shopping"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject())]));
+        await Until(() => _approval.IsWaitingForVoice);             // still asked
+        Assert.Equal(0, _write.Runs);
+    }
+
+    [Fact] // the other half of F-03, stated openly: a read that is NOT marked untrusted still stops counting after two turns
+    public async Task AnOrdinaryReadStopsMakingChangesCarefulAfterTwoTurns()
+    {
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("what's the weather in Paris?"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_read", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);
+        LaterTurns(4);
+        T.Raise(new LiveInputText("make a note called shopping"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 2);
+        Assert.Equal(1, _write.Runs);
+        Assert.Equal(0, _click.Asked);
+    }
+
+    [Fact] // F-03: a new live session starts with an empty context, so careful mode starts off again
+    public async Task ANewLiveSessionStartsWithoutCarefulMode()
+    {
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("what's on my screen?"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "screen_look", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);
+        await _c.StopAsync("test");
+        await _c.StartAsync();
+        T.Raise(new LiveInputText("make a note called shopping"));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject())]));
+        await Until(() => T.ToolResponses.Count == 1);              // T is the new session's transport
+        Assert.Equal(1, _write.Runs);
+        Assert.Equal(0, _click.Asked);
+    }
+
     [Fact]
     public async Task OutsideCarefulModeAMoveTheUserAskedForIsNotAsked()
     {

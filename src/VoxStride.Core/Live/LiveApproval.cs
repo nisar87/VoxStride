@@ -22,6 +22,7 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
     public static readonly IReadOnlySet<string> AutoInLive = new HashSet<string>(StringComparer.Ordinal)
     {
         ManifestMoveToolBase.Operation, // files.move_batch (move / rename / organize; undoable)
+        VoxStride.Core.Tools.SystemPowerTool.LockOperation, // system.lock (nothing is lost; the user signs in again)
     };
 
     private readonly ConcurrentDictionary<Guid, byte> _liveRuns = new();

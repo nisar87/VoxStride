@@ -162,16 +162,22 @@ public sealed class CloseAllAppsTool(IDesktopSession desktop) : ToolBase
     }
 }
 
-/// <summary>Shut down, restart, sleep, sign out or lock the PC. Everything except lock needs the user's yes.</summary>
+/// <summary>Shut down, restart, sleep, sign out or lock the PC. Everything except lock needs the user's yes. Lock sends its
+/// own low-risk approval request (<see cref="LockOperation"/>): live conversation and Full control answer it from the
+/// user's own words, classic mode asks once. Before the re-audit of 2026-12-14 it sent none, and the broker refused every
+/// lock with approval_manifest_missing because the tool is rated Moderate.</summary>
 public sealed class SystemPowerTool(IDesktopSession desktop) : ToolBase
 {
     public override ToolDefinition Definition { get; } = new(
         "system_power",
         "Shut down, restart, sleep, sign out or lock this PC when the user clearly asks for that (e.g. 'shut down my computer', 'restart the PC', 'computer band kar do', 'lock my PC'). " +
         "Words like 'turn it off' or 'band kar do' on their own are NOT a request to shut down: ask what they mean. " +
-        "Lock happens at once; the others ask the user to confirm and start a few seconds later. Open apps get the chance to ask about unsaved work.",
+        "Lock needs no extra question in live conversation (typed or classic voice asks once); the others always ask the user to confirm and start a few seconds later. Open apps get the chance to ask about unsaved work.",
         Schema.Object(("action", Schema.Str("What to do", null, 10, "shutdown", "restart", "sleep", "signout", "lock"), true)),
         RiskTier.Moderate, true);
+
+    /// <summary>Locking is harmless and undone by signing in, so it is not "system.power" (which Full control never answers).</summary>
+    public const string LockOperation = "system.lock";
 
     private static PowerAction Action(JsonObject args) => Str(args, "action") switch
     {
@@ -187,7 +193,9 @@ public sealed class SystemPowerTool(IDesktopSession desktop) : ToolBase
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var a = Action(args);
-        if (a == PowerAction.Lock) return ValueTask.FromResult(ToolValidation.Valid());
+        if (a == PowerAction.Lock)
+            return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, LockOperation,
+                InvokeUiTool.OrganizationPlannerDigest(a.ToString()), Words(a) + "?", ["Your apps stay open. You sign in again to continue."], RiskTier.LowReversible)));
         var open = desktop.OpenAppWindows();
         string[] lines = a == PowerAction.Sleep
             ? ["Your apps stay open; the PC wakes with the power button, mouse or keyboard."]
@@ -210,5 +218,7 @@ public sealed class SystemPowerTool(IDesktopSession desktop) : ToolBase
     /// <summary>Honest: Windows carries it out a few seconds later (after VoxStride has said so), so it can't be checked here.</summary>
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct) =>
         ValueTask.FromResult(new ToolVerification(false, result.Outcome == ToolOutcome.Success ? ToolOutcome.Unknown : result.Outcome,
-            "Windows was asked to do it; it happens in a few seconds, so it can't be checked before then."));
+            result.Outcome != ToolOutcome.Success ? result.Message
+            : Action(args) == PowerAction.Lock ? "Windows accepted the lock request; the screen locks in a moment. I can't check that from here."
+            : "Windows was asked to do it; it happens in a few seconds, so it can't be checked before then."));
 }

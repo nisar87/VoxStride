@@ -241,6 +241,26 @@ public sealed class FileToolTests : IDisposable
         Assert.Contains("Permanently delete", _h.Approvals.Requests.Single().Title);
     }
 
+    [Fact] // external audit F-05: the card said how many files would be deleted for good, never which
+    public async Task ThePermanentCleanupCardNamesTheFiles()
+    {
+        var old = DateTime.UtcNow.AddDays(-3);
+        for (var i = 0; i < 12; i++) _h.Temp.File($"old{i:00}.tmp", "aaaa", old);
+        _h.Temp.File("sub/deep.log", "bbbbbb", old);
+        _h.Approvals.Approve = false;                                // the user reads the card and says no
+        var auth = _h.Mint();
+        var p = await _h.Call(auth, "cleanup_preview_temp");
+        var a = await _h.Call(auth, "cleanup_apply_temp", new JsonObject { ["manifestId"] = p.ObservedState!["manifestId"]!.GetValue<string>(), ["mode"] = "permanent" });
+        Assert.Equal("approval_declined", a.ErrorCode);
+        var card = _h.Approvals.Requests.Single();
+        Assert.Contains(card.Lines, l => l.Contains("deleted permanently"));
+        var named = card.Lines.Where(l => l.StartsWith("• ")).ToList();
+        Assert.Equal(10, named.Count);
+        Assert.All(named, l => Assert.DoesNotContain(_h.Temp.Path, l));   // names below the temp folder, not full paths
+        Assert.Contains(card.Lines, l => l == "…and 3 more file(s)");
+        Assert.Equal(13, Directory.GetFiles(_h.Temp.Path, "*", SearchOption.AllDirectories).Length);   // nothing was deleted
+    }
+
     [Fact]
     public async Task RecycleModeIsRefusedWhenUnsupported()
     {

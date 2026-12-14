@@ -7,7 +7,8 @@ using Xunit;
 namespace VoxStride.Tests;
 
 /// <summary>Owner report 2026-12-05: "close this app", "close everything" and "shut down my computer" never worked (there
-/// were no tools). Closing one app is like clicking its X; closing all and power actions ask first; lock doesn't.</summary>
+/// were no tools). Closing one app is like clicking its X; closing all and power actions ask first; lock sends a low-risk
+/// request that live conversation answers from the user's words.</summary>
 public sealed class CloseAndPowerToolTests : IDisposable
 {
     private readonly Harness _h = new();
@@ -138,16 +139,67 @@ public sealed class CloseAndPowerToolTests : IDisposable
     [InlineData("sleep", true)]
     [InlineData("signout", true)]
     [InlineData("lock", false)]
-    public async Task Power_actions_ask_first_except_lock(string action, bool asks)
+    public async Task Power_actions_ask_first_and_lock_sends_its_own_low_risk_request(string action, bool power)
     {
         var d = new FakeDesktop();
         var tool = new SystemPowerTool(d);
         var ctx = Ctx();
         var v = await tool.ValidateAsync(new JsonObject { ["action"] = action }, ctx, CancellationToken.None);
-        Assert.Equal(asks, v.ApprovalNeeded is not null);
+        Assert.Equal(power ? "system.power" : SystemPowerTool.LockOperation, v.ApprovalNeeded!.Operation);
+        Assert.Equal(power ? RiskTier.Moderate : RiskTier.LowReversible, v.ApprovalNeeded.Risk);
+        Assert.Equal(power, VoxStride.Core.Policy.FullControl.AlwaysAsked.Contains(v.ApprovalNeeded.Operation));
+        Assert.Equal(!power, VoxStride.Core.Live.LiveApproval.AutoInLive.Contains(v.ApprovalNeeded.Operation));
         var r = await tool.ExecuteAsync(new JsonObject { ["action"] = action }, ctx, CancellationToken.None);
         Assert.Equal(ToolOutcome.Success, r.Outcome);
         Assert.Single(d.Power);
+    }
+
+    private sealed class Refuses : IUserApproval
+    {
+        public int Asked;
+        public Task<Approval?> RequestAsync(ApprovalRequest request, CancellationToken ct) { Asked++; return Task.FromResult<Approval?>(null); }
+    }
+
+    [Fact] // re-audit 2026-12-14: the broker refused every lock (approval_manifest_missing); the old test never went through it
+    public async Task Lock_my_PC_works_through_the_broker()
+    {
+        var d = new FakeDesktop();
+        _h.Registry.Add(new SystemPowerTool(d));
+        var r = await _h.Call(_h.Mint(), "system_power", new JsonObject { ["action"] = "lock" });
+        Assert.Null(r.ErrorCode);                                    // was approval_manifest_missing
+        Assert.Equal(ToolOutcome.Unknown, r.Outcome);                // honest: Windows accepted it, the lock itself can't be checked
+        Assert.Contains("accepted the lock request", r.Message);
+        Assert.Equal(PowerAction.Lock, Assert.Single(d.Power));
+        Assert.Equal(SystemPowerTool.LockOperation, Assert.Single(_h.Approvals.Requests).Operation);   // classic mode: asked once
+    }
+
+    [Theory] // live conversation: the user's own words lock the PC with no question; a shutdown still waits for the yes
+    [InlineData("lock", true)]
+    [InlineData("shutdown", false)]
+    public async Task In_live_conversation_lock_needs_no_question_but_shutdown_does(string action, bool runs)
+    {
+        var d = new FakeDesktop();
+        var registry = new ToolRegistry().Add(new SystemPowerTool(d));
+        var click = new Refuses();
+        var live = new VoxStride.Core.Live.LiveApproval(click, _h.Time);
+        var broker = new ToolBroker(registry, _h.Authority, _h.Journal, live, new NoStandingRules(), _h.Events, _h.Time);
+        var auth = _h.Mint("system_power");
+        live.MarkLive(auth.RunId);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(runs ? 30 : 1));   // nobody answers the shutdown question
+        ToolResult? r = null;
+        try { r = await broker.DispatchAsync(new ToolRequest(Guid.Empty, "s1", Guid.NewGuid().ToString(), 1, "system_power", new JsonObject { ["action"] = action }), auth, cts.Token); }
+        catch (OperationCanceledException) { }
+        if (runs)
+        {
+            Assert.Null(r!.ErrorCode);
+            Assert.Equal(0, click.Asked);
+            Assert.Equal(PowerAction.Lock, Assert.Single(d.Power));
+        }
+        else
+        {
+            Assert.Equal(1, click.Asked);
+            Assert.Empty(d.Power);
+        }
     }
 
     [Fact]

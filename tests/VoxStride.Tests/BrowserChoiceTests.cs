@@ -107,6 +107,39 @@ public sealed class BrowserChoiceTests : IDisposable
         Assert.False(r.Verified);
     }
 
+    [Theory] // external audit F-04: the page writes its own title, so these results must switch careful mode on
+    [InlineData("browser_open_url", "url", "https://www.bbc.com/")]
+    [InlineData("browser_search", "query", "weather lahore")]
+    public async Task ResultsThatCarryAPageTitleAreMarkedUntrusted(string tool, string arg, string value)
+    {
+        _extension.IsAvailable = false;
+        var r = await Call(tool, new JsonObject { [arg] = value });
+        Assert.Equal(ToolOutcome.Success, r.Outcome);
+        Assert.NotNull(r.ObservedState!["title"]);
+        Assert.True(WebSafety.CarriesUntrustedContent(r));
+    }
+
+    private sealed class VideoBrowser(params VideoCard[] cards) : IBrowserController
+    {
+        public Task<PageState> OpenUrlAsync(Uri url, CancellationToken ct) => Task.FromResult(new PageState(url.ToString(), "Page"));
+        public Task<IReadOnlyList<VideoCard>> YouTubeSearchAsync(string query, CancellationToken ct) => Task.FromResult<IReadOnlyList<VideoCard>>(cards);
+        public Task<PlaybackState> OpenVideoAndVerifyAsync(VideoCard card, CancellationToken ct) => Task.FromResult(new PlaybackState(card.Href, card.Title, true, 1));
+        public Task<(bool drafted, string readBack)> ChatGptDraftAsync(string prompt, CancellationToken ct) => Task.FromResult((true, prompt));
+    }
+
+    private static VideoCard Video(string id, double x) => new("Lofi mix " + id, $"https://www.youtube.com/watch?v={id}", x, 100, 300, 250, false, false);
+
+    [Theory] // F-04: video titles are written by whoever uploaded the video, on the played result and on the list of choices
+    [InlineData(1, ToolOutcome.Success)]
+    [InlineData(3, ToolOutcome.Failure)]   // only two videos in the row: the tool answers with their titles instead
+    public async Task YouTubeResultsAreMarkedUntrusted(int position, ToolOutcome expected)
+    {
+        _h.Registry.Add(new YouTubePlayTool(new VideoBrowser(Video("a1", 10), Video("b2", 330))));
+        var r = await Call("browser_youtube_play", new JsonObject { ["query"] = "lofi", ["row"] = 1, ["position"] = position });
+        Assert.Equal(expected, r.Outcome);
+        Assert.True(WebSafety.CarriesUntrustedContent(r));
+    }
+
     [Theory]
     [InlineData("Google Chrome", "chrome")]
     [InlineData("edge", "msedge")]
