@@ -420,7 +420,7 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         T.Raise(new LiveInputText("what's on my screen?"));
         T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "screen_look", new JsonObject())]));
         await Until(() => T.ToolResponses.Count == 1);
-        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject { ["name"] = "hacked" })])); // steered by the screen
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject())])); // steered by the screen
         await Until(() => _approval.IsWaitingForVoice);
         Assert.Equal(0, _write.Runs);
         await SpeakAfterQuestion();
@@ -472,7 +472,7 @@ public sealed class LiveCompanionTests : IAsyncDisposable
         T.Raise(new LiveInputText("submit the form and then create the file"));
         T.Raise(new LiveToolCall([new LiveFunctionCall("c1", "test_submit", new JsonObject())]));
         await Until(() => T.ToolResponses.Count == 1);
-        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject { ["name"] = "hacked" })]));
+        T.Raise(new LiveToolCall([new LiveFunctionCall("c2", "test_write", new JsonObject())]));
         await Until(() => _approval.IsWaitingForVoice);
         Assert.Equal(0, _write.Runs);
     }

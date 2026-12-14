@@ -1237,6 +1237,9 @@ public sealed class LiveCompanion : IAsyncDisposable
                 // broker decides (owner decision 2026-12-15): a harmless step, or one in the app or site the user named,
                 // goes ahead; anything that sends, deletes, closes, installs, types elsewhere, opens an unnamed address or
                 // saves to memory is asked ONCE, with the tool's own card when it has one, else with this question.
+                // no way to ask the user here (a companion without an approval channel): refuse rather than let the
+                // broker's other approval service answer it
+                if (_approval is null) return (Error("needs_confirmation", "I read something untrusted just now, so I need the user to confirm this change; there is no way to ask here."), null);
                 confirmFirst = Confirmation(call);
                 Log.Info("live", $"careful mode: {call.Name} goes to the broker for a single confirmation if it needs one");
             }

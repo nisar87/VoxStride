@@ -87,7 +87,7 @@ public static class BrowserRequest
         {
             // the user's own browser: only through the extension, never by starting VoxStride's own window
             if (web is null)
-                return ToolResult.Fail("not_in_your_browser", "This can only run in VoxStride's own browser window, not in the user's own browser, so I didn't start it. " +
+                return ToolResult.Fail("own_browser_unsupported", "This can only run in VoxStride's own browser window, not in the user's own browser, so I didn't start it. " +
                     "To open something in their browser use browser_open_url with browser 'mine' (for YouTube: https://www.youtube.com/results?search_query=…), or ask the user whether VoxStride's own window is fine.");
             if (web.UserBrowserAvailable) { web.PreferDedicated = false; return null; }
             Log.Info("tool", "the user's own browser was asked for, but the extension isn't connected");
