@@ -71,14 +71,15 @@
   "toolGroups": [
     {"capability": "Files and folders", "families": ["files", "desktop", "cleanup", "system"], "exclude": ["files_read_document", "files_compare_documents", "files_create_document", "files_edit_workbook", "files_undo_document_edit", "files_combine_pdfs", "files_split_pdf"]},
     {"capability": "Documents, spreadsheets and PDFs", "tools": ["files_read_document", "files_compare_documents", "files_create_document", "files_edit_workbook", "files_undo_document_edit", "files_combine_pdfs", "files_split_pdf", "editor_write_new_document"]},
-    {"capability": "Apps and windows", "families": ["apps", "workspace"], "exclude": ["apps_check_package", "apps_install_package", "apps_open_store", "apps_search_packages", "apps_update_package", "editor_write_new_document"]},
+    {"capability": "Apps and windows", "families": ["apps", "workspace", "dictation"], "exclude": ["apps_check_package", "apps_install_package", "apps_open_store", "apps_search_packages", "apps_update_package", "editor_write_new_document"]},
     {"capability": "Operating any app's controls (unfamiliar apps)", "families": ["windows-ui", "screen"]},
     {"capability": "Browser and web research", "families": ["browser"]},
     {"capability": "Mail and calendar hand-offs", "families": ["mail", "calendar"]},
     {"capability": "PC health and maintenance", "families": ["pc"]},
     {"capability": "Installing and updating software", "tools": ["apps_search_packages", "apps_install_package", "apps_update_package", "apps_check_package", "apps_open_store"]},
     {"capability": "Memory", "families": ["memory"]},
-    {"capability": "Background tasks", "families": ["task"]},
+    {"capability": "VoxStride itself and the on-screen character", "families": ["companion"]},
+    {"capability": "Background tasks and routines", "families": ["task", "routine"]},
     {"capability": "Saved workflows", "families": ["workflow"]},
     {"capability": "Pictures, diagrams, maps and templates", "families": ["create"]},
     {"capability": "Code projects", "families": ["code"]}

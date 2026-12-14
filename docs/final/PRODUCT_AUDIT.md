@@ -474,20 +474,21 @@ Individual tools are single verified operations through the broker. Complete wor
 
 | User-facing capability | Tools | Read / change | Individual tools (* = changes something; each runs through the broker) |
 |---|---|---|---|
-| Files and folders | 15 | 6 read / 9 change | `cleanup_apply_temp`*, `cleanup_preview_temp`, `desktop_apply_organization`*, `desktop_preview_organization`, `files_copy`*, `files_create_folder`*, `files_list`, `files_move`*, `files_open`*, `files_recycle`*, `files_rename`*, `files_search`, `files_undo_organization`*, `system_get_free_space`, `system_list_drives` |
+| Files and folders | 19 | 8 read / 11 change | `cleanup_apply_temp`*, `cleanup_preview_temp`, `desktop_apply_organization`*, `desktop_get_wallpaper`, `desktop_preview_organization`, `desktop_set_wallpaper`*, `files_check_saved`, `files_copy`*, `files_create_folder`*, `files_list`, `files_move`*, `files_open`*, `files_recycle`*, `files_rename`*, `files_search`, `files_undo_organization`*, `system_get_free_space`, `system_list_drives`, `system_power`* |
 | Documents, spreadsheets and PDFs | 8 | 2 read / 6 change | `files_read_document`, `files_compare_documents`, `files_create_document`*, `files_edit_workbook`*, `files_undo_document_edit`*, `files_combine_pdfs`*, `files_split_pdf`*, `editor_write_new_document`* |
-| Apps and windows | 8 | 3 read / 5 change | `apps_arrange_windows`*, `apps_focus_window`*, `apps_launch`*, `apps_list`, `apps_list_windows`, `workspace_list`, `workspace_restore`*, `workspace_save`* |
-| Operating any app's controls (unfamiliar apps) | 12 | 3 read / 9 change | `screen_look`, `ui_capture_window`, `ui_click`*, `ui_drag`*, `ui_invoke`*, `ui_observe`, `ui_press_keys`*, `ui_scroll`*, `ui_select_option`*, `ui_set_state`*, `ui_set_value`*, `ui_type_text`* |
+| Apps and windows | 11 | 3 read / 8 change | `apps_arrange_windows`*, `apps_close`*, `apps_close_all`*, `apps_focus_window`*, `apps_launch`*, `apps_list`, `apps_list_windows`, `dictation_type`*, `workspace_list`, `workspace_restore`*, `workspace_save`* |
+| Operating any app's controls (unfamiliar apps) | 13 | 3 read / 10 change | `screen_look`, `ui_capture_window`, `ui_click`*, `ui_drag`*, `ui_drag_path`*, `ui_invoke`*, `ui_observe`, `ui_press_keys`*, `ui_scroll`*, `ui_select_option`*, `ui_set_state`*, `ui_set_value`*, `ui_type_text`* |
 | Browser and web research | 15 | 5 read / 10 change | `browser_back`*, `browser_chatgpt_draft`*, `browser_click`*, `browser_fill`*, `browser_fill_form`*, `browser_observe`, `browser_open_url`*, `browser_search`*, `browser_submit_form`*, `browser_youtube_play`*, `web_compare`, `web_download`*, `web_download_check`, `web_extract`, `web_research` |
 | Mail and calendar hand-offs | 2 | 0 read / 2 change | `calendar_create_event`*, `mail_draft_open`* |
 | PC health and maintenance | 11 | 8 read / 3 change | `pc_check_network`, `pc_check_performance`, `pc_check_uninstall`, `pc_cleanup_apply`*, `pc_cleanup_preview`, `pc_folder_sizes`, `pc_list_installed_apps`, `pc_list_startup_apps`, `pc_open_settings_page`*, `pc_power_status`, `pc_uninstall_app`* |
 | Installing and updating software | 5 | 2 read / 3 change | `apps_search_packages`, `apps_install_package`*, `apps_update_package`*, `apps_check_package`, `apps_open_store`* |
 | Memory | 6 | 1 read / 5 change | `memory_correct`*, `memory_export`*, `memory_forget`*, `memory_recall`, `memory_remember`*, `memory_settings`* |
-| Background tasks | 4 | 1 read / 3 change | `task_control`*, `task_delegate`*, `task_instruct`*, `task_status` |
+| VoxStride itself and the on-screen character | 1 | 0 read / 1 change | `companion_control`* |
+| Background tasks and routines | 5 | 1 read / 4 change | `routine_manage`*, `task_control`*, `task_delegate`*, `task_instruct`*, `task_status` |
 | Saved workflows | 6 | 1 read / 5 change | `workflow_list`, `workflow_manage`*, `workflow_review`*, `workflow_run`*, `workflow_save`*, `workflow_schedule`* |
 | Pictures, diagrams, maps and templates | 4 | 0 read / 4 change | `create_diagram`*, `create_from_template`*, `create_image_composition`*, `create_map`* |
 | Code projects | 9 | 6 read / 3 change | `code_apply_patch`*, `code_build_check`*, `code_build_plan`, `code_find_build_errors`, `code_list_files`, `code_propose_patch`, `code_read_file`, `code_search`, `code_undo_patch`* |
-| **Total** | 105 |  | 105 registered in the app |
+| **Total** | 115 |  | 115 registered in the app |
 
 ## 7. Complete autonomous workflows
 

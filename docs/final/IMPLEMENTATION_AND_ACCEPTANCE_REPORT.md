@@ -89,7 +89,7 @@ Master plan exit gate (quoted): *inventory covers every registered tool and all 
 
 | Exit criterion | Status | Evidence |
 |---|---|---|
-| Inventory covers every registered tool | met | Re-generated now from code: 105 registered tools (`docs/final/data/inventory.json`, `tools/CapabilityInventory`) |
+| Inventory covers every registered tool | met | Re-generated now from code: 115 registered tools (`docs/final/data/inventory.json`, `tools/CapabilityInventory`) |
 | Baseline report and repeatable harness | met | `PERFORMANCE_BASELINE.md`; offline harness 2000/2000 at 4b2bd1a436ef87168e54c2ce9625fa00c8b50435 |
 | Exact-SHA CI known | met | CI 46927407726 at `8a70fbf` (success) |
 | Top-10 gap matrix | met | `GAP_REGISTER.md` G-01..G-14 |
@@ -328,7 +328,7 @@ Exit gate source: N7
 
 ## 4. What changed from the audited baseline
 
-Baseline: `d133566` (v0.10.0, 37 registered tools, harness 577/577, `PERFORMANCE_BASELINE.md`). Now: 105
+Baseline: `d133566` (v0.10.0, 37 registered tools, harness 577/577, `PERFORMANCE_BASELINE.md`). Now: 115
 registered tools (`CAPABILITY_INVENTORY.md`), harness 2000/2000, durable tasks, scoped grants,
 generic Windows operator, private web reader, document readers/writers, PC diagnosis, code/creative/SDK tools, memory v2 and
 workflows, tool selection and usage budgets, task center, typed acceptance suite. Already working at the baseline and

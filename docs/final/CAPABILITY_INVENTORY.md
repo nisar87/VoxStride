@@ -5,8 +5,8 @@
 Generated from code: `tools/CapabilityInventory` constructs every `ITool` in `VoxStride.Core` (and every bundled SDK
 capability through the real `CapabilityHost`) and reads each tool's own `ToolDefinition`; the policy columns are computed by
 calling the product's policy code (`TaskRunner.NeverInTasks`, `TaskRunner.UsesElementIds`, `DesktopResources.ClaimsFor`,
-`ToolSelector.FamilyOf`, `LiveApproval.AutoInLive`). Registered in `AppHost`: **105** tools
-(67 change something, 38 read only; 32 conversation-only).
+`ToolSelector.FamilyOf`, `LiveApproval.AutoInLive`). Registered in `AppHost`: **115** tools
+(75 change something, 40 read only; 37 conversation-only).
 Data: `docs/final/data/inventory.json`.
 
 ## Column rules
@@ -27,22 +27,22 @@ Data: `docs/final/data/inventory.json`.
 
 | Family | Tools | Mutating | Conversation-only |
 |---|---|---|---|
-| apps | 18 | 13 | 0 |
+| apps | 21 | 15 | 0 |
 | browser | 10 | 9 | 2 |
 | code | 9 | 3 | 1 |
-| core | 4 | 1 | 0 |
+| core | 8 | 5 | 4 |
 | creative | 4 | 4 | 0 |
 | documents | 8 | 6 | 0 |
 | files | 11 | 8 | 3 |
 | mail_calendar | 2 | 2 | 2 |
 | memory | 6 | 5 | 6 |
 | packages | 5 | 3 | 3 |
-| pc | 13 | 4 | 4 |
-| tasks | 4 | 3 | 4 |
+| pc | 15 | 5 | 4 |
+| tasks | 5 | 4 | 5 |
 | web | 5 | 1 | 1 |
 | workflows | 6 | 5 | 6 |
 
-By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
+By risk tier: High 4, LowReversible 56, Moderate 15, Read 40.
 
 ## All tools
 
@@ -51,10 +51,13 @@ By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
 | `apps_arrange_windows` | apps | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/WindowTools.cs` |
 | `apps_focus_window` | apps | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_windows | `src/VoxStride.Core/Tools/UiTools.cs` |
 | `apps_list_windows` | apps | Read | no | yes | runs (reads only) | ui:foreground:Read | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/UiTools.cs` |
+| `dictation_type` | apps | LowReversible | yes | yes | runs on the user's words; asks when its own check requires | ui:clipboard:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/DictationTool.cs` |
+| `files_check_saved` | apps | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/SavedFileCheckTool.cs` |
 | `screen_look` | apps | Read | no | yes | runs (reads only) | ui:foreground:Read | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/ScreenTools.cs` |
-| `ui_capture_window` | apps | Read | no | yes, with per-attempt element isolation | runs (reads only) | ui:foreground:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
-| `ui_click` | apps | Moderate | yes | yes, with per-attempt element isolation | always asks (spoken yes or click) | ui:foreground:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/UiTools.cs` |
+| `ui_capture_window` | apps | Read | no | yes, with per-attempt element isolation | runs (reads only) | ui:foreground:Read | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/UiTools.cs` |
+| `ui_click` | apps | Moderate | yes | yes, with per-attempt element isolation | always asks (spoken yes or click) | ui:foreground:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_windows | `src/VoxStride.Core/Tools/UiTools.cs` |
 | `ui_drag` | apps | Moderate | yes | yes, with per-attempt element isolation | always asks (spoken yes or click) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/OperatorTools.cs` |
+| `ui_drag_path` | apps | Moderate | yes | yes, with per-attempt element isolation | always asks (spoken yes or click) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/DrawTools.cs` |
 | `ui_invoke` | apps | LowReversible | yes | yes, with per-attempt element isolation | runs on the user's words; asks when its own check requires | ui:foreground:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_windows | `src/VoxStride.Core/Tools/UiTools.cs` |
 | `ui_observe` | apps | Read | no | yes, with per-attempt element isolation | runs (reads only) | ui:foreground:Read | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/UiTools.cs` |
 | `ui_press_keys` | apps | LowReversible | yes | yes, with per-attempt element isolation | runs on the user's words; asks when its own check requires | ui:foreground:Write, ui:clipboard:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/OperatorTools.cs` |
@@ -73,7 +76,7 @@ By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
 | `browser_fill_form` | browser | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | app:browser:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/WebFormTools.cs` |
 | `browser_observe` | browser | Read | no | yes, with per-attempt element isolation | runs (reads only) | app:browser:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/WebTools.cs` |
 | `browser_open_url` | browser | LowReversible | yes | yes | runs on the user's words; asks when its own check requires | ui:foreground:Write, app:browser:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/BrowserTools.cs` |
-| `browser_search` | browser | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write, app:browser:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/WebTools.cs` |
+| `browser_search` | browser | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write, app:browser:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/WebTools.cs` |
 | `browser_submit_form` | browser | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | app:browser:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/WebFormTools.cs` |
 | `browser_youtube_play` | browser | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write, app:browser:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/BrowserTools.cs` |
 | `code_apply_patch` | code | Moderate | yes | yes | always asks (spoken yes or click) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CodeTools.cs` |
@@ -123,6 +126,8 @@ By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
 | `apps_update_package` | packages | High | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write, apps:packages:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PackageTools.cs` |
 | `cleanup_apply_temp` | pc | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
 | `cleanup_preview_temp` | pc | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/FileTools.cs` |
+| `desktop_get_wallpaper` | pc | Read | no | yes | runs (reads only) | files:user:Read | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/WallpaperTools.cs` |
+| `desktop_set_wallpaper` | pc | LowReversible | yes | yes | runs on the user's words (no card) | files:user:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/WallpaperTools.cs` |
 | `pc_check_network` | pc | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/PcTools.cs` |
 | `pc_check_performance` | pc | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/PcTools.cs` |
 | `pc_check_uninstall` | pc | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/PcTools.cs` |
@@ -134,6 +139,7 @@ By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
 | `pc_open_settings_page` | pc | LowReversible | yes | no (conversation only) | runs on the user's words; asks when its own check requires | ui:foreground:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/PcTools.cs` |
 | `pc_power_status` | pc | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/PcTools.cs` |
 | `pc_uninstall_app` | pc | High | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/PcTools.cs` |
+| `routine_manage` | tasks | LowReversible | yes | no (conversation only) | runs on the user's words; asks when its own check requires | routines:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Routines/RoutineTool.cs` |
 | `task_control` | tasks | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | tasks:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tasks/TaskTools.cs` |
 | `task_delegate` | tasks | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | tasks:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tasks/TaskTools.cs` |
 | `task_instruct` | tasks | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | tasks:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tasks/TaskTools.cs` |
@@ -149,10 +155,14 @@ By risk tier: High 4, LowReversible 51, Moderate 12, Read 38.
 | `workflow_run` | workflows | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | workflows:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Workflows/WorkflowTools.cs` |
 | `workflow_save` | workflows | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | workflows:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Workflows/WorkflowTools.cs` |
 | `workflow_schedule` | workflows | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | workflows:Write | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Workflows/WorkflowTools.cs` |
-| `apps_launch` | core (always offered) | LowReversible | yes | yes | runs on the user's words (no card) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/AppTools.cs` |
+| `apps_close` | core (always offered) | LowReversible | yes | no (conversation only) | runs on the user's words; asks when its own check requires | ui:foreground:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CloseAndPowerTools.cs` |
+| `apps_close_all` | core (always offered) | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CloseAndPowerTools.cs` |
+| `apps_launch` | core (always offered) | LowReversible | yes | yes | runs on the user's words; asks when its own check requires | ui:foreground:Write | independent read-back (VerifyAsync) | verified_windows | `src/VoxStride.Core/Tools/AppTools.cs` |
 | `apps_list` | core (always offered) | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/AppTools.cs` |
+| `companion_control` | core (always offered) | LowReversible | yes | no (conversation only) | runs on the user's words (no card) | none | inline check in the tool; otherwise reported Unverified/Partial (broker invariant S-07) | verified_fixture | `src/VoxStride.Core/Tools/CompanionControlTool.cs` |
 | `system_get_free_space` | core (always offered) | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_windows | `src/VoxStride.Core/Tools/SystemTools.cs` |
 | `system_list_drives` | core (always offered) | Read | no | yes | runs (reads only) | none | n/a (read-only; results marked untrusted where third-party text) | verified_fixture | `src/VoxStride.Core/Tools/SystemTools.cs` |
+| `system_power` | core (always offered) | Moderate | yes | no (conversation only) | always asks (spoken yes or click) | ui:foreground:Write | independent read-back (VerifyAsync) | verified_fixture | `src/VoxStride.Core/Tools/CloseAndPowerTools.cs` |
 
 ## Not provided (by design)
 

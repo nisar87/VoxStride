@@ -1,9 +1,48 @@
 {
   "generatedBy": "tools/CapabilityInventory (reflection over VoxStride.Core ITool types)",
-  "toolCount": 105,
-  "registeredInApp": 105,
+  "toolCount": 115,
+  "registeredInApp": 115,
   "statusLegend": "verified_windows: exercised by Windows integration tests or the installed-app self-test; verified_fixture: exercised by cross-platform tests with fixtures/fakes; implemented_unverified: no test references it",
   "tools": [
+    {
+      "name": "routine_manage",
+      "type": "VoxStride.Core.Routines.RoutineManageTool",
+      "source": "src/VoxStride.Core/Routines/RoutineTool.cs",
+      "family": "routine",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "action",
+        "kind",
+        "title",
+        "frequency",
+        "time",
+        "days",
+        "dayOfMonth",
+        "id"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/LiveCompanionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
+        "tests/VoxStride.Tests/RoutineTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "tasks",
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "routines:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Make something happen again and again on a schedule, or manage those routines. Use action create when the user says to do something every day, every night, on weekdays, weekly or monthly (for example 'clean temporary files every day at 7 PM'): kind cleanup_temp removes old temporary files; kind task repeats the user's request as a background task. The time is the user's own local time in 24-hour HH:mm (7 PM = 19:00). If the user did not say a time, do NOT guess: leave time out and the tool will tell you to ask. The user is asked for a yes once; after that the routine runs by itself. Other actions: list, pause, resume, delete, run_now (give id or words of its title).",
+      "inspectionError": null
+    },
     {
       "name": "task_delegate",
       "type": "VoxStride.Core.Tasks.DelegateTaskTool",
@@ -32,7 +71,8 @@
         "tests/VoxStride.Tests/Intelligence/U8BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "tasks",
@@ -63,7 +103,8 @@
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/TaskRunnerTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "tasks",
@@ -98,7 +139,8 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Tasks.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11D/U11DLocalRouteTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "tasks",
@@ -207,6 +249,7 @@
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/RoutineTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
       ],
       "status": "verified_fixture",
@@ -431,13 +474,15 @@
       "risk": "LowReversible",
       "mutates": true,
       "parameters": [
-        "url"
+        "url",
+        "browser"
       ],
       "ownValidation": true,
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/AuditFixTests.cs",
+        "tests/VoxStride.Tests/BrowserChoiceTests.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
@@ -452,7 +497,7 @@
       ],
       "requestsApprovalInSource": true,
       "liveAutoApprovedMove": false,
-      "description": "Open an https URL in VoxStride's visible browser window.",
+      "description": "Open an https URL in VoxStride's visible browser window. If the user named a browser (\"in Chrome\"), pass it in 'browser': the page then opens and is worked on in that browser, never another.",
       "inspectionError": null
     },
     {
@@ -510,12 +555,15 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/DragPathTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
-      "status": "verified_fixture",
+      "status": "verified_windows",
       "selectionFamily": "apps",
       "neverInTasks": false,
       "usesElementIds": true,
@@ -524,7 +572,7 @@
       ],
       "requestsApprovalInSource": true,
       "liveAutoApprovedMove": false,
-      "description": "Last resort when ui_observe can't read a window: take a screenshot of that one window so you can see it. The user approves each screenshot. Returns a captureId for ui_click.",
+      "description": "Last resort when ui_observe can't read a window: take a screenshot of that one window so you can see it. The user approves each screenshot. Returns a captureId for ui_click and ui_drag_path.",
       "inspectionError": null
     },
     {
@@ -535,7 +583,8 @@
       "risk": "LowReversible",
       "mutates": true,
       "parameters": [
-        "prompt"
+        "prompt",
+        "browser"
       ],
       "ownValidation": false,
       "separateVerifyStep": true,
@@ -575,13 +624,17 @@
       "separateVerifyStep": false,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/AppStepGrantTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
+        "tests/VoxStride.Tests/Reliability/DragPathTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
-      "status": "verified_fixture",
+      "status": "verified_windows",
       "selectionFamily": "apps",
       "neverInTasks": false,
       "usesElementIds": true,
@@ -591,6 +644,64 @@
       "requestsApprovalInSource": true,
       "liveAutoApprovedMove": false,
       "description": "Click a point in a recent ui_capture_window screenshot (pixel coordinates of that image) when no control id is available. The window must be unchanged and in front; the user approves each click.",
+      "inspectionError": null
+    },
+    {
+      "name": "apps_close_all",
+      "type": "VoxStride.Core.Tools.CloseAllAppsTool",
+      "source": "src/VoxStride.Core/Tools/CloseAndPowerTools.cs",
+      "family": "apps",
+      "risk": "Moderate",
+      "mutates": true,
+      "parameters": [],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/CloseAndPowerToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": null,
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "ui:foreground:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Close ALL open applications (everything except VoxStride), like clicking each window's X. Apps may still ask to save. The user confirms first.",
+      "inspectionError": null
+    },
+    {
+      "name": "apps_close",
+      "type": "VoxStride.Core.Tools.CloseAppTool",
+      "source": "src/VoxStride.Core/Tools/CloseAndPowerTools.cs",
+      "family": "apps",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "name"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/CloseAndPowerToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": null,
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "ui:foreground:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Close an open application by name (e.g. 'Chrome', 'Notepad', 'Word', 'File Explorer') or by part of a window title, the same as clicking its X. When the name is not exactly an open app's name, the user is shown the matching windows and asked first. The app may still ask the user to save; nothing is force-closed. For closing everything use apps_close_all.",
       "inspectionError": null
     },
     {
@@ -960,6 +1071,40 @@
       "inspectionError": null
     },
     {
+      "name": "companion_control",
+      "type": "VoxStride.Core.Tools.CompanionControlTool",
+      "source": "src/VoxStride.Core/Tools/CompanionControlTool.cs",
+      "family": "companion",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "action",
+        "level",
+        "character"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/AcceptanceScenarioTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
+        "tests/VoxStride.Tests/Reliability/CharacterSwitchTests.cs",
+        "tests/VoxStride.Tests/Reliability/ProviderSetupTests.cs",
+        "tests/VoxStride.Tests/Reliability/SelfControlTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": null,
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Control VoxStride itself (you, the on-screen character): mute the microphone, make the character walk, dance, sit, stand, wave, come back home, pause/resume its movement or set the movement level, make the companion bigger or smaller, switch to another character by name (set_character with 'character'), or open VoxStride's settings; 'status' reports the real microphone, connection, character, movement state and number of active tasks, and which AI providers work right now (say why if one doesn't). Use it whenever the user asks you to do one of these to yourself; never say you can't before trying it. After mute_mic the user can't be heard until they unmute with the mic button or shortcut.",
+      "inspectionError": null
+    },
+    {
       "name": "files_compare_documents",
       "type": "VoxStride.Core.Tools.CompareDocumentsTool",
       "source": "src/VoxStride.Core/Tools/DocumentIntelligenceTools.cs",
@@ -1083,12 +1228,14 @@
         "nodes",
         "edges",
         "shapes",
-        "attribution"
+        "attribution",
+        "revise"
       ],
       "ownValidation": true,
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/DrawingQualityTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Create.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
@@ -1110,7 +1257,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Draw a diagram as a NEW picture: format 'png' (default; opens in Paint, Photos and any image editor) or 'svg' (browsers, vector editors). kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. PNG text uses Latin letters only (use svg for other scripts). For maps from coordinates use create_map. Never overwrites.",
+      "description": "Draw a diagram as a NEW picture: format 'png' (default; opens in Paint, Photos and any image editor) or 'svg' (browsers, vector editors). kind 'flowchart': give nodes (id, label, shape box/ellipse/diamond) and edges (from, to, optional label); the layout is automatic. kind 'canvas': give width, height and shapes (rect, ellipse, line, arrow, text, image from the user's own files) with coordinates. PNG text uses Latin letters only (use svg for other scripts). Flags and side-by-side pictures: create_image_composition. DRAWING RULES: plan the layout first. Keep true proportions (most flags 3:2), never squeeze. Separate items get clear gaps and margins and never touch. Main subject large and centred; size details against their parent (a flag's crescent spans about half its field's height). Real colours: official hex for flags (Pakistan #01411C, Austria #C8102E), not bright defaults. Captions under their item. Never overwrites another file.",
       "inspectionError": null
     },
     {
@@ -1174,7 +1321,9 @@
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
-        "tests/VoxStride.Tests/LiveCompanionTests.cs"
+        "tests/VoxStride.Tests/LiveCompanionTests.cs",
+        "tests/VoxStride.Tests/MultiDeliverableTests.cs",
+        "tests/VoxStride.Tests/TaskRequirementsTests.cs"
       ],
       "status": "verified_windows",
       "selectionFamily": "documents",
@@ -1186,7 +1335,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Create a NEW document and (by default) open it: an Excel spreadsheet (xlsx) or CSV from rows (or several xlsx 'sheets'), a Word document (docx) or text/Markdown/HTML file from text, or a PowerPoint deck (pptx) from 'slides'. Use this for requests like 'put the weather for France in an Excel sheet'. First row of 'rows' is the header. For docx, text lines starting with '# ', '## ', '### ' are headings, '- ' bullets, '| a | b |' table rows (a '|---|' line ends the header row), **bold** works inside lines. For xlsx, add a native Excel chart (column, bar, line or pie) with 'chart' (or per sheet), naming the label column and the number columns by their header text. For xlsx, set formulas=true to make cells starting with '=' plain calculation formulas (SUM, AVERAGE, MIN, MAX, ROUND, IF…). Never overwrites existing files.",
+      "description": "Create ONE NEW document and (by default) open it: an Excel spreadsheet (xlsx) or CSV from rows (or several xlsx 'sheets'), a Word document (docx), a PDF (pdf) or text/Markdown/HTML file from text, or a PowerPoint deck (pptx) from 'slides'. Use the format the user asked for (PDF means format 'pdf', never docx instead); for several files (e.g. one per city) call it once per file, each with its own content. Use this for requests like 'put the weather for France in an Excel sheet'. First row of 'rows' is the header. For docx and pdf, text lines starting with '# ', '## ', '### ' are headings, '- ' bullets, '| a | b |' table rows (a '|---|' line ends the header row), **bold** works inside lines. For xlsx, add a native Excel chart (column, bar, line or pie) with 'chart' (or per sheet), naming the label column and the number columns by their header text. For xlsx, set formulas=true to make cells starting with '=' plain calculation formulas (SUM, AVERAGE, MIN, MAX, ROUND, IF…). Never overwrites existing files.",
       "inspectionError": null
     },
     {
@@ -1235,13 +1384,16 @@
         "width",
         "height",
         "background",
+        "panels",
         "layers",
-        "attribution"
+        "attribution",
+        "revise"
       ],
       "ownValidation": true,
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/DrawingQualityTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
@@ -1260,7 +1412,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Make a NEW PNG image by placing the user's own PNG or BMP images, coloured rectangles or frames, filled circles/ellipses, five-pointed stars and text labels on a canvas, e.g. a collage, a banner, photos side by side with captions, or a simple flag. Layers are drawn in order, so a crescent is a circle partly covered by a second circle in the background colour; a star can be turned with rotate. For a real flag use its official proportions and colours. Images are scaled into their box (fit contain, cover or stretch). Text layers: text, x/y = top-left, fontSize, fill = text colour, plate = optional colour behind the text (Latin letters only). JPEG inputs aren't supported here. Never overwrites.",
+      "description": "Make a NEW PNG from PNG/BMP images (the user's own or downloaded with web_download), rectangles, frames, circles, ellipses, five-pointed stars and text: collages, banners, captioned photos, flags. DRAWING RULES: plan the layout first. Keep true proportions (most flags 3:2), never squeeze. Separate items get clear gaps and margins and never touch. Main subject large and centred; size details against their parent (a flag's crescent spans about half its field's height). Real colours: official hex for flags (Pakistan #01411C, Austria #C8102E), not bright defaults. Captions under their item. Prefer 'panels' (equal panels in a row, column or grid, centred, with gaps, margins and an aspect like 3:2) and put layers in a panel with 'box' in percent of it; the tool computes the pixels. Layers draw in order: a crescent is a circle partly covered by a smaller offset circle in the colour behind it. Text: Latin letters only. Never overwrites another file.",
       "inspectionError": null
     },
     {
@@ -1275,6 +1427,7 @@
         "name",
         "title",
         "country",
+        "countries",
         "points",
         "west",
         "east",
@@ -1282,12 +1435,14 @@
         "north",
         "width",
         "format",
-        "attribution"
+        "attribution",
+        "revise"
       ],
       "ownValidation": true,
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/DrawingQualityTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Create.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11DImagePdfTests.cs",
@@ -1304,7 +1459,73 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Draw a NEW map picture. Give country (e.g. Pakistan or PAK) to draw that country's outline from the bundled Natural Earth data (public domain), with its neighbours and with disputed areas shaded and named; add points (latitude/longitude in degrees) for cities, each with a marker and a label. For 'a map of <country>' always give country, plus its main cities as points if the user wants cities. Without country it draws points only, no borders. Plate carrée projection; the footer names the sources. format png (default; opens in Paint/Photos) or svg (points only). Never overwrites.",
+      "description": "Draw a NEW map picture. Give country (e.g. Pakistan or PAK) to draw that country's outline from the bundled Natural Earth data (public domain), with its neighbours and with disputed areas shaded and named; to highlight several countries on one map (e.g. Pakistan and Austria), give countries with all of them (up to 6) and the map fits them all; add points (latitude/longitude in degrees) for cities, each with a marker and a label. For 'a map of <country>' always give country, plus its main cities as points if the user wants cities. Without country it draws points only, no borders. Plate carrée projection; the footer names the sources. format png (default; opens in Paint/Photos) or svg (points only). Never overwrites.",
+      "inspectionError": null
+    },
+    {
+      "name": "dictation_type",
+      "type": "VoxStride.Core.Tools.DictationTypeTool",
+      "source": "src/VoxStride.Core/Tools/DictationTool.cs",
+      "family": "dictation",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "app",
+        "text",
+        "send"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/DictationTests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "apps",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "ui:clipboard:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Dictation mode: type the user's words verbatim into the main text field of a window (found by app or window title), or press Enter to send what was typed. VoxStride calls this itself while dictation is on.",
+      "inspectionError": null
+    },
+    {
+      "name": "ui_drag_path",
+      "type": "VoxStride.Core.Tools.DragPathUiTool",
+      "source": "src/VoxStride.Core/Tools/DrawTools.cs",
+      "family": "windows-ui",
+      "risk": "Moderate",
+      "mutates": true,
+      "parameters": [
+        "captureId",
+        "points",
+        "target"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/DragPathTests.cs"
+      ],
+      "status": "verified_windows",
+      "selectionFamily": "apps",
+      "neverInTasks": false,
+      "usesElementIds": true,
+      "desktopClaims": [
+        "ui:foreground:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Draw one stroke: hold the left mouse button and move through points of a recent ui_capture_window screenshot (image pixels), joined by straight lines, e.g. a line, a roof or a circle on a canvas in Paint (choose the tool first with ui_invoke/ui_click). 2-64 points per stroke; close a shape by repeating the first point. The window must be unchanged and in front; the user approves each stroke. Checked by looking at the window again: returns nextCaptureId for the next stroke.",
       "inspectionError": null
     },
     {
@@ -1464,6 +1685,7 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
       "status": "verified_windows",
@@ -1540,10 +1762,11 @@
         "tests/VoxStride.Tests/Intelligence/U9UsageTests.cs",
         "tests/VoxStride.Tests/NaturalModeTests.cs",
         "tests/VoxStride.Tests/OllamaProviderTests.cs",
+        "tests/VoxStride.Tests/OpenAIRealtimeTests.cs",
         "tests/VoxStride.Tests/ProviderContractTests.cs",
+        "tests/VoxStride.Tests/Reliability/CommandTraceTests.cs",
         "tests/VoxStride.Tests/RunCoordinatorTests.cs",
-        "tests/VoxStride.Tests/TestSupport.cs",
-        "tests/VoxStride.Tests/UiToolsTests.cs"
+        "tests/VoxStride.Tests/TestSupport.cs"
       ],
       "status": "verified_windows",
       "selectionFamily": null,
@@ -1553,6 +1776,32 @@
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
       "description": "Read free and total bytes on one explicitly requested local drive.",
+      "inspectionError": null
+    },
+    {
+      "name": "desktop_get_wallpaper",
+      "type": "VoxStride.Core.Tools.GetWallpaperTool",
+      "source": "src/VoxStride.Core/Tools/WallpaperTools.cs",
+      "family": "desktop",
+      "risk": "Read",
+      "mutates": false,
+      "parameters": [],
+      "ownValidation": false,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "pc",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "files:user:Read"
+      ],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Tell which picture file is the desktop wallpaper on each monitor.",
       "inspectionError": null
     },
     {
@@ -1572,6 +1821,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
@@ -1583,6 +1833,8 @@
         "tests/VoxStride.Tests/Intelligence/U3ScopedSessionTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3TaskElementTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/ActionFailedRecoveryTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
       "status": "verified_windows",
@@ -1605,7 +1857,8 @@
       "risk": "LowReversible",
       "mutates": true,
       "parameters": [
-        "name"
+        "name",
+        "folder"
       ],
       "ownValidation": true,
       "separateVerifyStep": true,
@@ -1613,6 +1866,7 @@
       "tests": [
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.U11C.cs",
+        "tests/VoxStride.Tests/AppDiscoveryTests.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/Final/FinalRouterReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
@@ -1621,7 +1875,8 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.U11CAdversarial.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/OpenAIRealtimeTests.cs"
       ],
       "status": "verified_windows",
       "selectionFamily": null,
@@ -1630,9 +1885,9 @@
       "desktopClaims": [
         "ui:foreground:Write"
       ],
-      "requestsApprovalInSource": false,
+      "requestsApprovalInSource": true,
       "liveAutoApprovedMove": false,
-      "description": "Open (or focus) an installed application by name. Only apps found in the local installed-app catalog can be opened.",
+      "description": "Open (or focus) an application by name: installed apps, Start menu and Desktop shortcuts (also an app you read under a desktop icon on screen), close spellings of the name. If the user says where the app is (a folder, a USB drive), pass it in 'folder'. A program that no installer registered (portable) is opened only after the user approves it.",
       "inspectionError": null
     },
     {
@@ -1680,6 +1935,7 @@
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CommandTraceTests.cs",
         "tests/VoxStride.Tests/TestSupport.cs"
       ],
       "status": "verified_fixture",
@@ -1724,7 +1980,8 @@
         "tests/VoxStride.Tests/Intelligence/U11A/U11CSoakTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11D/U11DLocalRouteTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ConversationPriorityTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/RoutineTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "files",
@@ -1753,6 +2010,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.U11C.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Dev.cs",
@@ -1831,7 +2089,8 @@
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "mail_calendar",
@@ -1937,6 +2196,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.U11C.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Dev.cs",
@@ -1951,6 +2211,7 @@
         "tests/VoxStride.Tests/Intelligence/U3ScopedSessionTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3TaskElementTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/DragPathTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
       "status": "verified_windows",
@@ -2391,6 +2652,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.U11C.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.U11CAdversarial.cs",
@@ -2398,7 +2660,10 @@
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/ActionFailedRecoveryTests.cs",
+        "tests/VoxStride.Tests/Reliability/SavedFileCheckTests.cs",
+        "tests/VoxStride.Tests/Reliability/SavedFileCoversInputStepsTests.cs"
       ],
       "status": "verified_windows",
       "selectionFamily": "apps",
@@ -2522,7 +2787,8 @@
         "tests/VoxStride.Tests/Intelligence/U5BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/TaskRequirementsTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "documents",
@@ -2592,7 +2858,8 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Tasks.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/U11CSoakTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/RoutineTests.cs"
       ],
       "status": "verified_windows",
       "selectionFamily": "files",
@@ -2718,6 +2985,42 @@
       "inspectionError": null
     },
     {
+      "name": "files_check_saved",
+      "type": "VoxStride.Core.Tools.SavedFileCheckTool",
+      "source": "src/VoxStride.Core/Tools/SavedFileCheckTool.cs",
+      "family": "files",
+      "risk": "Read",
+      "mutates": false,
+      "parameters": [
+        "path",
+        "format",
+        "savedWithinMinutes"
+      ],
+      "ownValidation": false,
+      "separateVerifyStep": false,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/ActionFailedRecoveryTests.cs",
+        "tests/VoxStride.Tests/Reliability/DragPathTests.cs",
+        "tests/VoxStride.Tests/Reliability/SavedFileCheckTests.cs",
+        "tests/VoxStride.Tests/Reliability/SavedFileCoversInputStepsTests.cs"
+      ],
+      "status": "verified_windows",
+      "selectionFamily": "apps",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "files:user:Read"
+      ],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Confirm that a file another app saved (for example a picture saved from Paint, a document saved from Notepad or Word) really exists, was saved just now, is really in the requested format (read from its contents, not its name) and, for a picture, is not blank. Call it after any save you did through an app's own window, before telling the user the file is saved. No changes.",
+      "inspectionError": null
+    },
+    {
       "name": "workspace_save",
       "type": "VoxStride.Core.Tools.SaveWorkspaceTool",
       "source": "src/VoxStride.Core/Tools/WindowTools.cs",
@@ -2804,7 +3107,8 @@
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3OperatorTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/TaskRequirementsTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "apps",
@@ -2944,6 +3248,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.cs",
+        "tests/VoxStride.Tests.Windows/TypedWindowsAcceptanceTests.Paint.cs",
         "tests/VoxStride.Tests/Intelligence/DesktopLockTests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.U11CAdversarial.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
@@ -2952,6 +3257,8 @@
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ScopedSessionTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
+        "tests/VoxStride.Tests/Reliability/DragPathTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
       "status": "verified_windows",
@@ -2965,6 +3272,37 @@
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
       "description": "Set the text of a text box (replacing its content) by element id from the latest ui_observe. Not for password fields. Verified by reading the value back.",
+      "inspectionError": null
+    },
+    {
+      "name": "desktop_set_wallpaper",
+      "type": "VoxStride.Core.Tools.SetWallpaperTool",
+      "source": "src/VoxStride.Core/Tools/WallpaperTools.cs",
+      "family": "desktop",
+      "risk": "LowReversible",
+      "mutates": true,
+      "parameters": [
+        "path",
+        "monitor",
+        "restore"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/WallpaperTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": "pc",
+      "neverInTasks": false,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "files:user:Write"
+      ],
+      "requestsApprovalInSource": false,
+      "liveAutoApprovedMove": false,
+      "description": "Set the desktop wallpaper to a picture file the user named (JPG, PNG or BMP inside an allowed folder such as Pictures, Desktop or Downloads), on all monitors or one (monitor 1, 2…). restore=true puts back the wallpaper that was there before VoxStride changed it. If the user didn't say which picture, ask (or list their pictures with files_search); never pick one yourself.",
       "inspectionError": null
     },
     {
@@ -3002,6 +3340,36 @@
       "inspectionError": null
     },
     {
+      "name": "system_power",
+      "type": "VoxStride.Core.Tools.SystemPowerTool",
+      "source": "src/VoxStride.Core/Tools/CloseAndPowerTools.cs",
+      "family": "system",
+      "risk": "Moderate",
+      "mutates": true,
+      "parameters": [
+        "action"
+      ],
+      "ownValidation": true,
+      "separateVerifyStep": true,
+      "registeredInApp": true,
+      "tests": [
+        "tests/VoxStride.Tests/CloseAndPowerToolTests.cs",
+        "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+      ],
+      "status": "verified_fixture",
+      "selectionFamily": null,
+      "neverInTasks": true,
+      "usesElementIds": false,
+      "desktopClaims": [
+        "ui:foreground:Write"
+      ],
+      "requestsApprovalInSource": true,
+      "liveAutoApprovedMove": false,
+      "description": "Shut down, restart, sleep, sign out or lock this PC when the user clearly asks for that (e.g. 'shut down my computer', 'restart the PC', 'computer band kar do', 'lock my PC'). Words like 'turn it off' or 'band kar do' on their own are NOT a request to shut down: ask what they mean. Lock happens at once; the others ask the user to confirm and start a few seconds later. Open apps get the chance to ask about unsaved work.",
+      "inspectionError": null
+    },
+    {
       "name": "ui_type_text",
       "type": "VoxStride.Core.Tools.TypeTextUiTool",
       "source": "src/VoxStride.Core/Tools/UiTools.cs",
@@ -3028,6 +3396,7 @@
         "tests/VoxStride.Tests/Intelligence/U3BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U3ReviewFixTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
         "tests/VoxStride.Tests/UiToolsTests.cs"
       ],
       "status": "verified_windows",
@@ -3128,6 +3497,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
         "tests/VoxStride.Tests/WebToolsTests.cs"
       ],
       "status": "verified_fixture",
@@ -3160,6 +3530,7 @@
         "tests/VoxStride.Tests/Intelligence/U3ScopedSessionTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
         "tests/VoxStride.Tests/WebToolsTests.cs"
       ],
       "status": "verified_fixture",
@@ -3256,6 +3627,7 @@
       "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/Intelligence/DrawingQualityTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationU7U9Tests.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedCatalog.Web.cs",
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
@@ -3338,7 +3710,8 @@
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "browser",
@@ -3370,6 +3743,7 @@
       "registeredInApp": true,
       "tests": [
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs",
         "tests/VoxStride.Tests/WebToolsTests.cs"
       ],
       "status": "verified_fixture",
@@ -3468,14 +3842,17 @@
       "risk": "LowReversible",
       "mutates": true,
       "parameters": [
-        "query"
+        "query",
+        "browser"
       ],
       "ownValidation": false,
-      "separateVerifyStep": false,
+      "separateVerifyStep": true,
       "registeredInApp": true,
       "tests": [
+        "tests/VoxStride.Tests/BrowserChoiceTests.cs",
         "tests/VoxStride.Tests/Intelligence/IntegrationReviewTests.cs",
         "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/OpenAIRealtimeTests.cs",
         "tests/VoxStride.Tests/WebToolsTests.cs"
       ],
       "status": "verified_fixture",
@@ -3488,7 +3865,7 @@
       ],
       "requestsApprovalInSource": false,
       "liveAutoApprovedMove": false,
-      "description": "Search the web for something in the browser (Bing), then use browser_observe to read the results.",
+      "description": "Search the web for something in the browser (Bing), then use browser_observe to read the results. If the user named a browser, pass it in 'browser'.",
       "inspectionError": null
     },
     {
@@ -3513,7 +3890,8 @@
         "tests/VoxStride.Tests/Intelligence/U4BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WebResearchTests.cs",
         "tests/VoxStride.Tests/Intelligence/U4WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "browser",
@@ -3537,7 +3915,8 @@
       "parameters": [
         "query",
         "row",
-        "position"
+        "position",
+        "browser"
       ],
       "ownValidation": false,
       "separateVerifyStep": true,
@@ -3616,7 +3995,8 @@
         "tests/VoxStride.Tests/Intelligence/U11A/TypedRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "workflows",
@@ -3655,7 +4035,8 @@
         "tests/VoxStride.Tests/Intelligence/U8BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "workflows",
@@ -3693,7 +4074,8 @@
         "tests/VoxStride.Tests/Intelligence/U8BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "workflows",
@@ -3729,7 +4111,8 @@
         "tests/VoxStride.Tests/Intelligence/U8BenchmarkTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "workflows",
@@ -3770,7 +4153,8 @@
         "tests/VoxStride.Tests/Intelligence/U8ScheduleTests.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowRig.cs",
         "tests/VoxStride.Tests/Intelligence/U8WorkflowTests.cs",
-        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs"
+        "tests/VoxStride.Tests/Intelligence/U9ToolSelectionTests.cs",
+        "tests/VoxStride.Tests/Reliability/CapabilityContractTests.cs"
       ],
       "status": "verified_fixture",
       "selectionFamily": "workflows",

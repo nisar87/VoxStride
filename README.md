@@ -51,7 +51,7 @@ It checks every change after it makes it. It tells you honestly when it could no
 
 Simple commands (drive space, opening apps, organizing folders, cleanup, undo) run on your PC without any AI. For example: "C drive mein kitni jagah hai", "excel pe kaam karna hai", "پاورپوائنٹ کھولو".
 
-The full list of the 112 tools, with the risk level of each one, is in [docs/final/CAPABILITY_INVENTORY.md](docs/final/CAPABILITY_INVENTORY.md). A complete audit of what is built, how it was verified and what is still missing is in [docs/final/PRODUCT_AUDIT.md](docs/final/PRODUCT_AUDIT.md).
+The full list of the 115 tools, with the risk level of each one, is in [docs/final/CAPABILITY_INVENTORY.md](docs/final/CAPABILITY_INVENTORY.md). A complete audit of what is built, how it was verified and what is still missing is in [docs/final/PRODUCT_AUDIT.md](docs/final/PRODUCT_AUDIT.md).
 
 ## Screenshots
 
