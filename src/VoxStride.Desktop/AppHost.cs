@@ -178,6 +178,8 @@ public sealed class AppHost : IAsyncDisposable
     public FileScope Scope { get; }
     /// <summary>The user's blocked apps/sites and screen-capture choice (Settings › Permissions).</summary>
     public UserPermissions Permissions { get; }
+    /// <summary>Set when the history database was damaged at startup: where the damaged file was moved (audit F-09).</summary>
+    public string? DamagedStoreMovedTo { get; }
     public WindowsUiAutomation UiAutomation { get; }
     /// <summary>The VoxStride extension's fixed id (from the public key in extension/manifest.json).</summary>
     public const string ExtensionId = "ljfgkidknpjooifilobgenemahnnefop";
@@ -221,7 +223,9 @@ public sealed class AppHost : IAsyncDisposable
         StartupMark("fields");
         Settings = settings;
         Approvals = approvals;
-        Store = new SqliteStore(SqliteStore.DefaultPath()) { RetainTranscripts = settings.RetainTranscripts };
+        Store = SqliteStore.OpenOrRecover(SqliteStore.DefaultPath(), out var damagedStore);
+        Store.RetainTranscripts = settings.RetainTranscripts;
+        DamagedStoreMovedTo = damagedStore;
         Rules = new StoredStandingRules(Store);
         StartupMark("store");
         var time = TimeProvider.System;
@@ -248,7 +252,7 @@ public sealed class AppHost : IAsyncDisposable
             .Add(new PreviewOrganizationTool(FileServices)).Add(new ApplyOrganizationTool(FileServices)).Add(new UndoOrganizationTool(FileServices))
             .Add(new PreviewTempCleanupTool(FileServices)).Add(new ApplyTempCleanupTool(FileServices))
             .Add(new LaunchAppTool(Apps, controller, Permissions)).Add(new ListAppsTool(Apps))
-            .Add(new CloseAppTool(DesktopSession)).Add(new CloseAllAppsTool(DesktopSession)).Add(new SystemPowerTool(DesktopSession))
+            .Add(new CloseAppTool(DesktopSession, Permissions)).Add(new CloseAllAppsTool(DesktopSession)).Add(new SystemPowerTool(DesktopSession))
             .Add(new EditorWriteTool(new WindowsEditorAdapter(Apps), Apps));
         StartupMark("tools-files-apps");
         Registry

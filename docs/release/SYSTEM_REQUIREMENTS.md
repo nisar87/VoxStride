@@ -8,7 +8,7 @@
 | Rights | Standard user; no administrator rights | `PrivilegesRequired=lowest` |
 | Runtime | Included (self-contained .NET 10) | `ci.yml` publish `--self-contained true` |
 | Browser features | Microsoft Edge installed (VoxStride's own browser window and private reader use the installed Edge); the extension needs Chrome/Edge 116+ | `VoxStride.Browser.csproj`, `extension/manifest.json` `minimum_chrome_version` |
-| AI features | The user's own API key for Claude, OpenAI or Gemini, or a local Ollama server; live conversation needs a Gemini key | `ProviderKind`, Settings › Reasoning providers |
+| AI features | The user's own API key for OpenAI or Gemini, or a local Ollama server; live conversation needs a Gemini or an OpenAI key | `ProviderKind`, Settings › Reasoning providers |
 | Voice | A microphone; Windows speech recognizer for the chosen language for offline speech | Settings › Voice |
 | Network | Internet for cloud AI, cloud speech, updates and web features; offline: local commands, Windows speech, Ollama | Privacy doc section 2 |
 

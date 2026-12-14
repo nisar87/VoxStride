@@ -90,7 +90,7 @@ against its `SHA256SUMS.txt` (all OK, 2026-12-01).
 - **L-4 Product licence.** `LICENSE` allows only personal use of the installer by individuals. Selling or licensing
   VoxStride commercially needs an end-user licence agreement and terms (owner decision). The source repository is public;
   the licence text says "proprietary", but anyone can read the code.
-- **L-5 Provider terms.** Claude, Gemini and OpenAI are called with the user's own keys (BYOK); each provider's API terms
+- **L-5 Provider terms.** Gemini and OpenAI are called with the user's own keys (BYOK); each provider's API terms
   bind the key owner. The owner should review whether these terms allow use inside a product sold to third parties
   (links are shown in the app's Privacy page, `MainWindow.xaml:625`).
 - **L-6 Existing SPDX SBOM scope.** `scripts/New-Sbom.py` (attached to releases) lists every solution package,

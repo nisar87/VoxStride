@@ -45,16 +45,60 @@ public sealed class CloseAndPowerToolTests : IDisposable
     [Theory]
     [InlineData("Chrome")]
     [InlineData("google chrome")]
-    [InlineData("chrome browser window News")]
-    public async Task Closing_an_app_by_name_closes_all_its_windows_without_asking(string said)
+    [InlineData("WINWORD")]
+    public async Task Closing_an_app_by_its_exact_name_closes_all_its_windows_without_asking(string said)
     {
         var d = new FakeDesktop();
-        var (v, r) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = said.Contains("News") ? "News" : said }, Ctx());
+        var before = d.Windows.Count;
+        var (v, r) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = said }, Ctx());
         Assert.True(v.Ok, v.Message);
         Assert.Null(v.ApprovalNeeded);
         Assert.Equal(ToolOutcome.Success, r!.Outcome);
-        Assert.DoesNotContain(d.Windows, w => w.ProcessName == "chrome" && (said.Contains("News") ? w.Title.Contains("News") : true));
+        Assert.True(d.Windows.Count < before);
         Assert.Contains(d.Windows, w => w.ProcessName == "notepad");
+    }
+
+    [Fact] // audit F-02: a match on part of a window title is a guess, so the exact window is shown and nothing closes before the yes
+    public async Task Closing_by_part_of_a_window_title_asks_first_and_lists_the_exact_window()
+    {
+        var d = new FakeDesktop();
+        var (v, r) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = "News" }, Ctx());
+        Assert.True(v.Ok, v.Message);
+        Assert.Null(r);
+        var ask = v.ApprovalNeeded!;
+        Assert.Equal(CloseAppTool.GuessedMatchOperation, ask.Operation);
+        Assert.Equal(RiskTier.Moderate, ask.Risk);
+        Assert.Contains("News - Google Chrome", ask.Title);
+        Assert.Contains(ask.Lines, l => l == "Google Chrome: News - Google Chrome");
+        Assert.Equal(4, d.Windows.Count);
+    }
+
+    [Fact] // audit F-02: "close Word" with Word not open used to close a browser tab titled "Password reset" with no question
+    public async Task Close_Word_never_silently_closes_a_browser_tab_whose_title_contains_word()
+    {
+        var d = new FakeDesktop();
+        d.Windows.RemoveAll(w => w.ProcessName == "WINWORD");
+        d.Windows.Add(new(5, 10, "chrome", "Google Chrome", "Password reset - Google Chrome"));
+        var (v, r) = await Run(new CloseAppTool(d), new JsonObject { ["name"] = "Word" }, Ctx());
+        Assert.Null(r);
+        Assert.NotNull(v.ApprovalNeeded);
+        Assert.Contains(v.ApprovalNeeded!.Lines, l => l.Contains("Password reset"));
+        Assert.Contains(d.Windows, w => w.Hwnd == 5);
+    }
+
+    [Fact] // audit F-02: the blocked-apps list applies to closing too
+    public async Task An_app_the_user_blocked_is_never_closed()
+    {
+        var d = new FakeDesktop();
+        var perms = new VoxStride.Core.Policy.UserPermissions(() => new[] { "notepad" });
+        var (v, r) = await Run(new CloseAppTool(d, perms), new JsonObject { ["name"] = "Notepad" }, Ctx());
+        Assert.False(v.Ok);
+        Assert.Equal("app_blocked_by_user", v.ErrorCode);
+        Assert.Null(r);
+        Assert.Contains(d.Windows, w => w.ProcessName == "notepad");
+        var (ok, closed) = await Run(new CloseAppTool(d, perms), new JsonObject { ["name"] = "Chrome" }, Ctx());   // other apps still close
+        Assert.True(ok.Ok, ok.Message);
+        Assert.Equal(ToolOutcome.Success, closed!.Outcome);
     }
 
     [Fact]

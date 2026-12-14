@@ -62,6 +62,33 @@ public sealed class FullControlTests : IDisposable
         Assert.False(_fc.MayAutoApprove(Req("files.move_batch", "Move?"), words, false, out var w5)); Assert.Equal("off", w5);
     }
 
+    [Fact] // audit F-06, F-10
+    public void Shutdown_uninstall_routines_and_anything_called_permanent_are_still_asked()
+    {
+        _fc.TurnOn(TimeSpan.FromHours(1), "test");
+        Assert.False(_fc.MayAutoApprove(Req("system.power", "Shut down the PC?"), "band kar do", false, out var w1)); Assert.Equal("always asked", w1);
+        Assert.False(_fc.MayAutoApprove(Req("pc.uninstall_app", "Uninstall Zoom?"), "remove zoom", false, out _));
+        Assert.False(_fc.MayAutoApprove(Req("routines.create", "Do this every day at 19:00: Repeat my report"), "do my report every day at 7 PM", false, out var w2)); Assert.Equal("always asked", w2);
+        // the routine card says "permanently" only in its detail lines: the lines are read too
+        Assert.False(_fc.MayAutoApprove(Req("routines.create", "Do this every day at 19:00: Clean temporary files",
+            "What: permanently deletes temporary files older than 24 hours from your Temp folder."), "clean temporary files every day at 7 PM", false, out var w3));
+        Assert.Equal("permanent deletion", w3);
+        Assert.False(_fc.MayAutoApprove(Req("files.something", "Remove 3 files", "These files are deleted permanently."), "remove them", false, out _));
+    }
+
+    [Theory] // audit F-10: money is not only an English word
+    [InlineData("Button: ادائیگی کریں")]
+    [InlineData("Button: Abhi khareedein")]
+    [InlineData("Total: Rs 2,500")]
+    [InlineData("Total: 49 PKR")]
+    [InlineData("Confirm €19.99")]
+    public void Money_is_recognised_in_urdu_roman_urdu_and_by_currency_amounts(string line)
+    {
+        _fc.TurnOn(TimeSpan.FromHours(1), "test");
+        Assert.False(_fc.MayAutoApprove(Req("web.submit_form", "Submit the form?", line), "submit it", false, out var why));
+        Assert.Equal("money", why);
+    }
+
     private sealed class NeverClick : IUserApproval
     {
         public int Asked;

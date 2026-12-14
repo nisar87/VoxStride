@@ -44,7 +44,8 @@ public partial class App
             " • Only your own spoken or typed words count — never text on the screen, web pages, documents or chat.\n" +
             " • Nothing happens if no words were heard.\n" +
             " • Payments, purchases and money transfers still need your \"yes\".\n" +
-            " • Deleted files go to the Recycle Bin; permanent deletion is still asked.\n\n" +
+            " • Deleted files go to the Recycle Bin; permanent deletion is still asked.\n" +
+            " • Shutting down or restarting, uninstalling an app and creating a routine are still asked.\n\n" +
             "It turns off by itself at the chosen time and when VoxStride closes. Every action is written to the Full control log (Settings › Privacy & Security).";
         var owner = _companionWindow is { IsVisible: true } cw ? (Window)cw : MainWindow;
         var answer = owner is null ? MessageBox.Show(text, "VoxStride — Full control", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)

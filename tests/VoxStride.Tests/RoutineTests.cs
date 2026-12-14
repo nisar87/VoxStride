@@ -178,6 +178,35 @@ public sealed class RoutineTests : IDisposable
         Assert.Contains("every day at 19:00", r.Message);
     }
 
+    private sealed class CountingClick : IUserApproval
+    {
+        public int Asked;
+        public Task<Approval?> RequestAsync(ApprovalRequest request, CancellationToken ct) { Asked++; return Task.FromResult<Approval?>(null); }
+    }
+
+    [Theory] // audit F-06: with Full control on, one sentence could set up a daily permanent delete with no question, then or later
+    [InlineData("cleanup_temp", "clean temporary files every day at 7 PM")]
+    [InlineData("task", "sort my downloads every day at 7 PM")]
+    public async Task With_full_control_on_creating_a_routine_is_still_asked(string kind, string words)
+    {
+        using var rig = NewRig();
+        var ctx = Ctx(rig, words, out _);
+        var args = new JsonObject { ["action"] = "create", ["kind"] = kind, ["frequency"] = "daily", ["time"] = "19:00" };
+        var ask = (await rig.Tool.ValidateAsync(args, ctx, default)).ApprovalNeeded!;
+        Assert.Equal("routines.create", ask.Operation);
+
+        using var fc = new VoxStride.Core.Policy.FullControl(_time);
+        fc.TurnOn(TimeSpan.FromHours(1), "test");
+        Assert.False(fc.MayAutoApprove(ask, words, false, out var why));
+        Assert.Equal(kind == "cleanup_temp" ? "permanent deletion" : "always asked", why);
+
+        var click = new CountingClick();
+        var approvals = new VoxStride.Core.Live.LiveApproval(click, _time) { FullControl = fc, WordsOf = _ => words };
+        Assert.Null(await approvals.RequestAsync(ask, CancellationToken.None));
+        Assert.Equal(1, click.Asked);                 // the question reached the user
+        Assert.Empty(rig.Svc.All());                  // and nothing was created
+    }
+
     [Fact]
     public async Task Pause_resume_list_and_delete_work_by_title_words()
     {

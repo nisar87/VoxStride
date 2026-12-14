@@ -17,6 +17,31 @@ public sealed class SqliteStoreTests : IDisposable
         foreach (var f in new[] { _path, _path + "-wal", _path + "-shm" }) { try { File.Delete(f); } catch (IOException) { } }
     }
 
+    [Fact] // audit F-09: a damaged file used to stop the app at startup with no message
+    public async Task ADamagedDatabaseIsMovedAsideAndAFreshOneStarts()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "voxstride-damaged-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+        await File.WriteAllTextAsync(path, "this is not a database, it is garbage " + new string('x', 4096));
+        string? aside = null;
+        try
+        {
+            using (var store = SqliteStore.OpenOrRecover(path, out aside))
+            {
+                Assert.NotNull(aside);
+                Assert.True(File.Exists(aside));
+                Assert.StartsWith("this is not a database", await File.ReadAllTextAsync(aside!));   // the damaged copy is kept
+                var run = Guid.NewGuid();
+                await store.RecordAsync(new JournalEntry(Guid.NewGuid(), run, "s1", "k1", "t", "{}", JournalStatus.Succeeded, null, DateTimeOffset.UtcNow), default);
+                Assert.Single(await store.GetRunAsync(run, default));                               // the new one works
+            }
+            using (SqliteStore.OpenOrRecover(path, out var second)) Assert.Null(second);            // a healthy file is left alone
+        }
+        finally
+        {
+            foreach (var f in new[] { path, path + "-wal", path + "-shm", aside }) { try { if (f is not null) File.Delete(f); } catch (IOException) { } }
+        }
+    }
+
     [Fact]
     public async Task JournalReportsUnresolvedByLatestStatusPerKey()
     {

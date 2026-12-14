@@ -29,13 +29,21 @@ public interface IDesktopSession
 internal static class OpenWindows
 {
     /// <summary>The windows that belong to the app the user named: by app name, process name or window title.</summary>
-    public static List<OpenAppWindow> Matching(IEnumerable<OpenAppWindow> windows, string name)
+    public static List<OpenAppWindow> Matching(IEnumerable<OpenAppWindow> windows, string name) => Matching(windows, name, out _);
+
+    /// <summary>
+    /// <paramref name="byName"/> is true only when the user's words are exactly an app's name or its process name. A
+    /// match on part of a name or on a window title is a guess (audit F-02: "close Word" matched a browser tab titled
+    /// "Password reset"), so the caller must ask before closing anything.
+    /// </summary>
+    public static List<OpenAppWindow> Matching(IEnumerable<OpenAppWindow> windows, string name, out bool byName)
     {
+        byName = false;
         var n = Norm(name);
         if (n.Length == 0) return [];
         var all = windows.ToList();
         var exact = all.Where(w => Norm(w.AppName) == n || Norm(w.ProcessName) == n).ToList();
-        if (exact.Count > 0) return exact;
+        if (exact.Count > 0) { byName = true; return exact; }
         return all.Where(w => Norm(w.AppName).Contains(n, StringComparison.Ordinal) || Norm(w.ProcessName).Contains(n, StringComparison.Ordinal)
                               || Norm(w.Title).Contains(n, StringComparison.Ordinal)).ToList();
     }
@@ -46,12 +54,19 @@ internal static class OpenWindows
     public static string Names(IEnumerable<OpenAppWindow> ws) => string.Join(", ", ws.Select(w => w.AppName).Distinct(StringComparer.OrdinalIgnoreCase));
 }
 
-/// <summary>Closes one app (all its windows, or the one whose title the user named), like clicking its X.</summary>
-public sealed class CloseAppTool(IDesktopSession desktop) : ToolBase
+/// <summary>
+/// Closes one app (all its windows, or the one whose title the user named), like clicking its X. An app named exactly
+/// closes at once; a match on part of a name or a window title shows the exact windows and asks first. Apps the user
+/// blocked in Settings › Permissions are never closed (audit F-02).
+/// </summary>
+public sealed class CloseAppTool(IDesktopSession desktop, VoxStride.Core.Policy.UserPermissions? permissions = null) : ToolBase
 {
+    public const string GuessedMatchOperation = "apps.close_match";
+
     public override ToolDefinition Definition { get; } = new(
         "apps_close",
         "Close an open application by name (e.g. 'Chrome', 'Notepad', 'Word', 'File Explorer') or by part of a window title, the same as clicking its X. " +
+        "When the name is not exactly an open app's name, the user is shown the matching windows and asked first. " +
         "The app may still ask the user to save; nothing is force-closed. For closing everything use apps_close_all.",
         Schema.Object(("name", Schema.Str("App name or part of the window title, as the user said it", null, 120), true)),
         RiskTier.LowReversible, true);
@@ -59,14 +74,29 @@ public sealed class CloseAppTool(IDesktopSession desktop) : ToolBase
     public override ValueTask<ToolValidation> ValidateAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
         var open = desktop.OpenAppWindows();
-        var hits = OpenWindows.Matching(open, Str(args, "name"));
+        var hits = OpenWindows.Matching(open, Str(args, "name"), out var byName);
         if (hits.Count == 0)
             return ValueTask.FromResult(ToolValidation.Invalid("window_not_found", $"No open app matches \"{Str(args, "name")}\". Open apps: {(open.Count == 0 ? "none" : OpenWindows.Names(open))}."));
-        if (hits.Select(h => h.AppName).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1 && hits.Count > 3)
+        var perms = permissions ?? VoxStride.Core.Policy.UserPermissions.Default;
+        foreach (var h in hits)
+            if (!perms.AppAllowed(h.AppName, h.ProcessName + ".exe", out var why) || !perms.AppAllowed(h.ProcessName, h.ProcessName + ".exe", out why))
+                return ValueTask.FromResult(ToolValidation.Invalid("app_blocked_by_user", why));
+        var apps = hits.Select(h => h.AppName).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        if (apps > 1 && hits.Count > 3)
             return ValueTask.FromResult(ToolValidation.Invalid("ambiguous_window", $"Which one: {OpenWindows.Names(hits)}?"));
         ctx.Items["close"] = hits;
-        return ValueTask.FromResult(ToolValidation.Valid());
+        if (byName && apps == 1) return ValueTask.FromResult(ToolValidation.Valid());
+
+        // A guess from part of a name or a window title: show exactly what would close and wait for the user's yes.
+        var lines = hits.Take(12).Select(w => $"{w.AppName}: {Shorten(w.Title)}").ToList();
+        if (hits.Count > 12) lines.Add($"…and {hits.Count - 12} more");
+        lines.Add("Nothing is force-closed, but a browser closes its tabs without asking to save.");
+        return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, GuessedMatchOperation,
+            InvokeUiTool.OrganizationPlannerDigest(string.Join("|", hits.Select(w => w.Hwnd))),
+            hits.Count == 1 ? $"Close \"{Shorten(hits[0].Title)}\"?" : $"Close these {hits.Count} windows?", lines, RiskTier.Moderate)));
     }
+
+    private static string Shorten(string s) => s.Length <= 70 ? s : s[..69] + "…";
 
     public override async ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)
     {
@@ -137,7 +167,8 @@ public sealed class SystemPowerTool(IDesktopSession desktop) : ToolBase
 {
     public override ToolDefinition Definition { get; } = new(
         "system_power",
-        "Shut down, restart, sleep, sign out or lock this PC when the user asks (e.g. 'shut down my computer', 'restart', 'band kar do', 'lock my PC'). " +
+        "Shut down, restart, sleep, sign out or lock this PC when the user clearly asks for that (e.g. 'shut down my computer', 'restart the PC', 'computer band kar do', 'lock my PC'). " +
+        "Words like 'turn it off' or 'band kar do' on their own are NOT a request to shut down: ask what they mean. " +
         "Lock happens at once; the others ask the user to confirm and start a few seconds later. Open apps get the chance to ask about unsaved work.",
         Schema.Object(("action", Schema.Str("What to do", null, 10, "shutdown", "restart", "sleep", "signout", "lock"), true)),
         RiskTier.Moderate, true);

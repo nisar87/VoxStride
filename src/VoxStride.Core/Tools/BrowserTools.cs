@@ -108,7 +108,8 @@ public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Cor
         var page = await browser.OpenUrlAsync(new Uri(Str(args, "url")), ct);
         ctx.Items["page"] = page;
         var used = selector?.ActiveBrowser;
-        return ToolResult.Ok(new JsonObject { ["url"] = page.Url, ["title"] = page.Title, ["browser"] = used }, $"I've opened {page.Title}" + (used is null ? "." : $" in {BrowserChoice.Display(used)}."), false);
+        // the page title is written by the page: untrusted content (audit F-04)
+        return ToolResult.Ok(new JsonObject { ["url"] = page.Url, ["title"] = page.Title, ["browser"] = used, ["untrusted"] = true }, $"I've opened {page.Title}" + (used is null ? "." : $" in {BrowserChoice.Display(used)}."), false);
     }
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)
@@ -141,13 +142,14 @@ public sealed class YouTubePlayTool(IBrowserController browser) : ToolBase
         if (sel.Selected is null)
         {
             var choices = new JsonArray(sel.Rows.Take(2).SelectMany(r => r).Take(8).Select(c => (JsonNode)c.Title!).ToArray());
-            return new ToolResult(ToolOutcome.Failure, new JsonObject { ["choices"] = choices }, "ambiguous_position", sel.Ambiguity, false, false, [], null, TimeSpan.Zero);
+            return new ToolResult(ToolOutcome.Failure, new JsonObject { ["choices"] = choices, ["untrusted"] = true }, "ambiguous_position", sel.Ambiguity, false, false, [], null, TimeSpan.Zero);
         }
         ctx.EnsureCanWrite(ct);
         var play = await browser.OpenVideoAndVerifyAsync(sel.Selected, ct);
         ctx.Items["play"] = play;
         ctx.Items["card"] = sel.Selected;
-        return ToolResult.Ok(new JsonObject { ["title"] = play.Title, ["url"] = play.Url, ["playing"] = play.Playing, ["browser"] = (browser as IBrowserSelector)?.ActiveBrowser }, play.Playing ? $"Now playing \"{sel.Selected.Title}\"." : $"I opened \"{sel.Selected.Title}\", but it didn't start playing — you may need to click play.", false);
+        // video titles are written by whoever uploaded the video: untrusted content (audit F-04)
+        return ToolResult.Ok(new JsonObject { ["title"] = play.Title, ["url"] = play.Url, ["playing"] = play.Playing, ["browser"] = (browser as IBrowserSelector)?.ActiveBrowser, ["untrusted"] = true }, play.Playing ? $"Now playing \"{sel.Selected.Title}\"." : $"I opened \"{sel.Selected.Title}\", but it didn't start playing — you may need to click play.", false);
     }
 
     public override ValueTask<ToolVerification> VerifyAsync(JsonObject args, ToolResult result, ToolContext ctx, CancellationToken ct)

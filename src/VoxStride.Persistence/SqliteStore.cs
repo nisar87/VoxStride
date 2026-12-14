@@ -26,6 +26,37 @@ public sealed class SqliteStore : IExecutionJournal, IRunHistory, IDisposable
         Migrate();
     }
 
+    /// <summary>
+    /// Opens the database, and if the file is damaged (not a SQLite database, or its schema can't be read) moves it aside
+    /// as <c>&lt;name&gt;.damaged-&lt;time&gt;</c> and starts a fresh one, like the JSON stores do. <paramref name="movedAside"/>
+    /// is the path of the damaged copy, so the app can tell the user (audit F-09: a damaged file stopped the app at
+    /// startup with no message). If the damaged file can't be moved, the original error is thrown.
+    /// </summary>
+    public static SqliteStore OpenOrRecover(string path, out string? movedAside)
+    {
+        movedAside = null;
+        try { return new SqliteStore(path); }
+        catch (SqliteException ex)
+        {
+            SqliteConnection.ClearAllPools();   // release the file before moving it
+            var aside = $"{path}.damaged-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
+            try
+            {
+                File.Move(path, aside);
+                foreach (var extra in new[] { "-wal", "-shm" })
+                    if (File.Exists(path + extra)) File.Move(path + extra, aside + extra);
+            }
+            catch (Exception moveEx) when (moveEx is IOException or UnauthorizedAccessException)
+            {
+                Log.Error("store", "the history database is damaged and could not be moved aside", moveEx);
+                throw new InvalidOperationException($"The VoxStride history database is damaged and could not be moved aside: {path}", ex);
+            }
+            Log.Error("store", $"the history database was damaged ({ex.SqliteErrorCode}); it was moved to {Path.GetFileName(aside)} and a new one was started", ex);
+            movedAside = aside;
+            return new SqliteStore(path);
+        }
+    }
+
     public static string DefaultPath() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxStride", "voxstride.db");
 

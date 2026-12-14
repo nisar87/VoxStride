@@ -51,7 +51,12 @@ public sealed record LiveOptions
     /// <summary>U9 review 1: a spoken "yes" counts only after this much quiet with no further transcript (the answer is
     /// complete), so "ji … nahi" is never taken as yes.</summary>
     public TimeSpan AnswerSettle { get; init; } = TimeSpan.FromMilliseconds(700);
-    /// <summary>How many user turns stay "careful" after untrusted content (screen, web page, file list, chat) was read.</summary>
+    /// <summary>
+    /// How many user turns stay "careful" after an ordinary read (a file list, the open windows) or a web search by the
+    /// live service. Content that is marked untrusted (a web page, a document, screen or chat text) does not count
+    /// turns: after it is read, careful mode stays on until the live session ends, because that text stays in the
+    /// model's context and could steer a later turn (audit F-03).
+    /// </summary>
     public int CarefulTurns { get; init; } = 2;
     /// <summary>U10 privacy (owner decision 2026-12-01): may microphone audio be sent to the live service? Checked when the
     /// session starts and for every microphone frame, so no audio leaves the PC before the user's separate live-audio
@@ -110,7 +115,8 @@ public sealed class LiveCompanion : IAsyncDisposable
     // Turn bookkeeping (audit F-02..F-05, F-09, F-10). All guarded by _gate.
     private long _turnSerial;                 // increases when the user starts a new turn (speech or typing)
     private bool _contextPending;             // outside context (chat, screen update) was sent and the model is still answering it
-    private int _carefulTurns;                // > 0: untrusted content was read recently, so changes need a confirmation
+    private int _carefulTurns;                // > 0: something was read recently, so changes need a confirmation
+    private bool _untrustedInContext;         // content marked untrusted was read in this session: careful until the session ends (audit F-03)
     private int _searchedTurns;               // > 0: the model searched the web recently (results are untrusted, but the user usually asked for them)
     private RunAuthorization? _turnAuth;      // one authorization per live turn, shared by all its tool calls
     private Guid _traceCommand;               // §17: the trace of the current live turn (its command id) and that turn's serial
@@ -292,6 +298,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         }
         _cts = new CancellationTokenSource();
         _sessionId = Guid.NewGuid();
+        lock (_gate) { _untrustedInContext = false; _carefulTurns = 0; _searchedTurns = 0; }   // a new session starts with an empty context
         _reconnects = 0;
         _lastUserWords = _time.GetUtcNow(); // idle time counts from the start
         _loop = Task.Run(() => LoopAsync(_cts.Token));
@@ -363,7 +370,10 @@ public sealed class LiveCompanion : IAsyncDisposable
             _userTurnClosed = true;      // context starts a turn that has no user words
             _contextPending = true;      // until the model has finished answering it, no tool may run at all
             if (!fromVoxStride || image is not null)
+            {
                 _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns); // its text may try to steer later turns
+                _untrustedInContext = true;                                     // and it stays in the model's context
+            }
         }
         var ct = _cts?.Token ?? CancellationToken.None;
         if (image is not null) await t.SendImageAsync(image, imageMime, ct).ConfigureAwait(false);
@@ -1181,7 +1191,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                 return (Error("not_requested", "I only act on things the user asked for out loud or typed. Ask them first."), null);
 
             bool careful;
-            lock (_gate) careful = _carefulTurns > 0 || _searchedTurns > 0 && !ContainedChange(call.Name);
+            lock (_gate) careful = _untrustedInContext || _carefulTurns > 0 || _searchedTurns > 0 && !ContainedChange(call.Name);
             if (mutates && careful && tool.Definition.Risk >= RiskTier.Moderate)
             {
                 // Moderate and higher tools already produce an exact approval card (the list of files, the button…).
@@ -1229,7 +1239,11 @@ public sealed class LiveCompanion : IAsyncDisposable
                 Say(CaptionSpeaker.System, "Saved to memory: " + fact + " (you can delete it in Settings › Memory)", true); // always visible (audit F-12)
             // a read that returned something, or ANY result carrying page content (a submit's new page, a failed read's titles): U4 review 3
             if (!mutates && r.Outcome is ToolOutcome.Success or ToolOutcome.Partial && !TrustedOutput(call.Name) || WebSafety.CarriesUntrustedContent(r))
-                lock (_gate) _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns);
+                lock (_gate)
+                {
+                    _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns);
+                    if (WebSafety.CarriesUntrustedContent(r)) _untrustedInContext = true;   // no turn count: see F-03
+                }
             (byte[], string)? image = null;
             if (r.ObservedState?["imageRef"]?.GetValue<string>() is { } imageRef && CapturedImages.TakeWithType(imageRef) is { } img) image = (img.Image, img.Mime);
             var response = new JsonObject

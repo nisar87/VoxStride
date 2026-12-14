@@ -21,4 +21,4 @@ Microsoft Edge, Google Chrome, Windows UI Automation and the Windows speech engi
 
 No third-party source code is copied into VoxStride. The only third-party art asset is the VRM sample model listed above, used under its licence. Competitor projects were studied for ideas only (`docs/research.md`).
 
-Online services (Anthropic Claude, Google Gemini, OpenAI) are used only with the user's own API keys, under each provider's terms.
+Online services (Google Gemini, OpenAI) are used only with the user's own API keys, under each provider's terms.

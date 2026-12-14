@@ -22,10 +22,20 @@ Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/T
 - Windows sign-in/UAC/security screens and VoxStride's own window cannot be controlled
   (`UiTools.cs:100` `ProtectedProcesses`).
 - Files: only inside allowed folders (known folders such as Desktop/Documents/Downloads unless switched off, plus folders
-  the user added); no path traversal, reparse points, hidden/system or network paths. Deletion is only to the Recycle
-  Bin, and items Windows would delete permanently are refused.
-- Untrusted content (web pages, screen text, documents, chat) is treated as data. After a run has read such content,
-  every change in that run is asked first ("careful mode").
+  the user added); no path traversal, reparse points, hidden/system or network paths. Deleting files and the
+  category cleanup (`files_recycle`, `pc_cleanup_apply`) go only to the Recycle Bin, and items Windows would delete
+  permanently are refused. One tool deletes permanently: `cleanup_apply_temp` in `permanent` mode, which the local
+  "clean temp files" command and cleanup routines use. Its approval card is titled "Permanently delete temporary files",
+  says it cannot be undone and lists the files (`FileTools.cs` `ApplyTempCleanupTool`); it is asked every time, also in
+  Full control.
+- Closing apps: `apps_close` closes an app the user named exactly, like clicking its X. A match on part of a name or a
+  window title is shown and asked first, and apps on the blocked list are never closed (`CloseAndPowerTools.cs`).
+  `apps_close_all` and `system_power` (except lock) always ask. Nothing is force-closed.
+- Full control never answers these for the user: anything after untrusted content, payments, permanent deletion,
+  shutdown/restart/sign-out/sleep, uninstalling an app and creating a routine (`FullControl.cs` `MayAutoApprove`).
+- Untrusted content (web pages, screen text, documents, chat, and page or video titles returned by browser tools) is
+  treated as data. After a run has read such content, every change in that run is asked first ("careful mode"). In live
+  conversation, careful mode stays on until the live session ends once such content was read.
 
 ## Risk tiers and approval
 

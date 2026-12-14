@@ -16,7 +16,10 @@ public sealed record FullControlEntry(DateTimeOffset At, string Action, string W
 /// <item>only the user's own words authorize: a run without words, or a question asked after untrusted content (screen,
 /// web page, document, chat) was read, is still asked;</item>
 /// <item>money: payments, purchases, transfers and checkouts still need the user's "yes";</item>
-/// <item>permanent deletion is still asked (deletion goes to the Recycle Bin, which needs no question).</item>
+/// <item>permanent deletion is still asked (deletion goes to the Recycle Bin, which needs no question);</item>
+/// <item>shutting down, restarting or signing out, uninstalling an app and creating a routine are still asked: a routine
+/// runs by itself afterwards without asking again, so its creation is the only moment the user sees what it does
+/// (audit F-06, F-10).</item>
 /// </list>
 /// </summary>
 public sealed partial class FullControl : IDisposable
@@ -80,18 +83,35 @@ public sealed partial class FullControl : IDisposable
         if (careful || r.AfterUntrusted || r.Operation.EndsWith("confirm_after_untrusted", StringComparison.Ordinal)) { why = "after untrusted content"; return false; }
         if (IsMoney(r)) { why = "money"; return false; }
         if (IsPermanentDeletion(r)) { why = "permanent deletion"; return false; }
+        if (AlwaysAsked.Contains(r.Operation)) { why = "always asked"; return false; }
         return true;
     }
 
-    public static bool IsMoney(ApprovalRequest r) =>
-        Money().IsMatch(r.Operation) || Money().IsMatch(r.Title) || r.Lines.Any(l => Money().IsMatch(l));
+    /// <summary>
+    /// Operations Full control never answers for the user, whatever their wording: they end the session, remove an app,
+    /// or set up something that later runs with no question at all.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AlwaysAsked = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "routines.create", "system.power", "pc.uninstall_app",
+    };
 
+    public static bool IsMoney(ApprovalRequest r) =>
+        Money().IsMatch(r.Operation) || Money().IsMatch(r.Title) || r.Lines.Any(l => Money().IsMatch(l))
+        || MoneyOther().IsMatch(r.Title) || r.Lines.Any(l => MoneyOther().IsMatch(l));
+
+    /// <summary>The operation, the title or any line of the card says the deletion is permanent.</summary>
     public static bool IsPermanentDeletion(ApprovalRequest r) =>
         r.Operation.Contains("permanent", StringComparison.OrdinalIgnoreCase) || r.Title.Contains("permanently", StringComparison.OrdinalIgnoreCase)
-        || r.Title.Contains("empty the recycle bin", StringComparison.OrdinalIgnoreCase);
+        || r.Title.Contains("empty the recycle bin", StringComparison.OrdinalIgnoreCase)
+        || r.Lines.Any(l => l.Contains("permanent", StringComparison.OrdinalIgnoreCase));
 
     [GeneratedRegex(@"\b(pay|pays|paying|payment|payments|purchase|purchases|buy|buying|checkout|check out|place (?:the |your )?order|transfer (?:money|funds)|send money|bank|credit card|debit card|donat\w*|subscri\w*|wallet|invoice)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Money();
+
+    /// <summary>Money words that are not English: an amount with a currency sign or code, and common Urdu and Roman Urdu words.</summary>
+    [GeneratedRegex(@"[$€£¥₹₨]\s?\d|\b(?:rs\.?|pkr|usd|eur|gbp)\s?\d|\d\s?(?:rs|pkr|usd|eur|gbp)\b|\b(?:khar[ie]+d\w*|adaigi|ada\s?karo|paisa|paise|paisay|raqam|qeemat)\b|ادائیگی|خرید|رقم|پیسے|قیمت", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MoneyOther();
 
     public void Record(string action, string words, string result)
     {

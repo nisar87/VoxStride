@@ -107,6 +107,8 @@ public partial class App : Application
         Host = new AppHost(Settings, approvals, enableSpeech: true);
         Host.SelfControl.Attach(this);   // companion_control: the assistant reaches the same mic/character controls as the buttons
         InitFullControl(Host);
+        if (Host.DamagedStoreMovedTo is { } damaged)
+            _vm.AddActivity($"Your history file was damaged, so I started a new one. Earlier history and undo are not available. The damaged file was kept as {System.IO.Path.GetFileName(damaged)}.");
         MemoryReport.Mark("host built");
         WireEvents();
         CreateTray();

@@ -23,7 +23,8 @@ it predates U8–U11, e.g. it still says "no workflows", "no install/update" and
 | Local commands outside known phrasings | go to the AI (cost, needs a key); never a wrong action | fresh holdouts below 98 % |
 | Canvas strokes, clipboard/selected text, on-screen OCR, vision fusion, app capability catalog | not built | U3 record |
 | OCR of pictures and scanned PDF pages | Windows' built-in OCR, offline; 20 scanned pages per read; may contain errors (labelled); no Urdu in Windows OCR | handoff item 1 |
-| Teaching mode, OpenAI realtime voice | not started | U8/U9 records |
+| Teaching mode | not started | U8 record |
+| OpenAI realtime voice | implemented 2026-12-05 behind its own consent (`OpenAIRealtime.cs`, `LivePrivacy.cs`); not verified with a real key or microphone | owner verification |
 | JavaScript-only pages; automated web search | not read / no search API | U4 record |
 | Background tasks cannot fill/submit forms, download, hand off mail/calendar, clean up, uninstall, open Settings, change memory/workflows, open files | these stay in the conversation (by design) | `CAPABILITY_INVENTORY.md` |
 | A command waits at most 3 s for a desktop held by a task step | may answer "busy" | OV-U9-2 |

@@ -106,7 +106,8 @@ public abstract class WebToolBase(WebSession session) : ToolBase
     protected static string Trim(string s, int n) => s.Length <= n ? s : s[..n] + "…";
 
     protected static ToolResult Done(WebActionResult r, string fallback) =>
-        r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["url"] = r.Url, ["title"] = r.Title, ["value"] = r.Value }, null, r.Message ?? fallback, r.Verified, false, [], null, TimeSpan.Zero)
+        // the title and value come from the page, so the result is untrusted content and switches careful mode on (audit F-04)
+        r.Ok ? new ToolResult(ToolOutcome.Success, new JsonObject { ["url"] = r.Url, ["title"] = r.Title, ["value"] = r.Value, ["untrusted"] = true }, null, r.Message ?? fallback, r.Verified, false, [], null, TimeSpan.Zero)
              : ToolResult.Fail(r.Error ?? "browser_failed", r.Message ?? "That didn't work in the browser.");
 }
 

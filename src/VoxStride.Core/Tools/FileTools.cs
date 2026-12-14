@@ -217,8 +217,22 @@ public sealed class ApplyTempCleanupTool(FileToolServices s) : ToolBase
             recycle ? "Files go to the Recycle Bin. Disk space is NOT freed until you empty it." : "Files are deleted permanently. This cannot be undone.",
             "Files in use, recent (<24h), links and system files are skipped. Downloads and browser data are never touched.",
         };
+        // the user sees which files, not only how many (audit F-05); the full list is in the preview
+        const int shown = 10;
+        foreach (var item in m.Items.Take(shown)) lines.Add("• " + CleanupCardName(item.Path, m.Roots));
+        if (m.Items.Count > shown) lines.Add($"…and {m.Items.Count - shown} more file(s)");
         return ValueTask.FromResult(ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, recycle ? "files.cleanup_temp_recycle" : "files.cleanup_temp_permanent",
             m.Digest, recycle ? "Move temporary files to the Recycle Bin" : "Permanently delete temporary files", lines, RiskTier.Moderate)));
+    }
+
+    /// <summary>A file's path below its cleanup root (or just its name), shortened for the approval card.</summary>
+    internal static string CleanupCardName(string path, IReadOnlyList<string> roots)
+    {
+        var name = path;
+        foreach (var root in roots)
+            if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { name = path[root.Length..].TrimStart('\\', '/'); break; }
+        if (name.Length == 0) name = path;
+        return name.Length <= 80 ? name : "…" + name[^79..];
     }
 
     public override ValueTask<ToolResult> ExecuteAsync(JsonObject args, ToolContext ctx, CancellationToken ct)

@@ -210,7 +210,7 @@
                         <StackPanel>
                             <TextBlock Text="Welcome to VoxStride" Foreground="White" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" />
                             <TextBlock Foreground="White" TextWrapping="Wrap" Margin="0,6,0,10" Opacity="0.95"
-                                       Text="Classic mode: VoxStride listens after the wake phrase or hotkey; the wake phrase is detected on this PC and standby audio isn't stored or uploaded. Live mode (with a Gemini key and your separate consent): while VoxStride is listening, your microphone audio is sent to Google Gemini without a wake phrase. Files, screenshots and page contents are sent only when a task you approved requires it." />
+                                       Text="Classic mode: VoxStride listens after the wake phrase or hotkey; the wake phrase is detected on this PC and standby audio isn't stored or uploaded. Live mode (with a Gemini or OpenAI key and your separate consent for that service): while VoxStride is listening, your microphone audio is sent to the live service you chose, Google Gemini or OpenAI, without a wake phrase. Files, screenshots and page contents are sent only when a task you approved requires it." />
                             <CheckBox x:Name="ConsentBox" Foreground="White" Content="I understand. Enable the microphone for wake word and dictation." />
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                 <Button Content="Continue" Style="{StaticResource PlainButton}" Click="Welcome_Continue" />
@@ -446,13 +446,13 @@
             <ScrollViewer x:Name="ProvidersPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="640" HorizontalAlignment="Left">
                     <TextBlock Text="AI models &amp; providers" Style="{StaticResource PageTitle}" />
-                    <TextBlock Text="Live conversation uses Gemini Live (Gemini key). OpenAI, Gemini and offline Ollama power typed and classic voice tasks." Style="{StaticResource PageSubtitle}" />
+                    <TextBlock Text="Live conversation uses Gemini Live or OpenAI Realtime (your own key). OpenAI, Gemini and offline Ollama power typed and classic voice tasks." Style="{StaticResource PageSubtitle}" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,14"
                                Text="Bring your own API key. Keys are stored in Windows Credential Manager on this PC and never written to logs. API usage is billed by the provider separately from consumer subscriptions. Simple commands (drive space, opening apps, organizing, cleanup) run locally without any provider." />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Which AI does what" Style="{StaticResource CardTitle}" />
-                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Text="• Live conversation with the character: Gemini Live only (needs a Gemini key).&#x0a;• Typed commands and classic voice mode: Gemini, OpenAI or offline Ollama, whichever is active below.&#x0a;• Simple commands (drive space, opening apps, organizing) run locally with no AI at all." />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" Text="• Live conversation with the character: Gemini Live or OpenAI Realtime (needs that provider's key and its own consent).&#x0a;• Typed commands and classic voice mode: Gemini, OpenAI or offline Ollama, whichever is active below.&#x0a;• Simple commands (drive space, opening apps, organizing) run locally with no AI at all." />
                         </StackPanel>
                     </Border>
                     <TextBlock Text="Active provider" FontWeight="SemiBold" />

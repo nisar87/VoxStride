@@ -3,7 +3,7 @@
 ## 1. First start
 1. Run the installer (no administrator rights needed). VoxStride opens and places an icon in the system tray.
 2. Read the welcome panel. Tick **Enable the microphone** to use voice, or choose **Typed commands only**.
-3. Optional: open **Reasoning providers**, paste a Claude, Gemini or OpenAI API key, click **Save**, then **Test connection**. Without a key, the local commands still work: drive space, opening apps, organizing folders, temp cleanup and undo.
+3. Optional: open **Reasoning providers**, paste a Gemini or OpenAI API key, click **Save**, then **Test connection**. Without a key, the local commands still work: drive space, opening apps, organizing folders, temp cleanup and undo.
 
 ## 2. Giving an instruction
 - **Voice:** say **"Hey VoxStride"** (or press **Ctrl+Alt+V**), speak naturally, and take as many pauses as you like. When you're finished, say **"VoxStride, execute"**, click **Proceed**, or press **Ctrl+Alt+V** again. Nothing runs before that.
@@ -126,7 +126,7 @@ VoxStride checks GitHub for new versions, verifies each download's checksum, and
 - **VoxStride doesn't seem to hear you**: open **Voice**, pick the microphone you speak into, and click **Test speech**. It listens for 6 seconds with the real speech engine and shows the words it understood. It also tells you whether the microphone sent no audio, only silence, or sound the engine couldn't understand. A new microphone choice applies when you click **Save**, without a restart.
 - **Quiet microphone**: VoxStride boosts quiet microphones by itself (inside the app, without changing any Windows setting). If it still misses words, move the microphone closer to your mouth.
 - **New key, new engine**: saving an OpenAI or Gemini key, or changing the speech engine, takes effect at once. No restart is needed. If you're in the middle of an instruction, the new engine starts with the next one.
-- **The words are wrong**: the offline Windows engine is weak with non-native accents. Cloud speech (an OpenAI or Gemini key plus **Use cloud speech recognition**) is far more accurate. A Claude key can't transcribe audio. Windows online dictation (Win+H) isn't available to installer-based apps like VoxStride.
+- **The words are wrong**: the offline Windows engine is weak with non-native accents. Cloud speech (an OpenAI or Gemini key plus **Use cloud speech recognition**) is far more accurate. Windows online dictation (Win+H) isn't available to installer-based apps like VoxStride.
 - **Provider errors**: "rejected the API key" means re-enter the key. "rate-limiting" means wait a moment. "model isn't available" means choose a model from the list and click Test connection.
 - **Browser tasks**: Microsoft Edge must be installed (it ships with Windows 11). Sign in to ChatGPT inside the VoxStride browser window, or use the extension (3c). If the toolbar icon stays grey, reopen the browser after installing VoxStride, and check that **Use my browser** is ticked.
 - **Setup again**: Settings › About › **Run setup again** reopens the 4-step setup (microphone, AI key, folders, browser).
