@@ -1,8 +1,8 @@
 # Limitations
 
 VoxStride does not promise to do every task. It reports what it checked, what it could not check and what failed. This list
-is for `main` `${ci.primary.sha}` (offline harness at `${harness.commit}`, the same product code); the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
-it predates U8–U11, e.g. it still says "no workflows", "no install/update" and "74 tools").
+is for `${ci.primary.branch}` `${ci.primary.sha}` (offline harness numbers are from the older `${harness.commit}`); the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
+it predates U8–U11, e.g. it still says "no workflows" and "no install/update").
 
 ## 1. Evidence limits (apply to every number in this package)
 

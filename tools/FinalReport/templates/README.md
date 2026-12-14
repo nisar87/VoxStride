@@ -1,7 +1,7 @@
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `${harness.commit}` (this branch: `main` `${ci.primary.sha}`
-merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [${ci.primary.run}](${ci.primary.url}) at `${ci.primary.sha}` (${ci.primary.conclusion}).
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. CI run [${ci.primary.run}](${ci.primary.url}) on `${ci.primary.branch}` at `${ci.primary.sha}` (${ci.primary.conclusion}).
+**The offline harness numbers are older than the CI numbers**: the harness was last run at `${harness.commit}` and the product code has changed since (it could not be re-run for the external-audit fixes of 2026-12-14). Current test totals are those of the CI run.
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
 acceptance by the owner, and not a claim that VoxStride can do every task. No release, tag, publish or purchase was done.

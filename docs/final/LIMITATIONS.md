@@ -3,8 +3,8 @@
 # Limitations
 
 VoxStride does not promise to do every task. It reports what it checked, what it could not check and what failed. This list
-is for `main` `8a70fbf` (offline harness at `4b2bd1a436ef87168e54c2ce9625fa00c8b50435`, the same product code); the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
-it predates U8–U11, e.g. it still says "no workflows", "no install/update" and "74 tools").
+is for `feature/audit-fixes` `d442e039d40f33c7d655fdf613249378a7961316` (offline harness numbers are from the older `4b2bd1a436ef87168e54c2ce9625fa00c8b50435`); the release-facing draft is `docs/release/KNOWN_LIMITATIONS.md` (U12-A, partly older:
+it predates U8–U11, e.g. it still says "no workflows" and "no install/update").
 
 ## 1. Evidence limits (apply to every number in this package)
 
@@ -46,9 +46,9 @@ it predates U8–U11, e.g. it still says "no workflows", "no install/update" and
 | Responsiveness | **partly met** | Commit ack p95 4.554 ms, enqueue p95 16.092 ms, status p95 0.46 ms (local). Installed direct command (matched series, 24 runs x 30 commands per build): per-run p95 median 12.4 vs 11.4 ms at d133566, p95 of runs 15.3 vs 20.1 ms (run 46718706116); 16 vs 13.9 ms, 33.7 vs 33 ms (run 46714318215); target 2000 ms. Medians are within ~2 ms of the baseline; tails vary by run. Voice turn and barge-in latency: not measured (no microphone) |
 | Live task concurrency | **not measured** | 30 matched voice turns with background work need real audio (OV-U9-2); mock live transport only: turns=32 toolCalls=21 localFirstAudioMs p50=10.5 p95=16.9 (scripted transport: local pipeline only, no network or model time) |
 | Cost | **not measured** | Scripted provider has no cost; tool-schema tokens estimated: all=105 tools ~22673 tok \| per request over 31 fixture prompts: mean ~3806 tok, p50 ~3229, max ~9153 (saving 83% mean, 60% worst) \| loader ~575 tok \| en-chat=7/1447 en-space=20/3229 en-move=16/2879 en-read=15/4393 en-weather-excel=20/5705 en-slow=20/3229 en-youtube=17/3138 en-click=33/7462 en-remember=13/2483 en-task=19/4983 en-site=17/3138 en-arrange=43/9153 ru-tidy=16/2879 ru-slow=20/3229 ur-find=21/4191 ur-weather=12/2759 ur-remember=13/2483 mix-mail=9/1972 mix-excel=15/4393 mix-net=25/4541 mix-song=17/3138 mix-task=11/2037 noise-correct=26/4570 noise-correct-mail=9/1972 noise-filler=20/3229 en-code=16/3387 en-diagram=19/7414 en-workflow=15/3215 en-recall=13/2483 ru-workflow=23/4381 ur-picture=11/4468 |
-| Resource use | **partly met** | CI 46927407726: idle after setup cpu=0.89% ws=139.9 MB private=52.1 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.2% ws=153.6 MB private=59.1 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured |
+| Resource use | **partly met** | CI 49358081561: idle after setup cpu=0.62% ws=152.7 MB private=57.1 MB vs baseline 46530535446 (8304157) 0.81 % / 137.3 MB / 50.6 MB private; before setup cpu=0.29% ws=168.7 MB private=67.4 MB (gate 180 MB). Single 60 s samples on a shared runner; physical PC not measured |
 | Visual quality | **not met** | 3 of 6 masters approved (hash-checked); face/body kits incomplete; no real desktop recordings reviewed by the owner |
-| Usability | **partly met** | Installed first-run wizard walked through by UI Automation on clean Windows CI installs (B48 v01–v03, 18/18 checks each, run 46680997618: guide, official links, fake key fails honestly offline and online, recovery text, permission tutorial, local fallback, consents off, settings persisted, no key in logs/diagnostics/report, key only to the provider host); a fresh-user walkthrough by a person and the real-key path: owner; CI UI accessibility check UIA windows=3 elements=143 findings=0; Narrator, multi-monitor and real DPI: owner |
+| Usability | **partly met** | Installed first-run wizard walked through by UI Automation on clean Windows CI installs (B48 v01–v03, 18/18 checks each, run 46680997618: guide, official links, fake key fails honestly offline and online, recovery text, permission tutorial, local fallback, consents off, settings persisted, no key in logs/diagnostics/report, key only to the provider host); a fresh-user walkthrough by a person and the real-key path: owner; CI UI accessibility check UIA windows=3 elements=151 findings=0; Narrator, multi-monitor and real DPI: owner |
 
 | Gate | Failing case(s) | Why | Class: (a) engineering now / (b) owner, hardware, live provider, art / (c) scripted-planner limit |
 |---|---|---|---|

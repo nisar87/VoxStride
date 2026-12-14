@@ -1,6 +1,6 @@
 # Security report
 
-Scope: the product code at `${harness.commit}`. Evidence is automated (fixtures, scripted provider, Windows CI). No external
+Scope: the product code at `${harness.commit}` (the external audit of 2026-12-14 and its fixes are later than this report; see CI run ${ci.primary.run}). Evidence is automated (fixtures, scripted provider, Windows CI). No external
 penetration test, no real-model adversarial run and no owner-PC test have been done.
 
 ## 1. Invariants (CLAUDE.md) and how they are enforced

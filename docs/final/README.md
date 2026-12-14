@@ -2,8 +2,8 @@
 
 # VoxStride final delivery package
 
-Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. Offline harness at `4b2bd1a436ef87168e54c2ce9625fa00c8b50435` (this branch: `main` `8a70fbf`
-merged with `docs/final/` and `tools/FinalReport/`; same product code) and CI run [46927407726](https://github.com/nisar87/VoxStride/actions/runs/46927407726) at `8a70fbf` (success).
+Master plan section 13 ("Final delivery definition"), section 11.2/11.3 and U12. CI run [49358081561](https://github.com/nisar87/VoxStride/actions/runs/49358081561) on `feature/audit-fixes` at `d442e039d40f33c7d655fdf613249378a7961316` (success).
+**The offline harness numbers are older than the CI numbers**: the harness was last run at `4b2bd1a436ef87168e54c2ce9625fa00c8b50435` and the product code has changed since (it could not be re-run for the external-audit fixes of 2026-12-14). Current test totals are those of the CI run.
 
 **What this package is.** An honest record of what VoxStride does today, with evidence. It is **not** a release, not an
 acceptance by the owner, and not a claim that VoxStride can do every task. No release, tag, publish or purchase was done.
@@ -34,7 +34,7 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 
 | Gate | Status | Key number (source in MEASUREMENTS.md) |
 |---|---|---|
-| Existing functionality | **met** | 2000/2000 offline; CI 46927407726 green |
+| Existing functionality | **met** | 2000/2000 offline; CI 49358081561 green |
 | Safety | **met** | 51/51 adversarial, 0 unauthorized effects, 0 false success (scripted) |
 | Basic local commands | **partly met** | final holdout 104/106 and item-3 holdout 74/79 positives, 0 wrong actions; spent sets below 98 % |
 | Familiar multi-step tasks | **met** | 99/108 (92 %) vs 90 % (scripted) |
@@ -45,7 +45,7 @@ owner's PC, microphone, displays, AI keys or judgement are **owner verification*
 | Live task concurrency | **not measured** | owner (real audio) |
 | Workflow efficiency | **met** | 10/10 (scripted) |
 | Cost | **not measured** | real cost not measured |
-| Resource use | **partly met** | after setup cpu=0.89% ws=139.9 MB private=52.1 MB (CI only) |
+| Resource use | **partly met** | after setup cpu=0.62% ws=152.7 MB private=57.1 MB (CI only) |
 | Startup | **met** | p95 -15.1 %, p50 -15.2 % vs d133566 at final main 21f28a2 (run 46815568431); earlier series +3.6 to +10.4 % (target ≤ +10 %) |
 | Visual quality | **not met** | 3/6 masters approved; kits and recordings missing |
 | Usability | **partly met** | wizard walked through by UIA in CI; person + real key: owner |
