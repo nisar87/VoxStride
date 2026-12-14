@@ -51,6 +51,16 @@ def main(argv):
 
     for p in problems:
         print("DRIFT: " + p)
+    if problems:
+        # The generated file, so it can be copied from the log where artifacts cannot be downloaded:
+        #   sed -n '/BEGIN INVENTORY/,/END INVENTORY/p' log | grep -v INVENTORY | base64 -d | gunzip > inventory.json
+        import base64, gzip
+        with open(argv[1], "rb") as f:
+            packed = base64.b64encode(gzip.compress(f.read(), mtime=0)).decode("ascii")
+        print("-----BEGIN INVENTORY-----")
+        for i in range(0, len(packed), 120):
+            print(packed[i:i + 120])
+        print("-----END INVENTORY-----")
     print(f"{generated.get('toolCount')} tools in the code; {len(problems)} difference(s) from the documents")
     return 1 if problems else 0
 
