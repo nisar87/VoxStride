@@ -24,6 +24,7 @@ it predates U8–U11, e.g. it still says "no workflows" and "no install/update")
 | Canvas strokes, clipboard/selected text, on-screen OCR, vision fusion, app capability catalog | not built | U3 record |
 | OCR of pictures and scanned PDF pages | Windows' built-in OCR, offline; 20 scanned pages per read; may contain errors (labelled); no Urdu in Windows OCR | handoff item 1 |
 | Teaching mode | not started | U8 record |
+| Live careful mode after file lists and window titles | lasts two turns, then changes are no longer asked first (web pages, documents and screen text keep it on for the whole live session) | external audit F-03, owner decision 2026-12-15 |
 | OpenAI realtime voice | implemented 2026-12-05 behind its own consent (`OpenAIRealtime.cs`, `LivePrivacy.cs`); not verified with a real key or microphone | owner verification |
 | JavaScript-only pages; automated web search | not read / no search API | U4 record |
 | Background tasks cannot fill/submit forms, download, hand off mail/calendar, clean up, uninstall, open Settings, change memory/workflows, open files | these stay in the conversation (by design) | `CAPABILITY_INVENTORY.md` |
