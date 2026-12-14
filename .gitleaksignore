@@ -1,0 +1,5 @@
+# Verified false positives only: one exact fingerprint per line (commit:file:rule:line). Never add paths or rules here.
+# 2026-11-30, owner-authorized: the generic-api-key rule matched the prose "billing/quota/budget" in the owner's
+# master plan (BYOK setup paragraph) in commit 8f3954d. No credential is present; the wording was changed in the next
+# commit. The commit is in pushed history, which is never rewritten, so its single finding is excluded by fingerprint.
+8f3954da569111fbddf662c700602b382daf14e4:docs/intelligence/MASTER_PLAN.md:generic-api-key:324
