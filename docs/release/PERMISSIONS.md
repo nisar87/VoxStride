@@ -35,8 +35,11 @@ Source of truth: `ToolBroker.DispatchCoreAsync` (`src/VoxStride.Core/Execution/T
 - Full control never answers these for the user: anything after untrusted content, payments, permanent deletion,
   shutdown/restart/sign-out/sleep, uninstalling an app and creating a routine (`FullControl.cs` `MayAutoApprove`).
 - Untrusted content (web pages, screen text, documents, chat, and page or video titles returned by browser tools) is
-  treated as data. After a run has read such content, every change in that run is asked first ("careful mode"). In live
-  conversation, careful mode stays on until the live session ends once such content was read.
+  treated as data. After a conversation run has read such content, a change that sends, submits, deletes, closes,
+  installs, types into an app the user didn't name, opens a web address the user didn't name or saves to memory is asked
+  first, once ("careful mode", `CarefulPolicy.cs`, owner decision 2026-12-15); every tool that changes something has a
+  rule there, and an unlisted one is asked. Background tasks ask before every change. In live conversation, careful mode
+  stays on until the live session ends once such content was read.
 
 ## Risk tiers and approval
 

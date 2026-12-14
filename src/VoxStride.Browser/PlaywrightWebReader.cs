@@ -63,6 +63,7 @@ public sealed class PlaywrightWebReader(HttpWebReader fetcher, string channel = 
             {
                 Channel = channel,
                 Headless = true,
+                ChromiumSandbox = true,   // no --no-sandbox (owner live test 2026-12-15): the reader renders untrusted pages
                 Args = ["--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--mute-audio", "--disable-background-networking"],
             }).ConfigureAwait(false);
             return _browser;

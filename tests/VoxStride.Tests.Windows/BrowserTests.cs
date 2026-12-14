@@ -132,6 +132,16 @@ public sealed class BrowserTests(ITestOutputHelper output) : IAsyncLifetime
     public Task InitializeAsync() => Task.CompletedTask;
     public async Task DisposeAsync() { await _browser.DisposeAsync(); _site.Dispose(); }
 
+    [Fact] // owner live test 2026-12-15, item 7: the automation window showed "unsupported command-line flag: --no-sandbox"
+    public async Task TheAutomationBrowserRunsWithItsSandbox()
+    {
+        await _browser.OpenForTestAsync(new Uri(_site.Base + "form"), CancellationToken.None);
+        var commandLine = await _browser.BrowserCommandLineAsync(CancellationToken.None);
+        output.WriteLine("E2E-WEB: browser command line: " + commandLine);
+        Assert.False(string.IsNullOrWhiteSpace(commandLine));
+        Assert.DoesNotContain("--no-sandbox", commandLine, StringComparison.OrdinalIgnoreCase);   // no flag, so no warning bar
+    }
+
     [Fact]
     public async Task ObserveFillSearchAndFlagSensitiveFields()
     {

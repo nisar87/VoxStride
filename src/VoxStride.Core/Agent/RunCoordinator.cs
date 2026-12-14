@@ -13,6 +13,8 @@ namespace VoxStride.Core.Agent;
 public sealed class RunOptions
 {
     public int MaxSteps { get; init; } = 30;
+    /// <summary>Is the user's own browser connected through the VoxStride extension? ("my Chrome" needs it)</summary>
+    public Func<bool>? UserBrowserConnected { get; init; }
     public TimeSpan MaxDuration { get; init; } = TimeSpan.FromMinutes(3);
     public long MaxTokensPerRun { get; init; } = 200_000;
     public TimeSpan WaitingNoticeInterval { get; init; } = TimeSpan.FromSeconds(2);
@@ -545,7 +547,7 @@ public sealed class RunCoordinator(
         conv.AddUserText(user.ToString());
         // P5 (owner correction 2026-12-02): what the whole assignment needs (format, number of files, items, folder,
         // browser), checked after every step and shown to the model with each tool result
-        var taskLedger = new TaskLedger(TaskRequirements.Extract(command.FinalizedTranscript));
+        var taskLedger = new TaskLedger(TaskRequirements.Extract(command.FinalizedTranscript)) { UserBrowserConnected = options.UserBrowserConnected };
         if (taskLedger.Requirements.Any) Log.Info("run", $"run {auth.RunId.ToString("N")[..8]} requirements: {taskLedger.Requirements.Describe()}");
         contextChars += user.Length;
         var owner = SafeOwner(command);

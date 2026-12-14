@@ -60,6 +60,9 @@ public sealed class WebSession(IWebAutomation dedicated, Func<IWebAutomation?>? 
     /// </summary>
     public IWebAutomation Current => !PreferDedicated && userBrowser?.Invoke() is { IsAvailable: true } b ? b : dedicated;
 
+    /// <summary>True when the user's own browser is connected through the extension and allowed (Use my browser).</summary>
+    public bool UserBrowserAvailable => userBrowser?.Invoke() is { IsAvailable: true };
+
     /// <summary>Set when the user named a browser that only the dedicated window can be (see <see cref="BrowserRequest"/>).</summary>
     public bool PreferDedicated { get; set; }
 

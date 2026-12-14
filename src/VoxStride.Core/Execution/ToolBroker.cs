@@ -66,6 +66,13 @@ public sealed class ToolBroker(
     /// reading untrusted content: careful mode)?</summary>
     public Func<RunAuthorization, string, bool, bool>? RequireConfirmation { get; init; }
 
+    /// <summary>
+    /// Careful mode only asks for actions that could do harm when untrusted text steered them (owner decision 2026-12-15,
+    /// <see cref="Policy.CarefulPolicy"/>). True: this careful-mode call goes ahead without the extra question (its own
+    /// approval card, if it has one, still applies). Null: every change in careful mode is asked (background tasks).
+    /// </summary>
+    public Func<RunAuthorization, ToolRequest, CancellationToken, ValueTask<bool>>? CarefulExempt { get; init; }
+
     /// <summary>Prefix for approval titles from this broker (e.g. "Background task: "), so the user knows who is asking.</summary>
     public string ApprovalTitlePrefix { get; init; } = "";
 
@@ -157,7 +164,12 @@ public sealed class ToolBroker(
             return await BlockAsync(request, auth, refusal.Code, refusal.Message, ct);
 
         // Local risk policy: Moderate/High mutating tools require manifest-bound approval unless a narrow standing rule covers it.
-        var careful = tool.Definition.Mutates && RequireConfirmation?.Invoke(auth, request.ToolName, true) == true;
+        var careful = tool.Definition.Mutates && (request.ConfirmFirst is not null || RequireConfirmation?.Invoke(auth, request.ToolName, true) == true);
+        if (careful && CarefulExempt is { } exempt && await exempt(auth, request, ct))
+        {
+            careful = false;
+            Log.Info("tool", $"{request.StepId} {request.ToolName} careful mode: not asked (harmless, or in the app/site the user named)");
+        }
         var needsApproval = validation.ApprovalNeeded is not null ||
                             (tool.Definition.Mutates && tool.Definition.Risk >= RiskTier.Moderate) || careful;
         if (needsApproval)
@@ -169,7 +181,7 @@ public sealed class ToolBroker(
                 var shown = Redact(request.Arguments, tool.Definition.ParametersSchema);
                 req = new ApprovalRequest(auth.RunId, request.ToolName, "task.confirm_after_untrusted",
                     RunAuthority.HashTranscript(request.ToolName + "\n" + request.Arguments.ToJsonString()),
-                    $"Allow: {tool.Definition.Description.Split('.')[0]}?", [shown, "Asked because content from the screen, a web page or files was read just before this step."], tool.Definition.Risk);
+                    request.ConfirmFirst ?? $"Allow: {tool.Definition.Description.Split('.')[0]}?", [shown, "Asked because content from the screen, a web page or files was read just before this step."], tool.Definition.Risk);
             }
             if (req is null) return await BlockAsync(request, auth, "approval_manifest_missing", "Tool did not produce an approval manifest.", ct);
             if (careful) req = req with { AfterUntrusted = true };   // Full control never auto-approves after untrusted content

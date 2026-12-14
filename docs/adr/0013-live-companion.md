@@ -85,3 +85,20 @@ before the question (F-04/F-05). Changes:
   and every save is shown as a caption (F-12).
 - Residual risk: within a clean turn, the model can still pick a reversible tool the user didn't intend. Every such
   action is reversible, journaled and shown. Irreversible ones always ask.
+
+## Addendum (2026-12-15, owner live test, not released)
+
+Owner's test of 04:08-04:16 on 15 December, Gemini Live:
+
+- **A task's words cover the whole task.** Gemini Live ends its turn after every tool call, so the model's next step
+  arrived as a turn without user words and was refused as read-only (84 refusals). The words that started a task now
+  authorize each later step of it until the model answers without a tool call, the user speaks again, outside context
+  arrives, or the session stops or reconnects (`LiveCompanion` `_taskSerial`). A model step with no task open is still
+  read-only.
+- **Careful mode asks only for harmful kinds of change, and once.** After untrusted content, only actions that send,
+  submit, delete, close, install, type into an app the user didn't name, open an address the user didn't name, or save to
+  memory (and schedules, workflows, background tasks) are confirmed (`CarefulPolicy`, `CarefulExemptions`). "Named" is
+  decided from the user's own words: those of the run, or those with which the user had the app opened or focused in the
+  last 10 minutes. The companion no longer asks on its own: it marks the call (`ToolRequest.ConfirmFirst`) and the broker
+  asks once, with the tool's own card when it has one. Background tasks are unchanged.
+

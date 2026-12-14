@@ -48,8 +48,17 @@ internal static class OpenWindows
                               || Norm(w.Title).Contains(n, StringComparison.Ordinal)).ToList();
     }
 
-    private static string Norm(string s) => new string(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray())
-        .Replace("microsoft", "", StringComparison.Ordinal).Replace("google", "", StringComparison.Ordinal);
+    /// <summary>
+    /// Letters, digits, "+" and "#" (owner live test 2026-12-15: dropping "+" made "Notepad++" equal "Notepad", so
+    /// "close Notepad" closed Notepad++ too). A trailing ".exe" goes: Windows 11 Notepad describes itself as "Notepad.exe".
+    /// </summary>
+    internal static string Norm(string s)
+    {
+        var t = s.Trim();
+        if (t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) t = t[..^4];
+        return new string(t.ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c is '+' or '#').ToArray())
+            .Replace("microsoft", "", StringComparison.Ordinal).Replace("google", "", StringComparison.Ordinal);
+    }
 
     public static string Names(IEnumerable<OpenAppWindow> ws) => string.Join(", ", ws.Select(w => w.AppName).Distinct(StringComparer.OrdinalIgnoreCase));
 }

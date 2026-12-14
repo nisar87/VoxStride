@@ -188,6 +188,27 @@ public sealed partial class UiSession(IUiAutomation ui, UserPermissions? permiss
     public static bool IsRunDialog(UiWindow w) =>
         w.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && (w.Title.Equals("Run", StringComparison.OrdinalIgnoreCase) || w.ClassName == "#32770");
 
+    /// <summary>Windows Calculator (its own process, or the Store app host whose title is "Calculator").</summary>
+    public static bool IsCalculator(UiWindow? w) =>
+        w is not null && (w.ProcessName.Equals("CalculatorApp", StringComparison.OrdinalIgnoreCase) || w.ProcessName.Equals("Calculator", StringComparison.OrdinalIgnoreCase)
+            || w.ProcessName.Equals("calc", StringComparison.OrdinalIgnoreCase)
+            || w.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) && w.Title.Trim().Equals("Calculator", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Calculator's keys: digits, operators, Clear and CE change only the number on its display (owner live test
+    /// 2026-12-15: "Clear" was treated as irreversible and needed a yes).</summary>
+    private static readonly HashSet<string> CalculatorKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "Plus", "Minus", "Multiply by", "Divide by", "Equals", "Percent", "Reciprocal", "Square", "Square root", "Cube", "Factorial",
+        "Positive negative", "Decimal separator", "Backspace", "Clear", "Clear entry", "CE", "C", "Open parenthesis", "Close parenthesis",
+        "Memory clear", "Memory recall", "Memory add", "Memory subtract", "Memory store",
+        "+", "-", "−", "×", "*", "÷", "/", "=", ".", ",", "%", "±", "x²", "√x", "1/x", "(", ")",
+    };
+
+    /// <summary><see cref="PressNeedsApproval(string, string)"/> knowing the window: Calculator's keys never need it.</summary>
+    public static bool PressNeedsApproval(string role, string name, UiWindow? window) =>
+        !(IsCalculator(window) && CalculatorKeys.Contains(name.Trim())) && PressNeedsApproval(role, name);
+
     /// <summary>A standard dialog (class #32770), e.g. a common Open/Save dialog, in any process.</summary>
     public static bool IsDialog(UiWindow w) => w.ClassName == "#32770";
 
@@ -269,6 +290,21 @@ public abstract class UiToolBase(UiSession session) : ToolBase
     }
 
     protected static string Label(UiElement e) => e.Name.Length > 0 ? $"\"{e.Name}\" ({e.Role})" : $"the {e.Role}";
+
+    /// <summary>
+    /// After a stale element: observes the window again and returns the one control that is the same as
+    /// <paramref name="seen"/> (role, name and automation id), or null when there is none or more than one. Only controls
+    /// with a name or an automation id are re-found; the new observation replaces this run's old one.
+    /// </summary>
+    protected async Task<UiElement?> RefindAsync(ToolContext ctx, string windowId, UiElement seen, CancellationToken ct)
+    {
+        if (seen.Name.Length == 0 && string.IsNullOrEmpty(seen.AutomationId)) return null;
+        var snap = await Session.Ui.ObserveAsync(Scope(ctx), windowId, null, 300, ct).ConfigureAwait(false);
+        if (snap is null) return null;
+        Session.Remember(Scope(ctx), snap);
+        var same = snap.Elements.Where(e => e.Role == seen.Role && e.Name == seen.Name && (e.AutomationId ?? "") == (seen.AutomationId ?? "") && e.Enabled).ToList();
+        return same.Count == 1 ? same[0] : null;
+    }
 }
 
 public sealed class ListWindowsTool(UiSession session) : UiToolBase(session)
@@ -362,7 +398,7 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
         var action = Str(args, "action", "invoke");
         if (!el!.Enabled) return ToolValidation.Invalid("element_disabled", $"{Label(el)} is disabled right now.");
         if (action != "focus" && !el.Actions.Contains(action)) return ToolValidation.Invalid("action_unsupported", $"{Label(el)} can't be {action}d. It supports: {string.Join(", ", el.Actions)}.");
-        if (action is "invoke" or "toggle" or "select" && UiSession.PressNeedsApproval(el.Role, el.Name))
+        if (action is "invoke" or "toggle" or "select" && UiSession.PressNeedsApproval(el.Role, el.Name, w))
             return ToolValidation.NeedsApproval(new ApprovalRequest(ctx.Auth.RunId, Definition.Name, "ui.irreversible_press",
                 OrganizationPlannerDigest(w.Id, el.Id, el.Name), $"Press {Label(el)} in {w.ProcessName}?",
                 [$"Window: {w.Title}", $"Control: {Label(el)}", "This may send, delete, buy or confirm something and might not be undoable."], RiskTier.Moderate));
@@ -385,6 +421,14 @@ public sealed class InvokeUiTool(UiSession session) : UiToolBase(session)
         var before = action == "invoke" ? await PressBaselineAsync(ctx, windowId, pressedObj as UiElement, ct) : null;
         ctx.EnsureCanWrite(ct);
         var r = await Session.Ui.InvokeAsync(Scope(ctx), windowId, Str(args, "elementId"), action, ct);
+        if (!r.Ok && r.Error == "element_stale" && pressedObj is UiElement seen && await RefindAsync(ctx, windowId, seen, ct) is { } again)
+        {
+            // owner live test 2026-12-15: the approval took 4 s and Calculator rebuilt its buttons, so "Clear" failed with
+            // element_stale after the yes. The SAME control (same window, role, name and automation id, exactly one) is
+            // pressed instead; anything less certain still fails and asks for a new observation.
+            Log.Info("ui", $"{Label(seen)} was rebuilt while waiting; pressing the same control again ({again.Id})");
+            r = await Session.Ui.InvokeAsync(Scope(ctx), windowId, again.Id, action, ct);
+        }
         if (!r.Ok) return ToolResult.Fail(r.Error ?? "invoke_failed", r.Message ?? "That didn't work.");
         var verified = r.Verified;
         var message = r.Message ?? "Pressed.";

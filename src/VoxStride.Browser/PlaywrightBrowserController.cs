@@ -48,6 +48,9 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         var options = new BrowserTypeLaunchPersistentContextOptions
         {
             Headless = false,
+            // Playwright adds --no-sandbox unless this is set, and the browser then shows "You are using an unsupported
+            // command-line flag: --no-sandbox" over every page (owner live test 2026-12-15). The sandbox is wanted anyway.
+            ChromiumSandbox = true,
             ViewportSize = ViewportSize.NoViewport,
             Args = ["--start-maximized", "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check"],
             AcceptDownloads = false,
@@ -58,6 +61,22 @@ public sealed class PlaywrightBrowserController : IBrowserController, IWebAutoma
         ctx.Close += (_, _) => { if (ReferenceEquals(_ctx, ctx)) _ctx = null; };
         Log.Info("browser", $"automation window started in {BrowserChoice.Display(browser)}");
         return ctx;
+    }
+
+    /// <summary>
+    /// Diagnostics: the command line the automation browser runs with (read from its own version page), or null when no
+    /// window is open. Used to check that no unsupported flag such as --no-sandbox is passed.
+    /// </summary>
+    public async Task<string?> BrowserCommandLineAsync(CancellationToken ct)
+    {
+        if (_ctx is not { } ctx) return null;
+        var page = await ctx.NewPageAsync().ConfigureAwait(false);
+        try
+        {
+            await page.GotoAsync((_channel == BrowserChoice.Edge ? "edge" : "chrome") + "://version").ConfigureAwait(false);
+            return await page.InnerTextAsync("#command_line").ConfigureAwait(false);
+        }
+        finally { await page.CloseAsync().ConfigureAwait(false); }
     }
 
     /// <summary>

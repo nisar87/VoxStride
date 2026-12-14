@@ -14,7 +14,8 @@
   - **Kept even in Full control:**
     - Only the user's own words authorize. A run without user words still gets read-only tools only. A question
       raised after untrusted content was read (careful mode: `ApprovalRequest.AfterUntrusted`,
-      `*.confirm_after_untrusted`) is still asked.
+      `*.confirm_after_untrusted`) is still asked. Since 2026-12-15 careful mode raises such a question only for the
+      kinds of change in `CarefulPolicy` (ADR-0013, addendum of that date).
     - Money: payments, purchases, orders, transfers, checkouts and subscriptions still need a spoken "yes" or a click.
     - Deletion goes to the Recycle Bin; permanent deletion is still asked.
     - Every OS effect still goes through `ToolBroker` (validation, journal, verification). Background tasks (no user

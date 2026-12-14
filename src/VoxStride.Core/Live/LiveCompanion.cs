@@ -119,6 +119,13 @@ public sealed class LiveCompanion : IAsyncDisposable
     private bool _untrustedInContext;         // content marked untrusted was read in this session: careful until the session ends (audit F-03)
     private int _searchedTurns;               // > 0: the model searched the web recently (results are untrusted, but the user usually asked for them)
     private RunAuthorization? _turnAuth;      // one authorization per live turn, shared by all its tool calls
+    // The task the user's words started (owner fix 2026-12-15, live test log): Gemini Live ends its own turn after every
+    // tool call, and the model's next step arrived as "(no user words heard)" = read-only, so 84 follow-up calls were
+    // refused. The words now cover the whole task until the model answers without calling a tool, the user speaks
+    // again, outside context arrives, or the session stops or reconnects. Never without user words to begin with.
+    private long _taskSerial = -1;            // the user turn whose words started the open task (-1: none)
+    private string _taskWords = "";
+    private int _modelTurnToolCalls;          // tool calls in the model turn now in progress
     private Guid _traceCommand;               // §17: the trace of the current live turn (its command id) and that turn's serial
     private long _traceSerial = -1;
     private long _turnAuthSerial = -1;
@@ -298,7 +305,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         }
         _cts = new CancellationTokenSource();
         _sessionId = Guid.NewGuid();
-        lock (_gate) { _untrustedInContext = false; _carefulTurns = 0; _searchedTurns = 0; }   // a new session starts with an empty context
+        lock (_gate) { _untrustedInContext = false; _carefulTurns = 0; _searchedTurns = 0; EndTask("session started"); }   // a new session starts with an empty context
         _reconnects = 0;
         _lastUserWords = _time.GetUtcNow(); // idle time counts from the start
         _loop = Task.Run(() => LoopAsync(_cts.Token));
@@ -369,6 +376,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         {
             _userTurnClosed = true;      // context starts a turn that has no user words
             _contextPending = true;      // until the model has finished answering it, no tool may run at all
+            EndTask("outside context arrived");
             if (!fromVoxStride || image is not null)
             {
                 _carefulTurns = Math.Max(_carefulTurns, _options.CarefulTurns); // its text may try to steer later turns
@@ -494,7 +502,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         _speechActive = false;
         RaiseAudioPath();
         _speaker.Clear();
-        lock (_gate) { foreach (var c in _runningTools.Values) c.Cancel(); _runningTools.Clear(); if (_turnAuth is { } ta) { _authority.Revoke(ta.RunId); _approval?.Forget(ta.RunId); _turnAuth = null; } }
+        lock (_gate) { EndTask("session stopped"); foreach (var c in _runningTools.Values) c.Cancel(); _runningTools.Clear(); if (_turnAuth is { } ta) { _authority.Revoke(ta.RunId); _approval?.Forget(ta.RunId); _turnAuth = null; } }
         _approval?.AnswerByVoice(false);
         var t = _transport; _transport = null;
         if (t is not null) { try { await t.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Log.Debug("live", "transport dispose: " + ex.Message); } }
@@ -551,6 +559,7 @@ public sealed class LiveCompanion : IAsyncDisposable
     private async Task ReconnectAsync(string why)
     {
         CommitTurnUsage("connection closed");
+        lock (_gate) EndTask("reconnecting");   // a reconnect never carries the user's words over
         if (_cts is null || _cts.IsCancellationRequested) return;
         var ct = _cts.Token;
         var expected = ExpectedClose(why);
@@ -789,6 +798,10 @@ public sealed class LiveCompanion : IAsyncDisposable
                 }
                 FinishAssistantCaption();
                 bool toolsRunning; lock (_gate) toolsRunning = _runningTools.Count > 0;
+                {
+                    var calledTools = Interlocked.Exchange(ref _modelTurnToolCalls, 0) > 0;
+                    if (!calledTools && !toolsRunning) lock (_gate) EndTask("the model answered without a tool");
+                }
                 if (!toolsRunning) ReportUnfinishedTask();
                 FinishTurnTiming();
                 _broker.Priority?.EndTurn();          // U9: background tasks needn't wait out the grace once the reply is done
@@ -812,7 +825,9 @@ public sealed class LiveCompanion : IAsyncDisposable
                 // must never turn a call caused by chat or a screen update into an authorized one.
                 TurnSnapshot snap;
                 lock (_gate) snap = new TurnSnapshot(_turnSerial, _contextPending, _userTurnClosed,
-                    _speechActive || _time.GetUtcNow() - _lastSpeech < _options.Hangover + _options.TranscriptGrace);
+                    _speechActive || _time.GetUtcNow() - _lastSpeech < _options.Hangover + _options.TranscriptGrace,
+                    _taskSerial == _turnSerial && !_contextPending ? _taskWords : "");
+                Interlocked.Increment(ref _modelTurnToolCalls);
                 Interlocked.CompareExchange(ref _tFirstTool, System.Diagnostics.Stopwatch.GetTimestamp(), 0);
                 Interlocked.Add(ref _turnToolCalls, tc.Calls.Count);
                 _ = Task.Run(() => RunToolsAsync(tc.Calls, snap, ct), ct);
@@ -1000,7 +1015,16 @@ public sealed class LiveCompanion : IAsyncDisposable
 
     // ---------------- tools ----------------
 
-    private readonly record struct TurnSnapshot(long Serial, bool ContextPending, bool Closed, bool UserSpeaking);
+    /// <param name="TaskWords">The words of the task still open when the call arrived ("" if none).</param>
+    private readonly record struct TurnSnapshot(long Serial, bool ContextPending, bool Closed, bool UserSpeaking, string TaskWords = "");
+
+    /// <summary>Ends the open task (caller holds _gate): its words no longer authorize changes.</summary>
+    private void EndTask(string why)
+    {
+        if (_taskSerial < 0) return;
+        Log.Debug("live", $"task of turn {_taskSerial} ended: {why}");
+        _taskSerial = -1; _taskWords = "";
+    }
 
     /// <summary>Starts a new user turn (caller holds _gate).</summary>
     private void StartUserTurn()
@@ -1008,6 +1032,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         _userTurn.Clear();
         _userTurnClosed = false;
         _contextPending = false;
+        EndTask("the user spoke again");
         _turnSerial++;
         if (_carefulTurns > 0) _carefulTurns--;
         if (_searchedTurns > 0) _searchedTurns--;
@@ -1044,6 +1069,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         else
         {
             var (serial, words) = await WordsForAsync(snap, ct).ConfigureAwait(false);
+            if (words.Length > 0) lock (_gate) if (serial >= _turnSerial) { _taskSerial = serial; _taskWords = words; }   // the task these words started
             var auth = TurnAuthorization(serial, words);
             var ledger = LedgerFor(serial, words);
             foreach (var call in calls)
@@ -1080,7 +1106,13 @@ public sealed class LiveCompanion : IAsyncDisposable
     /// </summary>
     private async Task<(long Serial, string Words)> WordsForAsync(TurnSnapshot snap, CancellationToken ct)
     {
-        if (snap.Closed && !snap.UserSpeaking) return (snap.Serial, ""); // the model acted on its own
+        // the model's next step of the task the user asked for (Gemini closes its turn after each tool call), or, with no
+        // open task, the model acting on its own: no words, read-only
+        if (snap.Closed && !snap.UserSpeaking)
+        {
+            if (snap.TaskWords.Length > 0) Log.Info("live", $"turn {snap.Serial}: next step of the user's task, still authorized by their words");
+            return (snap.Serial, snap.TaskWords);
+        }
         var deadline = _time.GetUtcNow() + _options.TranscriptGrace;
         while (true)
         {
@@ -1089,6 +1121,9 @@ public sealed class LiveCompanion : IAsyncDisposable
                 var sameTurn = _turnSerial == snap.Serial;
                 var usable = snap.Closed ? _turnSerial == snap.Serial + 1 : sameTurn; // closed: exactly the next turn
                 if (usable && !_userTurnClosed && _userTurn.Length > 0) return (_turnSerial, _userTurn.ToString().Trim());
+                // the call arrived while the user's turn was open: it is that turn's, even if the turn has closed since
+                // (Gemini sends turnComplete right behind the tool call)
+                if (!snap.Closed && sameTurn && _userTurnClosed && _userTurn.Length > 0) return (_turnSerial, _userTurn.ToString().Trim());
                 if (!snap.Closed && !sameTurn) return (snap.Serial, "");
             }
             if (_time.GetUtcNow() >= deadline) return (snap.Serial, "");
@@ -1142,6 +1177,9 @@ public sealed class LiveCompanion : IAsyncDisposable
 
     // ---------------- task-level requirements (owner correction 2026-12-02, P2/P5) ----------------
 
+    /// <summary>Is the user's own browser connected through the VoxStride extension? ("my Chrome" needs it)</summary>
+    public Func<bool>? UserBrowserConnected { get; init; }
+
     private TaskLedger? _ledger;
     private long _ledgerSerial = -1;
     private bool _ledgerReported;
@@ -1153,7 +1191,7 @@ public sealed class LiveCompanion : IAsyncDisposable
         lock (_gate)
         {
             var req = TaskRequirements.Extract(words);
-            if (_ledger is null || _ledgerSerial != serial) { _ledger = new TaskLedger(req); _ledgerSerial = serial; _ledgerReported = false; }
+            if (_ledger is null || _ledgerSerial != serial) { _ledger = new TaskLedger(req) { UserBrowserConnected = UserBrowserConnected }; _ledgerSerial = serial; _ledgerReported = false; }
             else _ledger.Update(req);
             if (req.Any) Log.Info("live", $"turn {serial} requirements: {req.Describe()}");
             return _ledger;
@@ -1192,23 +1230,15 @@ public sealed class LiveCompanion : IAsyncDisposable
 
             bool careful;
             lock (_gate) careful = _untrustedInContext || _carefulTurns > 0 || _searchedTurns > 0 && !ContainedChange(call.Name);
-            if (mutates && careful && tool.Definition.Risk >= RiskTier.Moderate)
+            string? confirmFirst = null;
+            if (mutates && careful)
             {
-                // Moderate and higher tools already produce an exact approval card (the list of files, the button…).
-                // In careful mode that card is always asked, never auto-approved, so the user hears one precise question.
-                if (_approval is null) return (Error("needs_confirmation", "I read something untrusted just now, so I need the user to confirm this change; there is no way to ask here."), null);
-                _approval.MarkCareful(auth.RunId);
-            }
-            else if (mutates && careful)
-            {
-                // Something untrusted (screen, web page, file names, chat) was read recently and could be steering the
-                // model, so a change is confirmed with the user first (audit F-02, F-03).
-                if (_approval is null) return (Error("needs_confirmation", "I read something untrusted just now, so I need the user to confirm this change; there is no way to ask here."), null);
-                var title = Confirmation(call);
-                var digest = RunAuthority.HashTranscript(call.Name + call.Args.ToJsonString());
-                Log.Info("live", $"careful mode: confirming {call.Name} with the user");
-                var ok = await _approval.AskAsync(new ApprovalRequest(auth.RunId, call.Name, "live.confirm_after_untrusted", digest, title, [], tool.Definition.Risk), ct).ConfigureAwait(false);
-                if (ok is null) return (Error("approval_declined", "The user said no (or didn't answer). Nothing was changed."), null);
+                // Something untrusted (screen, web page, file names, chat) was read and could be steering the model. The
+                // broker decides (owner decision 2026-12-15): a harmless step, or one in the app or site the user named,
+                // goes ahead; anything that sends, deletes, closes, installs, types elsewhere, opens an unnamed address or
+                // saves to memory is asked ONCE, with the tool's own card when it has one, else with this question.
+                confirmFirst = Confirmation(call);
+                Log.Info("live", $"careful mode: {call.Name} goes to the broker for a single confirmation if it needs one");
             }
 
             var callArgs = call.Args;
@@ -1222,7 +1252,7 @@ public sealed class LiveCompanion : IAsyncDisposable
                     return (Error(refusal.ErrorCode!, refusal.Message!), null);
                 }
             }
-            var r = await _broker.DispatchAsync(new ToolRequest(auth.RunId, step, $"{auth.RunId:N}-{call.Id}-{call.Name}", 1, call.Name, callArgs, call.Id), auth, ct).ConfigureAwait(false);
+            var r = await _broker.DispatchAsync(new ToolRequest(auth.RunId, step, $"{auth.RunId:N}-{call.Id}-{call.Name}", 1, call.Name, callArgs, call.Id, confirmFirst), auth, ct).ConfigureAwait(false);
             ToolFinished?.Invoke(call.Name, r.Outcome == ToolOutcome.Success && (r.Verified || !mutates), mutates); // only a verified change counts as done
             if (mutates)
             {

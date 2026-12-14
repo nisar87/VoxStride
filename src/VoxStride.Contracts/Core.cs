@@ -112,7 +112,10 @@ public sealed record ToolRequest(
     int SchemaVersion,
     string ToolName,
     JsonObject Arguments,
-    string? ProviderCallId = null);
+    string? ProviderCallId = null,
+    // Set by the live companion in careful mode: confirm this change first, asking with this text when the tool has no
+    // approval card of its own (the broker asks ONCE: the tool's own card when it has one). Null: no such request.
+    string? ConfirmFirst = null);
 
 public sealed record ToolResult(
     ToolOutcome Outcome,

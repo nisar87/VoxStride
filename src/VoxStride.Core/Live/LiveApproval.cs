@@ -86,7 +86,7 @@ public sealed class LiveApproval(IUserApproval inner, TimeProvider time) : IUser
         }
         if (!_liveRuns.ContainsKey(request.RunId)) return await inner.RequestAsync(request, ct).ConfigureAwait(false);
 
-        if (AutoInLive.Contains(request.Operation) && !_carefulRuns.ContainsKey(request.RunId))
+        if (AutoInLive.Contains(request.Operation) && !request.AfterUntrusted && !_carefulRuns.ContainsKey(request.RunId))
         {
             Log.Info("approval", $"live auto-approved {request.Operation} for run {request.RunId.ToString("N")[..8]} (reversible; asked for by the user)");
             return new Approval(Guid.NewGuid(), request.RunId, request.ManifestDigest, request.Operation, time.GetUtcNow().AddMinutes(5), "live-request:" + request.Operation);

@@ -103,7 +103,7 @@ public sealed class BrowserOpenUrlTool(IBrowserController browser, VoxStride.Cor
             var r = await target.NavigateAsync(null, new Uri(Str(args, "url")), ct);
             if (!r.Ok) return ToolResult.Fail(r.Error ?? "navigate_failed", r.Message ?? "Your browser didn't open it.");
             ctx.Items["page"] = new PageState(r.Url ?? Str(args, "url"), r.Title ?? "");
-            return ToolResult.Ok(new JsonObject { ["url"] = r.Url, ["browser"] = target.Name }, "I've opened it in your browser.", false);
+            return ToolResult.Ok(new JsonObject { ["url"] = r.Url, ["browser"] = BrowserRequest.Actual(web, selector) }, "I've opened it in your browser.", false);
         }
         var page = await browser.OpenUrlAsync(new Uri(Str(args, "url")), ct);
         ctx.Items["page"] = page;

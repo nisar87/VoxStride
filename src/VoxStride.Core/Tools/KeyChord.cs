@@ -124,13 +124,15 @@ public static class KeyPolicy
             return new("That goes to the browser's address bar (or clears its data). Ask me to open the page and I'll use the browser tools.", null);
         if (explorerLike && k.Shift && k.Key == "delete") return new("Shift+Delete deletes files permanently, so I don't press it. I can move files to the Recycle Bin instead.", null);
 
+        // Calculator: Enter is "=", Delete is CE, Escape is C; they change only the number shown (owner live test 2026-12-15)
+        if (UiSession.IsCalculator(w) && !k.HasModifier && k.Key is "enter" or "delete" or "escape" or "backspace") return KeyDecision.Allow;
         // may be irreversible: the user confirms
         if (k.Key == "delete" || (proc.Equals("explorer", StringComparison.OrdinalIgnoreCase) && k.Ctrl && k.Key == "d"))
             return new(null, "This deletes something (a file, a message, a photo or text), and it might not be undoable.");
         if (k.Key == "enter") return new(null, "Pressing Enter may send, submit or run something.");
         if (k.Alt && !k.Ctrl && LetterOrDigit(k.Key)) return new(null, "Alt with a letter presses a button or menu of this window (for example Send or Yes); I can't tell which.");
         if (k.Key == "space" && el is null) return new(null, "Space presses whatever control has the focus, and I can't tell which one that is.");
-        if (k.Key == "space" && (UiSession.PressNeedsApproval(el!.Role, el.Name) || UiSession.IsIrreversibleName(el.Name)))
+        if (k.Key == "space" && (UiSession.PressNeedsApproval(el!.Role, el.Name, w) || UiSession.IsIrreversibleName(el.Name)))
             return new(null, $"Space presses \"{el.Name}\", which may send, delete, buy or confirm something.");
         if ((k.Alt && k.Key == "f4") || (k.Ctrl && k.Key is "w" or "f4" or "q")) return new(null, "This closes a window or the app; unsaved work could be lost.");
         return KeyDecision.Allow;

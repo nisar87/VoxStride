@@ -321,10 +321,15 @@ public sealed class AppHost : IAsyncDisposable
         // the conversation waits at most 3 s for the desktop (a background task may be typing); then it says so instead of stalling
         // U11-A F-2: classic runs get careful mode too (a change after reading untrusted content is confirmed with a card)
         var classicCareful = new ConversationCarefulMode(Authority, time);
+        var carefulExempt = new VoxStride.Core.Policy.CarefulExemptions(Authority,
+            async (id, ct) => await Ui.Ui.GetWindowAsync(id, ct).ConfigureAwait(false) is { } w ? (w.ProcessName, w.Title) : ((string, string)?)null, time);
         Broker = new ToolBroker(Registry, Authority, Store, LiveApprovals, Rules, Events, time)
         { Locks = DesktopLocks, LockWaitTimeout = TimeSpan.FromSeconds(3), Priority = DesktopPriority, RequireConfirmation = classicCareful.RequiresConfirmation,
+          // owner decision 2026-12-15: careful mode asks only for harmful kinds of change (CarefulPolicy); tasks still ask for all
+          CarefulExempt = carefulExempt.IsHarmlessAsync,
           AppGrants = new AppStepGrants(time) };   // §9/§10: the user's explicit "allow more in this app" (conversation only, never tasks)
         Broker.Completed += classicCareful.OnStepCompleted;
+        Broker.Completed += carefulExempt.OnStepCompleted;   // apps the user had opened or focused by name
         FullControl = new VoxStride.Core.Policy.FullControl(time, Path.Combine(vxData, "full-control-log.jsonl"));
         LiveApprovals.FullControl = FullControl;
         LiveApprovals.WordsOf = id => Authority.CommandOf(id)?.FinalizedTranscript;
@@ -354,7 +359,7 @@ public sealed class AppHost : IAsyncDisposable
         }
 
         Runs = new RunCoordinator(new IntentRouter(Apps), Registry, Broker, Authority, Providers, Events, Speech, Store,
-            new RunOptions { MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults,
+            new RunOptions { UserBrowserConnected = () => Web.UserBrowserAvailable, MaxSteps = settings.MaxSteps, MaxDuration = TimeSpan.FromSeconds(settings.MaxRunSeconds), MaxTokensPerRun = settings.MaxTokensPerRun, SpeakResults = settings.SpeakResults,
                 ToolSelection = toolSelection, Usage = Usage, UsageSession = "classic", ProviderHealth = ProviderHealth,
                 Persona = () => ActiveCharacter.Persona(Settings) is not null ? Settings.CompanionPersonality ?? ActiveCharacter.Personality(Settings) : null, OpenTask = () => Tasks?.All().Any(t => t.State is TaskState.Running or TaskState.Queued or TaskState.Paused or TaskState.NeedsAttention) == true }, time);
 
@@ -572,7 +577,8 @@ public sealed class AppHost : IAsyncDisposable
             MayStreamAudio = () => VoxStride.Core.Ux.LivePrivacy.MayStream(Settings.LiveAudioConsentVersion),
         };
         Log.Info("live", $"companion configured voice={options.Voice} halfDuplex={options.HalfDuplex} tools={Registry.Definitions.Count} memoryFacts={Memory.All().Count}");
-        return new LiveCompanion(() => new GeminiLiveTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System);
+        return new LiveCompanion(() => new GeminiLiveTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System)
+        { UserBrowserConnected = () => Web.UserBrowserAvailable };
     }
 
     /// <summary>
@@ -611,7 +617,8 @@ public sealed class AppHost : IAsyncDisposable
             MayStreamAudio = () => VoxStride.Core.Ux.LivePrivacy.MayStream(VoxStride.Core.Ux.LiveService.OpenAI, Settings.LiveAudioConsentVersionOpenAI),
         };
         Log.Info("live", $"companion configured (OpenAI Realtime) voice={options.Voice} halfDuplex={options.HalfDuplex} tools={Registry.Definitions.Count} memoryFacts={Memory.All().Count}");
-        return new LiveCompanion(() => new OpenAIRealtimeTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System);
+        return new LiveCompanion(() => new OpenAIRealtimeTransport(key), Microphone, speaker, Registry, Broker, Authority, LiveApprovals, Speech, options, TimeProvider.System)
+        { UserBrowserConnected = () => Web.UserBrowserAvailable };
     }
 
     public sealed record SpeechTestResult(string Engine, string Device, long Buffers, double Peak, string Heard, IReadOnlyList<string> Problems);

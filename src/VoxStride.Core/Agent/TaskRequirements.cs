@@ -24,8 +24,15 @@ public sealed record TaskRequirements(
 {
     public static readonly TaskRequirements None = new([], null, 0, false, [], null, null);
 
+    /// <summary>
+    /// The user means their own browser that is already open ("my Chrome", "my existing Chrome", "my browser", "the tab
+    /// where it says…"): page steps go to it through the VoxStride extension, never to a new VoxStride window (owner fix
+    /// 2026-12-15: "open my Chrome LinkedIn tab" started a separate, signed-out Chrome).
+    /// </summary>
+    public bool OwnBrowser { get; init; }
+
     /// <summary>True when anything checkable was asked (a format, a number, separate items, a browser or a folder).</summary>
-    public bool Any => Formats.Count > 0 || Count is not null || MinCount > 1 || Separate || Browser is not null || Folder is not null;
+    public bool Any => Formats.Count > 0 || Count is not null || MinCount > 1 || Separate || Browser is not null || Folder is not null || OwnBrowser;
 
     /// <summary>How many deliverables the request needs at least (0 when no number follows from it).</summary>
     public int Needed => Count ?? (Separate && Items.Count >= 2 ? Items.Count : MinCount);
@@ -40,7 +47,8 @@ public sealed record TaskRequirements(
         if (Separate && Items.Count >= 2) parts.Add("one for each of: " + string.Join(", ", Items));
         else if (Separate) parts.Add("each with its own content");
         if (Folder is not null) parts.Add("saved in " + Folder);
-        if (Browser is not null) parts.Add("using " + BrowserName(Browser));
+        if (Browser is not null) parts.Add("using " + (OwnBrowser ? "your own " : "") + BrowserName(Browser));
+        else if (OwnBrowser) parts.Add("in your own browser");
         return string.Join("; ", parts);
     }
 
@@ -67,6 +75,11 @@ public sealed record TaskRequirements(
 
     /// <summary>A format named as the output without a creation verb: "as a PDF", "in Excel", "PDF mein".</summary>
     private static readonly Regex FormatAsOutput = new(@"\b(?:as|in|into|to)\s+(?:an?\s+)?(?:pdf|word|docx|excel|xlsx|csv|powerpoint|pptx|spreadsheet|text\s+file|png|jpe?g|bmp|bitmap)\b|\b(?:pdf|word|excel)\s+(?:mein|main|me)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex OwnBrowserPattern = new(
+        @"\b(?:my|mera|meri|mere|existing|already\s+open(?:ed)?)\s+(?:own\s+|existing\s+)?(?:google\s+chrome|chrome|microsoft\s+edge|edge|browser|brave|opera|vivaldi)\b" +
+        @"|\b(?:the|that|my|existing|already\s+open(?:ed)?)\s+tabs?\s+(?:where|that|which|with|called|named|titled|of|for)\b|\b(?:existing|already\s+open(?:ed)?|my)\s+tabs?\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex BrowserPattern = new(@"\b(?<b>google\s+chrome|chrome|microsoft\s+edge|edge|firefox|brave|opera)\b|(?<u>کروم)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex FolderPattern = new(@"\b(?:on|to|in|into|inside|par|mein|main)\s+(?:my\s+|the\s+)?(?<f>desktop|documents|downloads|pictures|music|videos)\b(?!\s+(?:app|application))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -125,8 +138,9 @@ public sealed record TaskRequirements(
                 var x => x,
             };
         var folder = creating && FolderPattern.Match(w) is { Success: true } fm ? char.ToUpperInvariant(fm.Groups["f"].Value[0]) + fm.Groups["f"].Value[1..].ToLowerInvariant() : null;
-        if (formats.Count == 0 && count is null && min < 2 && !separate && browser is null && folder is null) return None;
-        return new TaskRequirements(formats, count, min, separate, separate ? items : [], browser, folder);
+        var own = OwnBrowserPattern.IsMatch(w);
+        if (formats.Count == 0 && count is null && min < 2 && !separate && browser is null && folder is null && !own) return None;
+        return new TaskRequirements(formats, count, min, separate, separate ? items : [], browser, folder) { OwnBrowser = own };
     }
 
     private static int? Number(string s) => int.TryParse(s, out var n) ? n : s.ToLowerInvariant() switch
@@ -207,6 +221,13 @@ public sealed class TaskLedger(TaskRequirements requirements)
     public TaskRequirements Requirements { get; private set; } = requirements;
     public int Steps => _steps;
 
+    /// <summary>Is the user's own browser connected through the extension? (null: not known here; the tools decide)</summary>
+    public Func<bool>? UserBrowserConnected { get; init; }
+
+    /// <summary>Page tools that work in whatever browser is current and take no "browser" argument.</summary>
+    private static readonly HashSet<string> CurrentPageTools = new(StringComparer.Ordinal)
+    { "browser_observe", "browser_click", "browser_fill", "browser_fill_form", "browser_submit_form", "browser_back" };
+
     /// <summary>More words of the same turn arrived: requirements are read again from the fuller words.</summary>
     public void Update(TaskRequirements fuller) { if (fuller.Any) Requirements = fuller; }
 
@@ -243,6 +264,30 @@ public sealed class TaskLedger(TaskRequirements requirements)
         if (_failures.TryGetValue(sig, out var n) && n >= 2)
         {
             refusal = ToolResult.Fail("repeated_failure", "This exact step already failed twice with the same input. Don't repeat it: try a different way, or tell the user what didn't work.");
+            return args;
+        }
+        if (Requirements.OwnBrowser)
+        {
+            // the user's own, already-open browser: through the extension or not at all
+            if (UserBrowserConnected?.Invoke() == false && (CurrentPageTools.Contains(def.Name) || def.ParametersSchema["properties"]?["browser"] is not null))
+            {
+                refusal = ToolResult.Fail("extension_not_connected", Tools.BrowserChoice.ConnectExtensionHelp);
+                return args;
+            }
+            if (def.ParametersSchema["properties"]?["browser"] is not null)
+            {
+                var named = args["browser"] is JsonValue nv && nv.TryGetValue<string>(out var nb) ? Tools.BrowserChoice.Normalize(nb) : null;
+                if (named is not null && named != Tools.BrowserChoice.Mine && Requirements.Browser is { } said && named != said)
+                {
+                    refusal = ToolResult.Fail("wrong_browser", $"The user asked for their own {TaskRequirements.BrowserName(said)}, not {TaskRequirements.BrowserName(named)}. Use browser 'mine'.");
+                    return args;
+                }
+                if (named == Tools.BrowserChoice.Mine) return args;
+                var mine = (JsonObject)args.DeepClone();
+                mine["browser"] = Tools.BrowserChoice.Mine;
+                Log.Info("run", $"{def.Name}: the user's own browser applied (they said 'my …' or named an open tab)");
+                return mine;
+            }
             return args;
         }
         if (Requirements.Browser is not { } want || def.ParametersSchema["properties"]?["browser"] is null) return args;

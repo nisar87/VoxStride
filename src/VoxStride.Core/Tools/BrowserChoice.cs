@@ -13,8 +13,21 @@ public static class BrowserChoice
 {
     public const string Edge = "msedge", Chrome = "chrome", Brave = "brave", Vivaldi = "vivaldi", Opera = "opera", Firefox = "firefox";
 
+    /// <summary>The user's own, already-open browser through the VoxStride extension ("my Chrome", "the tab where…"),
+    /// never a separate VoxStride window (owner fix 2026-12-15).</summary>
+    public const string Mine = "mine";
+
+    /// <summary>What to tell the user when they asked for their own browser and the extension isn't connected.</summary>
+    public const string ConnectExtensionHelp =
+        "The user asked for their own browser, but the VoxStride browser extension isn't connected, so I did NOT open a separate browser window. " +
+        "Tell the user, in short: in VoxStride open Settings › Browser and click Show extension folder; in Chrome go to chrome://extensions " +
+        "(Edge: edge://extensions), turn on Developer mode, click Load unpacked and pick that folder; then tick Use my browser in Settings › Browser " +
+        "(the VoxStride icon in the toolbar turns green when connected) and click the icon › Allow on this site. If it is already installed, check it is " +
+        "turned on and Use my browser is ticked. To switch to a tab that is already open, VoxStride can bring the browser window to the front and pick " +
+        "the tab in its tab strip (apps_focus_window, ui_observe, ui_select_option); that works without the extension.";
+
     /// <summary>The values the tools' "browser" parameter accepts.</summary>
-    public static readonly string[] Names = ["chrome", "edge", "brave", "vivaldi", "opera", "firefox"];
+    public static readonly string[] Names = ["chrome", "edge", "brave", "vivaldi", "opera", "firefox", "mine"];
 
     /// <summary>A stable id for what the user or the model said, or null when it isn't a browser name.</summary>
     public static string? Normalize(string? name)
@@ -28,18 +41,19 @@ public static class BrowserChoice
             "vivaldi" or "vivaldi.exe" => Vivaldi,
             "opera" or "opera.exe" => Opera,
             "firefox" or "firefox.exe" => Firefox,
+            "mine" or "my browser" or "my own browser" => Mine,
             _ => null,
         };
     }
 
     public static string Display(string id) => id switch
     {
-        Chrome => "Google Chrome", Edge => "Microsoft Edge", Brave => "Brave", Vivaldi => "Vivaldi", Opera => "Opera", Firefox => "Firefox", _ => id,
+        Chrome => "Google Chrome", Edge => "Microsoft Edge", Brave => "Brave", Vivaldi => "Vivaldi", Opera => "Opera", Firefox => "Firefox", Mine => "your own browser", _ => id,
     };
 
     /// <summary>The optional "browser" parameter of the tools that open pages.</summary>
     public static JsonObject Parameter() =>
-        Schema.Str("The browser to use when the user named one (chrome, edge, brave, vivaldi, opera, firefox). Leave out otherwise: the browser already in use stays.", null, 10, Names);
+        Schema.Str("The browser to use when the user named one (chrome, edge, brave, vivaldi, opera, firefox). 'mine' when they mean their own browser that is already open (\"my Chrome\", \"my browser\", a tab they have open): it is used through the VoxStride extension, never a new window. Leave out otherwise: the browser already in use stays.", null, 10, Names);
 }
 
 /// <summary>Switches the automated browser. Implemented by the Playwright controller (Windows).</summary>
@@ -69,6 +83,16 @@ public static class BrowserRequest
         if (args["browser"] is not JsonValue v || !v.TryGetValue<string>(out var raw) || raw.Length == 0) return null;
         var want = BrowserChoice.Normalize(raw);
         if (want is null) return ToolResult.Fail("browser_unknown", $"I don't know a browser called \"{raw}\".");
+        if (want == BrowserChoice.Mine)
+        {
+            // the user's own browser: only through the extension, never by starting VoxStride's own window
+            if (web is null)
+                return ToolResult.Fail("not_in_your_browser", "This can only run in VoxStride's own browser window, not in the user's own browser, so I didn't start it. " +
+                    "To open something in their browser use browser_open_url with browser 'mine' (for YouTube: https://www.youtube.com/results?search_query=…), or ask the user whether VoxStride's own window is fine.");
+            if (web.UserBrowserAvailable) { web.PreferDedicated = false; return null; }
+            Log.Info("tool", "the user's own browser was asked for, but the extension isn't connected");
+            return ToolResult.Fail("extension_not_connected", BrowserChoice.ConnectExtensionHelp);
+        }
         // the user's own browser through the extension, when it is that browser
         if (web?.UserBrowserName is { } ext && BrowserChoice.Normalize(ext) == want) { web.PreferDedicated = false; return null; }
         if (selector is null)
@@ -86,13 +110,15 @@ public static class BrowserRequest
 
     /// <summary>The "browser" field every page-opening result carries: what actually ran (checked against the request).</summary>
     public static string? Actual(WebSession? web, IBrowserSelector? selector) =>
-        web?.Current is { } c && c is not IBrowserSelector && web.UserBrowserName is { } ext ? BrowserChoice.Normalize(ext) ?? ext : selector?.ActiveBrowser;
+        web?.Current is { } c && c is not IBrowserSelector ? (web.UserBrowserName is { } ext ? BrowserChoice.Normalize(ext) ?? ext : BrowserChoice.Mine) : selector?.ActiveBrowser;
 
     /// <summary>Did the step run in the browser that was asked for? (independent check after the action)</summary>
     public static ToolVerification? Check(JsonObject args, ToolResult result)
     {
         if (args["browser"] is not JsonValue v || !v.TryGetValue<string>(out var raw) || BrowserChoice.Normalize(raw) is not { } want) return null;
         var got = result.ObservedState?["browser"]?.GetValue<string>();
+        if (want == BrowserChoice.Mine)
+            return got == BrowserChoice.Mine ? null : new ToolVerification(false, ToolOutcome.Failure, "It ran in VoxStride's own browser window, not in the user's own browser.");
         return got == want ? null : new ToolVerification(false, ToolOutcome.Failure, $"It ran in {BrowserChoice.Display(got ?? "an unknown browser")}, not {BrowserChoice.Display(want)}.");
     }
 }
