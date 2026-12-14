@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using VoxStride.Contracts;
 using VoxStride.Core.Agent;
 using VoxStride.Core.Execution;
+using VoxStride.Core.Json;
 using VoxStride.Core.Policy;
 using VoxStride.Core.Tools;
 using Xunit;
