@@ -127,19 +127,47 @@ public partial class MainWindow
 
     // ---------- Companion Studio ----------
 
-    private void ShowStudio()
+    private int _studioBuild;   // bumped to stop a build in progress (the user left the tab, or the style changed)
+
+    /// <summary>
+    /// Shows the Companions page at once and builds its previews afterwards (owner report 2026-12-15: the tab did nothing
+    /// for a long time after a click). The page paints first, then the large preview, then the cards one by one, each
+    /// in its own dispatcher slice, so clicks and painting go on in between. Leaving the tab stops the build; coming
+    /// back continues where it stopped. WPF visuals can only be made on the window's thread, so "in the background"
+    /// means at background priority between other work, not on another thread.
+    /// </summary>
+    private async void ShowStudio()
     {
-        if (StudioGallery.Items.Count == 0) BuildGallery();
-        SelectStudio(_studioSelected ?? CompanionCharacters.Get(_app.Settings.CompanionCharacter));
-        _stageTimer ??= new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
-        _stageTimer.Tick -= StageTick;
-        _stageTimer.Tick += StageTick;
-        _stageTimer.Start();
+        var build = ++_studioBuild;
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            _stageTimer ??= new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+            _stageTimer.Tick -= StageTick;
+            _stageTimer.Tick += StageTick;
+            await Dispatcher.Yield(DispatcherPriority.Background);            // let the page and the tab highlight paint first
+            if (build != _studioBuild) return;
+            SelectStudio(_studioSelected ?? CompanionCharacters.Get(_app.Settings.CompanionCharacter));
+            _stageTimer.Start();
+            var stageMs = sw.ElapsedMilliseconds;
+            var added = 0;
+            foreach (var ch in CompanionCharacters.All)
+            {
+                if (_gallery.ContainsKey(ch.Id)) continue;
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (build != _studioBuild) return;
+                AddGalleryCard(ch);
+                added++;
+            }
+            if (added > 0) Log.Info("ui", $"companions page: preview ready after {stageMs} ms, {added} character cards after {sw.ElapsedMilliseconds} ms");
+        }
+        catch (Exception ex) { Log.Warn("ui", "building the Companions previews failed", ex); }
     }
 
     /// <summary>Stops the previews and lets their art be freed (when the Studio is left or the window hidden).</summary>
     private void HideStudio()
     {
+        _studioBuild++;   // stop a preview build in progress
         _stageTimer?.Stop();
         if (IsVisible) return;
         StudioGallery.Items.Clear(); _gallery.Clear();
@@ -147,9 +175,9 @@ public partial class MainWindow
         OverviewStage.Content = null; _overviewId = null;
     }
 
-    private void BuildGallery()
+    /// <summary>Adds one character's card to the Studio gallery (its own animated preview).</summary>
+    private void AddGalleryCard(CompanionCharacter ch)
     {
-        foreach (var ch in CompanionCharacters.All)
         {
             var rig = CharacterRig.LoadCopy(ch.Id, _app.Settings.CharacterMode == "premium");
             var motion = new CompanionMotion(ch.Id.GetHashCode()) { Style = ch.Style };
@@ -168,6 +196,7 @@ public partial class MainWindow
             card.Click += (_, _) => SelectStudio(ch);
             card.MouseEnter += (_, _) => { motion.OnState(CompanionState.Connecting, StageNow); motion.OnState(CompanionState.Listening, StageNow); _hovered = ch.Id; };
             card.MouseLeave += (_, _) => { if (_hovered == ch.Id) _hovered = null; };
+            card.SetResourceReference(BorderBrushProperty, _studioSelected?.Id == ch.Id ? "Vx.Accent" : "Vx.Border");
             StudioGallery.Items.Add(card);
         }
     }
@@ -366,6 +395,7 @@ public partial class MainWindow
         _lastQuality = s.CinematicQuality;
         ModeStatus.Text = _app.CinematicStatusText();
         // previews are rebuilt in the new style next time they're shown
+        _studioBuild++;
         StudioGallery.Items.Clear(); _gallery.Clear(); _overviewId = null; _stageRig = null;
     }
 }
