@@ -85,6 +85,48 @@ public sealed class LiveSessionScriptTests : IDisposable
         Assert.Equal(harmless, ok);
     }
 
+    [Theory] // owner fix 2026-12-15: only the site's own name counts, never a subdomain or a path
+    [InlineData("open LinkedIn", "https://www.linkedin.com/feed/", true)]
+    [InlineData("open LinkedIn", "https://linkedin.com/", true)]
+    [InlineData("open linked in", "https://m.linkedin.com/", true)]
+    [InlineData("open LinkedIn", "https://linkedin.evil.com/", false)]               // the subdomain is a look-alike
+    [InlineData("open LinkedIn", "https://linkedin.com.evil.com/login", false)]
+    [InlineData("open LinkedIn", "https://www.linkedin.evil.co.uk/", false)]
+    [InlineData("open LinkedIn", "https://evil.com/linkedin", false)]                // a path names nothing
+    [InlineData("open LinkedIn", "https://www.linkedin.co.uk/", true)]               // two-part country suffix
+    [InlineData("open the BBC news", "https://www.bbc.co.uk/news", true)]
+    [InlineData("open Daraz", "https://www.daraz.pk/", true)]                        // one-part country suffix
+    [InlineData("open the HEC site", "https://hec.gov.pk/english/", true)]
+    [InlineData("open HEC", "https://hec.evil.gov.pk.evil.com/", false)]
+    [InlineData("open 192", "https://192.168.1.1/", false)]                          // an address has no site name
+    public void OnlyTheSitesOwnNameCountsAsNamed(string words, string url, bool named) =>
+        Assert.Equal(named, CarefulPolicy.UrlNamed(words, url));
+
+    [Theory] // owner fix 2026-12-15: text typed into a browser goes into a web page, like browser_fill: asked
+    [InlineData("ui_type_text", """{"windowId":"wa3-1300","elementId":"e1","text":"hello"}""", false)]
+    [InlineData("ui_set_value", """{"windowId":"wa3-1300","elementId":"e1","text":"hello"}""", false)]
+    [InlineData("dictation_type", """{"app":"Chrome","text":"hello"}""", false)]
+    [InlineData("dictation_type", """{"app":"Google Chrome","text":"hello"}""", false)]
+    [InlineData("ui_invoke", """{"windowId":"wa3-1300","elementId":"e2"}""", true)]                    // buttons: as before
+    [InlineData("ui_press_keys", """{"windowId":"wa3-1300","shortcut":"ctrl+tab"}""", true)]           // keys: as before
+    [InlineData("ui_select_option", """{"windowId":"wa3-1300","elementId":"e4","option":"Feed | LinkedIn"}""", true)]   // tabs: as before
+    public async Task TypingTextIntoABrowserIsAskedEvenInTheNamedBrowser(string tool, string args, bool harmless)
+    {
+        var words = "You need to look my existing Chrome. And then go to the tab where it says feed LinkedIn.";
+        Assert.Equal(harmless, await Exemptions().IsHarmlessAsync(Said(words), Req(tool, args), CancellationToken.None));
+    }
+
+    [Fact] // the same typing into an app that isn't a browser still goes ahead when the user named it
+    public async Task TypingIntoANamedNonBrowserAppStillGoesAhead()
+    {
+        var ex = Exemptions();
+        Assert.True(await ex.IsHarmlessAsync(Said("type hello in Notepad"), Req("ui_type_text", """{"windowId":"wa1-1100","elementId":"e1","text":"hello"}"""), CancellationToken.None));
+        Assert.True(await ex.IsHarmlessAsync(Said("type hello in Notepad"), Req("dictation_type", """{"app":"Notepad","text":"hello"}"""), CancellationToken.None));
+        // a browser the user had opened by name a moment ago is still a browser
+        ex.OnStepCompleted(Said("open Chrome"), Req("apps_launch", """{"name":"Chrome"}"""), ToolResult.Ok(new JsonObject { ["processId"] = 1300 }, "Opened.", true), true);
+        Assert.False(await ex.IsHarmlessAsync(Said("type hello there"), Req("ui_type_text", """{"windowId":"wa3-1300","elementId":"e1","text":"hello"}"""), CancellationToken.None));
+    }
+
     [Fact] // 04:11:58 "Open a new tab." doesn't name Notepad, but the owner had it opened by name a moment before
     public async Task AnAppTheUserJustHadOpenedByNameCountsAsNamed()
     {

@@ -162,15 +162,32 @@ public static partial class CarefulPolicy
         return names.Any(n => Tokens(n).Count > 0 && Said(words, n));
     }
 
-    private static readonly HashSet<string> HostNoise = new(StringComparer.OrdinalIgnoreCase)
-    { "www", "m", "mobile", "com", "org", "net", "edu", "gov", "co", "uk", "pk", "in", "io", "app", "dev", "info", "us", "de", "fr", "ae" };
+    /// <summary>Second-level names that are part of a country's public suffix ("co" in example.co.uk, "com" in
+    /// example.com.pk). Under a two-letter country code these never name a site.</summary>
+    private static readonly HashSet<string> CountrySecondLevels = new(StringComparer.OrdinalIgnoreCase)
+    { "com", "co", "org", "net", "gov", "edu", "ac", "or", "ne", "go", "gob", "nic", "mil", "biz", "info", "web", "ltd", "plc", "nom", "res" };
 
-    /// <summary>Did the user name this address's site ("LinkedIn" for www.linkedin.com)?</summary>
+    /// <summary>
+    /// The site's own name: the label just before the public suffix ("linkedin" in www.linkedin.com and
+    /// linkedin.co.uk; "evil" in linkedin.evil.com). Null when the host has no such label (an IP address, a bare suffix).
+    /// A compact rule instead of the full public suffix list: a one-label suffix, or "com/co/org/…" under a two-letter
+    /// country code. A host this misreads is asked about, never let through on a subdomain (owner fix 2026-12-15).
+    /// </summary>
+    public static string? SiteName(string host)
+    {
+        if (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out _)) return null;
+        var labels = host.TrimEnd('.').ToLowerInvariant().Split('.');
+        if (labels.Length < 2 || labels.Any(l => l.Length == 0)) return null;
+        var suffix = labels[^1].Length == 2 && labels.Length >= 3 && CountrySecondLevels.Contains(labels[^2]) ? 2 : 1;
+        return labels.Length > suffix ? labels[^(suffix + 1)] : null;
+    }
+
+    /// <summary>Did the user name this address's site ("LinkedIn" for www.linkedin.com)? Only the site's own name
+    /// counts, never a subdomain: linkedin.evil.com is "evil", so it is asked.</summary>
     public static bool UrlNamed(string? words, string? url)
     {
         if (string.IsNullOrWhiteSpace(words) || !Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
-        var labels = u.Host.Split('.').Where(l => l.Length >= 3 && !HostNoise.Contains(l)).ToList();
-        return labels.Count > 0 && labels.Any(l => Said(words, l));
+        return SiteName(u.Host) is { Length: >= 2 } site && Said(words, site);
     }
 
     private static readonly HashSet<string> SearchNoise = new(StringComparer.OrdinalIgnoreCase)

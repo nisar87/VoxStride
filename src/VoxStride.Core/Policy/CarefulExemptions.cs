@@ -34,13 +34,16 @@ public sealed class CarefulExemptions(RunAuthority authority, Func<string, Cance
             case CarefulPolicy.Rule.NamedSearch: return CarefulPolicy.SearchNamed(words, CarefulPolicy.Arg(args, "query"));
             case CarefulPolicy.Rule.InNamedApp:
                 if ((CarefulPolicy.Arg(args, "editor") ?? CarefulPolicy.Arg(args, "app")) is { } app)
-                    return CarefulPolicy.AppNamed(words, app, null);
+                    return !(TypesText(request.ToolName) && IsBrowserName(app)) && CarefulPolicy.AppNamed(words, app, null);
                 if (CarefulPolicy.Arg(args, "windowId") is not { } id || window is null) return false;
                 (string Process, string Title)? w;
                 try { w = await window(id, ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex) { Log.Debug("careful", $"window {id} not resolved: {ex.Message}"); return false; }
                 if (w is not { } target) return false;
+                // typing text into a browser is typing into a web page (the page decides where it goes), like browser_fill:
+                // asked even in the browser the user named (owner fix 2026-12-15). Buttons, keys and tabs are not affected.
+                if (TypesText(request.ToolName) && Tools.KeyPolicy.IsBrowser(target.Process)) return false;
                 if (CarefulPolicy.AppNamed(words, target.Process, target.Title)) return true;
                 // an app the user had opened or brought to the front by name a moment ago
                 return PidOf(id) is { } pid && _opened.TryGetValue(pid, out var o) && _time.GetUtcNow() - o.At <= InUseFor
@@ -66,6 +69,13 @@ public sealed class CarefulExemptions(RunAuthority authority, Func<string, Cance
             foreach (var (k, o) in _opened)
                 if (now - o.At > InUseFor) _opened.TryRemove(k, out _);
     }
+
+    /// <summary>Tools that put text into a field (as opposed to pressing a button or a key).</summary>
+    internal static bool TypesText(string tool) => tool is "ui_type_text" or "ui_set_value" or "dictation_type";
+
+    private static bool IsBrowserName(string app) =>
+        Tools.KeyPolicy.IsBrowser(app) || Tools.BrowserChoice.Normalize(app) is not null
+        || CarefulPolicy.Tokens(app).Contains("browser");
 
     /// <summary>The process id in a window id ("w1a2b-4321": 4321).</summary>
     internal static int? PidOf(string? windowId)

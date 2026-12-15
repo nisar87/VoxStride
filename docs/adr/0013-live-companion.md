@@ -101,4 +101,8 @@ Owner's test of 04:08-04:16 on 15 December, Gemini Live:
   decided from the user's own words: those of the run, or those with which the user had the app opened or focused in the
   last 10 minutes. The companion no longer asks on its own: it marks the call (`ToolRequest.ConfirmFirst`) and the broker
   asks once, with the tool's own card when it has one. Background tasks are unchanged.
+- **Follow-up (same day):** a web address counts as named only by the site's own name, the label just before the public
+  suffix (`CarefulPolicy.SiteName`: "linkedin" in www.linkedin.com and linkedin.co.uk, "evil" in linkedin.evil.com), never
+  by a subdomain or a path. Typing text into a browser window (`ui_type_text`, `ui_set_value`, `dictation_type`) is asked
+  after untrusted content even in the browser the user named, like `browser_fill`; its buttons, keys and tabs are not.
 
